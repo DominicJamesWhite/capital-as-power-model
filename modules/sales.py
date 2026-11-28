@@ -219,12 +219,29 @@ changes is which firms pay out and which firms' equipment is bought.
   - A firm buys its equipment first with what it kept of its own income. Owners lent the government
     part of what they kept, so each firm has that part less. Lenders lend what firms and holders kept
     and did not build with to the firms whose equipment is still unpaid, in proportion to what each
-    lacks. Of this money from others `debt_part`, 0.54, is lent and the rest is owners' money put in.
-    0.54 is the part of their first year's money that US firms founded in 2004 owed as debt of every
-    kind (Kauffman Firm Survey: Robb and Robinson, "The capital structure decisions of new firms",
-    Review of Financial Studies, 2014; working paper 2010, table 4: outside debt 43.9, inside debt 5.8
-    and owners' personal debt 4.6 per cent). The source counts the owners' own personal loans as debt;
-    the model puts all of it on the firm. The failure module adds the part lent to the firm's debt.
+    lacks. Of this money from others a part is lent and the rest is owners' money put in. The failure
+    module adds the part lent to the firm's debt.
+  - A firm founded the year before, buying its first equipment, borrows `debt_part`, 0.54. This is the
+    part of their first year's money that US firms founded in 2004 owed as debt of every kind (Kauffman
+    Firm Survey: Robb and Robinson, "The capital structure decisions of new firms", Review of Financial
+    Studies, 2014; working paper 2010, table 4: outside debt 43.9, inside debt 5.8 and owners' personal
+    debt 4.6 per cent). The source counts the owners' own personal loans as debt; the model puts all of
+    it on the firm.
+  - An established firm borrows by its size (`debt_by_size`, on). Firms are ranked each year by the
+    equipment each holds. A firm in the smaller half borrows `small_debt_part`, 0.47; one in the
+    largest tenth `large_debt_part`, 0.86; one in between `middle_debt_part`, 0.76. The figures come
+    from Covas and Den Haan, "The role of debt and equity finance over the business cycle" (Bank of
+    Canada working paper 2006-45, Table 1), from listed US firms outside finance and utilities, 1971
+    to 2004, ranked by assets. They find that "Smaller firms finance a much larger fraction of asset
+    growth with equity, whereas larger firms finance a larger fraction with debt and retained
+    earnings". Each figure is the change in liabilities against the change in liabilities and the
+    change in equity other than retained earnings: the part of the money from outside the firm that
+    was owed. The smaller half gives 0.417 against 0.471 of asset growth, so 0.47. The largest tenth
+    and the firms in between are not in the table as groups. They are worked out from its groups,
+    each weighted by its part of assets times its asset growth (0.857 and 0.757). Three limits: the
+    firms are listed firms, so the smaller half of them are larger than most firms; liabilities
+    include what firms owe suppliers, which bears no interest; and the model ranks firms by
+    equipment, not by all assets.
   - What is left unpaid of each firm's order stays on order for that firm (capacity module).
 
 Brav, Graham, Harvey and Michaely surveyed firms that already pay dividends, all in the top fifth of
@@ -402,8 +419,8 @@ class Sales:
     reads = ("jobs_created", "party_flows", "transfers", "capital_share", "unemployment")
     supplies = ("unsold", "sold_part", "sales_cut", "bought_not_built", "sales_account", "kept_part",
                 "deficit_part", "benefit_paid", "accumulation_differential", "accumulation_share", "crisis_of_capital",
-                "plant_unpaid", "payers_part", "plant_lent_part", "sales_growth_top_percent", "sales_growth_rest",
-                "sales_growth_spread")
+                "plant_unpaid", "payers_part", "plant_lent_part", "plant_debt_part", "sales_growth_top_percent",
+                "sales_growth_rest", "sales_growth_spread")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "unsold": ("Unsold part", "share", "Part of the value that firms offered last year that nobody bought."),
         "sold_part": ("Priced earnings received", "share", "Part of the earnings that firms priced for last year that owners received."),
@@ -418,6 +435,7 @@ class Sales:
         "plant_unpaid": ("Equipment not paid for", "share", "Part of the equipment that firms ordered last year that owners had no money for. It stays on order."),
         "payers_part": ("Firms paying in full", "share", "Part of all firms that paid their usual payout in full last year. A firm whose order of equipment was larger than its income paid less."),
         "plant_lent_part": ("Equipment bought with others' money", "share", "Part of the equipment that firms bought last year with money that lenders lent them or owners put in, beyond what each firm kept."),
+        "plant_debt_part": ("Others' money for equipment that is lent", "share", "Part of the money that others put into firms' equipment last year that lenders lent, and did not put in as owners."),
         "sales_growth_top_percent": ("Sales growth of the largest firms", "rate", "Growth of what the largest 1 per cent of firms by last year's sales sold, from the year before to last year."),
         "sales_growth_rest": ("Sales growth of the other firms", "rate", "Growth of what the other 99 per cent of firms sold, from the year before to last year. Firms founded in the year are left out."),
         "sales_growth_spread": ("Spread of firms' sales growth", "rate", "Standard deviation, across firms, of the logarithm of each firm's sales against its sales the year before."),
@@ -426,6 +444,7 @@ class Sales:
     def __init__(self, job_cost=1.6, price_give=0.5, held_back=1.0, buy_instead=1.0, paid_out=0.75,
                  payout_follows=0.5, benefit=0.13, judged_over=5, significant=0.01, top=100,
                  replaced=0.08, plant_waits=True, by_firm=True, pays_below=1.0, growing_pays=0.74, debt_part=0.54,
+                 debt_by_size=True, small_debt_part=0.47, middle_debt_part=0.76, large_debt_part=0.86,
                  switching=3.9, named=True):
         self.named = named              # a government agency that names the firms it buys from buys from them;
                                         # False: it buys by the government's mix of industries
@@ -438,7 +457,11 @@ class Sales:
         self.by_firm = by_firm          # each firm pays out, keeps and buys equipment for itself (needs the capacity module); False: all firms as one
         self.pays_below = pays_below    # a firm pays its usual payout in full while its order of equipment is at most this many times its income (Fama and French 2001)
         self.growing_pays = growing_pays  # the part of its usual payout that a firm pays when its order is larger (Fama and French 2001, 1978 and 1998)
-        self.debt_part = debt_part      # part of the money that others put into a firm's equipment that is lent to it (Kauffman Firm Survey, Robb and Robinson 2010)
+        self.debt_part = debt_part      # part of the money that others put into a new firm's equipment that is lent to it (Kauffman Firm Survey, Robb and Robinson 2010)
+        self.debt_by_size = debt_by_size  # an established firm borrows by its size (Covas and Den Haan 2006); False: every firm borrows `debt_part`
+        self.small_debt_part = small_debt_part    # the same part for an established firm in the smaller half by equipment held
+        self.middle_debt_part = middle_debt_part  # the same for a firm between the smaller half and the largest tenth
+        self.large_debt_part = large_debt_part    # the same for a firm in the largest tenth
         self.payout_holders = None      # what holders of debt are paid out of the interest they receive, in years of the wage (by_firm)
         self.firm = None                # this year's account firm by firm, from reckon to propose
         self.replaced = replaced        # part of the equipment in use that wears out in a year and is replaced (fixed assets of the United States)
@@ -480,7 +503,7 @@ class Sales:
         L.add_component(BENEFIT_TAX, self.name, kind="income", transfers=True)
         return {"unsold": 0.0, "sold_part": 1.0, "sales_cut": 0.0, "bought_not_built": 0.0, "sales_account": {}, "kept_part": 0.0,
                 "deficit_part": 0.0, "benefit_paid": 0.0, "accumulation_differential": 1.0, "accumulation_share": 1.0, "crisis_of_capital": 0.0,
-                "plant_unpaid": 0.0, "payers_part": 1.0, "plant_lent_part": 0.0, "sales_growth_top_percent": 0.0,
+                "plant_unpaid": 0.0, "payers_part": 1.0, "plant_lent_part": 0.0, "plant_debt_part": 0.0, "sales_growth_top_percent": 0.0,
                 "sales_growth_rest": 0.0, "sales_growth_spread": 0.0}
 
     def reckon(self, L, asked):
@@ -546,7 +569,8 @@ class Sales:
             pays = order <= self.pays_below * np.maximum(L.earnings(), 0.0)
             paid = np.where(pays, 1.0, self.growing_pays) * usual * wage
             outlay = float(paid.sum()) + max(self.payout_holders, 0.0) * wage
-            self.firm = {"jobs": jobs, "cut_jobs": cut_jobs, "order": order, "usual": usual, "paid": paid, "pays": pays}
+            self.firm = {"jobs": jobs, "cut_jobs": cut_jobs, "order": order, "usual": usual, "paid": paid, "pays": pays,
+                         "held": held}
 
         # What each bought. Wage earners and the government spend all they have. If that is more than
         # everything offered, each buys in proportion and keeps the rest of its money for next year.
@@ -756,9 +780,10 @@ class Sales:
         bought = first + loans
         with np.errstate(divide="ignore", invalid="ignore"):
             unpaid = np.where(order > 0, np.clip(1.0 - bought / order, 0.0, 1.0), 0.0)
-        # Of the money that others put into a firm's equipment, `debt_part` is lent and the rest is owners' money put in.
-        lent_part = self.debt_part * loans
+        # Of the money that others put into a firm's equipment, a part is lent and the rest is owners' money put in.
+        lent_part = self.debt_parts(L, f["held"]) * loans
         a["lent_for_plant"], a["put_in_for_plant"] = float(lent_part.sum()), float(loans.sum() - lent_part.sum())
+        self.plant_debt = float(lent_part.sum() / loans.sum()) if loans.sum() > 0 else 0.0
         # What each firm pays out moves part of the way toward the paid-out part of its income; holders of debt
         # pay out of the rest of owners' income in the same way.
         usual = f["usual"] + self.payout_follows * (self.paid_out * income / wage - f["usual"])
@@ -767,7 +792,24 @@ class Sales:
         return [SetAttribute(PAYOUT, usual, self.name), SetAttribute(PLANT_LENT, lent_part, self.name),
                 SetAttribute(UNPAID, unpaid * f["jobs"], self.name), SetAttribute(UNPAID_CUTS, unpaid * f["cut_jobs"], self.name),
                 Publish("payers_part", float(f["pays"].mean()) if len(L) else 0.0, self.name),
-                Publish("plant_lent_part", float(loans.sum() / bought_all) if bought_all > 0 else 0.0, self.name)]
+                Publish("plant_lent_part", float(loans.sum() / bought_all) if bought_all > 0 else 0.0, self.name),
+                Publish("plant_debt_part", self.plant_debt, self.name)]
+
+    def debt_parts(self, L, held):
+        """The part of the money that others put into each firm's equipment that is lent to it.
+
+        A firm founded last year, buying its first equipment, borrows `debt_part`. An established firm borrows by its
+        size: its equipment held against that of the other firms in the list this year. A firm in the smaller half
+        borrows `small_debt_part`, one in the largest tenth `large_debt_part`, and one in between `middle_debt_part`.
+        In the first year of a run no firm counts as new. With `debt_by_size` off, every firm borrows `debt_part`."""
+        if not self.debt_by_size or not len(L):
+            return np.full(len(L), self.debt_part)
+        last = L.extra[LAST_PRICE]
+        new = (last <= 0) & (last > 0).any()               # founded last year: it has no price of a year before
+        small_below, large_from = np.quantile(held, [0.5, 0.9])
+        by_size = np.where(held >= large_from, self.large_debt_part,
+                           np.where(held < small_below, self.small_debt_part, self.middle_debt_part))
+        return np.where(new, self.debt_part, by_size)
 
     def pay_out_of_work(self, L):
         """Part 3a: pay to people out of work, from a tax at a rate set in law in the first year."""

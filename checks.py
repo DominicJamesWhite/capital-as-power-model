@@ -1983,8 +1983,8 @@ def check_plant_by_firm():
     # Year 2 at the defaults. Each firm's payout has moved half way from its income toward three quarters of it:
     # firms 0 and 2 pay out 131.25 and 13.125. Firm 1 pays 0.74 of its 13.125 and buys 20.29 with the rest of its
     # income, and lenders lend it the 18.75 and 1.875 that the other two kept: 20.625. Of that, 0.54 is lent and the
-    # rest is owners' money put in.
-    m, out = run(2)
+    # rest is owners' money put in. Here every firm borrows the part of a new firm (`debt_by_size` off).
+    m, out = run(2, debt_by_size=False)
     a = out[1]["sales_account"]
     assert np.isclose(a["owners_outlay"], 144.375 + 0.74 * 13.125)
     assert np.isclose(a["building"], 30.0 - 0.74 * 13.125 + 20.625)
@@ -2003,10 +2003,28 @@ def check_plant_by_firm():
     L.add_attribute(PLANT_LENT, [0.0, 11.0, 0.0], 0.0, adds=True)
     _, after, _, _ = f.year(L)
     assert np.allclose(after - before, [0.0, 11.0, 0.0])
+    # At the defaults an established firm borrows by its size. Firm 1 holds equipment for 100 jobs, against 1,000 and
+    # 100: it is not in the smaller half, nor in the largest tenth, so 0.76 of the 20.625 is lent.
+    m, out = run(2)
+    assert np.isclose(out[1]["sales_account"]["lent_for_plant"], 0.76 * 20.625)
+    assert np.isclose(out[1]["plant_debt_part"], 0.76)
+    # Ten firms holding equipment for 1 to 10 jobs: the five smallest borrow 0.47, the largest 0.86, the rest 0.76.
+    # A firm with no price of a year before was founded last year and borrows 0.54, whatever its size. In the first
+    # year of a run no firm has such a price, and none counts as new.
+    L = Ledger(employees=np.ones(10), epe=0.15, industry=np.zeros(10, dtype=int), sector_of_industry=[0])
+    s = Sales()
+    s.register(L)
+    held = np.arange(1.0, 11.0)
+    assert np.allclose(s.debt_parts(L, held), [0.47] * 5 + [0.76] * 4 + [0.86])
+    L.extra["price last year"] = np.where(np.arange(10) == 9, 0.0, 1.0)
+    assert np.allclose(s.debt_parts(L, held), [0.47] * 5 + [0.76] * 4 + [0.54])
+    s.debt_by_size = False
+    assert np.allclose(s.debt_parts(L, held), 0.54)
     print(f"29. Equipment firm by firm: a firm that orders equipment for 160 against an income of 30 and pays nothing buys "
           f"30 of it with what it keeps, while firms that pay out all they earn buy none; with all firms as one, 15 is "
-          f"bought. At the defaults it pays 0.74 of its usual payout, and lenders lend it the 20.6 the others kept, 0.54 of it "
-          f"as debt, which the failure module adds to its debt alone.")
+          f"bought. At the defaults it pays 0.74 of its usual payout, and lenders lend it the 20.6 the others kept, which "
+          f"the failure module adds to its debt alone. Of that money a new firm borrows 0.54 and an established firm "
+          f"by its size: 0.47 in the smaller half, 0.76 in between and 0.86 in the largest tenth.")
 
 
 def check_own_pay():
