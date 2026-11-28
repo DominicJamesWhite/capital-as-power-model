@@ -34,7 +34,8 @@ firms sell.
      last year's cost cuts (cost cutting and capacity modules). Owners are paid first. Firms buy
      plant only with what is left after the payout (`plant_waits`), and the jobs whose plant they
      could not buy stay on order. The capacity module counts them again the next year, so plant is counted
-     only when it is paid for. What firms keep is not decided. It is worked out at the
+     only when it is paid for. With the capacity module on, this is done firm by firm (`by_firm`; see
+     FIRM BY FIRM below). What firms keep is not decided. It is worked out at the
      end of the year, as what owners earned less what was paid out to them, and published as a
      result. Owners here are the owners of the firms and every party that receives payments as
      a holder of debt.
@@ -198,6 +199,43 @@ In terms of power: owners take their income first, and building for industry wai
 setting off, all that owners and firms buy counts as building, and plant is counted for every new
 job, paid for or not.
 
+FIRM BY FIRM
+
+With the capacity module on, each firm pays out, keeps and buys plant for itself (`by_firm`, on).
+The totals of the account do not change: owners pay out, then buy plant with what is left. What
+changes is which firms pay out and which firms' plant is bought.
+
+  - Each firm's payout moves each year half of the way toward three quarters of its own income, as
+    the payout of all owners does above. A new firm starts with none. Holders of debt pay out of the
+    interest they receive in the same way.
+  - A firm whose order of plant is larger than its income of last year (`pays_below`) pays only
+    `growing_pays` of its usual payout. Fama and French ("Disappearing dividends", Journal of
+    Financial Economics, 2001, figure 6) split listed US firms the same way, by whether investment
+    is larger than earnings. Among firms with investment larger than earnings, 68.6 per cent paid a
+    dividend in 1978 and 15.6 per cent in 1998; among the others, 68.4 and 32.4 per cent. Such a
+    firm was as likely to pay in 1978 and half as likely in 1998. `growing_pays`, 0.74, is the mean
+    of those two ratios, 1.00 and 0.48. The source counts firms that pay at all; the model reads it
+    as the part of the usual payout paid, which is the same thing added up over many firms. The
+    split at 1 is theirs.
+  - A firm buys its plant first with what it kept of its own income. Owners lent the government
+    part of what they kept, so each firm has that part less. Lenders lend what firms and holders kept
+    and did not build with to the firms whose plant is still unpaid, in proportion to what each
+    lacks. Of this money from others `debt_part`, 0.54, is lent and the rest is owners' money put in.
+    0.54 is the part of their first year's money that US firms founded in 2004 owed as debt of every
+    kind (Kauffman Firm Survey: Robb and Robinson, "The capital structure decisions of new firms",
+    Review of Financial Studies, 2014; working paper 2010, table 4: outside debt 43.9, inside debt 5.8
+    and owners' personal debt 4.6 per cent). The source counts the owners' own personal loans as debt;
+    the model puts all of it on the firm. The failure module adds the part lent to the firm's debt.
+  - What is left unpaid of each firm's order stays on order for that firm (capacity module).
+
+Brav, Graham, Harvey and Michaely surveyed firms that already pay dividends, all in the top fifth of
+listed firms by sales. Fama and French find that "Larger firms and more profitable firms are more
+likely to pay dividends. Dividends are less likely for firms with more investments", and that firms
+that have never paid have "investment outlays ... much larger than their earnings". The model does
+not make size count apart from income, because the study covers listed firms only. The book says
+nothing on how firms pay for plant. With `by_firm` off, all firms are one: every firm pays out, and
+the plant of all firms shares what is left, with no loan recorded.
+
 WHO BEARS A SHORTFALL
 
 Within one industry the book says little. Nitzan's thesis (1992, chapter 8, "Inflationary
@@ -270,13 +308,21 @@ BENEFIT_LENT = "lent to the government for pay to people out of work"   # below 
 # The failure module adds it to the firm's debt.
 UNCOVERED = "lent for a loss beyond earnings"
 
+# Attributes for the account firm by firm (`by_firm`, with the capacity module on):
+PAYOUT = "payout"                       # what the firm pays out to its owners in a year when it pays, in years of the wage
+PLANT_LENT = "lent for plant"           # what lenders lent the firm last year for plant it could not pay for itself, in money;
+                                        # the failure module adds it to the firm's debt
+# The jobs of each firm's order, and the plant for cuts, that nobody paid for: these stay on order (capacity module).
+from modules.capacity import UNPAID, UNPAID_CUTS     # noqa: E402
+PARTS = (PAYOUT, UNPAID, UNPAID_CUTS)   # the attributes that a part of a firm takes with it when it is sold
+
 
 class Sales:
     name = "sales"
     reads = ("jobs_created", "party_flows", "transfers", "capital_share", "unemployment")
     supplies = ("unsold", "sold_part", "sales_cut", "bought_not_built", "sales_account", "kept_part",
                 "deficit_part", "benefit_paid", "accumulation_differential", "accumulation_share", "crisis_of_capital",
-                "plant_unpaid")
+                "plant_unpaid", "payers_part", "plant_lent_part")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "unsold": ("Unsold part", "share", "Part of the value that firms offered last year that nobody bought."),
         "sold_part": ("Priced earnings received", "share", "Part of the earnings that firms priced for last year that owners received."),
@@ -289,13 +335,21 @@ class Sales:
         "accumulation_share": ("Capitalist share holds", "index", "1 if the capitalist share of income has not fallen over the years judged, 0 if it has."),
         "crisis_of_capital": ("Crisis for capital", "index", "1 if either condition of accumulation fails, 0 if both hold."),
         "plant_unpaid": ("Plant not paid for", "share", "Part of the plant that firms ordered last year that owners had no money for. It stays on order."),
+        "payers_part": ("Firms paying in full", "share", "Part of all firms that paid their usual payout in full last year. A firm whose order of plant was larger than its income paid less."),
+        "plant_lent_part": ("Plant bought with others' money", "share", "Part of the plant that firms bought last year with money that lenders lent them or owners put in, beyond what each firm kept."),
     }
 
     def __init__(self, job_cost=1.6, price_give=0.5, held_back=1.0, buy_instead=1.0, paid_out=0.75,
                  payout_follows=0.5, benefit=0.13, judged_over=5, significant=0.01, top=100, top_sensitivity=0.81,
-                 replaced=0.08, plant_waits=True):
+                 replaced=0.08, plant_waits=True, by_firm=True, pays_below=1.0, growing_pays=0.74, debt_part=0.54):
         self.job_cost = job_cost        # money spent on equipment for each new job, in years of the wage
         self.plant_waits = plant_waits  # firms keep their payout and delay the plant that owners have no money for (Brav, Graham, Harvey and Michaely 2005)
+        self.by_firm = by_firm          # each firm pays out, keeps and buys plant for itself (needs the capacity module); False: all firms as one
+        self.pays_below = pays_below    # a firm pays its usual payout in full while its order of plant is at most this many times its income (Fama and French 2001)
+        self.growing_pays = growing_pays  # the part of its usual payout that a firm pays when its order is larger (Fama and French 2001, 1978 and 1998)
+        self.debt_part = debt_part      # part of the money that others put into a firm's plant that is lent to it (Kauffman Firm Survey, Robb and Robinson 2010)
+        self.payout_holders = None      # what holders of debt are paid out of the interest they receive, in years of the wage (by_firm)
+        self.firm = None                # this year's account firm by firm, from reckon to propose
         self.replaced = replaced        # part of the plant in use that wears out in a year and is replaced (fixed assets of the United States)
         self.price_give = price_give    # part of its shortfall that a price-cutting seller takes out of its markup within a year
         self.held_back = held_back      # fall in the hiring rate of a firm of dominant capital per unit of the unsold part
@@ -316,6 +370,11 @@ class Sales:
 
     def register(self, L):
         L.add_attribute(UNCOVERED, 0.0, 0.0, adds=True, owner=self.name)
+        if self.by_firm:
+            # A buyer pays out what both firms paid, owes both loans and has both orders. A new firm pays nothing
+            # until its payout has grown toward the paid-out part of its income.
+            for name in (PAYOUT, PLANT_LENT, UNPAID, UNPAID_CUTS):
+                L.add_attribute(name, 0.0, 0.0, adds=True, owner=self.name)
         # Registered before any module starts, so that every module's first reading of prices includes it.
         each = self.replaced * self.job_cost
         L.add_component(REPLACED, self.name, kind="cost", values=each, default=each, bought_from_firms=True)
@@ -327,7 +386,7 @@ class Sales:
         L.add_component(BENEFIT_TAX, self.name, kind="income", transfers=True)
         return {"unsold": 0.0, "sold_part": 1.0, "sales_cut": 0.0, "bought_not_built": 0.0, "sales_account": {}, "kept_part": 0.0,
                 "deficit_part": 0.0, "benefit_paid": 0.0, "accumulation_differential": 1.0, "accumulation_share": 1.0, "crisis_of_capital": 0.0,
-                "plant_unpaid": 0.0}
+                "plant_unpaid": 0.0, "payers_part": 1.0, "plant_lent_part": 0.0}
 
     def reckon(self, L, asked):
         """The account of the year just ended, in money. Returns it as a dictionary."""
@@ -378,6 +437,21 @@ class Sales:
         # What is paid out is below nothing after a year in which owners lost more than they earned: they
         # then pay money into the firms to meet the wages that sales did not pay back, and buy no goods.
         outlay = max(self.payout, 0.0) * wage
+        self.firm = None
+        if self.by_firm and held is not None:
+            # Firm by firm: each firm's order, and what it pays out. A firm pays its usual payout in full while its
+            # order of plant is at most `pays_below` times its income of last year; otherwise it pays the part
+            # `growing_pays` of it. Holders of debt pay out of the interest they receive as owners do.
+            jobs = np.maximum(n - held, 0.0)
+            cut_jobs = np.zeros(len(L)) if cuts is None else cuts
+            order = self.job_cost * wage * (jobs + cut_jobs)
+            usual = np.maximum(L.extra[PAYOUT], 0.0) if self.payout_holders is not None else n * asked
+            if self.payout_holders is None:
+                self.payout_holders = 0.0
+            pays = order <= self.pays_below * np.maximum(L.earnings(), 0.0)
+            paid = np.where(pays, 1.0, self.growing_pays) * usual * wage
+            outlay = float(paid.sum()) + max(self.payout_holders, 0.0) * wage
+            self.firm = {"jobs": jobs, "cut_jobs": cut_jobs, "order": order, "usual": usual, "paid": paid, "pays": pays}
 
         # What each bought. Wage earners and the government spend all they have. If that is more than
         # everything offered, each buys in proportion and keeps the rest of its money for next year.
@@ -390,6 +464,8 @@ class Sales:
         unsold = rest - by_owners
         if unsold < 1e-12 * offered:                      # a rounding error is not unsold goods
             by_owners, unsold = rest, 0.0
+        if self.firm is not None:                         # what owners had left for plant after the payout
+            self.firm["money"] = max(rest - min(outlay, rest), 0.0)
         if self.plant_waits:
             # Firms keep their payout and delay building: what owners had no money for is plant not bought,
             # and its jobs stay on order for next year.
@@ -448,6 +524,7 @@ class Sales:
             lost = 1.0 - kept
         # A firm of dominant capital holds back the unsold part of its own goods.
         held_back = self.held_back * unsold * (float(lost[dominant][0]) / total if total > 0 and dominant.any() else 1.0)
+        by_firm = self.plant_by_firm(L, a, asked, kept) if self.firm is not None else []
         changes = [Publish("unsold", float(unsold), self.name),
                    Publish("sold_part", float(sold), self.name),
                    # the green-field module takes this off the hiring rate of dominant firms next year
@@ -481,7 +558,42 @@ class Sales:
                     SetAttribute(UNCOVERED, uncovered, self.name)]
         if total > 0:
             changes.append(ScaleComponent(PRICE_CUT, 1.0 - price_cut, self.name))
-        return changes + self.pay_out_of_work(L)
+        return changes + by_firm + self.pay_out_of_work(L)
+
+    def plant_by_firm(self, L, a, asked, kept):
+        """Who pays for the plant bought, firm by firm, and what each firm pays out next year.
+
+        Each firm's income of the year is the part of its priced earnings that it received, plus its other income.
+        What it keeps is that income less what it paid out. It buys its plant first with what it kept. Owners lent
+        the government part of what they kept, so each firm has that part less. Lenders lend what firms and holders
+        of debt kept and did not build with to the firms whose plant is still unpaid, in proportion to what each
+        still lacks. What is left unpaid stays on order. The totals are those of the account."""
+        f, wage = self.firm, L.shared["wage"]
+        order, paid = f["order"], f["paid"]
+        income = np.maximum(L.n * wage * asked * kept + (L.earnings() - L.markup_earnings()), 0.0)
+        own = np.maximum(income - paid, 0.0)
+        bought_all = a["building"]
+        have = max(f["money"], bought_all)
+        part = min(1.0, have / own.sum()) if own.sum() > 0 else 0.0
+        first = np.minimum(order, part * own)
+        lack = order - first
+        lent = max(bought_all - float(first.sum()), 0.0)
+        loans = lack * min(1.0, lent / lack.sum()) if lack.sum() > 0 else np.zeros(len(L))
+        bought = first + loans
+        with np.errstate(divide="ignore", invalid="ignore"):
+            unpaid = np.where(order > 0, np.clip(1.0 - bought / order, 0.0, 1.0), 0.0)
+        # Of the money that others put into a firm's plant, `debt_part` is lent and the rest is owners' money put in.
+        lent_part = self.debt_part * loans
+        a["lent_for_plant"], a["put_in_for_plant"] = float(lent_part.sum()), float(loans.sum() - lent_part.sum())
+        # What each firm pays out moves part of the way toward the paid-out part of its income; holders of debt
+        # pay out of the rest of owners' income in the same way.
+        usual = f["usual"] + self.payout_follows * (self.paid_out * income / wage - f["usual"])
+        holders = a["owners_income"] - float(income.sum())
+        self.payout_holders += self.payout_follows * (self.paid_out * holders / wage - self.payout_holders)
+        return [SetAttribute(PAYOUT, usual, self.name), SetAttribute(PLANT_LENT, lent_part, self.name),
+                SetAttribute(UNPAID, unpaid * f["jobs"], self.name), SetAttribute(UNPAID_CUTS, unpaid * f["cut_jobs"], self.name),
+                Publish("payers_part", float(f["pays"].mean()) if len(L) else 0.0, self.name),
+                Publish("plant_lent_part", float(loans.sum() / bought_all) if bought_all > 0 else 0.0, self.name)]
 
     def split(self, priced, dominant, total):
         """Each firm's lost part of its priced earnings, when `total` of all priced earnings went unsold.

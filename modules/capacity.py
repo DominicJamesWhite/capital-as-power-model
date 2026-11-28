@@ -16,10 +16,10 @@ business takes as standard. At the start of a run every firm holds plant for the
   4. The sales module, when this module is on, counts as building only the jobs that plant did
      not already hold. A firm that takes people back on into idle plant buys no equipment.
   5. Each year a firm orders plant for the jobs its plant does not hold. The module counts the
-     plant as built, and keeps the order. The next year the sales module says what part of all
-     orders owners had no money for (`plant_unpaid`). The module takes that part of each firm's
-     order off its plant, so those jobs are ordered again. Plant is counted only when it is paid
-     for.
+     plant as built, and keeps the order. The sales module says, firm by firm, how much of each
+     order nobody paid for. The next year the module takes that much off the firm's plant, so those
+     jobs are ordered again. Plant is counted only when it is paid for. With the sales module's
+     account for all firms as one, every order loses the same part (`plant_unpaid`).
   6. A firm that cut its costs last year orders the plant that goes with the cut (cost cutting
      module). This module keeps that plant apart from the plant for jobs, in jobs of standard
      plant, and keeps the order. Owners buy it with the plant for jobs, and the part they had no
@@ -58,8 +58,7 @@ WHAT IS ADDED
 That plant is counted in jobs; that a run starts with no idle plant; that idle plant is not
 replaced; that the plant of a closed firm is lost and not sold to the firms that take on its
 buyers; that people hired by any module other than the privatisation module need plant like
-any others; that an order that was not paid for is carried in full to the next year, and every
-firm's order loses the same part of itself; that plant bought for cuts wears at the rate of all
+any others; that an order that was not paid for is carried in full to the next year; that plant bought for cuts wears at the rate of all
 plant and is not replaced.
 """
 import numpy as np
@@ -71,6 +70,18 @@ ORDERED = "plant ordered"    # each firm's order of plant last year, in jobs; th
 DEEP = "plant for cuts"      # each firm's plant bought for cost cuts, in jobs of standard plant, if every order last year was paid for
 DEEP_ORDERED = "plant for cuts ordered"   # each firm's order of plant for cuts last year, in jobs of standard plant
 SPLIT = (PLANT, ORDERED, DEEP, DEEP_ORDERED)   # the attributes that a part of a firm takes with it when it is sold
+# With the sales module's account firm by firm, the jobs of each firm's order last year, and the plant for cuts, that
+# nobody paid for. The sales module sets them; without them every firm's order loses the same part (`plant_unpaid`).
+UNPAID = "plant ordered not paid for"
+UNPAID_CUTS = "plant for cuts ordered not paid for"
+
+
+def _unpaid(L, name, ordered):
+    """The part of last year's order that nobody paid for, firm by firm, in jobs."""
+    if name in L.extra:
+        return L.extra[name]
+    unpaid = float(L.accounts.get("plant_unpaid", 0.0))
+    return unpaid * L.extra[ordered] if unpaid > 0 else None
 
 
 def plant_held(L):
@@ -79,8 +90,8 @@ def plant_held(L):
     held = L.extra.get(PLANT)
     if held is None:
         return None
-    unpaid = float(L.accounts.get("plant_unpaid", 0.0))
-    return held - unpaid * L.extra[ORDERED] if unpaid > 0 else held
+    unpaid = _unpaid(L, UNPAID, ORDERED)
+    return held if unpaid is None else held - unpaid
 
 
 def cuts_held(L):
@@ -89,8 +100,8 @@ def cuts_held(L):
     held = L.extra.get(DEEP)
     if held is None:
         return None
-    unpaid = float(L.accounts.get("plant_unpaid", 0.0))
-    return held - unpaid * L.extra[DEEP_ORDERED] if unpaid > 0 else held
+    unpaid = _unpaid(L, UNPAID_CUTS, DEEP_ORDERED)
+    return held if unpaid is None else held - unpaid
 
 
 def cuts_ordered(L):
@@ -101,8 +112,8 @@ def cuts_ordered(L):
         return None
     cut = L.extra.get(CUT)
     order = np.zeros(len(L)) if cut is None else cut.copy()
-    unpaid = float(L.accounts.get("plant_unpaid", 0.0))
-    return order + unpaid * L.extra[DEEP_ORDERED] if unpaid > 0 else order
+    unpaid = _unpaid(L, UNPAID_CUTS, DEEP_ORDERED)
+    return order if unpaid is None else order + unpaid
 
 
 class Capacity:

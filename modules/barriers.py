@@ -124,6 +124,7 @@ import numpy as np
 from core import Scale, Found, Publish, top_positions
 from modules.capacity import PLANT, SPLIT
 from modules.costcutting import CUT
+from modules.sales import PARTS
 
 ID = "barrier_firm_number"     # the added per-firm number that lets the module see which firms disappeared
 
@@ -292,8 +293,9 @@ class Barriers:
             extra = None
             if PLANT in L.extra:
                 extra = {}
-                # the plant for jobs and for cost cuts, last year's orders of each, and the plant for this year's cut
-                for name in SPLIT + ((CUT,) if CUT in L.extra else ()):
+                # the plant for jobs and for cost cuts, last year's orders of each, the plant for this year's cut, and,
+                # with the sales module's account firm by firm, the payout and the unpaid part of each order
+                for name in SPLIT + tuple(x for x in (CUT,) + PARTS if x in L.extra):
                     changes.append(Scale(name, factor, self.name))
                     extra[name] = L.extra[name][src] * np.array(new_n) / L.n[src]
             changes.append(Found(np.array(new_n), None, L.h[src].copy(), L.d[src].copy(),

@@ -28,6 +28,8 @@ THE RULE IN PLAIN WORDS
   4. A firm whose earnings fall short of its interest and of what it has to repay is lent the
      shortfall, at the rate of the year, and its debt grows. So is a firm whose buyers did not
      pay back even its wages: the sales module reports what its lenders lent it for that loss.
+     So is a firm that could not pay for its plant from what it kept: the sales module reports
+     what lenders lent it for plant, and that loan too is added at the rate of the year.
   5. Lenders refuse to lend more when a firm has owed more than it is worth for three years
      in a row (`patience`). What it is worth is its capitalization, the price owners put on
      all its expected earnings. Owners then have had nothing left in the firm for years, and
@@ -149,12 +151,12 @@ makes a loss and no owner who pays in to cover one.
 
 
 Nobody receives a failed firm's plant: with the capacity module on, the plant is lost with the
-firm. Borrowing buys nothing: the firm's debt follows its sales, and its sales do not
-follow its debt.
+firm. Borrowing against sales buys nothing: that debt follows the firm's sales, and its sales
+do not follow its debt. Only a loan for plant (sales module) pays for something.
 """
 import numpy as np
 from core import Dissolve, Scale, Publish, SetAttribute, WriteOff, OWNERS, top_positions
-from modules.sales import UNCOVERED
+from modules.sales import UNCOVERED, PLANT_LENT
 
 DEBT = "debt"            # each firm's debt, in money
 INTEREST = "interest"    # the interest a firm owes on it in a year, in money, at the rates at which it was lent
@@ -260,6 +262,9 @@ class Failure:
         short = np.maximum(interest + repaid - earnings, 0.0)   # what lenders lend to cover what the firm cannot pay
         # and what they lent it last year for a loss beyond its earnings, when buyers did not pay back its wages
         short = short + L.extra.get(UNCOVERED, 0.0)
+        # and what they lent it last year for plant it could not pay for from what it kept (sales module, firm by firm)
+        if PLANT_LENT in L.extra:
+            short = short + L.extra[PLANT_LENT]
         new_interest = interest * (1.0 - 1.0 / self.term) + rate * (borrowed + short)
         return interest, planned + short, new_interest, interest > earnings
 

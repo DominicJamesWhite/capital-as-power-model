@@ -1928,6 +1928,85 @@ def check_redistribution():
           f"and at a rate of 0 the run is the run without the module.")
 
 
+def check_plant_by_firm():
+    """Each firm pays out, keeps and buys plant for itself: a firm whose order of plant is larger than its income
+    pays nothing and buys plant with what it keeps, lenders lend it what others kept and did not build with, and
+    the part lent becomes its debt."""
+    from modules.capacity import Capacity, UNPAID
+    from modules.sales import Sales, PLANT_LENT, PAYOUT
+    from modules.failure import Failure
+
+    def run(years, **settings):
+        # Three firms earn 0.15 of a wage of 1 for each employee. In the first year firm 1 doubles from 100 to 200.
+        L = Ledger(employees=[1000.0, 100.0, 100.0], epe=0.15, industry=[0, 0, 0], sector_of_industry=[0],
+                   shared={"workforce": 1200.0})
+        class Grow:
+            name, supplies = "grow", ("jobs_created",)
+
+            def __init__(self):
+                self.done = False
+
+            def start(self, L):
+                return {"jobs_created": 0.0}
+
+            def propose(self, L, rng):
+                first, self.done = not self.done, True
+                return ([Scale("employees", np.array([1.0, 2.0, 1.0]), self.name)] if first else []) + \
+                    [Publish("jobs_created", 100.0 if first else 0.0, self.name)]
+        grow = Grow()
+        sales = Sales(top=1, top_sensitivity=1.0, replaced=0.0, **settings)
+        m = Model(L, [grow, Capacity(), sales], top=1)
+        with np.errstate(divide="ignore"):
+            out = [m.step()["published"] for _ in range(years)]
+        return m, out
+
+    # Year 2, with firms paying out all that owners earn (`paid_out` 1), and a firm whose order is larger than its
+    # income paying nothing (`growing_pays` 0). Firm 1 orders plant for its 100 new jobs, 1.6 x 100 = 160, against
+    # an income of 30, so it pays nothing. Firms 0 and 2 pay out what they earned, 150
+    # and 15. Of the 195 left after wage earners buy, 30 remains for plant, and it is firm 1's own: it buys 30 of
+    # its 160. The other 130 stay on order: 81.25 jobs.
+    m, out = run(2, paid_out=1.0, growing_pays=0.0)
+    a = out[1]["sales_account"]
+    assert np.isclose(a["owners_outlay"], 165.0) and np.isclose(a["building_ordered"], 160.0)
+    assert np.isclose(a["building"], 30.0) and np.isclose(a["unsold"], 0.0, atol=1e-9)
+    assert np.isclose(a["lent_for_plant"], 0.0) and np.isclose(out[1]["payers_part"], 2.0 / 3.0)
+    assert np.allclose(m.L.extra[UNPAID], [0.0, 81.25, 0.0])
+    # With all firms as one, owners are paid the 180 they earned the year before, and 15 is left for plant. The same
+    # happens if firm 1 pays out too, as every firm does with a high enough `pays_below`.
+    _, pooled = run(2, paid_out=1.0, by_firm=False)
+    assert np.isclose(pooled[1]["sales_account"]["building"], 15.0)
+    _, paying = run(2, paid_out=1.0, pays_below=1e9)
+    assert np.isclose(paying[1]["sales_account"]["building"], 15.0)
+
+    # Year 2 at the defaults. Each firm's payout has moved half way from its income toward three quarters of it:
+    # firms 0 and 2 pay out 131.25 and 13.125. Firm 1 pays 0.74 of its 13.125 and buys 20.29 with the rest of its
+    # income, and lenders lend it the 18.75 and 1.875 that the other two kept: 20.625. Of that, 0.54 is lent and the
+    # rest is owners' money put in.
+    m, out = run(2)
+    a = out[1]["sales_account"]
+    assert np.isclose(a["owners_outlay"], 144.375 + 0.74 * 13.125)
+    assert np.isclose(a["building"], 30.0 - 0.74 * 13.125 + 20.625)
+    assert np.isclose(a["lent_for_plant"], 0.54 * 20.625) and np.isclose(a["put_in_for_plant"], 0.46 * 20.625)
+    assert np.allclose(m.L.extra[PLANT_LENT], [0.0, 0.54 * 20.625, 0.0])
+    assert np.allclose(m.L.extra[UNPAID], [0.0, 100.0 * (1.0 - (30.0 - 0.74 * 13.125 + 20.625) / 160.0), 0.0])
+    # Each payout moves on half way toward three quarters of the firm's income, whether the firm paid it or not.
+    assert np.allclose(m.L.extra[PAYOUT], [0.5 * 131.25 + 0.5 * 112.5, 0.5 * 13.125 + 0.5 * 22.5, 0.5 * 13.125 + 0.5 * 11.25])
+    # The failure module adds the part lent to the firm's debt, as it adds any other loan, and to nobody else's.
+    L = Ledger(employees=[1000.0, 100.0, 100.0], epe=0.15, industry=[0, 0, 0], sector_of_industry=[0],
+               shared={"workforce": 1200.0})
+    f = Failure()
+    f.register(L)
+    L.accounts["interest_share"] = 0.0
+    _, before, _, _ = f.year(L)
+    L.add_attribute(PLANT_LENT, [0.0, 11.0, 0.0], 0.0, adds=True)
+    _, after, _, _ = f.year(L)
+    assert np.allclose(after - before, [0.0, 11.0, 0.0])
+    print(f"29. Plant firm by firm: a firm that orders plant for 160 against an income of 30 and pays nothing buys "
+          f"30 of it with what it keeps, while firms that pay out all they earn buy none; with all firms as one, 15 is "
+          f"bought. At the defaults it pays 0.74 of its usual payout, and lenders lend it the 20.6 the others kept, 0.54 of it "
+          f"as debt, which the failure module adds to its debt alone.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -1957,4 +2036,5 @@ if __name__ == "__main__":
     check_starts()
     check_scorecard()
     check_redistribution()
-    print("All twenty-seven checks passed.")
+    check_plant_by_firm()
+    print("All twenty-eight checks passed.")
