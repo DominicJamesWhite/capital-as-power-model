@@ -74,33 +74,32 @@ const signed = (v, d = 2) => v == null ? "–" : (v > 0 ? "+" : v < 0 ? "−" : 
 // ================================================ modules
 const HUB = "ledger";
 const SHORT = { sabotage: "Sabotage", debt: "Debt", greenfield: "Green-field growth", mergers: "Mergers", "cost cutting": "Cost cutting",
-  stagflation: "Stagflation", compass: "Compass", resistance: "Resistance", envelope: "Envelope", turnover: "Changes in the top 100",
-  compasses: "Compass: impunity", compass_targets: "Compass: targets", compass_ahead: "Compass: lead", compass_consensus: "Compass: consensus",
+  stagflation: "Stagflation", regime: "Mergers or prices", resistance: "Resistance", envelope: "Boundaries", turnover: "Changes in the top 100",
+  regime_targets: "Mergers or prices: firms left", regime_ahead: "Mergers or prices: lead", regime_consensus: "Mergers or prices: consensus",
   boundary_contest: "Boundary contest", second_country: "Second country", public_debt: "Public debt", household_debt: "Household debt",
   risk_shaping: "Risk shaping", policy_rate: "Policy rate", sovereign_funds: "Sovereign funds", cross_border: "Cross-border",
-  concentration_measures: "Concentration", proletarianization: "Proletarianization", labour: "Organised labour", force: "Organised force",
+  concentration_measures: "Concentration", proletarianization: "Proletarianization", labour: "Organised labour", force: "Armed forces",
   sales: "Sales", leaders: "Price leaders", coalitions: "Coalitions", owners: "Owners", hype: "Hype", protections: "Protections",
   privatisation: "Privatisation", barriers: "Barriers", hierarchy: "Hierarchy", wants: "Wants", eruptions: "Eruptions", energy: "Energy",
-  externalisation: "Externalisation", nature: "Nature", currencies: "Currencies", synchronisation: "Synchronisation", fear: "Fear", plant: "Plant" };
+  externalisation: "Externalisation", nature: "Nature", currencies: "Currencies", synchronisation: "Synchronisation", fear: "Fear", plant: "Equipment" };
 const LINE = {
   sabotage: "Sets each firm's markup. Firms in industries that a few large firms control add more.",
-  debt: "Records lending to government, firms and households.",
+  debt: "Records lending to the government, firms and households.",
   greenfield: "Firms hire new workers, and new small firms are founded.",
   mergers: "Large firms buy other firms they can reach.",
   "cost cutting": "Firms lower their costs. Rivals copy them, so the gain does not last.",
   stagflation: "Large firms raise prices faster than small ones.",
-  compass: "Decides whether large firms lean towards mergers or price rises.",
+  regime: "Decides whether large firms lean towards mergers or price rises.",
   resistance: "People push back against price rises, unemployment and mergers.",
   envelope: "Opens the boundaries between industries, sectors and countries.",
   sales: "Works out how much of what firms offer can be sold.",
   leaders: "Splits each industry into price leaders and followers.",
   boundary_contest: "Sets each boundary by a contest between pressure to open it and the hold that keeps it shut.",
-  compasses: "Turns to price rises when large firms can act with impunity.",
-  compass_targets: "Turns to price rises when firms to buy run out.",
-  compass_ahead: "Turns to price rises when large firms lead in size.",
-  compass_consensus: "Turns to price rises when most large firms agree.",
+  regime_targets: "Turns to price rises when firms to buy run out.",
+  regime_ahead: "Turns to price rises when large firms lead in size.",
+  regime_consensus: "Turns to price rises when most large firms agree.",
   coalitions: "Groups large firms into coalitions that cooperate or fight.",
-  force: "Holds a level of organised force that rises with stagflation.",
+  force: "Sets the strength of the armed forces, which rises with stagflation.",
   owners: "Records who owns each firm, directly or through funds.",
   hype: "Lets owners' expectations run ahead of earnings and fall back.",
   risk_shaping: "Lets large firms use ties to government to lower their risk.",
@@ -124,7 +123,7 @@ const LINE = {
   sovereign_funds: "Adds a government fund that owns shares.",
   synchronisation: "Measures whether mergers and price rises move together across sectors.",
   fear: "Measures the power index and systemic fear.",
-  plant: "Compares capitalization with the value of plant and equipment.",
+  plant: "Compares capitalization with the value of buildings and equipment.",
   concentration_measures: "Measures concentration in 18 other ways.",
 };
 const SETTING_LABEL = { new_claim_share: "Share to new firms", new_claim_size: "New firm size", base_rate: "Base rate", max_rise: "Maximum price rise",
@@ -136,7 +135,7 @@ const MODS = {};
 const CORE_ORDER = [];   // every module that runs by default, in running order, as the model lists them
 const keyOf = mid => mid.replace(/^(core|opt):/, "");
 const midOf = name => (MODS[name] && MODS[name].core ? "core:" : "opt:") + name;
-const modName = n => n === HUB ? "Ledger" : SHORT[keyOf(n)] || (MODS[keyOf(n)] || {}).title || human(keyOf(n));
+const modName = n => n === HUB ? "List of firms" : SHORT[keyOf(n)] || (MODS[keyOf(n)] || {}).title || human(keyOf(n));
 const optGroup = m => (m.replaces && m.replaces.length) ? "instead" : (/\breadout\b|changes nothing|changes no term/i.test(m.doc_note || "") ? "measure" : "rule");
 function defaultOf(mid, name) { const m = MODS[keyOf(mid)]; const st = m && m.settings.find(x => x.name === name); return st ? st.default : undefined; }
 function valueIn(spec, mid, name) { const v = ((spec.settings || {})[mid] || {})[name]; return v !== undefined ? v : defaultOf(mid, name); }
@@ -201,7 +200,7 @@ function colourOf(r) { return r && state.slot.has(r.id) ? css(`--s${state.slot.g
 function saveView() { store("ticks", [...state.slot.entries()]); store("tab", state.tab); }
 
 // ---- module colours: a fixed, muted palette that shares no hue with the run colours
-const MOD_COLOURS = { sabotage: "#8c6d5a", greenfield: "#7d8a5c", mergers: "#5d6f86", "cost cutting": "#a8926a", stagflation: "#8a5f6e", compass: "#6f7f7a",
+const MOD_COLOURS = { sabotage: "#8c6d5a", greenfield: "#7d8a5c", mergers: "#5d6f86", "cost cutting": "#a8926a", stagflation: "#8a5f6e", regime: "#6f7f7a",
   resistance: "#6b5b7b", envelope: "#9c8a7a", debt: "#5f7a70", turnover: "#9a9a9a", labour: "#7a6a50", public_debt: "#6d7f94" };
 const MOD_EXTRA = ["#7f7461", "#68727d", "#8d7b6b", "#6e7a62", "#7c6b78", "#8a8670", "#5f6b6b", "#957f72"];
 function modColour(name) {
@@ -273,9 +272,11 @@ function recall(key, fallback) { try { const v = localStorage.getItem("workbench
 const STATUS = { finished: "done", running: "running", waiting: "waiting", stopped: "stopped", failed: "failed" };
 // A run records its modules, and their gain, under each module's own name (for example "risk
 // shaping"). The page knows replacements by their name in registry.py ("risk_shaping"). Two
-// registry names can share one module ("compasses" and "compass_consensus"), so prefer the one
-// the run switched on.
+// registry names can share one module ("regimes" and "regime_consensus"), so prefer the one
+// the run switched on. A saved run may use a module's old name; CAT.renamed maps it to the new one.
+function renamed(n) { return (CAT.renamed && CAT.renamed[n]) || n; }
 function keyFor(n, optional) {
+  n = renamed(n);
   if (MODS[n]) return n;
   const keys = CAT.optional.filter(m => m.model_name === n).map(m => m.name);
   return keys.find(k => optional.includes(k)) || keys[0] || n;
@@ -283,8 +284,8 @@ function keyFor(n, optional) {
 function keyedGain(gain, optional) { const out = {}; for (const [k, v] of Object.entries(gain || {})) out[keyFor(k, optional)] = v; return out; }
 function toRun(sm, old) {
   const r = old || { rows: [] };
-  Object.assign(r, { id: sm.id, name: sm.name, claims: sm.claims, years: sm.years, seed: sm.seed, optional: sm.optional || [], settings: sm.settings || {},
-    without: sm.without || [], start: sm.start || "stated", draws: !!sm.draws, drawnFrom: sm.drawn_from ?? null, scorecard: sm.scorecard || null,
+  Object.assign(r, { id: sm.id, name: sm.name, claims: sm.claims, years: sm.years, seed: sm.seed, optional: (sm.optional || []).map(renamed), settings: sm.settings || {},
+    without: (sm.without || []).map(renamed), start: sm.start || "stated", draws: !!sm.draws, drawnFrom: sm.drawn_from ?? null, scorecard: sm.scorecard || null,
     group: sm.experiment, srv: sm.status, status: STATUS[sm.status] || sm.status, message: sm.message || "", rowsCount: sm.rows_count || 0, created: sm.created });
   r.modules = sm.modules && sm.modules.length ? sm.modules.map(n => keyFor(n, r.optional)) : [...CORE_ORDER.filter(n => !r.without.includes(n)), ...r.optional];
   r.step = r.rows.length - 1;
@@ -436,7 +437,7 @@ function openFolderMenu(g, anchor, focus) {
   ], focus);
 }
 
-// ================================================ line chart (from A)
+// ================================================ line chart
 // Year labels: every 5, 10 or 20 years, to suit the length of the run.
 const yearStep = span => span <= 30 ? 5 : span <= 70 ? 10 : 20;
 function lineChart(cfg) {
@@ -502,9 +503,9 @@ function figInfo(key) {
   } else if (PCT.has(key)) unit = "pct";
   return { key, title: label, unit, fixed, suffix, note: f && f.note ? f.note : "", source: f ? f.source : undefined };
 }
-const fromLink = src => src === null ? modLink(HUB, "From the ledger") : src ? modLink(src, `From ${modName(src)}`) : null;
+const fromLink = src => src === null ? modLink(HUB, "From the list of firms") : src ? modLink(src, `From ${modName(src)}`) : null;
 
-// ================================================ charts tab (from A)
+// ================================================ charts tab
 // Runs from different starts are set side by side by the years since their start, not by the year.
 const byStep = rs => new Set(rs.map(r => r.rows.length ? r.rows[0].year : 0)).size > 1;
 const ptsOf = (r, key, step) => r.rows.slice(0, r.step + 1).map((x, i) => [step ? i : x.year, x.v[key]]);
@@ -591,7 +592,7 @@ function runOptions(filter, selId) {
     return ms.length ? el("optgroup", { label: g.name }, ms.map(r => el("option", { value: r.id, text: runLabel(r), selected: r.id === selId || null }))) : null; }).filter(Boolean);
 }
 
-// ================================================ compare tab (from A)
+// ================================================ compare tab
 // The column headings of a table of runs: the reference first. Selecting another makes it the baseline of its experiment.
 function runHeads(cols, isBase, first) {
   return el("tr", {}, el("th", { text: "" }), first || null, cols.map((r, i) => el("th", { class: "colth" },
@@ -693,7 +694,7 @@ function renderScore() {
     el("p", { class: "small muted", text: "The tests are listed in scorecard.py in the model, with their sources. No module reads these figures: they are results of the run, not settings." }));
 }
 
-// ================================================ gain tab (from A)
+// ================================================ gain tab
 const GAIN_ORDER = ["mergers", "greenfield", "sabotage", "stagflation", "cost cutting", "resistance", "labour", "public_debt", "turnover"];
 const gcol = src => modColour(src);
 const gainName = k => k === "turnover" ? SHORT.turnover : modName(k);
@@ -779,7 +780,7 @@ function gainRunList(shownG, cur) {
     el("div", { role: "radiogroup", "aria-labelledby": "gain-runs-h" }, items));
 }
 
-// ================================================ map tab (from E)
+// ================================================ map tab
 const FIGNAME = { unemployment: "Unemployment", concentration: "Top 100's share of employees", industry_growth: "Growth of each industry",
   hire_small: "Hiring rate of small firms", hire_dominant: "Hiring rate of the top 100", entry_open: "Room for new firms",
   new_hires: "New hires", merger_volume: "Merger volume", hiring_drag: "Cut in hiring caused by mergers", pool_open: "Firms the top 100 can still buy",
@@ -797,7 +798,7 @@ function gainTotal(run, name) { return run.rows.reduce((a, r) => a + (r.gain[nam
 function gainIn(run, name, year) { const r = run.rows.find(x => x.year === year); return r ? (r.gain[name === HUB ? "turnover" : name] || 0) : 0; }
 const inRun = (run, name) => name === HUB || run.modules.includes(name);
 const POS = {
-  greenfield: [170, 120], sabotage: [390, 120], "compass by consensus": [610, 120], second_country: [830, 120],
+  greenfield: [170, 120], sabotage: [390, 120], "regime by consensus": [610, 120], second_country: [830, 120],
   debt: [170, 320], [HUB]: [390, 320], stagflation: [610, 320], "boundary contest": [830, 320],
   resistance: [390, 520], "cost cutting": [610, 520],
 };
@@ -824,7 +825,7 @@ function sharesWith(a, b) { if (!a || !b) return false; return (a.supplies || []
 function hubMod(names) {
   const supplied = new Set([...names].flatMap(n => MODS[n].supplies || []));
   const fromLedger = [...new Set([...names].flatMap(n => MODS[n].reads || []))].filter(f => !supplied.has(f)).sort();
-  return { name: HUB, title: "Ledger", supplies: fromLedger, reads: [] };
+  return { name: HUB, title: "List of firms", supplies: fromLedger, reads: [] };
 }
 function layout(names) {
   const pos = { [HUB]: POS[HUB] };
@@ -908,7 +909,7 @@ function drawMap(ctx) {
     g.append(s("circle", { class: "ring", r: r + 5, fill: "none" }));
     if (changed) g.append(s("circle", { class: "mark", r: r + 9 }));
     const c = s("circle", { class: "body", r }); c.style.fill = n === HUB ? "" : colourFor(vals[n], max); g.append(c);
-    if (n === HUB) { const t = s("text", { class: "inner", y: 4 }); t.textContent = "Ledger"; g.append(t); }
+    if (n === HUB) { const t = s("text", { class: "inner", y: 4 }); t.textContent = "Firms"; g.append(t); }
     else if (!m.core) { const t = s("text", { class: "inner", y: 4 }); t.textContent = "+"; if (off || added || removed) t.style.fill = css("--muted"); g.append(t); }
     const lbl = s("text", { class: "lbl", y: r + 17 }); lbl.textContent = n === HUB ? "" : modName(n); g.append(lbl);
     const val = s("text", { class: "val" + (added || removed || changed ? " draft" : ""), y: n === HUB ? r + 16 : r + 32 });
@@ -916,7 +917,7 @@ function drawMap(ctx) {
       : blank ? (changed ? `${changed} changed` : "") : off ? "Not in this run" : !hasGain(A0, n) ? (changed ? `No direct gain · ${changed} changed` : "No direct gain")
       : signed(vals[n]) + (changed ? ` · ${changed} changed` : "") + (ctx.measure === "diff" && B0 && !inRun(B0, n) ? " (only in this run)" : "");
     g.append(val);
-    g.dataset.tip = n === HUB ? "Figures the ledger works out each year, such as unemployment. Modules read them." : (ctx.tipSuffix ? (LINE[n] || m.title) + " " + ctx.tipSuffix : LINE[n] || m.title);
+    g.dataset.tip = n === HUB ? "Figures the list of firms works out each year, such as unemployment. Modules read them." : (ctx.tipSuffix ? (LINE[n] || m.title) + " " + ctx.tipSuffix : LINE[n] || m.title);
     g.addEventListener("click", () => ctx.onSelect(n));
     g.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); ctx.onSelect(n); } });
     N.append(g);
@@ -937,7 +938,7 @@ function drawMap(ctx) {
     el("div", { class: "keys" },
       anyMarks ? el("span", {}, dot(css("--surface"), css("--accent"), "4 2"), " Not run yet") : el("span", {}, dot(css("--surface"), css("--border-strong"), "3 2"), " Not in this run"),
       el("span", {}, ln(""), " From a module"),
-      el("span", {}, ln("3 4"), " From the ", term("ledger", "ledger"))));
+      el("span", {}, ln("3 4"), " From the ", term("ledger", "list of firms"))));
 }
 function dot(fill, stroke, dash) { const v = s("svg", { width: 16, height: 16 }); v.append(s("circle", { cx: 8, cy: 8, r: 6, fill, stroke, "stroke-dasharray": dash, "stroke-width": 1.5 })); return v; }
 function mainCtx() {
@@ -977,8 +978,8 @@ function drawInspector() {
   if (n === HUB) {
     const hub = hubMod(names);
     const readers = f => [...names].filter(x => (MODS[x].reads || []).includes(f));
-    box.replaceChildren(el("h2", { text: "Ledger" }), el("p", { class: "kind", text: "Part of the model, not a module" }),
-      el("p", { class: "sum", text: "The ledger holds every firm and works out some figures itself each year. Modules read them." }),
+    box.replaceChildren(el("h2", { text: "List of firms" }), el("p", { class: "kind", text: "Part of the model, not a module" }),
+      el("p", { class: "sum", text: "The list of firms holds every firm and works out some figures itself each year. Modules read them." }),
       el("h3", { text: "Figures it supplies" }), el("div", { class: "mp-chips" }, ...hub.supplies.map(f => mpChip(f, "to " + readers(f).map(modName).join(", ")))),
       el("h3", { text: "Changes in the top 100" }),
       el("p", { class: "sum", text: `Gain from firms entering and leaving the top 100, over the run: ${signed(gainTotal(A, HUB), 3)}.` }));
@@ -1013,7 +1014,7 @@ function drawInspector() {
   const readers = f => [...names].filter(x => x !== n && (MODS[x].reads || []).includes(f));
   const suppliers = f => { const x = [...names].filter(y => y !== n && (MODS[y].supplies || []).includes(f)); return x.length ? x : [HUB]; };
   kids.push(el("h3", { text: "Reads" }),
-    (m.reads || []).length ? el("div", { class: "mp-chips" }, ...m.reads.map(f => mpChip(f, "from " + suppliers(f).map(x => x === HUB ? "the ledger" : modName(x)).join(", ")))) : el("p", { class: "none", text: "No figures from other modules." }),
+    (m.reads || []).length ? el("div", { class: "mp-chips" }, ...m.reads.map(f => mpChip(f, "from " + suppliers(f).map(x => x === HUB ? "the list of firms" : modName(x)).join(", ")))) : el("p", { class: "none", text: "No figures from other modules." }),
     el("h3", { text: "Supplies" }),
     (m.supplies || []).length ? el("div", { class: "mp-chips" }, ...m.supplies.slice(0, 14).map(f => { const r = readers(f); return mpChip(f, r.length ? "to " + r.map(modName).join(", ") : "not read by a module on the map"); })) : el("p", { class: "none", text: "No figures. It changes firms' earnings directly." }));
   // Settings: edits go into the set-up draft.
@@ -1082,7 +1083,7 @@ $("mp-vs").addEventListener("change", e => { MS.vs = e.target.value; if (MS.vs) 
 $("mp-measure").addEventListener("change", e => { MS.measure = e.target.value; renderMap(); });
 $("mp-year").addEventListener("input", e => { MS.year = +e.target.value; renderMap(); });
 
-// ================================================ experiment tab (from H)
+// ================================================ experiment tab
 const EXP_FIGS = ["dk", "breadth", "depth", "unemployment", "capital_share", "resistance"];
 function niceTicks(lo, hi, n, log) {
   if (log) { const out = []; for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++) for (const m of [1, 2, 5]) { const v = m * 10 ** e; if (v >= lo * 0.999 && v <= hi * 1.001) out.push(v); } return out.length > n + 1 ? out.filter(v => /^1/.test(String(v))) : out; }
@@ -1240,7 +1241,7 @@ function renderExpSummary(g, cols, byRun) {
 }
 
 
-// ================================================ set-up: new run (modal, cards from B)
+// ================================================ set-up: new run (modal, with a card for each module)
 let form = null;
 function newRunForm(from, folder) {
   const src = from && hasData(from) ? from : (byId(baseIdOf(gById(folder || state.recent))) || DEFAULT_BASE);
@@ -1463,7 +1464,7 @@ function renderSetup() {
 }
 const flash = c => c.animate([{ boxShadow: "0 0 0 3px var(--accent)" }, { boxShadow: "0 0 0 0 transparent" }], { duration: 1400 });
 function jumpToCard(n) {
-  if (n === HUB) { toast("The ledger is part of the model. It has no settings."); return; }
+  if (n === HUB) { toast("The list of firms is part of the model. It has no settings."); return; }
   form.view = "cards"; form.mapSel = null; renderSetup();
   const c = $("card-" + n.replace(/\W/g, "-"));
   if (!c) { toast(`${modName(n)} is not on. Choose it with Replace a module.`); return; }
@@ -1723,7 +1724,7 @@ function toolForm(base) {
         if (!seeds.length) return;
         const uniq = []; for (const r of form.rows) if (!uniq.some(u => u.vals.every((v, i) => same(v, r.vals[i])))) uniq.push(r);
         form.rows = uniq.flatMap(r => seeds.map(sd => ({ vals: [...r.vals], seed: sd }))); form.tool = null; renderExpSetup(); } }),
-      close, el("p", { class: "hint", text: `Each different row is repeated once for each seed. Now: ${form.rows.length} rows.` }));
+      close, el("p", { class: "hint", text: `Each different row is repeated once for each seed. The table has ${form.rows.length} rows.` }));
   }
   return null;
 }

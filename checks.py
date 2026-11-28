@@ -1,28 +1,44 @@
-"""Sixteen checks of the model's bookkeeping. They test arithmetic, not the theory.
+"""Thirty-one checks of the model's bookkeeping. They test the arithmetic, not the theory.
 
-Checks 1 to 4 test the ledger and its measures. Checks 5 to 9 test the named components of
-earnings per employee. Check 10 tests the bookkeeping of the green-field module when it founds
-firms. Check 11 tests that every stacking component holds a level that means something in a
-long run with many modules. Check 12 tests that the price of every firm is worked out from the
-wage, the markup and the named costs. Check 13 tests the record of transfers: every transfer has
-a payer and a receiver, and no payer pays more than it has. Check 14 tests the sales module's
-account of who buys: what is offered equals what each buyer bought plus what is unsold, and no
-buyer spends money that the record does not show it had. Check 15 tests the failure module: the
-interest that firms owe adds up, a firm that closes leaves the list, and a year in which some
-firms are bought and others close is divided among its sources with nothing left over.
-Check 16 tests that the money for military orders, for public employment, for burdens that firms
-shift onto others and for advertising has a payer and a receiver, and that the sales account
-counts each of them.
-Check 20 tests that when buyers do not even pay back the wage bill, no firm books a loss below nothing
-and no firm that holds back production is left with fewer than no employees.
-Check 22 tests the government's one account: it uses the money it holds before it borrows, and
-several modules together repay no more than the government owes.
-Check 24 tests the capacity module: people taken back on into idle plant need no equipment, and a
-buyer takes over its target's plant.
+The core is the part of the code in core.py that keeps the list of firms and does the bookkeeping.
+Differential capitalization is the average capitalization of the largest firms against the average
+firm's. Each check builds a small list of firms or a short run and tests one thing:
+
+- 1 to 4: the list of firms and its measures. With no modules nothing moves, the identities hold, a
+  year's gain divides among the modules that caused it, and averages are taken against the right firms.
+- 5 to 9: the parts of earnings per employee. The formula holds, a module may change only its own parts,
+  markup parts that hold the same buyers combine as the rule says, and the guard stops impossible changes.
+- 10: the green-field module's bookkeeping when it founds firms.
+- 11: every part of the markup keeps a level that means something in a long run with many modules.
+- 12: each firm's price is worked out from the wage, the markup and its named costs.
+- 13: every transfer has a payer and a receiver, and no payer pays more than it has.
+- 14: the sales module's account. What is offered equals what each buyer bought plus what is unsold,
+  and no buyer spends money that the list of transfers does not show it had.
+- 15: the failure module. The interest that firms owe adds up, a firm that closes leaves the list, and
+  a year in which some firms are bought and others close divides its gain with nothing left over.
+- 16: military orders, public employment, costs that firms shift onto others and advertising each have
+  a payer and a receiver, and the sales account counts each of them.
+- 17: a level of unemployment sets a level of the capitalist share.
+- 18: purchases across the border with a second country never buy a firm twice.
+- 19: the public debt module never asks a negative tax.
+- 20: when buyers do not even pay back the wage bill, no firm books a loss below zero and no firm that
+  holds back production keeps fewer than zero employees.
+- 21: the price leaders module.
+- 22: the government's one account. It uses the money it holds before it borrows, and several modules
+  together repay no more than the government owes.
+- 23: a fall of a markup never takes it below zero.
+- 24: the capacity module. People taken back on into idle equipment need no new equipment, and a buyer
+  takes over its target's equipment.
+- 25: the debt module's tax cuts and rises.
+- 26: the three starts read their first year from the data.
+- 27: the scorecard reads the data it names and adds up a run's figures as it says.
+- 28: a law (modules/laws.py) and the redistribution module. The government pays wage earners all that
+  the law takes from firms.
+- 29: each firm pays out, keeps and buys equipment for itself.
+- 30: each firm's own pay, by its size.
+- 31: sales firm by firm, by who buys from each firm.
+
 Check 6 also tests that the figures a module declares for the workbench are figures it supplies.
-Check 27 tests the scorecard: it reads the data it names and adds up a run's figures as it says.
-Check 28 tests a law (modules/laws.py) and the redistribution module: the government pays wage
-earners all that the law takes from firms.
 
 Run from the folder that holds this file:
     python checks.py
@@ -160,7 +176,7 @@ def check_formula():
     kinds = sorted(c)
     print(f"5. Formula: with fifteen modules on for 30 steps, earnings per employee equal wage x markup "
           f"+ other income for every firm (largest relative difference {worst:.1e}). "
-          f"The {len(kinds)} components are: {', '.join(kinds)}.")
+          f"The {len(kinds)} parts of earnings per employee are: {', '.join(kinds)}.")
 
 
 def check_ownership():
@@ -204,7 +220,7 @@ def check_ownership():
         assert key in keys or key in CORE_FIGURES_ELSEWHERE, f"the core names {key!r}, which is not a readout"
         assert unit in FIGURE_UNITS, key
     assert keys <= set(CORE_FIGURES), sorted(keys - set(CORE_FIGURES))
-    print("6. Ownership: the core refuses a change to a component by a module that does not own it, "
+    print("6. Ownership: the core refuses a change to a part of earnings by a module that does not own it, "
           f"and it refuses a direct scaling of earnings per employee. The {named} figures that modules name are "
           f"all numbers they supply, and the {len(CORE_FIGURES)} that the core names are all readouts or numbers "
           f"it keeps.")
@@ -214,34 +230,34 @@ def check_overlap():
     hand = [np.array([1.5]), np.array([1.2]), np.array([0.9])]
     assert np.isclose(group_value(hand, 0.0)[0], 0.9 * 1.5)                 # only the largest premium counts; the discount counts in full
     assert np.isclose(group_value(hand, 0.5)[0], 0.9 * 1.5 * 1.1)           # half of the smaller premium's excess of 0.2
-    assert np.isclose(group_value(hand, 1.0)[0], 0.9 * 1.5 * 1.2)           # plain stacking
+    assert np.isclose(group_value(hand, 1.0)[0], 0.9 * 1.5 * 1.2)           # all three multiply in full
     L = Ledger(employees=[10.0], epe=0.2, industry=[0], sector_of_industry=[0], shared={"wage": 2.0})
     L.add_component("a", "A", group="g", values=1.5)
     L.add_component("b", "B", group="g", values=1.2)
     L.add_component("c", "C", group="g", values=0.9)
-    L.add_component("d", "D", values=2.0)                                   # a stacking component
+    L.add_component("d", "D", values=2.0)                                   # a part that multiplies with the others
     L.add_component("i", "I", kind="income", values=0.05)
     assert np.isclose(L.markup()[0], 0.1 * 2.0 * 1.35)
     assert np.isclose(L.e[0], 2.0 * 0.27 + 0.05)
     L.overlap["g"] = 0.5
     L.refresh()
     assert np.isclose(L.markup()[0], 0.1 * 2.0 * 1.485)
-    # The switch for comparisons: the discounts of a group overlap as its premiums do.
+    # A switch for comparisons: the discounts of a group overlap as its premiums do.
     two = [np.array([1.5]), np.array([0.9]), np.array([0.8])]
     assert np.isclose(group_value(two, 0.0)[0], 1.5 * 0.9 * 0.8)            # the rule: every discount counts in full
     assert np.isclose(group_value(two, 0.0, True)[0], 1.5 * 0.8)            # the switch: only the deepest discount counts
     assert np.isclose(group_value(two, 0.5, True)[0], 1.5 * 0.8 * 0.95)     # half of the other discount's 0.1
-    assert np.isclose(group_value(two, 1.0, True)[0], 1.5 * 0.9 * 0.8)      # plain stacking either way
+    assert np.isclose(group_value(two, 1.0, True)[0], 1.5 * 0.9 * 0.8)      # all multiply in full either way
     assert np.isclose(group_value(hand, 0.0, True)[0], 0.9 * 1.5)           # one discount: the switch changes nothing
-    print("7. Overlap: premiums of 1.5 and 1.2 and a discount of 0.9 in one group combine to 1.35 when only "
-          "the largest counts, to 1.485 when half of the smaller excess counts, and to 1.62 when they stack. "
+    print("7. Overlap: premiums of 1.5 and 1.2 and a discount of 0.9 that hold the same buyers combine to 1.35 when only "
+          "the largest counts, to 1.485 when half of the smaller excess counts, and to 1.62 when they all multiply. "
           "A premium of 1.5 with discounts of 0.9 and 0.8 gives 1.08, because every discount counts in full; "
           "with the switch that lets discounts overlap it gives 1.20.")
 
 
 def check_overlap_attribution():
-    """Two modules own premiums in one overlap group. The larger premium is the first module's for some
-    firms and the second module's for others, and it changes hands during the step."""
+    """Two modules own premiums that hold the same buyers, so they overlap. The larger premium is the first
+    module's for some firms and the second module's for others, and it changes hands during the step."""
     def start_for(name):
         return lambda L: L.add_component(name + " premium", name, group=HOLD_ON_BUYERS)
 
@@ -280,7 +296,7 @@ def check_overlap_attribution():
                 assert ra["attribution"][key] == rb["attribution"][key], key
         lines.append(f"with part {part:.1f}, a gain of {a[0]['da']:+.4f} divides into "
                      + ", ".join(f"{k} {v:+.4f}" for k, v in sorted(a[0]["attribution"].items())))
-    print("8. Attribution with overlap: with two modules in one overlap group, the gain divides among its "
+    print("8. Attribution with overlap: with premiums of two modules that hold the same buyers, the gain divides among its "
           "sources with nothing left over, and every figure is identical in either module order. In the first step, "
           + "; ".join(lines) + ".")
 
@@ -323,7 +339,7 @@ def check_guard():
 def check_founding():
     """The green-field module, with its rounding forced upward in every industry. Industry 0 holds a
     single small firm, which hires less in a year than one new firm employs. Half of all firms
-    hold a premium of 1.5 in the overlap group."""
+    hold a premium of 1.5 among the markup parts that hold the same buyers."""
     from modules.sabotage import Sabotage
     from modules.greenfield import Greenfield
 
@@ -361,18 +377,18 @@ def check_founding():
     assert np.allclose(L.components["base"][new], stacking[L.ind[new]], rtol=1e-12)
     print(f"10. Founding: with the rounding forced upward, the green-field module takes no employee from an "
           f"existing firm and founds nothing in an industry whose hiring cannot staff one new firm. A new firm "
-          f"in an industry where half the firms hold a premium of 1.5 starts at the stacking markup of "
-          f"{stacking[1]:.3f} and not at the average markup of {whole[1]:.3f}.")
+          f"in an industry where half the firms hold a premium of 1.5 starts at the product of the markup parts that "
+          f"multiply together, {stacking[1]:.3f}, and not at the average markup of {whole[1]:.3f}.")
 
 
 def check_levels():
-    """The basic set, with every other module that does not do the job of one in it, for 60 years.
+    """The basic set of modules, plus every other module that does not replace one of them, for 60 years.
 
-    The check is a test and not a limit: nothing in the model holds a component inside the range
-    tested here. The run is made twice, with the core's netting of the record on and off. A stop by
-    the core's guard, or a markup that is not a number, fails the check. If fewer than 1 in 20 people
-    still have work, the years before that one are tested: after it the figures are divisions of
-    rounding errors by one another."""
+    Nothing in the model holds a part of the markup inside the range tested here. The run is made twice:
+    once with the core netting each firm's gains against its losses, and once without. A stop by the
+    core's guard, or a markup that is not a number, fails the check. If fewer than 1 in 20 people still
+    have work, only the years before that one are tested, because after it the figures are rounding
+    errors divided by one another."""
     import registry
     from stage2 import starting_ledger
     collapsed = False
@@ -414,32 +430,32 @@ def check_levels():
             assert np.isclose(a["attribution"].get(key, 0.0), b["attribution"].get(key, 0.0), rtol=1e-6, atol=1e-9), key
     # 2. No firm ends a year with a gain standing beside a loss.
     assert on["beside"] < 1e-9
-    # 3. No component says more than the markups themselves do. The base of no firm lies above the highest
-    #    markup seen in the run, and no other component stands further from 1 than the highest of those
-    #    markups stands from the lowest.
+    # 3. No part of the markup moves further than the markups themselves. No firm's base lies above the highest
+    #    markup seen in the run, and no other part stands further from 1 than the ratio of the highest of
+    #    those markups to the lowest.
     #    The lowest base is printed and not tested, because a base may lie below the lowest markup seen.
     #    A merger gives the buyer the average of the two firms' gains, weighted by earnings, and sets the
     #    buyer's base to whatever then gives the right earnings. That base can lie below the bases of both firms.
     width = on["high"] / on["low"]
     assert on["base_high"] <= on["high"]
     assert on["furthest"] <= width
-    # 4. The test can fail: the gross record, without the netting, does not pass part 2, and its components
-    #    stand further from 1.
+    # 4. The test can fail: without the netting the run does not pass part 2, and its parts stand further
+    #    from 1.
     assert off["beside"] > 1.0 and off["furthest"] > 10 * on["furthest"]
     print(f"11. Levels: with the basic set and {len(names)} other modules on for {ran} steps"
-          f"{' (after which fewer than 1 in 20 people had work)' if collapsed else ''}, the stacking part of "
-          f"a markup lay between {on['low']:.4f} and {on['high']:.2f}. The base markup of every firm stayed between "
-          f"{on['base_low']:.4f} and {on['base_high']:.2f}, and no other stacking component stood further from 1 than a "
+          f"{' (after which fewer than 1 in 20 people had work)' if collapsed else ''}, the markup parts that "
+          f"multiply together came to between {on['low']:.4f} and {on['high']:.2f}. The base markup of every firm stayed between "
+          f"{on['base_low']:.4f} and {on['base_high']:.2f}, and no other part that multiplies stood further from 1 than a "
           f"factor of {on['furthest']:.0f}. No firm ended a year with a gain standing beside a loss. The same run "
-          f"with the netting switched off gave the same figures in every year, and its record did not pass the "
-          f"test: one component stood a factor of {off['furthest']:.1e} from 1, and in one firm a gain of a factor "
+          f"without netting each firm's gains against its losses gave the same figures in every year, and did not pass the "
+          f"test: one part stood a factor of {off['furthest']:.1e} from 1, and in one firm a gain of a factor "
           f"of {np.exp(off['beside']):.0f} stood beside a loss of the same size.")
 
 
 def check_price():
     """The price of a firm is its cost plus its earnings from the markup, for every firm and at every
     time, and no module can move it in any other way."""
-    # 1. By hand. Two premiums of one overlap group stand above 1 in the same firm. The markup counts
+    # 1. By hand. Two premiums that hold the same buyers stand above 1 in the same firm. The markup counts
     #    only the larger, and so does the price.
     L = Ledger(employees=[10.0], epe=0.2, industry=[0], sector_of_industry=[0], shared={"wage": 2.0})
     assert np.isclose(L.p[0], 2.0 * (1 + 0.1))
@@ -510,12 +526,12 @@ def check_price():
         worst = max(worst, float(np.abs(L.p / by_hand - 1).max()))
         lowest, highest = min(lowest, float(costs.min())), max(highest, float(costs.max()))
     kinds = sorted(n for n, c in L.info.items() if c.kind == "cost")
-    print(f"12. Price: a firm with a wage of 2, a markup of 0.15 from premiums of 1.5 and 1.2 in one overlap group, "
+    print(f"12. Price: a firm with a wage of 2, a markup of 0.15 from premiums of 1.5 and 1.2 that hold the same buyers, "
           f"and a named cost of 0.03 has a price of 2.36, so the price counts only the larger premium, as the markup "
           f"does. The core refuses a direct scaling of the price. A change of a cost moves the price and no earnings. "
           f"A merger keeps the value of what the two firms sell. With {len(names) + 9} modules on for 30 steps, the "
           f"price of every firm equals wage x (1 + markup + costs) (largest relative difference {worst:.1e}). "
-          f"The cost components are: {', '.join(kinds)}. Their sum for one firm lay between {lowest:+.3f} and "
+          f"The costs are: {', '.join(kinds)}. Their sum for one firm lay between {lowest:+.3f} and "
           f"{highest:+.3f} of the wage.")
 
 
@@ -551,7 +567,7 @@ def check_transfers():
 
     # 1b. A loan. Owners lend the government 30 out of their earnings (10 from each firm) and it pays wage earners 30:
     #     the earnings do not fall. The next year wage earners are taxed 30 and the government repays the owners:
-    #     the earnings do not rise. The record shows 30 lent and 30 repaid.
+    #     the earnings do not rise. The list of transfers shows 30 lent and 30 repaid.
     def lend(L):
         if L.holds[GOVERNMENT] == 0 and not getattr(L, "_lent", False):
             L._lent = True
@@ -567,10 +583,10 @@ def check_transfers():
     assert np.allclose(m.L.n * m.L.e, [50.0, 50.0, 40.0]) and np.isclose(m.L.accounts["transfers"]["repaid"]["lent_to_government"], -30.0)
     assert abs(m.L.holds[GOVERNMENT]) < 1e-9 and np.isclose(r1["capital_share"], 140.0 / 420.0)
 
-    # 1c. The holders of the debt. A stand-in lends the government 1,000 once. The debt module adds it to the debt
-    #     the next year, and from then on taxes wages and earnings at one rate for holders_press times what is added,
-    #     and repays that much to owners, so the added debt falls by a twentieth each year. The holders press here
-    #     in every year, not only in a lasting recovery.
+    # 1c. The holders of the debt. A stand-in module lends the government 1,000 once. The debt module adds it to
+    #     the debt the next year. From then on it taxes wages and earnings at one rate for holders_press times the
+    #     added debt, and repays that much to owners, so the added debt falls by a twentieth each year. Here the
+    #     holders press for repayment in every year, and not only in a lasting recovery.
     from modules.debt import Debt
     def lend_once(L):
         if not getattr(L, "_lent", False):
@@ -703,8 +719,8 @@ def check_sales_account():
 
     # Here both firms lose the same part (`top_sensitivity` 1); the uneven split is tested below.
     L = Ledger(employees=[600.0, 400.0], epe=0.15, industry=[0, 0], sector_of_industry=[0])
-    # The plant that firms replace is left out here (`replaced` 0) and tested below. Plant costs 3 wages a job
-    # in this check, in place of the default, so that the sums come out whole.
+    # The equipment that firms replace is left out here (`replaced` 0) and tested below. Equipment costs 3 wages
+    # a job in this check, in place of the default, so that the sums come out whole.
     m = Model(L, [Push(), Sales(top=1, top_sensitivity=1.0, replaced=0.0, job_cost=3.0)], top=1)
     with np.errstate(divide="ignore"):      # with two firms the top group is half the list, which the division of the gain meets as a zero
         r1, r2 = m.step(), m.step()
@@ -731,9 +747,9 @@ def check_sales_account():
         r3 = m.step()                                               # the payout moves half of the way to three quarters of the 146.25 received
     assert np.isclose(r3["published"]["sales_account"]["owners_outlay"], 0.5 * 131.25 + 0.5 * 0.75 * 146.25)
 
-    # The same year with the plant replaced at its default rate. Every firm prices for 0.08 x 3 = 0.24 of the wage
+    # The same year with equipment replaced at its default rate. Every firm prices for 0.08 x 3 = 0.24 of the wage
     # for each employee and spends it on what firms sell: 240 more is offered and firms buy it. The 33.75
-    # unsold, owners' income and every firm's earnings are as before; prices are 0.24 higher.
+    # unsold, owners' income and every firm's earnings are unchanged. Prices are 0.24 higher.
     L = Ledger(employees=[600.0, 400.0], epe=0.15, industry=[0, 0], sector_of_industry=[0])
     m = Model(L, [Push(), Sales(top=1, top_sensitivity=1.0, job_cost=3.0)], top=1)
     with np.errstate(divide="ignore"):
@@ -881,7 +897,7 @@ def check_sales_account():
                     lent, repaid = pub.get("household_debt_lent", 0.0), pub.get("household_debt_repaid", 0.0)
                     assert a["bought_by_wage_earners"] <= max(a["wages"] + net.get(WAGE_EARNERS, 0.0) + lent - repaid, 0.0) + kept + tol
                     assert a["bought_by_government"] <= organs + kept + tol      # money the government holds buys nothing
-                    # What the government borrowed is what the record shows owners lent, less what they were repaid.
+                    # What the government borrowed is what the list of transfers shows owners lent, less what they were repaid.
                     loans = sum(t["paid"] * ((t["payer"] == "firms") - (t["receiver"] == "firms"))
                                 for t in last["transfers"] if t["loan"])
                     assert np.isclose(a["borrowed_by_government"], loans, atol=tol)
@@ -907,7 +923,7 @@ def check_sales_account():
                 if a["kept_for_next_year"] <= tol:
                     assert a["owners_saved"] <= tol
                     assert abs(a["owners_short"] - max(a["owners_outlay"] + a["building_ordered"] - a["owners_had"], 0.0)) <= tol
-                    # The payout comes first: plant is bought only with what is left after it, and never beyond the order.
+                    # The payout comes first: equipment is bought only with what is left after it, and never beyond the order.
                     assert a["building"] <= a["building_ordered"] + tol
                     assert abs(a["building"] - min(a["building_ordered"], max(a["bought_by_owners"] - a["owners_outlay"], 0.0))) <= tol
                     largest_short = max(largest_short, a["owners_short"] / a["priced_earnings"])
@@ -933,7 +949,7 @@ def check_sales_account():
           f"firms paid every tax in full except where their earnings of the year fell short (at most {firms_short:.0e} "
           f"of what was asked), and the government borrowed what it did not collect. The exception: in "
           f"{years_too_little} years owners together had less to lend than the government needed, and every firm "
-          f"then paid all it had. What firms received in transfers was the same in the record and in the "
+          f"then paid all it had. What firms received in transfers was the same in the list of transfers and in the "
           f"firms' own books (largest difference {largest_gap:.1e} of priced earnings). Wage earners and the government "
           f"bought with what they had and carried the rest; owners bought with what they had after lending and saved "
           f"the rest, which was never below zero by more than {max(-lowest_saved, 0.0):.0e} of what was offered. Unless wage earners and the government "
@@ -987,7 +1003,7 @@ def check_failure():
     assert not short.any() and np.allclose(owed, interest, rtol=1e-12)      # nothing has changed: the same terms
 
     # In a model. In the first year every firm covers its interest, and none closes. Then the markup of the first 100
-    # firms falls by half and that of the next 50 to a twentieth. The first 100 are short of cover but still worth
+    # firms falls by half and that of the next 50 to a twentieth. The first 100 earn less than their interest but are still worth
     # more than they owe: lenders lend the shortfall, they stay, and they owe more. The next 50 owe more than they are
     # worth. Lenders carry them for two years and refuse them in the third, and they close. What every other firm owes
     # is unchanged.
@@ -1106,8 +1122,8 @@ def check_failure():
         except LedgerError:
             pass
 
-    # A full run with the sales, proletarianization, privatisation, public debt and organised force modules: firms
-    # fail in a slump, and the books stay whole.
+    # A full run with the sales, proletarianization, privatisation, public debt, and war and armed forces modules:
+    # firms fail in a slump, and the books stay whole.
     from modules.privatisation import Privatisation
     from modules.public_debt import PublicDebt
     from modules.force import Force
@@ -1128,18 +1144,19 @@ def check_failure():
     assert closed > 0
     print(f"15. Failure: in the first year the interest that firms owe adds up to the total, a small firm owes 5.92 for "
           f"each 1.90 that a large firm owes on the same sales, and the rates stand as 7.8, 5.1 and 3.9; a firm whose "
-          f"sales halve still owes its interest and repays the part of its debt that falls due; firms short of cover are lent the "
+          f"sales halve still owes its interest and repays the part of its debt that falls due; firms that earn less than their interest are lent the "
           f"shortfall and stay, firms that owe more than they are worth for three years close and their employees are "
           f"without work, "
           f"and nobody else's debt moves; the core records their debt as written off against the owners of firms, with "
           f"what the closed firms were worth, which is less than they owed, and no payment; in a merger the buyer takes on its targets' debt, and only the owner may set "
           f"it; a firm among the largest is restructured and stays, with the average debt for its worth; switched off, "
           f"nothing fails; firms bought and firms closed in one year are each credited with their own part of the gain. "
-          f"In a run of 60 years from 5,000 firms with the sales, proletarianization, privatisation, public debt and organised force modules, {closed:.0f} firms closed and {restructured:.0f} of the largest "
+          f"In a run of 60 years from 5,000 firms with the sales, proletarianization, privatisation, public debt, and war and armed forces modules, {closed:.0f} firms closed and {restructured:.0f} of the largest "
           f"were restructured.")
 
 def check_payers():
-    """The money for military orders, public employment, burdens off the books and advertising has a payer and a receiver."""
+    """The money for military orders, public employment, costs that firms shift onto others and advertising has a payer
+    and a receiver."""
     import registry
     from stage2 import starting_ledger
     from modules.force import ARMED_FORCES
@@ -1160,14 +1177,14 @@ def check_payers():
     L.add_component("other cost", "x", kind="cost", values=0.5)
     assert np.allclose(L.outlays_on_firms(), 0.25)          # only the cost that is laid out on what firms sell
 
-    # 2. A run with the four modules and the sales module.
+    # 2. A run with the sales, force, privatisation, externalisation and wants modules.
     names = ["sales", "force", "privatisation", "externalisation", "wants"]
     m = Model(starting_ledger(0, 5000), registry.basic() + registry.make(names), seed=0)
     arms = pay = burdens = advertising = short = 0.0
     kept = held = bought_services = 0.0
     too_little = 0
     for step in range(45):
-        # what firms lay out on what firms sell: the outlay on wants and the plant replaced (sales module)
+        # what firms lay out on what firms sell: the outlay on advertising (wants module) and the equipment replaced (sales module)
         outlay = float((m.L.n * m.L.shared["wage"] * (m.L.components[OUTLAY] + m.L.components[REPLACED])).sum())
         owed = max(float(m.L.accounts.get("government_debt", 0.0)), 0.0)    # what the government owes at the start of the year
         r = m.step()
@@ -1178,7 +1195,7 @@ def check_payers():
         # public employees and people out of work in full, from the tax and what owners lent, and keeps nothing.
         tax = rows["military orders paid by the government"]["paid"] if "military orders paid by the government" in rows else 0.0
         assert abs(parties[ARMED_FORCES]["received"] - tax) <= tol and parties[ARMED_FORCES]["holds"] is None
-        # The organs that buy the services taken over by the top 100 receive exactly what the government paid for
+        # The government agencies that buy the services taken over by the top 100 receive exactly what the government paid for
         # them, and hold nothing.
         services = rows["purchases of services taken over"]["paid"] if "purchases of services taken over" in rows else 0.0
         assert abs(parties[SERVICES]["received"] - services) <= tol and parties[SERVICES]["holds"] is None
@@ -1235,7 +1252,7 @@ def check_payers():
     print(f"16. Payers: a party that spends all it receives holds nothing. In a run of 45 years from 5,000 firms with "
           f"the sales, force, privatisation, externalisation and wants modules, the armed forces received exactly the "
           f"military orders that the government paid (at most {arms:.1%} of all income) and the sales account counted "
-          f"them as bought by the government, as it did the services taken over by the top 100 that government organs "
+          f"them as bought by the government, as it did the services taken over by the top 100 that government agencies "
           f"went on buying (at most {bought_services:.1%} of the wage bill); the government paid out all it collected and borrowed, and added to the money "
           f"it holds (at most {held:.1%} of the wage bill) only in years when it had repaid all it owed, "
           f"public employees (at most {pay:.1%}) among them; it paid every transfer in full, and so did lenders, while firms paid every tax in full except where their earnings fell short (the largest shortfall of any transfer was {short:.0e} of what was asked){f', except in {too_little} years in which owners together had less to lend than it needed and every firm paid all it had' if too_little else ''}; wage earners paid in full for the burdens on employees and communities (at most "
@@ -1282,7 +1299,7 @@ def check_unemployment_level():
 
 def check_second_country_purchases():
     """With the border open, no purchase of the second country module names a firm bought in the same year,
-    or buys a firm that bought, even when firms tie in capitalization at the edge of the dominant group."""
+    or buys a firm that bought, even when firms tie in capitalization at the edge of dominant capital (the largest firms)."""
     from stage2 import starting_ledger
     from modules.second_country import SecondCountry
     sc = SecondCountry(start_permeability=1.0, takeover=0.5)
@@ -1313,7 +1330,7 @@ def check_second_country_purchases():
 
 def check_public_debt_tax():
     """The public debt module asks no negative tax of a firm whose earnings, after what it paid other
-    modules, are below nothing, and its readouts stay numbers when no firm is left outside the top 100."""
+    modules, are below zero, and its readouts stay numbers when no firm is left outside the top 100."""
     from stage2 import starting_ledger
     from modules.public_debt import PublicDebt, TAX_EARNINGS
 
@@ -1345,7 +1362,7 @@ def check_public_debt_tax():
         assert all(np.all(np.isfinite(v)) for v in vals), count
         seen[count] = (e0, m.L.accounts["public_debt_net_others"])
     assert seen[60][1] == 0.0               # with 60 firms every firm is in the top 100, and nothing is left to measure
-    print(f"19. Public debt tax: five firms whose earnings after last year's payments are three times below nothing "
+    print(f"19. Public debt tax: five firms that paid other modules three times what they now earn, leaving earnings below zero, "
           f"are asked for no tax, and the others are. With 60 firms, all in the top 100, the run goes on and every "
           f"readout of the module is a number; the top 100 then hold all capitalization, so their tax advantage is "
           f"whole and wages carry the tax.")
@@ -1353,7 +1370,7 @@ def check_public_debt_tax():
 
 def check_no_earnings():
     """When buyers do not even pay back the wage bill, no firm books a loss larger than its earnings, owners
-    buy no goods with a payout below nothing, and a firm that holds back production keeps no fewer than nobody."""
+    buy no goods with a payout below zero, and a firm that holds back production keeps some of its employees."""
     from core import ROUNDING
     from modules.sales import Sales, SHORTFALL, UNCOVERED
     from modules.failure import Failure
@@ -1435,7 +1452,7 @@ def check_no_earnings():
     assert np.allclose(scale.factor, [0.05, 1.0])
     print(f"20. No earnings: when wage earners pay 500 of a wage bill of 1,000 to owners who do not spend it, 500 is "
           f"unsold against priced earnings of 150. Each firm keeps one part in a million million of its markup in "
-          f"place of a loss below nothing, and the run goes on. Owners lend the firms the other 350, out of the 500 "
+          f"place of a loss below zero, and the run goes on. Owners lend the firms the other 350, out of the 500 "
           f"repaid to them, and the failure module adds it to the firms' debts. The next year owners, who earned next "
           f"to nothing, buy next to no goods. A top firm whose industry rate is -0.5 and that holds back 0.9 for want of sales keeps 0.05 of "
           f"its employees.")
@@ -1552,7 +1569,7 @@ def check_government_account():
 
 
 def check_markups_near_nothing():
-    """A fall of a markup never takes it through nothing, and a rule that sets a price works on the markup that
+    """A fall of a markup never takes it below zero, and a rule that sets a price works on the markup that
     the price asks, not on what firms received."""
     from core import squeeze
     from modules.stagflation import Stagflation, LEAD
@@ -1572,7 +1589,7 @@ def check_markups_near_nothing():
     for bad in ({"group": None}, {"group": "other"}, {"kind": "income"}):
         try:
             L.add_component("bad", "s", unpriced=True, **{"group": "bad", **bad})
-            raise AssertionError("an unpriced component outside its own overlap group was accepted")
+            raise AssertionError("an unpriced component outside a group of its own was accepted")
         except LedgerError:
             pass
     # 3. Stagflation. The firm that received a millionth of its earnings gets the same gain from a price rise as the
@@ -1587,10 +1604,10 @@ def check_markups_near_nothing():
         L.accounts.update(stagflation_intensity=1.0, unemployment=0.05, resistance=resistance)
         return [c for c in s.propose(L, np.random.default_rng(0)) if isinstance(c, ScaleComponent) and c.name == LEAD][0].factor
     f = lead_factor(0.0)
-    small = 1 + 0.10 * (0.6 + 0.03)                # in the first year of a bout small firms obtain 0.63 of the push
+    small = 1 + 0.10 * (0.6 + 0.03)                # in the first year of a period, small firms obtain 0.63 of the top 100's price rise
     assert np.isclose(f[1], ((1 + 0.10) * small / 1.05 - 1) / 0.10)
-    # Under full resistance wages rise by the whole push and small firms obtain 0.6 of it: the firm with a markup
-    # of 0.01 keeps part of it, where the subtraction would leave it below nothing.
+    # Under full resistance wages rise by the whole of the top 100's price rise and small firms obtain 0.6 of it: the
+    # firm with a markup of 0.01 keeps part of it, where the subtraction would leave it below zero.
     g = lead_factor(1.0)
     left = 0.01 * g[2]
     assert (1 + 0.01) * small / 1.10 - 1 < 0 < left < 0.01
@@ -1604,7 +1621,7 @@ def check_markups_near_nothing():
     r, n = m2.L.stacking_markup(), m2.L.n
     assert (kept > 0).all() and np.isclose((n * r * kept).sum(), (n * r).sum(), rtol=1e-12) and kept.min() < 0.9
     # 5. Cost cutting. A small saving is taken out of the cost in full, so the price stays put. A firm with a markup
-    #    of 50 whose markup rises by a factor of e in one year, a gain of 86 wages, keeps a cost above nothing, and the
+    #    of 50 whose markup rises by a factor of e in one year, a gain of 86 wages, keeps a cost above zero, and the
     #    rest of its gain is a rise of its price.
     from modules.costcutting import CostCutting
     class Draws:                                   # stands in for the random numbers: one draw for each firm
@@ -1620,10 +1637,10 @@ def check_markups_near_nothing():
     changes = cc.propose(m3.L, Draws([0.001, 1.0]))
     unit = 1.0 + [c for c in changes if isinstance(c, SetComponent)][0].values
     assert np.isclose(1.0 - unit[0], 0.1 * (np.exp(0.001) - 1.0), rtol=1e-3)   # a small saving is taken in full
-    assert 0 < unit[1] < 0.01                                                # a large one never cuts the cost through nothing
+    assert 0 < unit[1] < 0.01                                                # a large one never cuts the cost below zero
     lowest = unit[1]
-    # The plant for a cut: units per employee rise by the fall of the cost, and plant for each employee by 0.83 times
-    # that, in logarithms. A firm whose cost rises orders none.
+    # The equipment for a cut: units per employee rise by the fall of the cost, and equipment for each employee by
+    # 0.83 times that, in logarithms. A firm whose cost rises orders none.
     from modules.costcutting import CUT
     from core import SetAttribute
     cut = [c for c in changes if isinstance(c, SetAttribute) and c.name == CUT][0].values
@@ -1647,10 +1664,10 @@ def check_markups_near_nothing():
     shrink = np.array([1.0, 1000 ** -0.18])
     g = cc.typical_gain(shrink)
     assert np.isclose(normal_below(0.651 / 2 / (g * shrink / np.sqrt(0.51))).mean(), 0.9, atol=1e-6)
-    print(f"23. Markups near nothing: a rise is added, and a small fall comes to almost the same as subtracting it; a fall as large as the markup "
+    print(f"23. Markups near zero: a rise is added, and a small fall comes to almost the same as subtracting it; a fall as large as the markup "
           f"leaves 41 per cent of it, and one a million times as large leaves {tiny:.1e} of it. The part of the markup that firms did "
-          f"not receive is left out of the markup that prices are set from, and only a markup component in an overlap "
-          f"group of its own can be such a part. In a bout of stagflation the markup of a firm that received a millionth "
+          f"not receive is left out of the markup that prices are set from, and only a part of the markup in a "
+          f"group of its own can be such a part. In a period of stagflation (prices and unemployment rising together) the markup of a firm that received a millionth "
           f"of its earnings rises by a factor of {f[1]:.3f}, as it would if the firm had received them all. Where "
           f"wages rise faster than its price, a firm with a markup of 0.010 keeps {left:.4f}. A firm far behind its "
           f"industry's hold on buyers keeps {kept.min():.3f} of its markup, and the industry earns what it earned. "
@@ -1660,8 +1677,8 @@ def check_markups_near_nothing():
 
 
 def check_idle_plant():
-    """A firm that takes people back on into idle plant builds nothing, idle plant wears, a buyer takes over its
-    target's plant, and the sales module counts as building only the jobs that plant did not hold."""
+    """A firm that takes people back on into idle equipment builds nothing, idle equipment wears, a buyer takes over
+    its target's equipment, and the sales module counts as building only the jobs that existing equipment did not cover."""
     from modules.capacity import Capacity, PLANT, ORDERED
     from modules.sales import Sales
     plan = {1: lambda L: [Scale("employees", np.array([0.5, 1.2, 1.0, 1.0]), "hand")],
@@ -1675,12 +1692,12 @@ def check_idle_plant():
                shared={"workforce": 1000.0})
     m = Model(L, [Capacity(wear=0.1), Fixed("hand", hand)], top=1)
     m.step()                                      # firm 0 dismisses half its people, firm 1 hires a fifth more
-    # Plant costs 3 wages a job here, in place of the default, so that the sums come out whole.
+    # Equipment costs 3 wages a job here, in place of the default, so that the sums come out whole.
     building = Sales(job_cost=3.0).reckon(m.L, m.L.markup())["building_ordered"]
     assert np.isclose(building, 3.0 * 20.0)       # only firm 1's 20 new jobs need equipment
-    r2 = m.step()                                 # firm 0 takes 30 back on into idle plant; firm 2 buys firm 3
+    r2 = m.step()                                 # firm 0 takes 30 back on into idle equipment; firm 2 buys firm 3
     assert np.isclose(r2["published"]["places_built"], 20.0 / 280.0)
-    assert np.allclose(m.L.extra[PLANT], [95.0, 120.0, 110.0])     # 50 idle wore by a tenth; the buyer holds both plants
+    assert np.allclose(m.L.extra[PLANT], [95.0, 120.0, 110.0])     # 50 idle places wore by a tenth; the buyer holds the equipment of both
     r3 = m.step()
     assert np.isclose(r3["published"]["places_built"], 0.0) and np.isclose(r3["published"]["idle_part"], 15.0 / 325.0)
     # Owners had no money for half of firm 1's order of 20 jobs: those 10 jobs stay on order, and the next year
@@ -1692,9 +1709,9 @@ def check_idle_plant():
     r4 = m.step()
     assert np.isclose(r4["published"]["places_built"], 10.0 / 310.0)
     assert np.allclose(m.L.extra[ORDERED], [0.0, 10.0, 0.0]) and np.isclose(m.L.extra[PLANT][1], 120.0)
-    # Plant for cost cuts. Firm 2 holds plant for 4 jobs bought for cuts, from an order of 4 that owners paid half
-    # of, and cut its costs last year by enough for 6 more. It orders 6 and the unpaid 2 again; the sales module
-    # counts 8 jobs of plant, and this module keeps 2 x 0.9 + 8.
+    # Equipment for cost cuts. Firm 2 holds equipment for 4 jobs bought for cuts, from an order of 4 that owners paid
+    # half of, and cut its costs last year by enough for 6 more. It orders 6 and the unpaid 2 again; the sales module
+    # counts equipment for 8 jobs, and this module keeps 2 x 0.9 + 8.
     from modules.costcutting import CUT
     from modules.capacity import DEEP, DEEP_ORDERED
     m.L.add_attribute(CUT, [0.0, 0.0, 6.0], 0.0, adds=True)
@@ -1707,12 +1724,12 @@ def check_idle_plant():
     r5 = m.step()
     assert np.allclose(m.L.extra[DEEP], [0.0, 0.0, 9.8]) and np.allclose(m.L.extra[DEEP_ORDERED], [0.0, 0.0, 8.0])
     assert np.isclose(r5["published"]["cuts_part"], 2.0 / (whole + 2.0))
-    print(f"24. Idle plant: a firm that dismisses half its people and takes some back on builds nothing, its idle "
-          f"plant wears by a tenth a year, a buyer takes over its target's plant, and the sales module counts "
-          f"equipment of {building:.0f} wages for the 20 jobs that plant did not hold. When owners had no money "
+    print(f"24. Idle equipment: a firm that dismisses half its people and takes some back on builds nothing, its idle "
+          f"equipment wears by a tenth a year, a buyer takes over its target's equipment, and the sales module counts "
+          f"equipment of {building:.0f} wages for the 20 jobs that existing equipment did not cover. When owners had no money "
           f"for half of an order of 20 jobs, the other 10 are ordered again the next year, for {again:.0f} wages. "
-          f"A firm that cut its costs orders the plant for the cut and the unpaid part of its last order, for "
-          f"{a['building_for_cuts']:.0f} wages, and its plant for cuts wears by a tenth.")
+          f"A firm that cut its costs orders the equipment for the cut and the unpaid part of its last order, for "
+          f"{a['building_for_cuts']:.0f} wages, and its equipment for cuts wears by a tenth.")
 
 
 def check_tax_cut():
@@ -1727,7 +1744,7 @@ def check_tax_cut():
     taken = lambda ke, kw: 100 * (1 - ke) + 200 * (1 - kw)
     ke, kw = (c.value for c in d.order_cut(G))
     assert np.isclose(taken(ke, kw), d.cut_part * 30.0) and np.isclose(np.log(ke), d.owners_pace * np.log(kw))
-    # The next year's record was made before that cut acted: the cut ordered then is for what that one leaves.
+    # The next year's figures were made before that cut acted: the cut ordered then is for what that one leaves.
     ke2, kw2 = (c.value for c in d.order_cut(G))
     assert np.isclose(taken(ke2, kw2), d.cut_part * (30.0 - taken(ke, kw)))
     # Without rise_kept, a deficit of 40 raises the rates to bring in a part of it, the rate on earnings faster.
@@ -1754,7 +1771,7 @@ def check_tax_cut():
     ae, aw = (c.value for c in Debt(owners_resist=0.0).order_cut(B, income=400.0, armed=0.02))
     assert np.isclose(1 - 0.2 * ae, 0.8 * np.exp(-Debt().war_earnings * 0.02)) and np.isclose(1 - 0.1 * aw, 0.9 * np.exp(-Debt().war_wages * 0.02))
     assert [c.value for c in Debt(owners_resist=0.0).order_cut(B, income=400.0)] == [1.0, 1.0]
-    # With the whole surplus cut and no rise: one cut, none for the same record,
+    # With the whole surplus cut and no rise: one cut, none for the same figures,
     # none in a deficit, and no rate left after a surplus as large as all the taxes.
     w = Debt(cut_part=1.0, rise_part=0.0, owners_resist=0.0, rise_kept=False)
     ke1, kw1 = (c.value for c in w.order_cut(G))
@@ -1792,13 +1809,13 @@ def check_tax_cut():
           f"pay for keep {ke:.3f} of the rate on earnings and {kw:.3f} of the rate on wages; a deficit of 40 raises them "
           f"by {ce:.3f} and {cw:.3f} times in an income of 400 (by {re_:.3f} and {rw_:.3f} times when it is to bring in a "
           f"part of the deficit); a deficit of 100 years of income raises a rate of 0.9 on earnings until {1 - 0.9 * he:.1e} "
-          f"of earnings is kept, and not past the whole; a rise of military jobs raises the rates; the same record a year later is answered only for what the first change leaves; whatever the balance the rate "
+          f"of earnings is kept, and not past the whole; a rise of military jobs raises the rates; the same figures a year later are answered only for what the first change leaves; whatever the balance the rate "
           f"on earnings loses {1 - np.exp(-Debt().owners_resist):.3f} of itself a year; and the holders of the debt press only "
           f"after two years running of falling unemployment.")
 
 
 def check_starts():
-    """The three starts take their first year from the data in data/, and the stated start is unchanged."""
+    """The three starts take their first year from the data in data/, and the stated start gives the firms of stage2.py."""
     import starts
     from stage2 import starting_ledger
     from modules.labour import Labour
@@ -1844,7 +1861,7 @@ def check_starts():
         raise AssertionError("a start that does not exist was accepted")
     except ValueError:
         pass
-    print(f"26. Starts: the stated start gives the same firms as before; the 1950 start takes unemployment of 5.2%, "
+    print(f"26. Starts: the stated start gives the same firms as stage2.py; the 1950 start takes unemployment of 5.2%, "
           f"growth of {c['growth']:.2%} and organised employees of 30.4%; the present start takes the means of 2021 "
           f"to 2025 and firm sizes of 2023, with {(n < 5).mean():.1%} of firms under 5 employees against "
           f"{small:.1%} in the data and {n.mean():.1f} employees for each firm against {mean:.1f}; the law of "
@@ -1929,9 +1946,9 @@ def check_redistribution():
 
 
 def check_plant_by_firm():
-    """Each firm pays out, keeps and buys plant for itself: a firm whose order of plant is larger than its income
-    pays nothing and buys plant with what it keeps, lenders lend it what others kept and did not build with, and
-    the part lent becomes its debt."""
+    """Each firm pays out, keeps and buys equipment for itself. A firm whose order of equipment is larger than its
+    income pays nothing and buys equipment with what it keeps. Lenders lend it what others kept and did not build
+    with, and the part lent becomes its debt."""
     from modules.capacity import Capacity, UNPAID
     from modules.sales import Sales, PLANT_LENT, PAYOUT
     from modules.failure import Failure
@@ -1961,9 +1978,9 @@ def check_plant_by_firm():
         return m, out
 
     # Year 2, with firms paying out all that owners earn (`paid_out` 1), and a firm whose order is larger than its
-    # income paying nothing (`growing_pays` 0). Firm 1 orders plant for its 100 new jobs, 1.6 x 100 = 160, against
+    # income paying nothing (`growing_pays` 0). Firm 1 orders equipment for its 100 new jobs, 1.6 x 100 = 160, against
     # an income of 30, so it pays nothing. Firms 0 and 2 pay out what they earned, 150
-    # and 15. Of the 195 left after wage earners buy, 30 remains for plant, and it is firm 1's own: it buys 30 of
+    # and 15. Of the 195 left after wage earners buy, 30 remains for equipment, and it is firm 1's own: it buys 30 of
     # its 160. The other 130 stay on order: 81.25 jobs.
     m, out = run(2, paid_out=1.0, growing_pays=0.0)
     a = out[1]["sales_account"]
@@ -1971,7 +1988,7 @@ def check_plant_by_firm():
     assert np.isclose(a["building"], 30.0) and np.isclose(a["unsold"], 0.0, atol=1e-9)
     assert np.isclose(a["lent_for_plant"], 0.0) and np.isclose(out[1]["payers_part"], 2.0 / 3.0)
     assert np.allclose(m.L.extra[UNPAID], [0.0, 81.25, 0.0])
-    # With all firms as one, owners are paid the 180 they earned the year before, and 15 is left for plant. The same
+    # With all firms as one, owners are paid the 180 they earned the year before, and 15 is left for equipment. The same
     # happens if firm 1 pays out too, as every firm does with a high enough `pays_below`.
     _, pooled = run(2, paid_out=1.0, by_firm=False)
     assert np.isclose(pooled[1]["sales_account"]["building"], 15.0)
@@ -2001,7 +2018,7 @@ def check_plant_by_firm():
     L.add_attribute(PLANT_LENT, [0.0, 11.0, 0.0], 0.0, adds=True)
     _, after, _, _ = f.year(L)
     assert np.allclose(after - before, [0.0, 11.0, 0.0])
-    print(f"29. Plant firm by firm: a firm that orders plant for 160 against an income of 30 and pays nothing buys "
+    print(f"29. Equipment firm by firm: a firm that orders equipment for 160 against an income of 30 and pays nothing buys "
           f"30 of it with what it keeps, while firms that pay out all they earn buy none; with all firms as one, 15 is "
           f"bought. At the defaults it pays 0.74 of its usual payout, and lenders lend it the 20.6 the others kept, 0.54 of it "
           f"as debt, which the failure module adds to its debt alone.")
@@ -2091,9 +2108,9 @@ def check_sales_by_buyer():
         assert np.isclose(out["sold"].sum(), total) and (out["sold"] <= out["offered"] + 1e-9).all()
         return out
 
-    # 1. Two industries: the first sells only to consumers, the second only to buyers of plant. Consumers spend
-    #    1,100 and buyers of plant 15. Consumers find the first industry's 690 sold out and buy 410 from the second,
-    #    so the whole 35 unsold falls on the firm that sells plant. With 50 spent on plant and 1,065 by consumers
+    # 1. Two industries: the first sells only to consumers, the second only to buyers of equipment. Consumers spend
+    #    1,100 and buyers of equipment 15. Consumers find the first industry's 690 sold out and buy 410 from the second,
+    #    so the whole 35 unsold falls on the firm that sells equipment. With 50 spent on equipment and 1,065 by consumers
     #    the same 35 falls on it. When the two industries sell to the same buyers, each firm loses in proportion to
     #    what it offers, 21 and 14. When buyers spend all 1,150, every firm sells all it offers.
     L, s = setup([0, 1], [[1, 0, 0], [0, 1, 0]])
@@ -2125,17 +2142,17 @@ def check_sales_by_buyer():
     L.extra[LAST_PRICE][:] = [L.p[0], 0.0]
     assert np.allclose(sell(L, s, consumption=1050.0)["loss"] / np.array([690.0, 460.0]), 100.0 / 1150.0)
 
-    # 3. An organ that names the firms it buys from. Consumers spend 950 in the one industry and the armed forces
+    # 3. A government agency that names the firms it buys from. Consumers spend 950 in the one industry and the armed forces
     #    100 with the second firm alone. The second firm is asked for 380 + 100 = 480 of its 460 and sells all of it;
-    #    the 20 it could not supply is bought from the first firm, which bears the whole 100 unsold. With the organ
-    #    buying by the industry, both firms lose 8.7 per cent.
+    #    the 20 it could not supply is bought from the first firm, which bears the whole 100 unsold. When the armed
+    #    forces buy from the industry as a whole, both firms lose 8.7 per cent.
     L, s = setup([0, 0], [[1, 0, 0]])
     L.extra[LAST_PRICE][:] = L.p
     named = sell(L, s, named=[(100.0, np.array([0.0, 1.0]))], consumption=950.0)
     assert np.allclose(named["loss"], [100.0, 0.0])
     assert np.allclose(sell(L, s, consumption=950.0, government=100.0)["loss"] / np.array([690.0, 460.0]), 100.0 / 1150.0)
-    print(f"31. Sales by buyer: when consumers spend 1,100 and buyers of plant 15 of the 1,150 offered, the firm that "
-          f"sells plant bears all 35 unsold and the firm that sells to consumers none; with the same buyers the two lose "
+    print(f"31. Sales by buyer: when consumers spend 1,100 and buyers of equipment 15 of the 1,150 offered, the firm that "
+          f"sells equipment bears all 35 unsold and the firm that sells to consumers none; with the same buyers the two lose "
           f"21 and 14. A firm whose price rose 2 per cent against its rival loses {moved[1]:.1%} of what it offers and "
           f"the rival {moved[0]:.1%}, against 8.7% each with prices unchanged. When the armed forces spend 100 with the "
           f"smaller firm alone, it sells all it offers and its rival bears the whole 100 unsold.")

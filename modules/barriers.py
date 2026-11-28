@@ -2,14 +2,14 @@
 
 THE RULE IN PLAIN WORDS
 
-Without this module the model holds one number for all roadblocks against mergers. This module turns that
-number into barriers against particular groups. A barrier here is a prohibition that holds the
-dominant firms of one sector inside their own line of business. The line of business of a
-firm is its industry. The module keeps one barrier for each sector, a number between 0 and 1.
+Without this module the model holds one number for all roadblocks against mergers. This module
+turns that number into barriers against particular groups. A barrier here is a ban that keeps
+the dominant firms (the 100 largest) of one sector inside their own industry. The module keeps
+one barrier for each sector, a number between 0 and 1.
 
-  1. The record of what was bought. The ledger does not say what a firm bought across which
-     boundary. The module therefore keeps its own estimate. It gives every firm a number, so
-     that it can see which firms disappeared in the last year. Every firm that disappeared
+  1. The estimate of what was bought. The list of firms does not say which firm bought what
+     across which boundary, so the module keeps its own estimate. It gives every firm a number,
+     so that it can see which firms disappeared in the last year. Every firm that disappeared
      was bought, because nothing else in the model removes a firm. The module does not know
      which buyer took which firm. It divides the employees of the firms that disappeared
      from each industry among last year's dominant firms, in proportion to the chance that
@@ -18,60 +18,65 @@ firm is its industry. The module keeps one barrier for each sector, a number bet
      industry other than its own. These parts are the firm's outside holdings.
   2. What raises a barrier. The counter-force is the level of roadblocks plus a part of the
      level of popular resistance, and never more than 1. The exposure of a sector is the
-     outside holdings of the dominant firms seated in it, as a part of all employees in the
+     outside holdings of the dominant firms based in it, as a part of all employees in the
      economy, divided by a setting, and never more than 1. Each year the barrier of a sector
-     rises by a rate, times the counter-force, times the exposure. The barrier therefore
-     rises fastest against the groups that hold most outside their own lines. A sector whose
+     rises by a rate, times the counter-force, times the exposure. So the barrier rises
+     fastest against the groups that hold most outside their own industries. A sector whose
      dominant firms never left their own industries gets no barrier.
-  3. What a barrier does to buying. The merger module multiplies the openness of the sector
-     boundary and of the national boundary, as a buyer seated in the sector sees them, by one
-     minus the barrier. Buying inside the buyer's own industry is not touched.
-  4. Forced sales. While the barrier of a sector stands above a threshold, each dominant firm
-     seated in the sector must sell a fixed part of each of its outside holdings every year.
-     When that part would be smaller than the average small firm, the whole holding is
-     sold. A holding that is itself smaller than the average small firm is not sold. Each
-     sold holding becomes a new firm in the industry where it was bought. The new firm
-     takes the seller's earnings per employee, price, hype and risk, so the sale changes who
-     holds the employees and does not change total capitalization. The new firms are free
-     to be bought again by dominant firms that are under no barrier.
+  3. What a barrier does to buying. The merger module sees how open the sector boundary and
+     the national boundary are for a buyer based in the sector. It multiplies both by one
+     minus the barrier. Buying inside the buyer's own industry is not affected.
+  4. Forced sales. While the barrier of a sector is above a threshold, each dominant firm
+     based in the sector must sell a fixed part of each of its outside holdings every year.
+     When that part would be smaller than the average small firm, the firm sells the whole
+     holding. A holding that is itself smaller than the average small firm is not sold. Each
+     sold holding becomes a new firm in the industry where it was bought. The new firm takes
+     the seller's earnings per employee, price, hype and risk. So the sale changes who holds
+     the employees and does not change total capitalization. Dominant firms under no barrier
+     are free to buy the new firms again.
   5. What wears a barrier down. Each year a barrier falls by a rate, times its own height,
      times the push of dominant capital on its boundaries. The push is the number that the
      boundary contest module publishes. Without that module it is the part of its reach that
-     dominant capital already holds, which the envelope module publishes as pressure. A
-     barrier does not fade by itself.
-  6. The bargain. Forced sales are counted as a part of the employees of dominant capital. A
-     running level of these sales, multiplied by a rate and never more than 1, is published
-     as the bargain. The boundary contest module lowers its hold on the next boundary in that
-     proportion. The envelope module does not read the bargain.
-  7. Readouts. The module publishes the barrier of each sector, the average barrier as
-     dominant capital meets it, the highest barrier, the lowest barrier among sectors that
-     have a dominant firm, the number of sectors under forced sale, the part of dominant
-     capital's employees in outside holdings, the year's forced sales as a part of all
-     employees, and the bargain.
+     dominant capital already holds, which module 9 (the boundaries between industries,
+     sectors and countries) publishes as `pressure`. A barrier does not fade by itself.
+  6. The bargain. Dominant capital accepts forced sales in return for easier buying
+     elsewhere. The module counts forced sales as a part of the employees of dominant capital.
+     It publishes a running level of these sales, times a rate and never more than 1, as the
+     bargain. The boundary contest module lowers its hold on the next boundary in that
+     proportion. Module 9 does not read the bargain.
+  7. Readouts. The module publishes:
+       - the barrier of each sector
+       - the average barrier as dominant capital meets it
+       - the highest barrier, and the lowest among sectors that have a dominant firm
+       - the number of sectors under forced sale
+       - the part of dominant capital's employees in outside holdings
+       - the year's forced sales as a part of all employees
+       - the bargain
 
-Nothing comes from outside. Roadblocks rise with the volume of mergers, popular resistance
-rises with inflation and unemployment, and the push comes from the depletion of targets.
+Everything comes from inside the model. Roadblocks rise with the number of mergers. Popular
+resistance rises with inflation and unemployment. The push rises as fewer firms are left to buy.
 
-WHAT IT RESTS ON
+WHAT IT IS BASED ON
 
-  - Capital as Power (2009), chapter 15, "Three transformations". Amalgamation "is restricted
-    by the ability of broader state institutions to quickly accommodate the new corporate
-    formations", and "as amalgamation builds up momentum, it also generates higher and higher
-    roadblocks, contradictions and counter-forces". Part 2 rests on this: the barrier grows
-    out of the roadblocks that mergers themselves raise.
+  - Capital as Power (2009), chapter 15, "Three transformations". Amalgamation (growth by
+    buying other firms) "is restricted by the ability of broader state institutions to
+    quickly accommodate the new corporate formations", and "as amalgamation builds up
+    momentum, it also generates higher and higher roadblocks, contradictions and
+    counter-forces". Part 2 is based on this: the barrier grows out of the roadblocks that
+    mergers themselves raise.
   - The footnote to that sentence. "The 1933 Glass-Steagall Act, for instance, barred US banks
     from making industrial investments, a prohibition that only recently has been relaxed.
     Similar transformational effects were brought on by the post-war dismantling of the
     Japanese Zaibatsu, by the 1990s unbundling of South African holding groups and the
-    divestment of Israeli banks of their 'non-financial' holdings". Part 3 is the bar of the
-    first sentence. Part 4 is the dismantling, unbundling and divestment of the second. The
-    words "only recently has been relaxed" are the ground for part 5.
+    divestment of Israeli banks of their 'non-financial' holdings". Part 3 is the ban in the
+    first sentence. Part 4 is the dismantling, unbundling and divestment in the second. The
+    words "only recently has been relaxed" are the reason for part 5.
   - Bichler and Nitzan, "Regimes of Differential Accumulation" (2001), conclusion. "The more
     immediate barrier on further global amalgamation will likely be regulatory or financial.
     In many sectors global amalgamation is approaching 'antitrust thresholds' as they are now
     called, and in some of them ... it has already triggered regulatory intervention." The
-    barrier is specific to a sector, and it is triggered by how far amalgamation has gone
-    there. This is the ground for the exposure in part 2.
+    barrier is specific to a sector, and how far amalgamation has gone there triggers it.
+    This is the reason for the exposure in part 2.
   - Nitzan and Bichler, "Going Global: Differential Accumulation and the Great U-turn in South
     Africa and Israel" (2001). Mergers are "inherently limited
     ... by societal and technological barriers on corporate concentration". In the new South
@@ -80,45 +85,48 @@ WHAT IT RESTS ON
     return for gradual capital decontrols and the ability to diversify abroad". Anglo
     American "began to disentangle its complicated cross-ownership ties, divesting some of
     its holdings". The pact was made with the African National Congress and the unions. This
-    is the ground for letting popular resistance add to the counter-force in part 2, for the
-    new firms of part 4, and for the bargain of part 6.
+    is the reason popular resistance adds to the counter-force in part 2, and the reason for
+    the new firms of part 4 and the bargain of part 6.
   - Bichler and Nitzan, The Global Political Economy of Israel (2002), chapter 6, on the Brodet
     Report of 1995. The banks were to "reduce their holdings in any 'real' company to 20 per
     cent or less". "The great octopus of domestic assets had to be first chopped down into
     vendible units." The committee "said nothing on how to prevent the divested companies
     from being re-amalgamated into different groupings", and its solutions "could be easily
     circumvented". "The real purpose of the report was never to lower concentration, but to
-    change its nature." Part 4 leaves the sold firms free to be bought again for this reason.
-  - Capital as Power, chapter 15, "Breaking the envelope". "Amalgamation is simply too
-    important to give up." The same section says that the de-conglomeration of the global
-    wave "is bound to become exhausted, pushing dominant capital back toward conglomeration".
-    Part 5 rests on these: the push that opens boundaries also wears barriers down.
-  - Chapter 13 treats corporations and government organs as bodies of one mode of power. A
-    barrier is therefore not an act of a government set against business. It is the form
-    that a counter-force takes inside the same order, and dominant capital wears it down
-    from inside the same order.
+    change its nature." For this reason part 4 leaves the sold firms free to be bought again.
+  - Capital as Power, chapter 15, "Breaking the envelope". The book's envelope is a boundary
+    around an industry, a sector or a country. "Amalgamation is simply too important to give
+    up." The same section says that the de-conglomeration of the global wave "is bound to
+    become exhausted, pushing dominant capital back toward conglomeration". Part 5 is based
+    on these: the push that opens boundaries also wears barriers down.
+  - Chapter 13 treats corporations and government agencies as parts of one mode of power. So a
+    barrier is not an act of a government against business. It is the form a counter-force
+    takes inside the same order, and dominant capital wears it down from inside that order.
 
-WHAT IS ADDED
+RULES MADE FOR THIS MODEL
 
 The literature names the barriers, says that amalgamation generates them, and says that they
 were relaxed or circumvented. It gives no rule for which group a barrier falls on, how fast it
-rises, or how it is worn down, and it gives no rates. The form of every part is an addition,
-and every number below is an addition. Three choices need saying. First, the book says that
-the population is "impartial to breadth", and the rule nevertheless lets popular resistance
-add to the counter-force, on the ground of the South African pact. The setting for this can be
-put to zero. Second, the footnote speaks of banks and of holding groups, and the rule applies
-one barrier to all the dominant firms seated in a sector. Third, the estimate in part 1 is a
-reckoning of chances and not a record.
+rises or how it is worn down, and it gives no rates. The form of every part and every number
+is this model's own choice. Three choices matter most:
+
+  - The book says that the population is "impartial to breadth". The rule still lets popular
+    resistance add to the counter-force, because of the South African pact. The setting for
+    this can be set to zero.
+  - The footnote speaks of banks and of holding groups. The rule applies one barrier to all
+    the dominant firms based in a sector.
+  - The estimate in part 1 is worked out from chances. It is not a record of who bought whom.
 
 WHAT IS MISSING
 
-A barrier bars the firms seated in a sector from buying outside their industry. It does not
-bar outsiders from buying into the sector, although the separation of banking from industry
-worked in both directions. The dismantling of the Zaibatsu was carried out by an occupying
-power, and the rule has no place for one. The Brodet Report made room for foreign buyers, and
-the model has one country. The sold firms are not handed to particular new owners. A firm
-that was once dominant and is later bought loses its record, and its outside holdings are then
-counted as part of its own industry.
+  - A barrier stops the firms based in a sector from buying outside their industry. It does
+    not stop outsiders from buying into the sector, although the separation of banking from
+    industry worked in both directions.
+  - An occupying power dismantled the Zaibatsu, and the rule has no place for one.
+  - The Brodet Report made room for foreign buyers, and the model has one country.
+  - The sold firms are not handed to particular new owners.
+  - A firm that was once dominant and is later bought loses its record. Its outside holdings
+    then count as part of its own industry.
 """
 import numpy as np
 from core import Scale, Found, Publish, top_positions
@@ -126,7 +134,7 @@ from modules.capacity import PLANT, SPLIT
 from modules.costcutting import CUT
 from modules.sales import PARTS
 
-ID = "barrier_firm_number"     # the added per-firm number that lets the module see which firms disappeared
+ID = "barrier_firm_number"     # a number for each firm that lets the module see which firms disappeared
 
 
 class Barriers:
@@ -135,7 +143,7 @@ class Barriers:
     supplies = ("line_barrier", "barrier_bargain", "barrier_level", "barrier_highest", "barrier_lowest", "barrier_sectors_selling",
                 "barrier_outside_part", "barrier_sales")
     figures = {                   # what the workbench calls each published number: label, unit, note
-        "barrier_bargain": ("Bargain", "index", "A running level of forced sales, times a rate."),
+        "barrier_bargain": ("Bargain", "index", "How much the top 100 give up of their hold on the next boundary in return for forced sales: a running level of forced sales, times a rate."),
         "barrier_level": ("Average barrier", "index", "Average barrier as the top 100 meet it."),
         "barrier_highest": ("Highest barrier", "index", ""),
         "barrier_lowest": ("Lowest barrier", "index", "Lowest barrier among sectors that have a top 100 firm."),
@@ -151,7 +159,7 @@ class Barriers:
         self.popular_part = popular_part  # how much of popular resistance counts toward the counter-force beside roadblocks; 0 leaves roadblocks alone
         self.wear_rate = wear_rate        # part of a barrier that dominant capital wears away in a year at full push
         self.sell_above = sell_above      # height of a barrier above which the sector's dominant firms must sell outside holdings
-        self.sell_part = sell_part        # part of each outside line sold in a year of forced sale
+        self.sell_part = sell_part        # part of each outside holding sold in a year of forced sale
         self.bargain_rate = bargain_rate  # fall in the hold on the next boundary per unit of forced sales, as a part of dominant capital's employees
         self.bargain_keep = bargain_keep  # part of the running level of forced sales that carries over to the next year
         self.top = top
@@ -180,7 +188,7 @@ class Barriers:
         n, ind, sec = L.n, L.ind, L.sector
         n_ind, n_sec = L.sector_of.size, int(L.sector_of.max()) + 1
         A = L.accounts
-        barred = np.broadcast_to(np.asarray(A.get("line_barrier", 0.0), dtype=float), n_sec)   # the value the merger module uses this year
+        barred = np.broadcast_to(np.asarray(A.get("line_barrier", 0.0), dtype=float), n_sec)   # the barrier the merger module uses this year
         appetite = np.broadcast_to(np.asarray(A.get("merger_appetite", 1.0), dtype=float), n_sec)
         open_sector, open_nation = L.shared.get("perm_sector", 0.0), L.shared.get("perm_nation", 0.0)
         free_i = np.bincount(ind[~dominant], n[~dominant], n_ind)
@@ -268,7 +276,7 @@ class Barriers:
                 continue
             parts = self.outside[number]
             sold_total = 0.0
-            for j in np.argsort(parts)[::-1]:                                  # largest outside line first
+            for j in np.argsort(parts)[::-1]:                                  # largest outside holding first
                 if parts[j] * L.n[pos] < smallest or parts[j] <= 0 or sold_total + parts[j] > 0.9:
                     break                                                      # too small to make a firm (or the firm would sell itself away)
                 sold = self.sell_part * parts[j]
@@ -284,16 +292,16 @@ class Barriers:
         if new_n:
             src = np.array(new_from)
             changes.append(Scale("employees", factor, self.name))
-            # a holding that is sold keeps every component of the firm that sold it: markup, other income
-            # and named costs. Its price is therefore the seller's, and the core works it out. The components
-            # that record transfers are the exception: the core starts them at 0, as the seller paid and
-            # received the year's transfers.
-            # With the capacity module on, the holding takes its part of the seller's plant: a forced sale
-            # moves plant from one owner to another and builds none.
+            # A sold holding keeps every component of the firm that sold it: markup, other income and named
+            # costs. So its price is the seller's. The core (the part of the code in core.py that keeps the list
+            # of firms and does the bookkeeping) works it out. The core starts the components that record
+            # transfers at 0, because the seller paid and received the year's transfers.
+            # With the capacity module on, the holding takes its part of the seller's equipment: a forced sale
+            # moves equipment from one owner to another and builds none.
             extra = None
             if PLANT in L.extra:
                 extra = {}
-                # the plant for jobs and for cost cuts, last year's orders of each, the plant for this year's cut, and,
+                # the equipment for jobs and for cost cuts, last year's orders of each, the equipment for this year's cut, and,
                 # with the sales module's account firm by firm, the payout and the unpaid part of each order
                 for name in SPLIT + tuple(x for x in (CUT,) + PARTS if x in L.extra):
                     changes.append(Scale(name, factor, self.name))
@@ -316,7 +324,7 @@ class Barriers:
         self.sold_level = self.bargain_keep * self.sold_level + (sales / held if held > 0 else 0.0)
         bargain = float(min(1.0, self.bargain_rate * self.sold_level))
 
-        # Remember this year's firms and chances for next year's reckoning.
+        # Remember this year's firms and chances for next year's estimate.
         self.prev = {"numbers": numbers.astype(np.int64), "n": L.n.copy(), "ind": L.ind.copy(),
                      "top_numbers": numbers[top].astype(np.int64), "top_ind": L.ind[top].copy(),
                      "chances": self.buyer_chances(L, top, dominant)}

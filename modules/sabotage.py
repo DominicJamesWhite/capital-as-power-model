@@ -24,7 +24,7 @@ The rule has five parts, each tied to a passage of the book (see modules.md):
      each point of unemployment, close to the authors' own 0.8 in the same paper; below it wage
      earners can press for more, and the level falls 2.6 for each point.
 
-Every other rate below is an addition to the book.
+Every other rate below is this model's own choice, with no source.
 """
 import numpy as np
 from core import ScaleComponent, Publish, top_positions, squeeze, BASE
@@ -41,7 +41,7 @@ class Sabotage:
                  top=100):
         self.normal_markup = normal_markup    # the markup at which small firms neither expand nor cut back
         self.target_markup = target_markup    # the markup dominant capital holds an industry toward
-        self.erosion = erosion                # fall in the markup per unit of capacity growth beyond the pack (part 2)
+        self.erosion = erosion                # fall in the markup per unit of capacity growth beyond the growth of the working population (part 2)
         self.response = response              # extra hiring by small firms per unit of markup above normal (part 3)
         self.hold = hold                      # yearly speed at which a fully held industry approaches the target (part 4)
         self.volume_cost = volume_cost        # employment given up by dominant firms per unit of price rise (part 4)
@@ -86,7 +86,7 @@ class Sabotage:
 
     def start(self, L):
         # This module owns the base markup. The base is a level: the markup a firm would have if no
-        # gain or loss made by another rule stood on top of it. It stacks.
+        # gain or loss made by another rule stood on top of it. It multiplies with the other components.
         L.add_component(BASE, self.name)
         n, held, markup = self.industry_state(L)
         small, dominant = self.hiring(L, held, markup, np.zeros_like(markup))
@@ -137,11 +137,11 @@ class Sabotage:
         small, dominant = self.hiring(L, held, new, np.maximum(held_rise, 0.0))
         # The rule moves the markup of the industry as a whole. The change is proposed to the base
         # markup of every firm in the industry, in proportion. At the end of the year the core sets
-        # the movement against what stands in the other stacking components of each firm: a fall
+        # the movement against what stands in the firm's other components that multiply with the base: a fall
         # first takes away standing gains (such as a lead from price rises), and a rise first
         # restores standing losses (such as what was given up for unsold goods). Only the rest
-        # stays in the base. See Model._net in core.py and "What a stacking component holds" in
-        # modules.md. No firm's markup is changed by that reckoning.
+        # stays in the base. See Model._net in core.py and "What each component that multiplies the markup
+        # holds" in modules.md. No firm's markup is changed by that reckoning.
         return [ScaleComponent(BASE, (new / markup)[L.ind], self.name),   # the price follows: the core works it out
                 Publish("hire_small", small, self.name),
                 Publish("hire_dominant", dominant, self.name),

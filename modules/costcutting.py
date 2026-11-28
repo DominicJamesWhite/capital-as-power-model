@@ -12,23 +12,23 @@ The book gives no size for the draws and no speed for the spread. Both are unsou
 study outside the tradition that measures something else: a plant's sales for each unit of all its inputs, where
 the model spreads earnings for each employee (see modules.md). Syverson, "What determines productivity?" (2011): within industries "the average difference in
 logged total factor productivity (TFP) between an industry's 90th and 10th percentile plants is 0.651", and
-the yearly persistence is "on the order of 0.6 to 0.8". In terms of power: for the same people and plant one
+the yearly persistence is "on the order of 0.6 to 0.8". In terms of power: for the same people and equipment one
 firm obtains almost twice what a neighbour obtains, and the difference fades as methods spread. The draws
 are sized each year so that all the firms of an industry, large and small together, lie that far apart once
 the drift back has acted. They are also what sets a firm
 behind its neighbours, so that some firms come to owe more than they are worth (see the failure module).
 
 The module owns one markup component, the cost-cutting edge. The drift back is reckoned on the
-part of a firm's markup that stacks (see "How modules share a quantity" in modules.md). Premiums
-that rest on a hold on buyers, and income that is not a markup, do not drift back. That choice is
-an addition.
+part of a firm's markup that any firm can have (see "How modules share a quantity" in modules.md).
+Premiums that depend on a hold on buyers, and income that is not a markup, do not drift back. That
+choice has no source.
 
 The module also owns one cost component, the cost difference. Chapter 16 writes earnings per
 employee as "(unit price - unit cost) x units per employee" and lists "lowering unit cost faster
 than the average" as a route apart from "increasing unit price faster than the average". Cutting
 costs therefore moves a firm's earnings and leaves its price where it was. The core works the
 price out as cost plus markup, so the module has to say which of its movements are movements of
-cost. It does so in two steps, and both are additions, because the book gives no rule.
+cost. It does so in two steps. The book gives no rule, so neither step has a source.
 
   1. The yearly draw is a movement of cost. A firm that draws a gain has lower costs, and its
      cost difference falls by the amount its markup rose. Its price does not move.
@@ -40,28 +40,29 @@ cost. It does so in two steps, and both are additions, because the book gives no
      such as the lead from price rises: the wearing away of that lead is a fall of its price
      against the wage, and not a rise of its costs.
 
-A cut is paid for with plant. A firm whose cost of production falls in a year, by its draw or by
+A cut is paid for with equipment. A firm whose cost of production falls in a year, by its draw or by
 copying the methods of its industry when it lags, sells more units for each employee at the same
 price. Chapter 16, "'Productivity' gains": "units per employee = sales per employee / unit price".
-The firm buys the plant that goes with those units: its plant for each employee rises by
-`deepening` times the rise of its units per employee, in logarithms. The module records that plant
-for each firm as an attribute, in jobs of standard plant. The capacity module adds it to the firm's
-plant the next year, and the sales module has owners buy it from firms with the plant for new jobs.
+The firm buys the equipment that goes with those units: its equipment for each employee rises by
+`deepening` times the rise of its units per employee, in logarithms. The module records that
+equipment for each firm as an attribute, in jobs' worth of standard equipment. The capacity module
+adds it to the firm's equipment the next year, and the sales module has owners buy it from firms
+with the equipment for new jobs.
 A cost that rises buys nothing and sells nothing.
 
-`deepening`, 0.83. In US private business from 1950 to 2019, real plant for each employee rose 0.83
+`deepening`, 0.83. In US private business from 1950 to 2019, real buildings and equipment for each employee rose 0.83
 per cent for each per cent that real output for each employee rose (Bureau of Economic Analysis: the
 real net stock of private nonresidential fixed assets, and the real value added of business;
 Bureau of Labor Statistics: private employment). It was 0.89 in 1950 to 1979 and 0.78 in 1979 to
 2019. The figure is a ratio of growth over decades: from one year to the next the two do not move
-together. That the ratio holds for one firm's cut in one year is our own reading. With 0, no plant
-is bought for cuts and runs are the runs without this part.
+together. That the ratio holds for one firm's cut in one year is this model's own reading. With 0, no
+equipment is bought for cuts and runs are the runs without this part.
 """
 import numpy as np
 from core import ScaleComponent, SetAttribute, SetComponent, squeeze
 
 # What still stands of a firm's edge over its industry from cutting costs, or of its lag behind
-# it. A markup component that stacks. The drift back toward the industry is proposed to this
+# it. A markup component that multiplies with the base. The drift back toward the industry is proposed to this
 # component; the core then takes it out of whatever gain or loss it wears away (Model._net).
 EDGE = "cost-cutting edge"
 
@@ -70,8 +71,8 @@ EDGE = "cost-cutting edge"
 # its costs and the saving still stands. Above 0: the firm lags. A cost component.
 COST = "cost difference"
 
-# The plant that each firm needs for the cut in its cost this year, in jobs of standard plant. The capacity
-# module adds it to the firm's plant the next year, and the sales module has owners buy it. An attribute.
+# The equipment that each firm needs for the cut in its cost this year, in jobs' worth of standard equipment. The
+# capacity module adds it to the firm's equipment the next year, and the sales module has owners buy it. An attribute.
 CUT = "plant for a cost cut"
 
 
@@ -92,8 +93,8 @@ class CostCutting:
 
     def __init__(self, gap=0.651, spread=0.3, size_scale=0.18, whole_spread=True, gain=0.18, wears_holds=False,
                  deepening=0.83):
-        self.deepening = deepening   # rise of plant for each employee, in logarithms, for each unit of rise of units per
-                                     # employee: real plant against real output, each for each employee, US business 1950 to 2019
+        self.deepening = deepening   # rise of equipment for each employee, in logarithms, for each unit of rise of units per
+                                     # employee: real buildings and equipment against real output, each for each employee, US business 1950 to 2019
         self.gap = gap          # how far apart the firms of one industry lie, in logarithms of their markups, between the
                                 # 90th and the 10th percentile: Syverson (2011) finds 0.651 between the plants of one industry
         self.spread = spread    # part of any difference from the industry that disappears each year: 1 less the
@@ -108,8 +109,8 @@ class CostCutting:
                                        # size to the power -0.18 +/- 0.03, measured in employees. Independent parts
                                        # would give 0.5; 0 gives every firm the same draw
         self.wears_holds = wears_holds   # a switch for comparisons, off unless a run asks for it.
-                                         # Off: the drift back is reckoned on the part of the markup that stacks, so a
-                                         # premium that rests on a hold on buyers is not worn down. On: the drift back is
+                                         # Off: the drift back is reckoned on the part of the markup that any firm can have,
+                                         # so a premium that depends on a hold on buyers is not worn down. On: the drift back is
                                          # reckoned on the whole markup, premiums included.
 
     def typical_gain(self, shrink):
@@ -135,9 +136,9 @@ class CostCutting:
 
     def propose(self, L, rng):
         k = L.sector_of.size
-        # The drift back is reckoned on the part of the markup that stacks: the base, the lead from
-        # price rises and this module's own edge. Premiums that rest on a hold on buyers (an overlap
-        # group) and income that is not a markup are left alone: the spread of methods does not
+        # The drift back is reckoned on the part of the markup that any firm can have: the base, the
+        # lead from price rises and this module's own edge. Premiums that depend on a hold on buyers
+        # (the group of three premiums that hold the same buyers) and income that is not a markup are left alone: the spread of methods does not
         # wear them down. The whole change is made to this module's own component.
         m = L.markup() if self.wears_holds else L.stacking_markup()
         level = np.bincount(L.ind, L.n * m, k) / np.maximum(np.bincount(L.ind, L.n, k), 1e-12)
@@ -152,7 +153,7 @@ class CostCutting:
         shrink = parts ** -self.size_scale
         gain = self.typical_gain(shrink) if self.whole_spread else self.gain
         draw = np.exp(rng.normal(0.0, gain, len(L)) * shrink)
-        # The edge stacks, so the firm's whole markup moves by the same factor as the edge. The
+        # The edge multiplies with the base, so the firm's whole markup moves by the same factor as the edge. The
         # movement is divided into the draw and the drift back, each as an amount in wages.
         whole = L.markup()
         drawn = whole * (draw - 1.0)                   # step 1: the draw is a movement of cost
@@ -169,8 +170,8 @@ class CostCutting:
         # above 0). The rest of the drift moves the price, because the core adds markup and cost.
         removes = (drift * cost) > 0
         removed = np.where(removes, np.sign(drift) * np.minimum(np.abs(drift), np.abs(cost)), 0.0)
-        # A fall of the cost of production is a rise of units per employee at the same price. The firm's plant for
-        # each employee rises by `deepening` times that, in logarithms, from the plant of a standard job.
+        # A fall of the cost of production is a rise of units per employee at the same price. The firm's equipment
+        # for each employee rises by `deepening` times that, in logarithms, from the equipment of a standard job.
         more_units = np.log(unit / (1.0 + cost - removed))
         cut = L.n * (np.exp(self.deepening * np.maximum(more_units, 0.0)) - 1.0)
         return [ScaleComponent(EDGE, back * draw, self.name),

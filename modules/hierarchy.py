@@ -2,12 +2,13 @@
 
 THE RULE IN PLAIN WORDS
 
-The ledger says how many employees each firm has. It says nothing about who inside a firm
-commands whom. This module lays Blair Fix's hierarchy model over the ledger. From the number of
+The core (the part of the code in core.py that keeps the list of firms and does the
+bookkeeping) holds how many employees each firm has. It holds nothing about who inside a firm
+commands whom. This module applies Blair Fix's hierarchy model to the list of firms. From the number of
 employees of each firm it works out the ranks of a chain of command, the number of people in
 each rank, and the average pay of each rank. Pay rises from rank to rank, and a larger firm has
 more ranks, so a larger firm pays more on average. With `own_pay` on, each firm pays its
-employees that average (part 4), and the module sets it in the ledger as a cost marked as pay.
+employees that average (part 4), and the module sets it in the list of firms as a cost marked as pay.
 The module then reports how pay is distributed, in particular the pay of the top rank and the
 gap between large and small firms. With `own_pay` off, every firm pays the one wage, the module
 changes nothing, and every other figure of a run is the same with the module on or off.
@@ -19,7 +20,7 @@ changes nothing, and every other figure of a run is the same with the module on 
      number in rank 1 divided by all the spans up to h, rounded down to a whole number (Fix's
      equation 16). The top rank is the last rank that still holds at least one person (Fix's
      equation 19). The same a and b apply to every firm, as in Fix's model.
-  2. From total employees to the bottom rank. The ledger gives the total employees of a firm
+  2. From total employees to the bottom rank. The list of firms gives the total employees of a firm
      and not the size of its bottom rank. The module does what Fix does (his section E.3): it
      works out the total for a long list of bottom ranks and reads the bottom rank back from
      the total. The bottom rank then takes whatever is left after the higher ranks are
@@ -33,11 +34,11 @@ changes nothing, and every other figure of a run is the same with the module on 
      every firm. That pay is set each year so that the average pay of all employees of all
      firms is the wage. A firm's own pay is then its average multiple divided by the average
      multiple of all employees, as a multiple of the wage. A firm of one employee pays 0.67 of
-     the wage in a typical run, and a firm of 10,000 about 1.05. The ledger holds the
+     the wage in a typical run, and a firm of 10,000 about 1.05. The list of firms holds the
      difference from the wage as a cost marked as pay (core.py). It is in the firm's price,
-     and the markup is tacked onto it. Wage earners receive it with the wage. It is set at
-     the start of each year from the firm's employees then; a new firm pays the wage until
-     the next year. With `own_pay` off, the module reads the one wage as the average pay of
+     and the markup is added to it. Wage earners receive it with the wage. The module sets it
+     at the start of each year from the firm's employees at that time. A new firm pays the
+     wage until the next year. With `own_pay` off, the module reads the one wage as the average pay of
      every firm and sets the bottom rank so that the pay of all ranks adds up to the firm's
      employees times the wage.
  4a. Organised employees. When the labour module runs, it publishes the part of each industry's
@@ -45,8 +46,8 @@ changes nothing, and every other figure of a run is the same with the module on 
      times what the rest of the rank is paid. So a firm whose industry has half its employees
      organised pays 1.08 times a firm of the same size whose industry has none. The premium is
      part of the firm's own pay, and the level of part 4 is set with it, so all employees of
-     firms still average the wage. Organised employees gain against other employees, not
-     against owners; the labour module's strength acts against owners through the markup.
+     firms still average the wage. Organised employees gain against other employees and not
+     against owners. The labour module acts against owners through the markup.
      Without the labour module, or with `union_premium` 0, this part does nothing.
   5. The pay of the top rank. The pay of the top rank divided by the average pay of the firm
      is the ratio Fix calls the CEO pay ratio (his equation 25). The module reports it as a
@@ -70,9 +71,9 @@ changes nothing, and every other figure of a run is the same with the module on 
                                      per cent, with Fix's estimator (his equation 5); a smaller
                                      exponent means a fatter tail
        hierarchy_pay_large_small     average pay in firms of at least 500 employees divided by
-                                     average pay in firms of fewer than 20, from the ledger
+                                     average pay in firms of fewer than 20, from the list of firms
        hierarchy_pay_dominant        average pay in the hundred largest firms divided by the
-                                     average pay of all employees, from the ledger
+                                     average pay of all employees, from the list of firms
        hierarchy_base_pay_gini       Gini index of bottom-rank pay between firms, each firm
                                      counted once
        hierarchy_ownership_share     part of employees' income that comes from ownership, by part 8
@@ -81,13 +82,13 @@ changes nothing, and every other figure of a run is the same with the module on 
      owning firms rises with their hierarchical power: 0.05 times its logarithm (his equation
      3). The module applies this to every rank as a readout only. It treats a rank's pay as the
      income that does not come from ownership, so a person whose part from ownership is k has
-     an income of pay / (1 - k). Nothing is paid by this part. The readout can be set beside
+     an income of pay / (1 - k). This part pays nothing. The readout can be compared with
      the capitalist share of income that the model's owners receive.
 
 No other module reads these numbers. A firm's own pay changes its price and the wage bill.
 It changes no firm's earnings or capitalization directly.
 
-WHAT IT RESTS ON
+WHAT IT IS BASED ON
 
   - Blair Fix, "A Hierarchy Model of Income Distribution" (Working Papers on Capital as Power,
     2018), record 540 of the authors' archive. The companion paper "Hierarchy and the
@@ -99,7 +100,7 @@ WHAT IT RESTS ON
     rank, is left out here. Parts 1 to 6 are his equations 13, 16, 19, 21 to 25 and 28 to 30.
   - The same paper, on what the model is: "The hierarchy model is not built on micro
     principles. It is not dynamic, and it is not agent based." "It is essentially an
-    extrapolation." That is why the module is a readout laid over the ledger each year.
+    extrapolation." That is why the module applies the model to the list of firms afresh each year.
   - The same paper, on what it finds: "the tail of the distribution is almost completely
     determined by hierarchy". "The model suggests that without large, hierarchically
     organized firms, there would be no power law distribution of top incomes." "Top earning
@@ -111,7 +112,7 @@ WHAT IT RESTS ON
     hierarchies. From this position of power, capitalists can partition firm income streams
     as they see fit." And: "I propose that one's power within a social hierarchy is
     proportional to the number of subordinates under one's control."
-  - Capital as Power (2009), chapter 14, on why the ledger counts employees: "Ever since they
+  - Capital as Power (2009), chapter 14, on why the list of firms counts employees: "Ever since they
     first emerged in the power civilizations of the ancient river deltas, hierarchical
     organizations have been measured by 'head', or capita. They have been counted in slaves,
     soldiers, serfs, religious followers, factory workers and now, more generically, in
@@ -123,7 +124,7 @@ WHAT IT RESTS ON
     prices: "they started by calculating what they considered to be 'normal' unit cost ...;
     they tacked onto this cost a 'conventional' markup". A firm's own pay is part of its unit
     cost, so the markup is added to it and does not absorb it.
-  - The comparison, not an input: in the Census Bureau's Statistics of US Businesses, annual
+  - For comparison only, and not an input: in the Census Bureau's Statistics of US Businesses, annual
     payroll per employee in firms of at least 500 employees was 1.43 times that in firms of
     fewer than 20 in 2017, and 1.49 times in 2021 (scorecard test `pay_gap`).
   - Part 4a. Henry Farber, Daniel Herbst, Ilyana Kuziemko and Suresh Naidu, "Unions and
@@ -145,28 +146,32 @@ WHAT IT RESTS ON
     this gradient "accurately predicts how capitalist income share increases with income size
     in the United States" and reproduces "the capitalist share of national income".
 
-WHAT IS ADDED
+RULES MADE FOR THIS MODEL
 
 The form of parts 1, 3, 5 and 6 is Fix's. The numbers are not. Both papers print the equations
-and draw the fitted values in charts, and neither prints them as figures. The two numbers for
-the span of control are read from the axes of Fix's Figure 29, which draws a between 0.8 and
-1.6 and b between 0.075 and 0.175; the settings are the middle of each range. Fix gives every
-firm its own pay-scaling parameter, drawn from a distribution fitted to the pay of chief
-executives in a commercial database, and his charts draw it between 1.0 and 1.3. The module
-uses one value for every firm, 1.1, which is an addition. Fix also draws the pay of every
-firm's bottom rank from a gamma distribution fitted to the same database, whose Gini index
-between firms is "roughly 0.35". The module does not draw either number. Both are fitted to
-what firms paid, which is an outcome, and a random draw would give no cause for it. Firms
-differ in pay by size and by the organisation of their industry. Applying the union premium to
-the organised part of every rank, top ranks included, is an addition: the sources measure it
-for households, not by rank. Setting the level of pay so
-that all employees of firms average the wage is an addition: it keeps the wage as the model's
-average pay, which other modules read. Counting the pay of the top ranks in the wage bill
-follows the national accounts that the model's capitalist share is set beside, where the pay
-of executives is compensation of employees. In part 2 the
-bottom rank takes the remainder so that the ranks add up to employees that are not whole
-numbers; Fix's firms have whole numbers of employees. Using the hundred largest firms for the
-readouts on dominant capital follows the model and not Fix, who uses the 350 largest firms.
+and draw the fitted values in charts, and neither prints them as figures.
+
+  - The two numbers for the span of control are read from the axes of Fix's Figure 29, which
+    draws a between 0.8 and 1.6 and b between 0.075 and 0.175. The settings are the middle of
+    each range.
+  - Fix gives every firm its own pay-scaling parameter, drawn from a distribution fitted to the
+    pay of chief executives in a commercial database. His charts draw it between 1.0 and 1.3.
+    The module uses one value for every firm, 1.1, which is this model's own choice.
+  - Fix also draws the pay of every firm's bottom rank from a gamma distribution fitted to the
+    same database, whose Gini index between firms is "roughly 0.35". The module draws neither
+    number. Both are fitted to what firms paid, which is an outcome, and a random draw would
+    give no cause for it. Firms differ in pay by size and by the organisation of their industry.
+  - The module applies the union premium to the organised part of every rank, top ranks
+    included. The sources measure it for households and not by rank.
+  - The module sets the level of pay so that all employees of firms average the wage. This keeps
+    the wage as the model's average pay, which other modules read.
+  - The wage bill includes the pay of the top ranks. This follows the national accounts that the
+    model's capitalist share is compared with, where the pay of executives is compensation of
+    employees.
+  - In part 2 the bottom rank takes the remainder, so that the ranks add up to employees that
+    are not whole numbers. Fix's firms have whole numbers of employees.
+  - The readouts on dominant capital use the hundred largest firms, as the rest of the model
+    does. Fix uses the 350 largest firms.
 
 WHAT IS MISSING
 
@@ -180,8 +185,8 @@ hierarchical redistribution, in which that parameter rose in the United States a
 together with the capitalist share of income. Tying the parameter to the markup or to the
 capitalist share would be a rule that Fix does not give. Income from ownership by
 hierarchical power (part 8) is a readout: the earnings of a firm are not handed to its top
-ranks, and owners stay one party. Government organs and unincorporated
-businesses are not in the ledger, so their hierarchies are not counted. Nothing in the model
+ranks, and owners stay one party. Government agencies and unincorporated
+businesses are not in the list of firms, so their hierarchies are not counted. Nothing in the model
 reads the readouts, so resistance does not respond to the pay of the top rank.
 """
 import numpy as np
@@ -228,13 +233,13 @@ class Hierarchy:
         self.gradient_slope = gradient_slope  # part of a person's income from ownership per unit of the logarithm of hierarchical power, a readout only (part 8); "Kfrac = 0.05 ln(P)", Fix's fit to the stock options of about 40,000 US chief executives, 1992 to 2015 (Fix 2018, equation 3)
         self.large = large              # the smallest firm counted as large in the readout of the pay gap (Statistics of US Businesses: 500 or more employees)
         self.small = small              # firms below this many employees count as small in that readout (the same tables: fewer than 20)
-        self.span_a = span_a            # the span of control between rank h-1 and rank h is span_a * exp(span_b * h) (Fix, equation 13); the value is an addition: Fix prints no value, and 1.2 is the middle of the range on the axis of his Figure 29, which is a reading of a chart
-        self.span_b = span_b            # how fast the span of control widens toward the top; the value is an addition: Fix prints no value, and 0.125 is the middle of the range on the axis of his Figure 29, which is a reading of a chart
-        self.pay_scaling = pay_scaling  # average pay of rank h is that of rank h-1 times this number to the power h (Fix, equation 21); the value is an addition: Fix prints no value and gives every firm its own, and 1.1 is picked from the range that his charts draw, between 1.0 and 1.3
+        self.span_a = span_a            # the span of control between rank h-1 and rank h is span_a * exp(span_b * h) (Fix, equation 13); the value is this model's own choice: Fix prints no value, and 1.2 is the middle of the range on the axis of his Figure 29, which is a reading of a chart
+        self.span_b = span_b            # how fast the span of control widens toward the top; the value is this model's own choice: Fix prints no value, and 0.125 is the middle of the range on the axis of his Figure 29, which is a reading of a chart
+        self.pay_scaling = pay_scaling  # average pay of rank h is that of rank h-1 times this number to the power h (Fix, equation 21); the value is this model's own choice: Fix prints no value and gives every firm its own, and 1.1 is picked from the range that his charts draw, between 1.0 and 1.3
         self.tail = tail                # the part of employees counted as the top of the distribution; Fix uses the best paid one per cent
         self.largest_firm = largest_firm  # the largest number of employees the table of part 2 covers (a limit of the arithmetic, not of the rule)
         self.grid = grid                # number of entries in that table (a limit of the arithmetic, not of the rule)
-        self.top = top                  # the number of largest firms that stands for dominant capital
+        self.top = top                  # the number of largest firms counted as dominant capital
         if span_a * np.exp(2 * span_b) <= 1.0 or span_b < 0:
             raise ValueError("each rank must hold fewer people than the rank below it")
         # the part of the bottom rank that each rank holds, before rounding down (Fix, equation 16)
@@ -311,11 +316,11 @@ class Hierarchy:
         return self.gradient_slope * np.log(1.0 + below / np.maximum(people, 1e-12))
 
     def measure(self, L):
-        """The readouts, from the ledger as it stands. Pay is in multiples of the wage."""
+        """The readouts, from the list of firms as it is at the time. Pay is in multiples of the wage."""
         n = L.n
         count = len(L)
         ranks, firm, people, pay = self.structure(n)
-        # part 4: each firm's average pay is its own pay in the ledger (the wage when no firm has its own)
+        # part 4: each firm's average pay is its own pay in the list of firms (the wage when no firm has its own)
         mean_multiple = np.bincount(firm, people * pay, count) / np.bincount(firm, people, count)
         level = L.own_pay()
         base_pay = level / mean_multiple                   # pay of each firm's bottom rank, as a multiple of the wage

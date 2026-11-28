@@ -1,4 +1,7 @@
-"""Module 9: breaking the envelope (Capital as Power, chapters 14 and 15).
+"""Module 9: opening the boundaries around a sector or a country (Capital as Power, chapters 14
+and 15).
+
+The book calls such a boundary an "envelope".
 
 It can run in place of the contest over a boundary (module 14), which runs by default.
 
@@ -10,8 +13,8 @@ Resistance pushes back. A boundary opens while pressure exceeds resistance by a 
 closes again when resistance exceeds pressure by a wide margin. The sector boundary gives way
 before the national one.
 
-This whole rule is an addition to the book, which says who opens the envelopes and why, and
-gives no rule for when. The model cannot say what form an opening takes.
+The book says who opens the boundaries and why, and gives no rule for when. This whole rule is
+this model's own. The model cannot say what form an opening takes.
 """
 import numpy as np
 from core import Set, Publish

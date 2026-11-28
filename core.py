@@ -1,92 +1,114 @@
-"""The core of the model: a ledger of firms, each with its capitalization.
+"""The core of the model: the part of the code that keeps the list of firms and does the bookkeeping.
 
-The core holds the firms, applies the changes that modules propose, and reports
-differential measures. It has no behaviour of its own. With no modules, nothing changes.
+The core holds the firms, applies the changes that modules propose, and reports differential
+capitalization, breadth and depth. It has no behaviour of its own. With no modules, nothing changes.
 
 Capitalization of a firm (Capital as Power, chapter 11, equation 8):
 
     K = employees * earnings_per_employee * hype / (risk * normal_rate_of_return)
 
-Earnings per employee are not changed directly by any module. They are worked out from named
+Capitalization is what owners think a firm is worth. Hype is how far their hopes for its earnings
+run ahead of the earnings. Risk is how unsure they are. The normal rate of return is the return
+they expect on any holding.
+
+No module changes earnings per employee directly. The core works them out from named
 components, and each component belongs to one module:
 
     earnings_per_employee = wage * markup + other income per employee
-    markup                = the combination of the markup components
+    markup                = the markup components combined (see below)
     other income          = the sum of the income components
 
-The price of a firm is not changed directly by any module either. The core works it out, for
-the output of one employee in a year, from the same parts (Capital as Power, chapter 16,
+No module changes a firm's price directly either. The core works out the price of what one
+employee makes in a year from the wage and the components (Capital as Power, chapter 16,
 equation 1: earnings are unit price less unit cost; chapter 12, "The markup and the target
 rate of return": a price is a cost with a markup "tacked onto" it):
 
     cost per employee     = wage * (1 + the sum of the cost components)
     price                 = cost per employee + wage * markup
 
-A cost component is a named cost other than the wage, counted in wages for each employee, and
-it belongs to one module. Other income (interest, for example) is not a receipt from sales and
-is no part of the price.
+For example, with a wage of 1, costs of 0.2 and a markup of 0.1, the price is 1.2 + 0.1 = 1.3.
+
+A cost component is a named cost other than the wage, counted in wages for each employee. It
+belongs to one module. Other income, such as interest, is not a receipt from sales and is not
+part of the price.
 
 The wage is the same for every firm. A module can give a firm its own pay with a cost component
-marked as pay: what the firm pays each employee above the wage, or below it if the value is
-negative. Like any cost, it is in the price, and the markup is tacked onto it. Unlike other costs,
-wage earners receive it: the wage bill is the wage times each firm's employees and its own pay
-(Ledger.wage_bill). Without such a component, the wage bill is the wage times all employees.
+marked as pay. Its value is what the firm pays each employee above the wage, or below it if the
+value is negative. Like any cost, it is in the price, and the markup is added to it. Unlike other
+costs, wage earners receive it. The wage bill is the wage times each firm's employees and its own
+pay (Ledger.wage_bill). Without such a component, the wage bill is the wage times all employees.
 
-How the markup components combine is declared when a component is registered. A component
-either "stacks" (it multiplies with everything else) or belongs to a named "overlap group".
-Inside an overlap group only the largest premium counts in full. Each of the other premiums
-counts for a declared part of its excess over 1; the part is a setting and is 0 unless changed.
-A value below 1 is a discount and not a hold, and a discount always counts in full.
-(A switch for comparisons, `discounts_overlap`, lets the discounts of a group overlap as its premiums do.)
+How markup components combine. A module says how when it registers a component:
 
-What a stacking component holds. The base markup is a level: the markup the firm would have
-if no gain or loss stood on top of it. Every other stacking component holds the part of its
-owner's movements of the markup that still stands. At the end of each year the core cancels,
-inside each firm, movements in opposite directions against each other (see Model._net). No
-firm's markup changes when this is done, and no gain is credited to anybody for it.
+  - Most components multiply together. A markup of 1.1 from one module and 1.2 from another
+    give 1.1 * 1.2 = 1.32.
+  - Some components hold the same buyers, so they cannot all count in full. They are put in a
+    named group (in the model, the size, protection and wants of a firm's buyers). Inside a
+    group, only the largest premium counts in full. Each other premium counts for a set part of
+    its excess over 1. The part is a setting and is 0 unless changed.
+  - A value below 1 is a discount, and a discount always counts in full. A switch for
+    comparisons, `discounts_overlap`, lets the discounts of a group overlap as its premiums do.
+
+What a multiplying component holds. The base markup is a level: the markup the firm would have
+with no gains or losses from other modules. Every other multiplying component holds the part of
+its owner's moves of the markup that still stands. At the end of each year the core cancels,
+inside each firm, moves in opposite directions against each other (see Model._net). No firm's
+markup changes when this is done, and no source is credited with a gain for it.
 
 Transfers. A transfer is money that passes in a year from a payer to a receiver without being
-the price of anything: a tax, or interest. A module proposes a transfer with both sides named,
-and the core settles it (see Model._settle). The payer and the receiver are each either firms
-of the ledger or a named party: wage earners, the government, or a party that a module
-registers. No payer pays more than it has in that year. A firm has its earnings of the year
-before any transfer. Wage earners have the wage bill. The government has what it holds: what
-it received earlier and has not paid out, and what it receives in the same year. What a payer
-cannot pay, the receiver does not get. The net amount that each firm receives or pays under a
-module's transfers is entered by the core in an income component of that module.
-A transfer can be marked as a loan: owners lend to the government out of their earnings of the
-year, or the government repays them. A loan is paid as any transfer is, and it is no income to
-anybody, so it is not entered in the component. The record of the year shows what was lent.
-The government has one account. A module that makes the government pay more than its tax collects,
-or less, reports the gap, and the core adds up the gaps of all modules. The government uses the
-money it holds before it borrows, and repays its debt, no more than it owes, with what is left
-over. For example, if one module is short by 100, another has 30 to spare and the government holds
-20, owners lend it 50.
+the price of anything, such as a tax or interest. A module proposes a transfer with both sides
+named, and the core settles it (see Model._settle). The payer and the receiver are each either
+firms on the list or a named party: wage earners, the government, or a party that a module
+registers. No payer pays more than it has in that year:
 
-Write-offs. A debt that is written off is no payment: no money moves, and nobody receives anything.
-A module that writes off firms' debt proposes a write-off with the amount for each firm and names
-who held the debt. Owners hold firms' debt as they hold their shares (Capital as Power, chapter 12,
+  - A firm has its earnings of the year before any transfer.
+  - Wage earners have the wage bill.
+  - The government has what it received earlier and has not paid out, and what it receives in
+    the same year.
+
+What a payer cannot pay, the receiver does not get. The core enters the net amount that each firm
+receives or pays under a module's transfers in an income component of that module.
+
+A transfer can be marked as a loan. Owners lend to the government out of their earnings of the
+year, or the government repays them. The core pays a loan as it pays any transfer. A loan is not
+income to anybody, so the core does not enter it in the component. The year's results show what
+was lent.
+
+The government has one account. A module that makes the government pay more than its tax
+collects, or less, reports the gap, and the core adds up the gaps of all modules. The government
+uses the money it holds before it borrows. It repays its debt, no more than it owes, with what is
+left over. For example, if one module is short by 100, another has 30 to spare and the government
+holds 20, owners lend it 50.
+
+Write-offs. When lenders write off a debt, no money moves and nobody receives anything. A module
+that writes off firms' debt proposes a write-off with the amount for each firm and names who held
+the debt. Owners hold firms' debt as they hold their shares (Capital as Power, chapter 12,
 "Equity versus debt": the absentee owner "views both equity and debt as undifferentiated,
-self-expanding claims"). What those claims are worth is already in a firm's capitalization, which
-prices all its earnings, the interest with the rest. So when a firm closes, its holders lose its
-capitalization, and the rest of the debt was never counted as anybody's worth. The core records
-each write-off in the year's record: the holder, the amount, the part of it owed by firms that
-close in the year, and what those firms were worth at the start of the year.
+self-expanding claims"). A firm's capitalization already prices all its earnings, interest
+included. So when a firm closes, its holders lose its capitalization, and the rest of the debt
+was never counted as anybody's wealth. The core lists each write-off in the year's results: the
+holder, the amount, the part owed by firms that close in the year, and what those firms were
+worth at the start of the year.
 
-Two kinds of money are spent on goods and are therefore not transfers between the parties above.
-A module can name a party that spends all it receives, in the same year, on what firms sell: an
-organ of government that buys arms with a tax, for example. Such a party holds nothing. And a
-module can say of a cost component that firms lay the cost out on what other firms sell: the
-buyers pay it in the price, and the sellers receive it as part of their sales. The core only
-records both facts. A module that keeps an account of sales reads them.
+Two kinds of money are spent on goods, so they are not transfers between the parties above:
 
-ADDITION TO THE LITERATURE. Nitzan and Bichler give no rule for how several sources of power
-over the same buyers combine. The division of the markup into named components, the choice of
-which components stack and which overlap, the rule for an overlap group, the convention
-that divides a gain among the members of a group, and the cancelling of opposite movements
-among the stacking components are all additions made for this model. The record of transfers
-is bookkeeping, and the rule that a payer who cannot pay in full pays every one of its
-transfers in the same proportion is an addition.
+  - A module can name a party that spends all it receives, in the same year, on what firms sell.
+    An example is a government agency that buys arms with a tax. Such a party holds nothing.
+  - A module can mark a cost component as spent on what other firms sell. The buyers pay it in
+    the price, and the sellers receive it as part of their sales.
+
+The core only records both facts. A module that keeps an account of sales reads them.
+
+Rules made for this model. Nitzan and Bichler give no rule for how several sources of power
+over the same buyers combine. These are this model's own choices:
+
+  - splitting the markup into named components;
+  - which components multiply together and which share buyers in a group;
+  - the rule for a group, and how a gain is divided among the members of a group;
+  - cancelling opposite moves among the multiplying components;
+  - a payer who cannot pay in full pays every one of its transfers in the same proportion.
+
+The list of transfers is bookkeeping.
 
 Run the scripts from the folder that holds this file, for example:
     python checks.py
@@ -98,7 +120,7 @@ from math import factorial
 import numpy as np
 
 # The terms of the formula that a module may scale directly, and whether each raises (+1) or
-# lowers (-1) capitalization. Earnings per employee are changed through components only.
+# lowers (-1) capitalization. Modules change earnings per employee through components only.
 TERMS = {"employees": 1, "hype": 1, "risk": -1}
 ATTR = {"employees": "n", "hype": "h", "risk": "d"}
 
@@ -108,17 +130,17 @@ LENT = "lent to the government"    # the loan that covers what the government is
 REPAID = "repaid by the government"
 OWNERS = "owners"                  # the holders of firms' debt in a write-off: the owners of firms, as a class
 
-# A firm that pays out all it has keeps this part of its earnings. It is an allowance for rounding and
-# not a rule: without it a rounding error could leave earnings a hair below zero, and earnings of exactly
-# zero have no logarithm, which the division of the year's gain among its sources needs.
+# A firm that pays out all it has keeps this part of its earnings. It allows for rounding and is not
+# a rule of the model. Without it, a rounding error could leave earnings just below zero. Earnings of
+# exactly zero have no logarithm, and the core needs one to divide the year's gain among its sources.
 ROUNDING = 1e-12
 
-BASE = "base"                      # the industry-level markup; always present; stacks
-HOLD_ON_BUYERS = "hold on buyers"  # the overlap group for premiums that rest on a hold on the same buyers (an addition)
+BASE = "base"                      # the markup of the industry; always present; multiplies with the others
+HOLD_ON_BUYERS = "hold on buyers"  # the group of premiums that come from a hold on the same buyers (a rule made for this model)
 
 
 class LedgerError(RuntimeError):
-    """The ledger holds an impossible value, or a module broke a rule of the core."""
+    """The list of firms holds an impossible value, or a module broke a rule of the core."""
 
 
 # ---------------------------------------------------------------- changes a module may propose
@@ -162,8 +184,8 @@ class ScaleComponent:
 class Merge:
     """Buyers absorb targets. Employees and earnings add. Capitalization is preserved,
     then the buyer's risk is multiplied by risk_factor."""
-    buyers: np.ndarray   # positions in the ledger
-    targets: np.ndarray  # positions in the ledger, each target at most once
+    buyers: np.ndarray   # positions in the list of firms
+    targets: np.ndarray  # positions in the list of firms, each target at most once
     source: str
     risk_factor: float = 1.0
 
@@ -196,7 +218,7 @@ class Dissolve:
 
 @dataclass
 class Set:
-    """Change a shared number of the envelope, such as the wage or the working population."""
+    """Change a number shared by all firms, such as the wage or the working population."""
     key: str
     value: float
     source: str
@@ -226,7 +248,7 @@ class Transfer:
     The core pays out no more than the payer has (see Model._settle). The proposing module must
     have registered an income component with transfers=True if firms pay or receive: the core
     enters there, for each firm, what it received less what it paid, for each employee."""
-    label: str           # what the transfer is, in words; the record of the year lists it under this label
+    label: str           # what the transfer is, in words; the year's results list it under this label
     payer: object
     receiver: object
     source: str
@@ -237,7 +259,7 @@ class Transfer:
 @dataclass
 class WriteOff:
     """Debt of firms that their lenders write off in this year. It is no payment: no money moves and
-    nobody receives anything. The core records it (see the top of this file).
+    nobody receives anything. The core lists it (see the top of this file).
 
     firms     an array with the debt written off for each firm, in money, for the firms as they stand at
               the start of the year.
@@ -269,7 +291,7 @@ def lend_to_government(label, gap, L, receiver, source, taxed=(0.0, 0.0), bases=
     """The gap between what a module makes the government pay and the tax it collects for it, as a
     change for the core. `L` and `receiver` are kept so that every module calls it in the same way.
     `taxed` is what a tax at a rate set in law asks of firms' earnings and of wages, and `bases` the
-    earnings and the wage bill it is charged on, for the record. Returns a list."""
+    earnings and the wage bill it is charged on, for the year's results. Returns a list."""
     e, w = float(taxed[0]), float(taxed[1])
     if not (gap != 0.0 and np.isfinite(gap)) and not (e > 0 or w > 0):
         return []
@@ -285,12 +307,12 @@ class Component:
     owner: str                      # the name of the one module that may change it (None: nobody yet)
     neutral: float                  # 1 for a markup component, 0 for an income or a cost component
     default: float                  # the value a newly founded firm takes
-    group: str = None               # None: the component stacks. Otherwise the name of its overlap group.
+    group: str = None               # None: the component multiplies with the others. Otherwise the name of its group.
     paid_from_wages: bool = False   # income component only: the income is taken out of the wage bill,
                                     # so it is already counted in total income (used by the capitalist share)
     settled: bool = False           # income component only: the core sets it each year from the owner's transfers.
                                     # Every such income has a payer inside the model, so it adds nothing to total income.
-    bought_from_firms: bool = False # cost component only: firms lay this cost out on what firms of the ledger sell
+    bought_from_firms: bool = False # cost component only: firms spend this cost on what other firms in the model sell
     unpriced: bool = False          # markup component only: a part of the markup that firms did not receive,
                                     # while their price stays as it was (see Ledger.priced_markup)
     wages: bool = False             # cost component only: what the firm pays its own employees above the wage
@@ -298,7 +320,8 @@ class Component:
 
 
 def group_value(values, part, discounts_overlap=False):
-    """The combined premium of one overlap group (an addition to the literature).
+    """The combined premium of one group of markup components that hold the same buyers
+    (a rule made for this model; the book gives no rule for this).
 
     The largest premium counts in full. Each other premium counts for `part` of its excess
     over 1. A value below 1 is a discount, and discounts multiply in full. With part = 1 the
@@ -321,7 +344,7 @@ def group_value(values, part, discounts_overlap=False):
     return discounts * largest * counted.prod(axis=0) / (1.0 + part * (largest - 1.0))
 
 
-# ---------------------------------------------------------------- the ledger
+# ---------------------------------------------------------------- the list of firms
 
 class Ledger:
     def __init__(self, employees, epe, industry, sector_of_industry,
@@ -347,13 +370,13 @@ class Ledger:
         self.info = {BASE: Component("markup", None, 1.0, 1.0)}
         # Parties to transfers other than firms. `holds` lists the parties that keep what they receive
         # until they pay it out, with the money each holds. A party in `parties` and not in `holds`
-        # only receives: the ledger does not follow what it does with the money.
+        # only receives: the model does not follow what it does with the money.
         self.parties = {WAGE_EARNERS, GOVERNMENT}
         self.holds = {GOVERNMENT: 0.0}
         self.buyers = set()      # the parties that spend all they receive, in the same year, on what firms sell
         self.orders = {}         # for a party that buys from firms it names: the added attribute that names them
-        self.overlap = {}        # for each overlap group, the part of a smaller premium's excess that counts
-        self.discounts_overlap = set()   # the overlap groups whose discounts overlap as their premiums do (a switch for
+        self.overlap = {}        # for each group, the part of a smaller premium's excess that counts
+        self.discounts_overlap = set()   # the groups whose discounts overlap as their premiums do (a switch for
                                          # comparisons; empty unless a run asks for it: every discount then counts in full)
         self.e = None            # earnings per employee: stored, and always equal to wage * markup + other income
         self.p = None            # price of one employee's output: stored, and always equal to wage * (1 + markup + costs)
@@ -362,9 +385,9 @@ class Ledger:
     # ---- added attributes
 
     def add_attribute(self, name, values, default, adds=False, owner=None):
-        """Give every firm an extra attribute, such as a coalition label. A module calls this
+        """Give every firm an extra attribute, such as a label for a group of firms. A module calls this
         in its start(). In a merger the buyer keeps its own value, or, with `adds`, takes the sum
-        of its own and its targets' values, as with a debt. A new firm takes `default` unless the
+        of its own and its targets' values, as for a debt. A new firm takes `default` unless the
         Found change supplies a value. With an `owner`, that module alone may set the values
         (SetAttribute)."""
         self.extra[name] = np.broadcast_to(np.asarray(values), self.n.size).copy()
@@ -404,14 +427,15 @@ class Ledger:
                 0.03 is a cost of three per cent of the wage for each employee). A cost component
                 enters the price and never the earnings. A module that moves a markup without
                 moving the price says so by moving a cost component by the opposite amount.
-        group   None if the component stacks; the name of an overlap group otherwise.
+        group   None if the component multiplies with the others; otherwise the name of the group
+                of components that hold the same buyers.
         default the value a newly founded firm takes (the neutral value unless given).
         transfers  income component only, and at most one for each module: the core sets it each
                 year to what each firm received less what it paid under the owner's Transfer
                 changes, for each employee. The owner cannot set it directly.
-        bought_from_firms  cost component only: firms lay this cost out on what firms of the ledger
-                sell, so the money is part of other firms' sales.
-        unpriced  markup component only, in an overlap group of its own: the part of the markup that
+        bought_from_firms  cost component only: firms spend this cost on what other firms in the
+                model sell, so the money is part of other firms' sales.
+        unpriced  markup component only, in a group of its own: the part of the markup that
                 firms did not receive, while their price stays as it was. A rule that sets a price
                 works on the markup without it (priced_markup).
         wages   cost component only: what the firm pays its own employees above the wage, counted in
@@ -491,7 +515,7 @@ class Ledger:
         return self.markup_with(name, self.info[name].neutral)
 
     def stacking_markup(self):
-        """The product of the markup components that stack (everything outside overlap groups)."""
+        """The product of the markup components that multiply together (every component outside a group)."""
         out = 1.0
         for name in sorted(self.components):
             c = self.info[name]
@@ -522,7 +546,7 @@ class Ledger:
         return out
 
     def outlays_on_firms(self):
-        """The costs that firms lay out on what firms of the ledger sell, for each employee, counted in wages."""
+        """The costs that firms spend on what other firms in the model sell, for each employee, counted in wages."""
         out = np.zeros(self.n.size)
         for name in sorted(self.components):
             if self.info[name].bought_from_firms:
@@ -593,18 +617,19 @@ def top_positions(K, members, top):
 
 
 def squeeze(markup, change):
-    """A markup after a rule has moved it by an amount (an addition to the literature).
+    """A markup after a rule has moved it by an amount (a rule made for this model).
 
     A rise is added. A fall F is taken out of the margin m as a part of it: the new markup is
-    the square root of (m squared plus F squared), less F. A small fall comes to almost the same as
+    the square root of (m squared plus F squared), less F. A small fall is almost the same as
     subtracting it: a fall of 0.01 from 0.10 leaves 0.0905. A fall as large as the markup leaves 41
-    per cent of it, one twice as large 24 per cent, and a very large fall about m / (2F) of it. The
-    shape is our own choice: of the smooth rules that never pass through nothing, it stays close to
-    subtraction for small falls, and a large fall still leaves a number the bookkeeping can hold.
-    A large fall takes the margin close to nothing and never through it, because no seller prices below
-    what it pays in wages: "produce only if you expect to earn at least the normal rate of return.
-    Otherwise, shut down" (Capital as Power, chapter 12, "Is free competition free of power?"). A firm left with almost no markup earns
-    almost nothing, and the failure module and its lenders decide whether it goes on."""
+    per cent of it, one twice as large 24 per cent, and a very large fall about m / (2F) of it.
+    The shape is this model's own choice, with no source. Of the smooth rules that never reach zero,
+    it stays close to subtraction for small falls. A large fall still leaves a number the
+    bookkeeping can hold. A large fall takes the margin close to zero and never below it, because no
+    seller prices below what it pays in wages: "produce only if you expect to earn at least the normal
+    rate of return. Otherwise, shut down" (Capital as Power, chapter 12, "Is free competition free of
+    power?"). A firm left with almost no markup earns almost nothing. The failure module and the
+    firm's lenders decide whether it goes on."""
     markup = np.asarray(markup, dtype=float)
     change = np.broadcast_to(np.asarray(change, dtype=float), markup.shape)
     with np.errstate(divide="ignore", over="ignore"):
@@ -659,10 +684,11 @@ FIGURE_UNITS = ("share", "rate", "times", "index", "number")
 
 
 def readouts(L, top=100, mask=None, group=None):
-    """Differential measures for an envelope.
+    """Differential capitalization, breadth, depth and other readouts for a set of firms, such as
+    one industry, one sector or the whole country.
 
-    mask selects the firms that make up the envelope (default: all firms).
-    group fixes the top group by position (default: the `top` largest in the envelope).
+    mask selects the firms (default: all firms).
+    group fixes the top group by position (default: the `top` largest of the firms selected).
     """
     K = L.cap()
     members = np.arange(len(L)) if mask is None else np.flatnonzero(mask)
@@ -721,20 +747,21 @@ def _logmean(a, b):
 # ---------------------------------------------------------------- the model
 
 class Model:
-    """A ledger plus a list of modules. Each step:
+    """A list of firms and a list of modules. In each step (one year):
 
-    1. every module reads the same start-of-step ledger and proposes changes;
+    1. every module reads the same list of firms, as it stands at the start of the step, and proposes changes;
     2. all scalings and all changes to components are applied together, the wage is updated,
        and earnings per employee and the price are worked out again from the components;
     3. mergers, foundings and dissolutions are applied in a fixed order;
     4. shared numbers and published accounts are updated;
     5. the change in differential capitalization is divided among its sources.
 
-    After step 2, and again after step 3, the record kept in the stacking components is netted
-    (see _net). This changes no firm's markup and is credited to no source.
+    After step 2, and again after step 3, the core cancels opposite moves in the markup
+    components that multiply together (see _net). This changes no firm's markup, and no source
+    is credited for it.
 
-    The order in which modules are listed makes no difference to the result: changes are
-    applied in the alphabetical order of their sources, and components are combined in the
+    The order in which modules are listed makes no difference to the result. The core applies
+    changes in the alphabetical order of their sources, and combines components in the
     alphabetical order of their names.
     """
     CORE_SUPPLIES = ("unemployment", "capital_share", "concentration", "transfers", "wage_earners_net", "party_flows", "government")
@@ -743,11 +770,11 @@ class Model:
         self.L = ledger
         self.modules = list(modules)
         self.top = top
-        self.netting = netting      # False keeps the gross record of every module's movements; for comparisons only
+        self.netting = netting      # False keeps every module's moves without cancelling them; for comparisons only
         self.streams = {m.name: np.random.default_rng([seed, zlib.crc32(m.name.encode())])
                         for m in self.modules}
         self.history = []
-        self.settlement = {"transfers": [], "parties": {}}     # the record of the last year's transfers
+        self.settlement = {"transfers": [], "parties": {}}     # the list of last year's transfers
         self.government = {"gaps": {}, "held": 0.0, "lent": 0.0, "taxed_earnings": 0.0, "taxed_wages": 0.0,
                            "rate_earnings": 0.0, "rate_wages": 0.0}
         supplied = set(self.CORE_SUPPLIES)
@@ -758,22 +785,22 @@ class Model:
             if missing:
                 raise ValueError(f"module '{m.name}' reads {missing}, which no active module supplies")
         self._core_accounts()
-        # A component that opens at a value other than its neutral one changes the opening ledger
-        # (an opening cost is in the opening price). A module registers such a component in
-        # register(), which the core calls for every module, in the alphabetical order of their
-        # names, before any start(). Every start() therefore reads the same opening ledger, and
-        # the listing order cannot matter.
+        # A component that starts at a value other than its neutral one changes the opening list of
+        # firms (an opening cost is in the opening price). A module registers such a component in
+        # register(). The core calls register() for every module, in the alphabetical order of their
+        # names, before any start(). So every start() reads the same opening list of firms, and the
+        # order of the modules cannot matter.
         for m in sorted(self.modules, key=lambda m: m.name):
             if hasattr(m, "register"):
                 m.register(self.L)
         for m in self.modules:
             self.L.accounts.update(m.start(self.L) if hasattr(m, "start") else {})
-        # overlap: for a named overlap group, the part of each smaller premium's excess over 1 that
-        # counts (0: only the largest counts; 1: plain stacking). A setting, and an addition.
+        # overlap: for a named group, the part of each smaller premium's excess over 1 that counts
+        # (0: only the largest counts; 1: all multiply in full). A setting, and a rule made for this model.
         for g, part in (overlap or {}).items():
             self.L.overlap[g] = float(part)
-        # discounts_overlap: the names of overlap groups in which discounts overlap as premiums do. A switch
-        # for comparisons, and an addition. Left empty, every discount counts in full.
+        # discounts_overlap: the names of groups in which discounts overlap as premiums do. A switch
+        # for comparisons, and a rule made for this model. Left empty, every discount counts in full.
         self.L.discounts_overlap = set(discounts_overlap)
         self.L.refresh()
 
@@ -813,7 +840,7 @@ class Model:
     # ---- the guard
 
     def _guard(self, touched, stage):
-        """Stop the run if the ledger holds an impossible value, and name the sources that
+        """Stop the run if the list of firms holds an impossible value, and name the sources that
         changed the offending firms in this step."""
         L = self.L
         tests = [("employees that are negative or not finite", ~np.isfinite(L.n) | (L.n < 0)),
@@ -837,31 +864,31 @@ class Model:
                     f"{int(np.sum(bad))} of {len(L)} firms have {what}. "
                     f"Sources that changed these firms in this step: {named}.")
 
-    # ---- the record kept in the stacking components
+    # ---- cancelling opposite moves in the markup components that multiply together
 
     def _net(self, base_move=None):
-        """Cancel opposite movements among the stacking markup components of each firm.
+        """Cancel opposite moves among each firm's markup components that multiply together.
 
-        THE CONVENTION (an addition). Several rules move the markup of a firm, and each records
-        its movements in its own component. A rule that pushes up every year and a rule that
-        pushes down every year would each pile up a record without limit, although the markup
-        itself stays ordinary. The core therefore keeps, in every stacking component other than
-        the base, only the part of its owner's movements that still stands:
+        A rule made for this model. Several rules move a firm's markup, and each keeps its moves
+        in its own component. Say one rule pushes up every year and another pushes down every year.
+        Each component would then grow or shrink without limit, while the markup itself stays
+        ordinary. So in every multiplying component other than the base, the core keeps only the
+        part of its owner's moves that still stands:
 
           - a gain stands until a later fall of the markup takes it away;
           - a loss stands until a later rise of the markup restores it;
-          - the base holds the rest: the markup the firm would have if no gain or loss stood.
+          - the base holds the rest: the markup the firm would have with no gains or losses.
 
-        Each year, in each firm, what pushes up is set against what pushes down. The things set
-        against each other are the standing gains (components above 1), the standing losses
-        (components below 1), and this year's movement of the base by its owner (`base_move`, the
-        change in its logarithm). The smaller side is cancelled in full. The larger side keeps
-        the difference, and each of its members keeps the same proportion of what it had. The
-        reckoning is in logarithms, so the product of the components, and with it the markup of
-        the firm, is the same before and after. Nothing is credited to any source for it.
+        Each year, in each firm, the core sets what pushes up against what pushes down. These are
+        the standing gains (components above 1), the standing losses (components below 1), and
+        this year's move of the base by its owner (`base_move`, the change in its logarithm). The
+        smaller side is cancelled in full. The larger side keeps the difference, and each of its
+        members keeps the same proportion of what it had. The sums are in logarithms, so the
+        product of the components, and so the firm's markup, is the same before and after. No
+        source is credited for it.
 
-        Components of an overlap group are levels that their owners set, and income components
-        are amounts of money. Neither takes part."""
+        Components in a group are levels that their owners set. Income components are amounts
+        of money. Neither takes part."""
         L = self.L
         names = sorted(n for n, c in L.info.items() if c.kind == "markup" and c.group is None and n != BASE)
         if not self.netting or not names:
@@ -998,12 +1025,14 @@ class Model:
                 L.shared["wage"] = c.value
             w1 = L.shared["wage"]
             L.refresh()
-            # After the year's scalings, markups and wage, what each payer has is known. Owners lend the government
-            # out of what their firm has in the year, less what the year's other transfers ask of it: the same
-            # money the settlement lets the firm pay with.
-            # The tax that does not reach the government is borrowed as well: what firms that close in the year
-            # were asked, what firms whose earnings fell below what they were asked cannot pay, and what wage
-            # earners asked for more than the wage bill cannot pay. The settlement works these out by the same rule.
+            # After the year's scalings, markups and wage, the core knows what each payer has. Owners lend the
+            # government out of what their firm has in the year, less what the year's other transfers ask of it.
+            # This is the money the settlement lets the firm pay with.
+            # The government also borrows the tax that does not reach it:
+            #   - what firms that close in the year were asked;
+            #   - what firms whose earnings fell below what they were asked cannot pay;
+            #   - what wage earners cannot pay when asked for more than the wage bill.
+            # The settlement works these out by the same rule.
             # What a firm has is its earnings without last year's transfers, which the settlement replaces.
             settled = sum((L.components[name] for name in recording), np.zeros(count))
             means = np.where(closing, 0.0, np.maximum(L.n * (L.e - settled), 0.0) * (1.0 - ROUNDING))
@@ -1022,7 +1051,7 @@ class Model:
                                  if isinstance(t.receiver, str) and t.receiver == GOVERNMENT) * (1.0 - wage_bill / asked_wages)
             left = np.maximum(means - asked_all, 0.0)
             government = self._government_loans(gaps, left, np.where(closing, 0.0, K0), uncollected)
-            # for the record: what all firms had before any transfer, and what owners had left to lend after taxes
+            # for the year's results: what all firms had before any transfer, and what owners had left to lend after taxes
             government["firms_had"], government["could_lend"] = float(means.sum()), float(left.sum())
             transfers += government.pop("loans")
             if recording or transfers:
@@ -1032,8 +1061,8 @@ class Model:
             # Divide the change in the logarithm of earnings per employee among the sources, exactly.
             # e = M + O, with M = wage * markup and O = other income. The change in ln e is the change
             # in M plus the change in O, each divided by the logarithmic mean of e before and after.
-            # The change in ln M is the change in ln wage, plus that of each stacking component, plus
-            # that of each overlap group.
+            # The change in ln M is the change in ln wage, plus that of each multiplying component, plus
+            # that of each group.
             with np.errstate(divide="ignore", invalid="ignore"):
                 if L.has_income():
                     lm_e = _logmean(L.e, e0)
@@ -1073,7 +1102,7 @@ class Model:
             w_all = lm / _logmean(K1.sum(), K0.sum())
             for source in sorted(logf):
                 credit(source, ((w_top - w_all) * logf[source]).sum())
-        # The year's gain has been divided among its sources. Now net the record of the stacking components.
+        # The year's gain has been divided among its sources. Now cancel opposite moves in the multiplying components.
         base_move = None
         if comp_changes and BASE in old:
             base_move = np.log(L.components[BASE] / old[BASE])
@@ -1101,9 +1130,9 @@ class Model:
             dissolving = sorted({c.source for c in structural if isinstance(c, Dissolve)})
             sources = merging if bought.any() else dissolving
             if bought.any() and (remove & ~bought).any():
-                # Firms were bought and other firms were dissolved in the same year. The gain is reckoned in two
-                # steps, so that each kind of change is credited with its own part: first the list without the
-                # firms that were bought, then the list without the dissolved firms as well.
+                # Firms were bought and other firms were dissolved in the same year. The core works out the gain
+                # in two steps, so that each kind of change is credited with its own part: first the list without
+                # the firms that were bought, then the list without the dissolved firms as well.
                 K = L.cap()[~bought]
                 ln_bought = float(np.log(K[top_positions(K, np.arange(K.size), self.top)].mean() / K.mean()))
                 for s in merging:
@@ -1164,20 +1193,26 @@ class Model:
 
     def _government_loans(self, gaps, have, K, uncollected=0.0):
         """The government's one account. Each module that taxes at a rate set in law reports its gap:
-        what it makes the government pay less the tax it collects for it. The core adds up the gaps,
-        adds the tax that firms closing in the year were asked and do not pay (`uncollected`), and
-        sets against them the money the government holds from earlier years.
+        what it makes the government pay less the tax it collects for it. The core:
+
+          1. adds up the gaps;
+          2. adds the tax that firms closing in the year were asked and do not pay (`uncollected`);
+          3. sets against them the money the government holds from earlier years.
+
+        Then:
 
           - If the sum is more than the government holds, owners lend it the rest, each firm in
             proportion to `have`: its earnings in the year, after the year's changes to markups and
-            the wage and before any transfer, less what the year's other transfers ask of it. This is what its owners have
-            to lend, and it is the money the settlement lets the firm pay with, so no firm is asked
-            to lend more than it has unless all firms together have less than the government needs.
+            the wage and before any transfer, less what the year's other transfers ask of it. This is
+            what its owners have to lend, and the money the settlement lets the firm pay with. So no
+            firm is asked to lend more than it has, unless all firms together have less than the
+            government needs.
           - If it is less, the government repays its debt with what is left over, each firm in
             proportion to its capitalization, as holdings of the debt are (Hager 2015). It repays no
             more than the debt last published by the debt module. What is left after that it holds.
 
-        The loans are transfers marked as loans: no income to anybody. Returns the record: each
+        The loans are transfers marked as loans: they are not income to anybody. Returns the year's
+        account: each
         module's gap, the tax not collected from closing firms, what the government held, and the
         amount lent (below 0: repaid), with the transfers under "loans"."""
         L = self.L
@@ -1209,9 +1244,9 @@ class Model:
         return record
 
     def _settle(self, transfers, group, closing=None):
-        """Settle the year's transfers and enter the firms' side in the components that record them.
+        """Settle the year's transfers, and enter the firms' side in the components that record them.
 
-        THE RULE. Every transfer has a payer and a receiver, and no payer pays more than it has.
+        Every transfer has a payer and a receiver, and no payer pays more than it has.
 
           - A firm has its earnings of the year before any transfer: its employees times the wage
             times its markup, plus its other income that is not a transfer. These are the figures
@@ -1223,23 +1258,23 @@ class Model:
           - A party registered as receiving only cannot pay.
 
         A payer that is asked for more than it has pays every one of its transfers in the same
-        proportion (a convention, and an addition). What a payer does not pay, the receiver does
+        proportion (a rule made for this model). What a payer does not pay, the receiver does
         not get. What a firm receives in the year does not add to what it can pay in the same
-        year, so the result does not depend on any order among the transfers. Parties that hold
-        money are settled after the firms and the wage earners, and a party that is paid by
+        year, so the result does not depend on the order of the transfers. The core settles
+        parties that hold money after the firms and the wage earners. A party that is paid by
         another such party is settled after it.
 
-        The firms' side is entered as money for each employee, reckoned on the employees the firm
-        has after the year's scalings. The whole amount settled is therefore the amount that
-        changes the firms' earnings, to the last unit.
+        The core enters the firms' side as money for each employee, using the employees each firm
+        has after the year's scalings. So the whole amount settled is the amount that changes the
+        firms' earnings, to the last unit.
 
         A firm that closes in the year (`closing`) employs nobody in the year and sells nothing.
         It pays nothing and receives nothing, and its employees are not in the wage bill. A firm
         with no employees receives nothing. What a transfer gives to firms goes to the others in
-        the same proportions. So the record of transfers and the firms' components always give
+        the same proportions. So the list of transfers and the firms' components always give
         the same total.
 
-        Returns the record of the year: one row for each transfer, and one for each party."""
+        Returns the year's results: one row for each transfer, and one for each party."""
         L = self.L
         count = len(L)
         recording = [name for name, c in L.info.items() if c.settled]
@@ -1275,7 +1310,7 @@ class Model:
                     raise LedgerError(f"the transfer '{t.label}' of module '{t.source}' has '{t.payer}' on both sides")
                 if t.payer != WAGE_EARNERS and t.payer not in L.holds:
                     raise LedgerError(f"module '{t.source}' asked '{t.payer}' to pay the transfer '{t.label}'. That "
-                                      f"party only receives: the ledger knows of nothing that it has.")
+                                      f"party only receives: the model keeps no money for it.")
                 ask, asked = None, float(t.amount)
             parts = None
             if to_firms:
@@ -1369,13 +1404,13 @@ class Model:
         return {"transfers": record, "parties": parties}
 
     def _group_shares(self, g, changed, old):
-        """Divide the change in the logarithm of an overlap group's combined premium among the
-        owners of the members that changed.
+        """Divide the change in the logarithm of a group's combined premium among the owners of
+        the members that changed.
 
-        THE CONVENTION (an addition): each owner is credited with the average of what its own
+        A rule made for this model. Each owner is credited with the average of what its own
         change adds, taken over every order in which the year's changes to the group could be
-        applied (the Shapley value). The shares add up to the whole change exactly, and they do
-        not depend on the order in which modules are listed."""
+        applied (the Shapley value). The shares add up to the whole change exactly. They do not
+        depend on the order in which modules are listed."""
         L = self.L
         members = sorted(name for name in L.components if L.info[name].group == g)
         part = L.overlap[g]

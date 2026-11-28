@@ -15,7 +15,8 @@ weakened it.
   3. Who pays and who receives. Firms pay the tax to the government, and the government pays all
      of it to wage earners in the same year. The tax and the payment are equal, so the law leaves
      the government's one account as it was. What a firm that closes in the year does not pay, the
-     core has owners lend, as for every tax.
+     core (core.py, which keeps the list of firms and does the bookkeeping) has owners lend, as for
+     every tax.
   4. Readouts. The module publishes the strength of the law, the rate, and the payment as a part of
      all income.
 
@@ -23,9 +24,9 @@ Wage earners spend what they receive (the sales module), and owners spend only a
 earnings. So the law moves spending from owners to wage earners, as well as income.
 
 Nothing in the rule comes from outside the model. Resistance comes from the resistance module and
-cohesion from the compass.
+cohesion from modules 7 and 15, which choose between buying firms and raising prices.
 
-WHAT IT RESTS ON
+WHAT IT IS BASED ON
 
   - Capital as Power, chapter 4, "The culturalists: from criticism to postism": "Since the 1970s,
     the public autonomy of the welfare state, limited as it was to begin with, has been
@@ -55,11 +56,11 @@ than on wages, so this law does not need to fall below 0.
 The figure is rough. Personal taxes fall on owners' dividends and interest as well as on wages, so
 the excess is too small. The corporate tax is not the only tax that owners pay.
 
-WHAT IS ADDED
+RULES MADE FOR THIS MODEL
 
-The record gives what owners paid beyond what wage earners paid. It does not say who received it.
-Paying all of it to wage earners is an addition. So is reading the top rate of the income tax as
-the strength of this law.
+US data give what owners paid beyond what wage earners paid. They do not say who received it.
+Paying all of it to wage earners is this model's own choice. So is reading the top rate of the
+income tax as the strength of this law.
 
 WHAT IS MISSING
 

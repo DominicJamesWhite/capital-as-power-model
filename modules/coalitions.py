@@ -2,47 +2,47 @@
 
 THE RULE IN PLAIN WORDS
 
-Without this module dominant capital is one body. This module gives every firm a coalition
-label and lets two coalitions inside dominant capital follow different routes.
+Without this module dominant capital, the 100 largest firms, acts as one group. This module gives
+every firm a coalition label and lets 2 coalitions inside dominant capital follow different routes.
 
-  1. Labels. Every firm carries a label that it takes from its sector. The firms of some
-     sectors carry the label of the conflict coalition. These sectors stand for oil and arms.
-     The firms of some other sectors carry the label of the takeover coalition. These sectors
-     stand for civilian technology and corporate takeovers. All other firms carry no label.
-     A coalition, in the rule below, is the firms of the top hundred that carry its label.
-  2. The danger zone. Each year the module compares the earnings per employee of the conflict
-     coalition with the earnings per employee of the top hundred as a whole. While the
-     coalition earns less than that average, it is in the danger zone, and a level of conflict
-     rises. The level rises faster when the conflict coalition is the larger of the two
-     coalitions, and more slowly when the takeover coalition is the larger. While the
-     coalition earns the average or more, the level of conflict falls.
-  3. Violence. The violence of a year is the level of conflict or the intensity of
-     stagflation, whichever is higher, because the book says that every period of stagflation
-     was "accompanied by heightened conflict and violence".
-  4. What violence does for the conflict coalition. Its firms raise their prices by an extra
-     amount in proportion to the violence. They give up some employees for each price rise.
-     No other firm receives this rise. What a firm of the coalition earns per employee
-     above the other firms of the top hundred is its war premium. In a year without
-     violence the firm loses a fixed part of that premium. The coalition therefore drifts
-     back toward the average in quiet years, and it can fall into the danger zone again.
-  5. The spark. The level of conflict is passed to the stagflation module as a spark. The
-     spark is scaled down while the top hundred hold little of the economy. The stagflation
-     module then acts as if the intensity of stagflation were at least as high as the spark.
-     The conflict coalition can therefore start a bout of stagflation that dominant capital
-     as a whole did not start.
-  6. What quiet does for the takeover coalition. In a year without violence the firms of the
-     takeover coalition seek to buy more than other buyers do. The advantage shrinks in
-     proportion to the violence and is gone at full violence. The module passes this to the
-     merger module as a number for each sector.
-  7. Readouts. The module publishes each label's part of all capitalization, which is the
-     measure of Figure 17.3, and each coalition's part of the capitalization of the top
-     hundred, which is the measure of Figure 5.9 in the 2002 book.
+  1. Labels. Every firm takes a label from its sector. The firms of some sectors are labelled as
+     oil and arms firms. The firms of some other sectors are labelled as technology and takeover
+     firms. All other firms have no label. In the rule below, a coalition is the firms of the top
+     100 that carry its label.
+  2. The danger zone. Each year the module compares the earnings per employee of the oil and arms
+     firms with the earnings per employee of the top 100 as a whole. While the oil and arms firms
+     earn less than that average, they are in the danger zone, and a level of conflict rises. It
+     rises faster when the oil and arms firms are the larger coalition, and more slowly when the
+     technology and takeover firms are. While the oil and arms firms earn the average or more, the
+     level of conflict falls.
+  3. Violence. The violence of a year is the level of conflict or the intensity of stagflation,
+     whichever is higher. Stagflation is the book's name for inflation that comes with slow growth
+     and high unemployment. The book says that every period of stagflation was "accompanied by
+     heightened conflict and violence".
+  4. What violence does for the oil and arms firms. They raise their prices by an extra amount in
+     proportion to the violence. They give up some employees for each price rise. No other firm
+     gets this rise. The war premium of an oil and arms firm is how much more it earns per
+     employee than the other firms of the top 100. In a year without violence the firm loses a
+     fixed part of that premium. So the oil and arms firms drift back toward the average in quiet
+     years, and they can fall into the danger zone again.
+  5. The spark. The module passes the level of conflict to the stagflation module, scaled down
+     while the top 100 hold little of the economy. The stagflation module then acts as if the
+     intensity of stagflation were at least that high. So the oil and arms firms can start a
+     period of stagflation that dominant capital as a whole did not start.
+  6. What quiet does for the technology and takeover firms. In a year without violence they try
+     to buy more firms than other buyers do. The advantage shrinks in proportion to the violence
+     and is gone at full violence. The module passes this to the merger module as a number for
+     each sector.
+  7. Readouts. The module publishes:
+       - each label's part of all capitalization, the measure of Figure 17.3
+       - each coalition's part of the capitalization of the top 100, the measure of Figure 5.9 in
+         the 2002 book
 
-The module never moves earnings from one coalition to the other. A coalition gains at the
-other's expense in the differential sense of the theory: its part of the total rises and the
-other's part falls.
+The module never moves earnings from one coalition to the other. A coalition gains at the other's
+expense in the differential sense of the theory: its part of the total rises and the other's part
+falls.
 
-WHAT IT RESTS ON
+WHAT IT IS BASED ON
 
   - Capital as Power, chapter 17, "Coalitions". The history of differential accumulation
     "depends crucially on what happens within dominant capital. This process includes the
@@ -60,82 +60,87 @@ WHAT IT RESTS ON
   - The same chapter, "The role of the Middle East": the depth regime of the 1970s "was
     accompanied by heightened conflict and violence", with "military conflict, especially in
     the Middle East, contributing to rising energy prices, and therefore to higher
-    inflation". Part 3 rests on this.
+    inflation". Part 3 is based on this.
   - The postscript of chapter 17. When mergers receded after 2000 and inflation fell, "it was
     the brinkmanship of the Weapondollar-Petrodollar Coalition that saved the day. The
     coalition managed to put the Bush clan back in the White House, inflame the Middle East,
-    raise the price of oil and provide the necessary spark for inflation". Part 5 rests on this.
+    raise the price of oil and provide the necessary spark for inflation". Part 5 is based on this.
   - Nitzan and Bichler, "Bringing Capital Accumulation Back In" (1995), section 5. "As long as
     the Petro-Core's rate of return exceeds the big economy's average, the oil companies'
     performance will appear satisfactory or even superior, leading to a moderate stance on
     Middle Eastern affairs. When their performance falls below the 'normal', however, we enter
     the so-called 'danger zone': for the Petro-Core, the status quo of non-violent tension is
-    no longer sufficient and open hostilities become increasingly appealing." The paper
-    reports three regularities for 1966 to 1991: "every 'danger zone' was followed by an
-    outbreak of Middle East 'energy conflict'"; after each conflict "the Petro-Core's rate of
-    return moved to surpass or at least match the Fortune 500 average"; and "no 'energy
-    conflict' erupted without the Petro-Core first falling into a 'danger zone'". Part 2 is
-    this hypothesis. Section 4 of the paper describes the price: the onset of a war "generated
-    a crisis atmosphere which was sufficient to create a fear of shortage and cause prices to
-    rise", and with "the diffusion of a 'crisis' - either at the end of a war, or when it
-    became clear that its continuation posed no danger to the flow of oil - the price began
-    to stagnate or fall". The industry's price consensus includes "in addition to its
-    'peacetime' basis, also such items as 'embargo effects' and 'war premiums'". The paper
-    adds that "the precise magnitude of such premiums cannot be easily determined". The rise
-    and the fading of the premium in part 4 rest on this.
+    no longer sufficient and open hostilities become increasingly appealing." The Petro-Core is
+    the paper's name for the largest oil companies. The paper reports 3 regularities for 1966 to
+    1991: "every 'danger zone' was followed by an outbreak of Middle East 'energy conflict'";
+    after each conflict "the Petro-Core's rate of return moved to surpass or at least match the
+    Fortune 500 average"; and "no 'energy conflict' erupted without the Petro-Core first falling
+    into a 'danger zone'". Part 2 is this hypothesis. Section 4 of the paper describes the price:
+    the onset of a war "generated a crisis atmosphere which was sufficient to create a fear of
+    shortage and cause prices to rise", and with "the diffusion of a 'crisis' - either at the end
+    of a war, or when it became clear that its continuation posed no danger to the flow of oil -
+    the price began to stagnate or fall". The industry's price consensus includes "in addition to
+    its 'peacetime' basis, also such items as 'embargo effects' and 'war premiums'". The paper
+    adds that "the precise magnitude of such premiums cannot be easily determined". The rise and
+    the fading of the premium in part 4 are based on this.
   - Nitzan and Bichler, The Global Political Economy of Israel (2002), chapter 5. The oil
     companies were content "as long as they accumulated differentially relative to dominant
     capital as a whole". For them hostilities "were beneficial only up to a point", because
     "excessively high oil prices tended to encourage energy substitution, weaken profits in
     downstream operations, and lure entry from potential competitors". The loss of employees
-    in part 4 rests on this. The mechanism "was by no means eternal. Indeed, after the 1990/91
+    in part 4 is based on this. The mechanism "was by no means eternal. Indeed, after the 1990/91
     Gulf War, a new 'danger zone' opened up - and yet this time there was no 'energy conflict'
     to close it". The reason given is a shift inside dominant capital: "from the viewpoint of
     dominant capital as a whole, that route was unattractive, and in fact dangerous. By the
     early 1990s, civilian business offered much better ways to beat the average. Furthermore,
     the new civilian avenues required relative openness and stability, the very opposite of
     the conflict and stagflation with which the Weapondollar-Petrodollar Coalition fuelled the
-    earlier depth regime." The coalition "has lost its earlier primacy". The slower rise of
-    conflict when the takeover coalition is the larger, and part 6, rest on these sentences.
-    Figure 5.9 of that chapter measures the two groups as parts of the capitalization of the
-    Standard and Poor's 500.
+    earlier depth regime." The coalition "has lost its earlier primacy". Part 6, and the slower
+    rise of conflict when the technology and takeover firms are the larger coalition, are based
+    on these sentences. Figure 5.9 of that chapter measures the 2 groups as parts of the
+    capitalization of the Standard and Poor's 500.
   - The same book, chapter 6, "The Technodollar-Mergerdollar Coalition". "Whereas the
     earlier, depth-oriented Weapondollar-Petrodollar Coalition thrived on military conflict
     and inflation, the interest of the new alliance lay in civilian 'high-tech' and the
     'natural right to buy' anything vendible. The differential prosperity of this new
     coalition rested on three breadth-related poles": capital decontrols, privatisation and
-    expansion into emerging markets. Part 6 rests on this.
+    expansion into emerging markets. Part 6 is based on this.
 
-WHAT IS ADDED
+RULES MADE FOR THIS MODEL
 
-The literature gives the hypothesis of the danger zone, the direction of every effect and no
-rates. Every number below is an addition. The literature names oil, arms and civilian
-technology. The ledger has sectors with numbers and no names, so the choice of sectors is an
-addition, and the two coalitions start with the same number of sectors so that neither starts
-ahead. The papers compare rates of return on equity. The ledger has no equity on the books,
-so the rule compares earnings per employee, which is the book's measure of depth. Measuring
-which coalition has primacy by its part of the top hundred's capitalization is an addition.
-Reckoning the war premium against the other firms of the top hundred is an addition, and it
-treats any advantage of the coalition over those firms as a premium that fades.
-Scaling the spark by the top hundred's part of all employees is an addition copied from the
-compass, which limits the intensity of stagflation in the same way. The extra appetite of the
-takeover coalition for acquisitions is an addition in its form: the literature says that this
-coalition was "based on" takeovers and gives no measure.
+The literature gives the hypothesis of the danger zone and the direction of every effect. It gives
+no rates. Every number below is this model's own choice. The book gives no rule for these:
+
+  - Which sectors hold which coalition. The literature names oil, arms and civilian technology,
+    but the list of firms has numbered sectors with no names. The 2 coalitions start with the
+    same number of sectors, so neither starts ahead.
+  - Comparing earnings per employee. The papers compare rates of return on equity. The list of
+    firms has no equity on the books, so the rule uses earnings per employee, which is the book's
+    measure of depth.
+  - Measuring which coalition leads by its part of the top 100's capitalization.
+  - Working out the war premium against the other firms of the top 100. This treats any
+    advantage of an oil and arms firm over those firms as a premium that fades.
+  - Scaling the spark by the top 100's part of all employees. This copies module 7, which limits
+    the intensity of stagflation in the same way.
+  - The form of the extra appetite of the technology and takeover firms for buying firms. The
+    literature says that this coalition was "based on" takeovers and gives no measure.
 
 WHAT IS MISSING
 
-OPEC, the arms-importing governments and the governments that backed each coalition are not
-in the ledger. The cycle of oil income and arms imports is not modelled. The book says that
-high technology was "firing up both investor's hype and the stock market"; hype is held at
-one in this model, so the takeover coalition gains only through buying. The takeover
-coalition does not press for the opening of boundaries here, although the 2002 book names
-capital decontrols as its first pole. The module publishes the numbers that a module for
-boundaries or for organised force would need in order to read the coalitions.
+  - OPEC, the governments that import arms and the governments that backed each coalition are
+    not in the list of firms.
+  - The model does not include the cycle of oil income and arms imports.
+  - The book says that high technology was "firing up both investor's hype and the stock market".
+    Hype is the book's measure of how far owners' expected earnings run above or below what firms
+    earn. This model holds hype at 1, so the technology and takeover firms gain only through buying.
+  - The technology and takeover firms do not press for the opening of boundaries here, although
+    the 2002 book names capital decontrols as their first aim. The module publishes the numbers
+    that a module for boundaries or for the armed forces would need to read the coalitions.
 """
 import numpy as np
 from core import Scale, ScaleComponent, Publish, top_positions
 
-PREMIUM = "war premium"    # this module's markup component; it stacks
+PREMIUM = "war premium"    # this module's part of the markup. It multiplies the other parts
 
 NONE, CONFLICT, TAKEOVER = 0, 1, 2
 UNSET = -1          # a firm founded after the start; it takes the label of its sector
@@ -148,9 +153,9 @@ class Coalitions:
                 "coalition_conflict_share", "coalition_takeover_share",
                 "coalition_conflict_top", "coalition_takeover_top")
     figures = {                   # what the workbench calls each published number: label, unit, note
-        "conflict": ("Level of conflict", "index", "Rises while the oil and arms coalition earns less per employee than the top 100."),
+        "conflict": ("Level of conflict", "index", "Rises while the oil and arms firms earn less per employee than the top 100."),
         "conflict_spark": ("Spark from conflict", "index", "The level of conflict passed to the stagflation module."),
-        'danger_zone': ('Danger zone', 'share', "How far the oil and arms coalition's earnings per employee fall below the top 100's."),
+        'danger_zone': ('Danger zone', 'share', "How far the earnings per employee of the oil and arms firms fall below the top 100's."),
         'coalition_conflict_share': ("Oil and arms coalition's share of capitalization", 'share', 'Its part of all capitalization.'),
         'coalition_takeover_share': ("Technology and takeover coalition's share of capitalization", 'share', 'Its part of all capitalization.'),
         'coalition_conflict_top': ("Oil and arms coalition's share of the top 100", 'share', "Its part of the top 100's capitalization."),
@@ -159,16 +164,16 @@ class Coalitions:
 
     def __init__(self, conflict_sectors=(0, 1), takeover_sectors=(2, 3), rise=0.5, fall=0.15,
                  price_rise=0.06, fade=0.2, volume_cost=0.5, spark=0.5, concert=4.0, takeover_edge=0.5, top=100):
-        self.conflict_sectors = conflict_sectors    # sectors whose firms carry the label of the conflict coalition (stand-ins for oil and arms)
-        self.takeover_sectors = takeover_sectors    # sectors whose firms carry the label of the takeover coalition (stand-ins for technology)
-        self.rise = rise                # yearly rise in the level of conflict in the danger zone, when the conflict coalition is the only coalition
+        self.conflict_sectors = conflict_sectors    # sectors whose firms are labelled as oil and arms firms
+        self.takeover_sectors = takeover_sectors    # sectors whose firms are labelled as technology and takeover firms
+        self.rise = rise                # yearly rise in the level of conflict in the danger zone, when the oil and arms firms are the only coalition
         self.fall = fall                # yearly fall in the level of conflict outside the danger zone
-        self.price_rise = price_rise    # extra yearly price rise of the conflict coalition's firms at full violence
+        self.price_rise = price_rise    # extra yearly price rise of the oil and arms firms at full violence
         self.fade = fade                # part of a firm's war premium that is lost in a year without violence
         self.volume_cost = volume_cost  # employees given up per unit of that price rise (the same figure as in the sabotage module)
-        self.spark = spark              # part of the level of conflict that reaches the stagflation module when the top hundred hold much
-        self.concert = concert          # the spark is complete when the top hundred hold one part in this many of all employees (as in the compass)
-        self.takeover_edge = takeover_edge   # extra buying sought by the takeover coalition in a year without violence (0.5 means half as much again)
+        self.spark = spark              # part of the level of conflict that reaches the stagflation module when the top 100 hold much of the economy
+        self.concert = concert          # the spark is complete when the top 100 hold 1 part in this many of all employees (as in module 7)
+        self.takeover_edge = takeover_edge   # extra buying sought by the technology and takeover firms in a year without violence (0.5 means half as much again)
         self.top = top
         self.conflict = 0.0             # the level of conflict, from 0 to 1
 
@@ -198,13 +203,13 @@ class Coalitions:
             out[key + "_top"] = float(K[top][lab[top] == code].sum() / K[top].sum())
         mine = top[lab[top] == CONFLICT]
         out["members"] = mine
-        # earnings per employee of the conflict coalition against that of the top hundred as a whole
+        # earnings per employee of the oil and arms firms against that of the top 100 as a whole
         out["ratio"] = float((E[mine].sum() / n[mine].sum()) / (E[top].sum() / n[top].sum())) if mine.size else 1.0
         return out
 
     def start(self, L):
         L.add_attribute("coalition", self.sector_labels(L)[L.sector], UNSET)
-        L.add_component(PREMIUM, self.name)      # the war premium: this module's markup component; it stacks
+        L.add_component(PREMIUM, self.name)      # the war premium: this module's part of the markup. It multiplies the other parts
         m = self.measure(L)
         return {"conflict": 0.0, "conflict_spark": 0.0, "danger_zone": 0.0,
                 "merger_appetite": self.appetite(L, 0.0),
@@ -215,7 +220,7 @@ class Coalitions:
         A = L.accounts
         m = self.measure(L)
         both = m["conflict_top"] + m["takeover_top"]
-        primacy = m["conflict_top"] / both if both > 0 else 0.0      # 1 when the conflict coalition is the only coalition
+        primacy = m["conflict_top"] / both if both > 0 else 0.0      # 1 when the oil and arms firms are the only coalition
         danger = m["members"].size > 0 and m["ratio"] < 1.0 - 1e-9   # earning less than dominant capital as a whole
         if danger:
             self.conflict = min(1.0, self.conflict + self.rise * primacy)
@@ -236,14 +241,14 @@ class Coalitions:
         if m["members"].size:
             mine = np.zeros(len(L), dtype=bool)
             mine[m["members"]] = True
-            markup = L.priced_markup()        # the markup that each firm's price asks; the price rise is reckoned on it
-            # The war premium: what a coalition firm's markup holds above the markup of the
-            # other firms of the top hundred. It fades in a year without violence.
+            markup = L.priced_markup()        # the markup in each firm's price. The module works out the price rise on it
+            # The war premium: how far an oil and arms firm's markup is above the markup of the
+            # other firms of the top 100. It fades in a year without violence.
             rest = m["top"][~mine[m["top"]]]
             usual = (L.n[rest] * markup[rest]).sum() / L.n[rest].sum() if rest.size else np.inf
             premium = np.where(mine, np.maximum(markup - usual, 0.0), 0.0)
             new = (1 + markup - self.fade * (1 - violence) * premium) * (1 + r) - 1   # the price rises and the wage does not
             new = np.where(mine, new, markup)
-            changes += [ScaleComponent(PREMIUM, new / markup, self.name),   # the change is made to this module's own component; the price follows
+            changes += [ScaleComponent(PREMIUM, new / markup, self.name),   # the module changes its own part of the markup, and the price follows
                         Scale("employees", np.where(mine, 1 - self.volume_cost * r, 1.0), self.name)]
         return changes

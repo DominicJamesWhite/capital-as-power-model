@@ -2,8 +2,7 @@
 
 THE RULE IN PLAIN WORDS
 
-A few industries stand for the industries that sell what is taken from nature, with oil as the
-model case. The module holds no reserves, no output in barrels and no physical limit of any
+A few industries represent the industries that sell what is taken from nature, such as oil. The module holds no reserves, no output in barrels and no physical limit of any
 kind. It holds only the cohesion of the owners of each of these industries, which is a number
 between 0 and 1. The markup of a resource industry follows that number and nothing else.
 
@@ -15,7 +14,7 @@ between 0 and 1. The markup of a resource industry follows that number and nothi
      firms enter the industry.
   3. The atmosphere of crisis. The module reads the violence of the year. The violence is the
      intensity of stagflation, or the level of conflict of the coalitions module, or the level
-     of organised force, whichever is highest. Dominant capital produces all three, and none
+     of force of module 17 (war and the armed forces), whichever is highest. Dominant capital produces all three, and none
      comes from outside. When the violence rises from one year to the next, an atmosphere of
      crisis rises by the same amount. Every year the atmosphere loses a fixed part of itself,
      whether the violence has ended or goes on. A crisis that continues without getting worse
@@ -38,8 +37,8 @@ between 0 and 1. The markup of a resource industry follows that number and nothi
      is open to newcomers. It is one minus the cohesion in a resource industry, and 1 in every
      other industry. The green-field module founds fewer new firms in proportion, and the
      sabotage module allows less of the extra hiring that a high markup would otherwise bring.
-     When cohesion breaks, the high markup draws a rush of newcomers, and the sabotage module's
-     own rule for undercutting wears the markup down.
+     When cohesion breaks, the high markup draws many newcomers, and the sabotage module's
+     own rule for undercutting lowers the markup.
   8. Readouts, published every year and measured at the start of the year:
        nature_cohesion               average cohesion of the owners of the resource industries
        nature_tightness              average tightness of ownership (part 2)
@@ -53,10 +52,10 @@ between 0 and 1. The markup of a resource industry follows that number and nothi
 
 The module does not start any crisis. It turns a crisis that dominant capital has produced into
 a higher price for the owners of nature. If the coalitions module is on, the owners of oil can
-also produce the crisis themselves, because that module raises its level of conflict when its
-conflict coalition earns less than the top hundred.
+also produce the crisis themselves, because that module raises its level of conflict when the
+oil and arms firms earn less than the top hundred.
 
-WHAT IT RESTS ON
+WHAT IT IS BASED ON
 
   - Capital as Power, chapter 16, the footnote on "peak commodities". "Mother Nature does
     impose real limits, but natural limits do not determine prices. Ownership does. Recall
@@ -70,11 +69,11 @@ WHAT IT RESTS ON
     exercised mostly through the high politics of crisis and war - that explains why the price
     of oil varies so dramatically while its actual 'availability' does not". "Note that even
     when oil finally becomes nearly exhausted, there will be nothing to prevent its owners
-    from giving it away for free if they so wished." Parts 5 and 7 rest on this, and so does
+    from giving it away for free if they so wished." Parts 5 and 7 are based on this, and so is
     the absence of any physical quantity.
   - The same chapter, "The stagflation norm". Crises "enable a consensus to emerge within
     dominant capital", and "'peak commodities' in the late 2000s" is in its list of
-    "inflation-triggering crises". Part 3 rests on this.
+    "inflation-triggering crises". Part 3 is based on this.
   - Nitzan and Bichler, "Bringing Capital Accumulation Back In" (1995), section 4.
     In the "free-flow" era "the
     international petroleum arena was all but completely dominated by the large companies",
@@ -82,7 +81,7 @@ WHAT IT RESTS ON
     pressure on prices". "The relentless search for new reserves and the incessant
     proliferation of technology created a constant menace of excess capacity and falling
     prices. With a growing number of actors, counteracting this threat solely via corporate
-    collusion became increasingly difficult". Parts 2 and 7 rest on this.
+    collusion became increasingly difficult". Parts 2 and 7 are based on this.
   - The same paper, section 5, "Scarcity, anxiety and the price of oil". The ratio of proven
     reserves to production "rose by a quarter" while "the real price of crude oil was three to
     four times higher than what it was in the 1960s", "an increase which must hence be
@@ -106,11 +105,11 @@ WHAT IT RESTS ON
     likelihood of restoring OPEC's earlier cohesion seemed remote." The war "forced both to
     stretch production to the limit, creating a gushing flow of 'distress oil'", so that "from
     a certain point onward, the Iran-Iraq War turned from a blessing to a curse". The fading
-    of the atmosphere while the violence goes on rests on this. High prices also "induced
+    of the atmosphere while the violence goes on is based on this. High prices also "induced
     greater energy efficiency, substitution to alternative sources, and further exploration
     and output by non-OPEC producers", and Saudi Arabia "had to reduce its output from 9.8
     million barrels a day in 1981, to 6.5 million in 1982 and, finally, to a mere 3.2 million
-    in 1985" to hold the price. Parts 6 and 7 rest on this.
+    in 1985" to hold the price. Parts 6 and 7 are based on this.
   - Bichler and Nitzan, "Still About Oil?" (2015), record 432 of the authors' archive.
     "The price of oil has
     little to do with the commodity's actual scarcity, however estimated. But it has plenty to
@@ -121,18 +120,18 @@ WHAT IT RESTS ON
     the price'": the differential earnings per share of the integrated oil companies and the
     relative price of oil have a correlation of 0.83, and the figure for the whole oil and gas
     sector is "practically the same". Giving every firm of the industry the same change
-    (part 5) and the two readouts of relative price and differential earnings rest on this.
+    (part 5) and the two readouts of relative price and differential earnings are based on this.
     The energy conflict "serves not the end users of oil, but its owners, sellers and
     associated allies; and it does so not by cheapening oil, but by making it more expensive".
 
-WHAT IS ADDED
+RULES MADE FOR THIS MODEL
 
 The literature gives the direction of every part and one figure, the price multiple. It gives
-no rule. These things are added:
-  - The choice of industries. The ledger has industries with numbers and no names. The three
+no rule. These things are this model's own choices:
+  - The choice of industries. The list of firms has industries with numbers and no names. The three
     named by default lie in sector 0, which the coalitions module gives to oil and arms.
   - Measuring tight ownership by the part of an industry's employees that its seven largest
-    firms hold. Seven is the number of the Seven Sisters. The measure itself is an addition.
+    firms hold. Seven is the number of the Seven Sisters. The measure itself is this model's own.
   - The form of part 4, in which crisis supplies the cohesion that tight ownership lacks. The
     1995 paper says both that a rapid rise needs "a tight institutional framework" and that
     crisis kept prices up without "tight producer coordination". The rule follows the second.
@@ -146,19 +145,19 @@ no rule. These things are added:
 WHAT IS MISSING
 
 The governments of the producing countries, which the book names first among the owners of oil,
-are not in the ledger, and neither is OPEC. The owners here are firms only. The cycle
+are not in the list of firms, and neither is OPEC. The owners here are firms only. The cycle
 in which oil income pays for arms imports is not modelled. The owners do not start a conflict in
 this module. The "relative power of these owners" is measured only by their cohesion, and not by
-their standing with government organs. The 2002 book says that high oil prices "weaken profits in
-downstream operations"; the ledger has no purchases between firms, so no other firm pays more
+their standing with government agencies. The 2002 book says that high oil prices "weaken profits in
+downstream operations". The model records no purchases between firms, so no other firm pays more
 for the resource and the stagflation module is not told of the price rise. The resistance module
 is not told of it either. Things that have no owner, which the book says "cannot be made
-'scarce'", have no firm in the ledger and so do not appear at all.
+'scarce'", have no firm in the list of firms and so do not appear at all.
 """
 import numpy as np
 from core import Scale, ScaleComponent, Publish, top_positions
 
-PREMIUM = "resource premium"    # this module's markup component; it stacks
+PREMIUM = "resource premium"    # this module's part of the markup; it multiplies with the other parts
 
 
 class Nature:
@@ -181,16 +180,16 @@ class Nature:
     def __init__(self, industries=(0, 20, 40), core_owners=7, free_flow_markup=0.10,
                  price_multiple=3.5, speed=0.25, alarm=1.0, diffusion=0.3, volume_cost=0.5,
                  keep=0.5, top=100):
-        self.industries = tuple(industries)        # the industries that stand for resource industries; an addition (three industries of sector 0, the oil and arms sector of the coalitions module)
-        self.core_owners = core_owners             # the number of largest firms whose part of the industry measures tight ownership; 7 for the "Seven Sisters" (1995 paper); the measure is an addition, and so is the number: seven is the count of one historical group of oil companies, and the paper does not give it as a measure of tight ownership
-        self.free_flow_markup = free_flow_markup   # markup of a resource industry whose owners have no cohesion; the normal markup of the sabotage module; an addition
-        self.price_multiple = price_multiple       # price at full cohesion as a multiple of the free-flow price. The value is an addition: "three to four times higher" (1995 paper, section 5) compares the real price of crude oil in the late 1980s and early 1990s with the 1960s, which is one observation, and the paper does not give it as the price that full cohesion brings
-        self.speed = speed                         # part of the gap between the markup and the owners' aim that is closed in a year; an addition
-        self.alarm = alarm                         # rise in the atmosphere of crisis per unit of yearly rise in violence; an addition
-        self.diffusion = diffusion                 # part of the atmosphere of crisis that is lost each year; an addition
-        self.volume_cost = volume_cost             # employees given up per unit of proportional price rise; the figure of the sabotage module; an addition
-        self.keep = keep                           # smallest part of its employees a firm keeps in one year of restriction; an addition
-        self.top = top                             # the number of largest firms that stands for dominant capital
+        self.industries = tuple(industries)        # the industries that represent resource industries; this model's own choice (three industries of sector 0, the oil and arms sector of the coalitions module)
+        self.core_owners = core_owners             # the number of largest firms whose part of the industry measures tight ownership; 7 for the "Seven Sisters" (1995 paper); the measure is this model's own, and so is the number: seven is the count of one historical group of oil companies, and the paper does not give it as a measure of tight ownership
+        self.free_flow_markup = free_flow_markup   # markup of a resource industry whose owners have no cohesion; the normal markup of the sabotage module; this model's own choice
+        self.price_multiple = price_multiple       # price at full cohesion as a multiple of the free-flow price. The value is this model's own choice: "three to four times higher" (1995 paper, section 5) compares the real price of crude oil in the late 1980s and early 1990s with the 1960s, which is one observation, and the paper does not give it as the price that full cohesion brings
+        self.speed = speed                         # part of the gap between the markup and the owners' aim that is closed in a year; this model's own choice
+        self.alarm = alarm                         # rise in the atmosphere of crisis per unit of yearly rise in violence; this model's own choice
+        self.diffusion = diffusion                 # part of the atmosphere of crisis that is lost each year; this model's own choice
+        self.volume_cost = volume_cost             # employees given up per unit of proportional price rise; the figure of the sabotage module; this model's own choice
+        self.keep = keep                           # smallest part of its employees a firm keeps in one year of restriction; this model's own choice
+        self.top = top                             # the number of largest firms that count as dominant capital
         self.atmosphere = 0.0                      # the atmosphere of crisis, from 0 to 1
         self.last_violence = 0.0                   # the violence of the year before
 
@@ -207,7 +206,7 @@ class Nature:
                                  A.get("force", 0.0)), 0.0, 1.0))
 
     def measure(self, L):
-        """The state of each resource industry and the readouts, from the ledger as it stands."""
+        """The state of each resource industry and the readouts, from the list of firms as it stands."""
         A = L.accounts
         k = L.sector_of.size
         res = np.array([r for r in self.industries if r < k], dtype=int)
@@ -266,12 +265,12 @@ class Nature:
         markup = m["markup"]
         aim = self.free_flow_markup + (self.limited_flow_markup() - self.free_flow_markup) * m["cohesion"]
         new = markup.copy()
-        new[res] = markup[res] + self.speed * (aim[res] - markup[res])   # between the markup and the aim, both above nothing
+        new[res] = markup[res] + self.speed * (aim[res] - markup[res])   # between the markup and the aim, both above zero
         # Part 6: a price rise is paid for with restriction.
         price = (1 + new) / (1 + markup)
         limit = np.maximum(1 - self.volume_cost * np.maximum(price - 1, 0.0), self.keep)
         ind = L.ind
-        # The move of the industry's markup toward the owners' aim is made to this module's own component.
-        changes += [ScaleComponent(PREMIUM, (new / markup)[ind], self.name),   # the price follows: the core works it out
+        # The move of the industry's markup toward the owners' aim is made to this module's own part of the markup.
+        changes += [ScaleComponent(PREMIUM, (new / markup)[ind], self.name),   # the price follows: the core (core.py, which keeps the list of firms and does the bookkeeping) works it out
                     Scale("employees", limit[ind], self.name)]
         return changes

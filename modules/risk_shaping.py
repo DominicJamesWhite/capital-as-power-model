@@ -2,57 +2,65 @@
 
 THE RULE IN PLAIN WORDS
 
-The risk term of a firm is the book's risk coefficient. It is 1 when owners are fully
-confident of the earnings they expect, and larger when they are less confident. The nine
-modules raise the risk of dominant capital under inflation and under resistance, and only a
-merger lowers it. This module adds what the book says the largest owners do about their own
-risk: they shape it, through their fusion with government organs. Nothing in the rule comes
-from outside the model. The tie, the crisis and the resistance are all produced by other rules.
+A firm's risk term is the book's risk coefficient. It is 1 when owners are fully confident of
+the earnings they expect, and larger when they are less confident. Other modules raise the
+risk of dominant capital (the 100 largest firms) under inflation and under resistance, and
+only a merger lowers it. This module adds what the book says the largest owners do about
+their own risk: they shape it, by fusing with government agencies. Every input to the rule
+comes from inside the model. Other rules produce the tie, the crisis and the resistance.
 
-  1. The tie. The module measures how far dominant capital is fused with government organs
-     by the part of all capitalization that the hundred largest firms hold. The tie is 0 when
-     they hold nothing and 1 when they hold everything.
+  1. The tie. The tie measures how far dominant capital is fused with government agencies. It
+     is the part of all capitalization that the 100 largest firms hold: 0 when they hold
+     nothing and 1 when they hold everything.
   2. The crisis. The level of crisis in a year is the largest of three numbers, each between
-     0 and 1: unemployment above its usual level, where five points above counts as complete;
-     the intensity of stagflation; and the level of systemic fear, if the eruptions module is on.
-  3. The hold of the population. Government organs protect dominant capital less when popular
-     resistance is high. The protection is multiplied by one minus the level of popular
-     resistance.
+     0 and 1:
+       - unemployment above its usual level, where 5 points above counts as a complete crisis
+       - the intensity of stagflation (rising prices with falling output)
+       - the level of systemic fear, if the eruptions module is on
+  3. Popular resistance. Government agencies protect dominant capital less when popular
+     resistance is high. The module multiplies the protection by 1 minus the level of
+     popular resistance.
   4. Routine protection. Each year every firm of dominant capital loses a small part of the
-     amount by which its risk stands above 1. The part is a routine rate, times the tie,
-     times the number of part 3. This stands for regulation, policy and stabilisation that
-     the fused bodies set for themselves.
+     amount by which its risk is above 1. The part is a routine rate, times the tie, times
+     the number in part 3. This represents the regulation, policy and stabilisation that the
+     firms and government agencies, fused together, set for themselves.
   5. Guarantees and bailouts. In a crisis every firm of dominant capital loses a further
-     part of the amount by which its risk stands above 1. The part is a bailout rate, times
-     the level of crisis, times the tie, times the number of part 3. No other firm receives
-     this protection.
-  5a. Who pays for the bailout. A bailout is a guarantee by the government, and the government
-     backs it with bonds. The module works out what the guarantee is worth: the amount by
-     which the bailout of part 5 raises the capitalization of dominant capital in the year.
-     It publishes that amount as the government's borrowing for the bailout. Module 2 adds
-     it to the government's debt in the following year. The interest on that debt is then
-     paid from taxes for as long as the debt stands. When the public debt module is on, it
+     part of the amount by which its risk is above 1. The part is a bailout rate, times the
+     level of crisis, times the tie, times the number in part 3. No other firm receives this
+     protection.
+  5a. Who pays for the bailout. A bailout is a guarantee by the government, and the
+     government backs it with bonds. The module works out what the guarantee is worth: the
+     amount by which the bailout in part 5 raises the capitalization of dominant capital in
+     the year. It publishes that amount as the government's borrowing for the bailout.
+     Module 2 adds it to the government's debt in the next year. Taxes then pay the interest
+     on that debt for as long as the debt stands. When the public debt module is on, it
      collects the tax from wage earners and from firms and pays the interest to the holders
-     of the debt, and the core records both sides. When it is off, module 2 only reports the
-     debt, as it does for all government debt.
+     of the debt. The core, the part of the code in core.py that keeps the list of firms and
+     does the bookkeeping, records both sides. When the public debt module is off, module 2
+     only reports the debt, as it does for all government debt.
   5b. A guarantee is worth what the taxes behind it are worth. The public debt module
      publishes the part of last year's interest that the government was able to pay. The
-     bailout of part 5 is multiplied by that part. It is 1 when every taxpayer could pay,
-     and it is taken as 1 when the public debt module is off.
+     module multiplies the bailout in part 5 by that part. It is 1 when every taxpayer could
+     pay, and the module takes it as 1 when the public debt module is off.
   6. Anger at the bailout. The module works out how far part 5 alone lowered the risk of
-     dominant capital in the year, as a fall in the logarithm of the top hundred's risk. It
-     publishes that fall times an anger rate. The resistance module adds the published number
-     to the yearly rise of popular resistance. That is the only change to an existing module,
-     and the number is 0 when this module is off. Popular resistance then weakens the next
-     year's protection through part 3, and the resistance module raises the risk of dominant
-     capital as it does for any rise in resistance.
-  7. Readouts. The module publishes the tie, the level of crisis, the yearly fall in the risk
-     of dominant capital from routine protection and from bailouts, the anger, the risk
-     of dominant capital divided by the risk of all firms, and the borrowing of part 5a.
+     dominant capital in the year, as a fall in the logarithm of the top 100's risk. It
+     publishes that fall times an anger rate. The resistance module adds the published
+     number to the yearly rise of popular resistance. This is the only change to another
+     module, and the number is 0 when this module is off. Popular resistance then weakens
+     the next year's protection through part 3. The resistance module also raises the risk
+     of dominant capital, as it does for any rise in resistance.
+  7. Readouts. The module publishes:
+       - the tie
+       - the level of crisis
+       - the yearly fall in the risk of dominant capital from routine protection, and from
+         bailouts
+       - the anger
+       - the risk of dominant capital divided by the risk of all firms
+       - the borrowing in part 5a
 
 The module changes only the risk term, through Scale. The core does not let risk fall below 1.
 
-WHAT IT RESTS ON
+WHAT IT IS BASED ON
 
   - Chapter 11, "The degree of confidence". "Sometimes capitalist power is sufficiently
     secure to make capitalists certain of their strategy and the earnings it will generate;
@@ -64,10 +72,10 @@ WHAT IT RESTS ON
     only risk takers, they are also risk shapers." "For the large capitalists, reducing
     earning volatility is a major obsession." The same section says of the benchmark rate
     that "the absence of 'risk' here is secured by ... the government!" Parts 4 and 5 act on
-    the amount by which risk stands above 1 because 1 is the book's mark of full confidence.
+    the amount by which risk is above 1, because 1 is the book's mark of full confidence.
   - Chapter 11, "Risk and power": "earnings are a matter of power and conflict; the conflict
     over earnings invites resistance; and resistance breeds volatility and uncertainty".
-    Parts 3 and 6 rest on this.
+    Parts 3 and 6 are based on this.
   - Chapter 12, "The rise of the modern corporation": "although incorporation certainly reduces risk, as we have
     argued in Chapter 11 and will show further in Chapter 13, risk reduction has more to do
     with power than with efficiency".
@@ -77,8 +85,8 @@ WHAT IT RESTS ON
     differential risk". The footnote adds that consolidation "makes it easier for firms to
     collude as well as to fuse with government organs", and that after Standard Oil absorbed
     the independent refiners "the political-economic regime imposed by Standard Oil brought a
-    more stable flow of earnings and greatly reduced risk". Part 1 makes the tie grow with
-    the size of dominant capital for this reason, and part 4 is this passage.
+    more stable flow of earnings and greatly reduced risk". This is why the tie in part 1
+    grows with the size of dominant capital. Part 4 puts this passage into the model.
   - Chapter 13, "Owners and technocrats", with Figure 13.1: "the volatility of the income
     share ... has declined. Given that capitalization is boosted by higher earnings and lower
     risk, the combination of these two processes attests to the extent to which the
@@ -87,10 +95,10 @@ WHAT IT RESTS ON
     has become part of capital."
   - Chapter 17, postscript: "governments the world over have suspended their commitment to
     'free markets' and 'sound finance' in favour of massive bailout packages for dominant
-    capital". Part 5 gives the bailout to dominant capital alone because of this sentence.
+    capital". This is why part 5 gives the bailout to dominant capital alone.
     A footnote to the same chapter reports Kalecki's view of governments as "torn between
     their need to maintain their popular legitimacy on the one hand and to protect the
-    capitalist class on the other". Part 3 rests on that sentence.
+    capitalist class on the other". Part 3 is based on that sentence.
   - Chapter 16, "Capitalization risk": "If the perceived increase in risk for dominant
     capital exceeds that of the business sector, the negative effect can outweigh the positive
     gain in differential earnings, causing differential capitalization to decline." And, in
@@ -104,15 +112,15 @@ WHAT IT RESTS ON
     confidence was seriously shaken, and with the middle class badly hurt and no longer
     willing to hold shares, the income redistribution mechanism from labour to capital was
     beginning to crack." Chapter 1 of that book adds that "those who benefit from instability
-    are often different from those who foot up the bill". Part 5a rests on the words "turned
-    the banking stocks into government bonds": the bailout was paid for with public debt.
+    are often different from those who foot up the bill". Part 5a is based on the words
+    "turned the banking stocks into government bonds": public debt paid for the bailout.
     The same passage says the bonds were "redeemable at 60 per cent of their value one week
-    before the crash", so the guarantee was reckoned on the capitalization it stood behind,
-    and that the stabilisation plan which followed brought "a significant wage erosion".
+    before the crash", so the guarantee was valued by the capitalization it stood behind. It
+    also says the stabilisation plan that followed brought "a significant wage erosion".
   - Capital as Power, chapter 13, "The government bond". The bond "marks the first systematic
-    capitalization of power, namely, the power of government to tax". Parts 5a and 5b rest
-    on this: what the government borrows is a right to future taxes, and it is worth what the
-    taxes are worth.
+    capitalization of power, namely, the power of government to tax". Parts 5a and 5b are
+    based on this: what the government borrows is a right to future taxes, and it is worth
+    what the taxes are worth.
   - Tim Di Muzio and Richard H. Robbins, Debt as Power (2016), chapter 1: in the contraction
     of 2007 and 2008 "the claims of capital or creditors were the first honored, even if
     that required taxpayer bailouts, or the taking of money from other public resources
@@ -130,32 +138,38 @@ WHAT IT RESTS ON
     2007 "it is overwhelmingly large corporations at the top of the business hierarchy that
     have enjoyed the current 'flight to safety'" into federal bonds.
 
-WHAT IS ADDED
+RULES MADE FOR THIS MODEL
 
-The literature says that large owners shape their risk, that they do it through size and
-through fusion with government, that bailouts go to dominant capital, and that power meets
-resistance. It gives no rule and no rate. The whole form of the rule is therefore an
-addition, and every number in it is an addition. Measuring the tie by the top hundred's part
-of all capitalization is an addition. The debt module uses the same figure for the part of
-the public debt that dominant capital holds. Reckoning crisis from unemployment, the
-intensity of stagflation and systemic fear is an addition. The literature contains no
-sentence that says bailouts raise popular resistance. Part 6 applies the general statements
-about power and resistance to bailouts, and it is the least supported part of the rule.
-
-On part 5a, the literature says that the government pays
-for a bailout with bonds and that taxpayers and wage earners bear it. It gives no rule for
-the amount. Taking the amount to be the rise in capitalization that the bailout brings is an
-addition. It uses no number. Leaving the bailout debt standing for ever is an addition: the
-Israeli bonds ran for five years. Part 5b is an addition with no passage of its own.
+The literature says four things. Large owners shape their risk. They do it through size and
+through fusion with government. Bailouts go to dominant capital. Power meets resistance. It
+gives no rule and no rate. So the whole form of the rule, and every number in it, is this
+model's own choice. In particular:
+  - Measuring the tie by the top 100's part of all capitalization is this model's own
+    choice. The public debt module uses the same figure for the part of the public debt that
+    dominant capital holds.
+  - Working out crisis from unemployment, the intensity of stagflation and systemic fear is
+    this model's own choice.
+  - No passage in the literature says that bailouts raise popular resistance. Part 6 applies
+    the general statements about power and resistance to bailouts. It is the least supported
+    part of the rule.
+  - For part 5a, the literature says that the government pays for a bailout with bonds and
+    that taxpayers and wage earners bear it. It gives no rule for the amount. Taking the
+    amount to be the rise in capitalization that the bailout brings is this model's own
+    choice, and it uses no number.
+  - Leaving the bailout debt in place for ever is this model's own choice. The Israeli bonds
+    ran for 5 years.
+  - The book gives no rule for part 5b.
 
 WHAT IS MISSING
 
-The bailout debt is never redeemed. With the public debt module off, nobody is taxed for
-it and it is only reported. The rule does not pass risk on to smaller firms, although the Israeli case suggests that smaller
-owners were left with the losses. The rule protects all hundred firms alike, and holds no
-single firm to be more closely tied to government than another. The rule lowers the risk
-coefficient directly. It does not lower the year-to-year variation of earnings, which is what
-Figure 13.1 measures.
+  - The government never repays the bailout debt. With the public debt module off, nobody
+    is taxed for it and it is only reported.
+  - The rule does not pass risk on to smaller firms, although the Israeli case suggests that
+    smaller owners were left with the losses.
+  - The rule protects all 100 firms alike. No single firm is more closely tied to government
+    than another.
+  - The rule lowers the risk coefficient directly. It does not lower the year-to-year
+    variation of earnings, which is what Figure 13.1 measures.
 """
 import numpy as np
 from core import Scale, Publish, top_positions
@@ -178,11 +192,11 @@ class RiskShaping:
 
     def __init__(self, routine=0.05, bailout=0.5, anger=1.0, usual_unemployment=0.05,
                  crisis_span=0.05, top=100):
-        self.routine = routine     # yearly part of a dominant firm's risk above 1 that routine protection removes, at a complete tie and with no resistance (addition)
-        self.bailout = bailout     # further yearly part removed in a complete crisis, at a complete tie and with no resistance (addition)
-        self.anger = anger         # rise in popular resistance per unit fall in the logarithm of dominant capital's risk that bailouts bring (addition)
-        self.usual_unemployment = usual_unemployment   # unemployment that counts as no crisis; the same setting as in the resistance module (addition)
-        self.crisis_span = crisis_span   # points of unemployment above the usual level that count as a complete crisis; copied from the consensus compass (addition)
+        self.routine = routine     # yearly part of a dominant firm's risk above 1 that routine protection removes, at a complete tie and with no resistance (this model's own choice)
+        self.bailout = bailout     # further yearly part removed in a complete crisis, at a complete tie and with no resistance (this model's own choice)
+        self.anger = anger         # rise in popular resistance per unit fall in the logarithm of dominant capital's risk that bailouts bring (this model's own choice)
+        self.usual_unemployment = usual_unemployment   # unemployment that counts as no crisis; the same setting as in the resistance module (this model's own choice)
+        self.crisis_span = crisis_span   # points of unemployment above the usual level that count as a complete crisis; the same figure as in the version of module 15 that waits for a consensus (this model's own choice)
         self.top = top             # the number of firms counted as dominant capital, as in the book
 
     def start(self, L):
@@ -192,7 +206,7 @@ class RiskShaping:
 
     @staticmethod
     def _risk(EH, d, idx):
-        """The risk of a group of firms, reckoned as the core's readouts reckon it."""
+        """The risk of a group of firms, worked out as the core's readouts work it out."""
         return EH[idx].sum() / (EH[idx] / d[idx]).sum()
 
     def propose(self, L, rng):
@@ -207,7 +221,7 @@ class RiskShaping:
         slack = (A["unemployment"] - self.usual_unemployment) / self.crisis_span
         crisis = float(np.clip(max(slack, A.get("stagflation_intensity", 0.0),
                                    A.get("systemic_fear", 0.0)), 0.0, 1.0))
-        # part 3: popular resistance limits what government organs can grant
+        # part 3: popular resistance limits what government agencies can grant
         allowed = 1.0 - min(1.0, max(0.0, A.get("resistance", 0.0)))
 
         # parts 4 and 5: the parts of the risk above 1 that are removed

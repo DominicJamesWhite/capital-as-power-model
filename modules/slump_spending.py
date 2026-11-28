@@ -2,9 +2,9 @@
 
 THE RULE IN PLAIN WORDS
 
-Without this module the government spends more in a slump only by itself: the taxes at rates in
+Without this module the government spends more in a slump only automatically: the taxes at rates in
 law bring in less, and pay to people out of work rises. Nobody decides to spend. This module adds
-the decision. Popular resistance presses government organs to buy from firms when many people are
+the decision. Popular resistance presses government agencies to buy from firms when many people are
 out of work, and a deficit presses them to stop.
 
   1. The gap. Each year the module reads last year's unemployment. The gap is how far the firms'
@@ -24,9 +24,9 @@ out of work, and a deficit presses them to stop.
   4. Spending runs out. Each year a fifth (one over `lasts`) of the spending ends, as programmes
      passed for a few years end. A rise kept up for five years therefore adds about five times the
      yearly rise. Only the spending this module added can be withdrawn, so it cannot fall below
-     nothing. The pay of public employees, the pay to people out of work and the interest on the
+     zero. The pay of public employees, the pay to people out of work and the interest on the
      debt are set by their own modules and are not withdrawn here.
-  5. Who pays and who receives. Government organs buy what firms sell with all they receive, in
+  5. Who pays and who receives. Government agencies buy what firms sell with all they receive, in
      the same year. The government pays them. No tax is raised for it: the spending is a gap in
      the government's one account, so owners lend the government the money (see "The record of
      transfers" in modules.md). The debt module counts it in the deficit, moves the rates in law
@@ -35,10 +35,10 @@ out of work, and a deficit presses them to stop.
   6. Readouts. The module publishes the spending, the year's rise and the year's fall from the
      deficit, each as a part of all income.
 
-Nothing in the rule comes from outside the model. Unemployment comes from the core, resistance from
-the resistance module and the deficit from the government's account.
+Nothing in the rule comes from outside the model. Unemployment comes from the core (core.py, which keeps the list of
+firms and does the bookkeeping), resistance from the resistance module and the deficit from the government's account.
 
-WHAT IT RESTS ON
+WHAT IT IS BASED ON
 
   - Capital as Power, chapter 17, the note on the political business cycle. Kalecki "argued that
     liberal governments know how to achieve full employment and defuse the business cycle — but
@@ -71,11 +71,11 @@ WHAT IT RESTS ON
     The two halves of the span differ. In 1984 to 2003 the figures are 0.081 (0.021) and 0.086
     (0.021): a deficit cut outlays as fast as a gap raised them. In 2004 to 2024 they are 0.063
     (0.057) and -0.042 (0.061): "Congressional responses to both the budget and the economy have
-    statistically disappeared". So the record supports `respond` from about 0.1 to 0.2 and
+    statistically disappeared". So US data support `respond` from about 0.1 to 0.2 and
     `withdraw` from about 0 to 0.17. The span measured, five years, gives `lasts`. The same table
     gives the response of revenues, which this module leaves to the debt module.
 
-  The record of slumps in the United States shows withdrawal while unemployment was high. From
+  US data on slumps show withdrawal while unemployment was high. From
   1936 to 1938 the federal deficit fell from 5.1 to 0.1 per cent of output while unemployment went
   from 16.9 to 19.0 per cent, and the payroll tax on wage earners began. From 2010 to 2015 the
   deficit fell from 8.6 to 2.4 per cent of output while unemployment fell from 9.6 to 5.3 per cent
@@ -84,28 +84,30 @@ WHAT IT RESTS ON
   the first sets no number, and the second set 4 per cent unemployment by 1983, when it was 9.6.
   So the rule has no level of unemployment that it spends towards.
 
-WHAT IS ADDED
+RULES MADE FOR THIS MODEL
 
-Multiplying the response to the gap by popular resistance is an addition: the record gives the
-response of Congress, not the pressure behind it. Reading the response of the record as the
-response at full resistance makes the rule weaker than the record whenever resistance is below 1.
-Reading a change averaged over five years as spending of which a fifth ends each year is an
-addition, and so is two half-years making a year. Using last year's deficit of the whole account in
-place of the surplus that was projected is an addition. Letting a deficit withdraw only the spending
-this module added is an addition. Measuring the gap from the usual level of unemployment of the
-resistance module, 5 per cent, stands for the potential output of the source.
+These are this model's own choices:
+  - Multiplying the response to the gap by popular resistance. US data give the response of
+    Congress, and not the pressure behind it. Reading the response in the data as the response
+    at full resistance makes the rule weaker than the data whenever resistance is below 1.
+  - Reading a change averaged over five years as spending of which a fifth ends each year, and
+    counting two half-years as a year.
+  - Using last year's deficit of the whole account in place of the surplus that was projected.
+  - Letting a deficit withdraw only the spending this module added.
+  - Measuring the gap from the usual level of unemployment of the resistance module, 5 per cent,
+    in place of the potential output of the source.
 
 WHAT IS MISSING
 
-The organs buy from all firms through the sales account. The record shows other choices in a slump
+The government agencies buy from all firms through the sales account. US data show other choices in a slump
 that are not here: bailouts of banks and large firms (the risk shaping module borrows for them,
 and the money is not paid to anybody), cuts in taxes on owners, military orders, and transfers to
-wage earners. The rule does not say for whom the organs buy.
+wage earners. The rule does not say for whom the government agencies buy.
 """
 from core import Transfer, Publish, lend_to_government, GOVERNMENT
 from modules.debt import REPAID
 
-ORGANS = "organs buying in a slump"   # a party that spends all it receives, in the same year, on what firms sell
+ORGANS = "organs buying in a slump"   # the government agencies that buy in a slump: a party that spends all it receives, in the same year, on what firms sell
 BOUGHT = "purchases pressed in a slump"
 LENT = "lent to the government for purchases in a slump"
 
@@ -115,7 +117,7 @@ class SlumpSpending:
     reads = ("unemployment", "resistance", "government")
     supplies = ("slump_spending", "slump_spending_pressed", "slump_spending_withdrawn")
     figures = {                   # what the workbench calls each published number: label, unit, note
-        "slump_spending": ("Spending pressed in a slump", "share", "What government organs buy from firms because popular resistance pressed for it in a slump, as a part of all income."),
+        "slump_spending": ("Spending pressed in a slump", "share", "What government agencies buy from firms because popular resistance pressed for it in a slump, as a part of all income."),
         "slump_spending_pressed": ("Rise of spending in a slump", "share", "The year's rise of that spending, from popular resistance and unemployment, as a part of all income."),
         "slump_spending_withdrawn": ("Spending withdrawn for the deficit", "share", "The year's fall of that spending, from last year's deficit, as a part of all income."),
     }
@@ -152,7 +154,7 @@ class SlumpSpending:
         changes = [Publish("slump_spending", self.part, self.name),
                    Publish("slump_spending_pressed", pressed, self.name),
                    Publish("slump_spending_withdrawn", withdrawn, self.name)]
-        if spend > 0:                 # part 5: owners lend the government what the organs buy
+        if spend > 0:                 # part 5: owners lend the government what the government agencies buy
             changes += lend_to_government(LENT, float(spend), L, GOVERNMENT, self.name)
             changes.append(Transfer(BOUGHT, payer=GOVERNMENT, receiver=ORGANS, source=self.name, amount=float(spend)))
         return changes
