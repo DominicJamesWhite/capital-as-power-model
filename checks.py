@@ -2261,10 +2261,21 @@ def check_public_debt_holders():
     r = m.step()
     row = next(t for t in r["transfers"] if t["label"] == TO_FIRMS)
     assert row["paid"] > 0 and np.isclose(row["received_by_top"], 0.75 * row["paid"])
+
+    # One price: firms hold 30 and 10 of a debt of 80, so each holding is valued at twice what it was.
+    def priced(one_price):
+        L = Ledger(employees=[100.0, 60.0], epe=0.5, industry=[0, 0], sector_of_industry=[0])
+        d = Debt(government_part=0.0, holders_press=0.0, cut_surplus=False, one_price=one_price)
+        m = Model(L, [d], top=1)
+        m.L.extra[HELD][:] = [30.0, 10.0]
+        d.added = 80.0
+        m.step()
+        return m.L.extra[HELD].copy()
+    assert np.allclose(priced(True), [60.0, 20.0]) and np.allclose(priced(False), [30.0, 10.0])
     print("33. Holders of the public debt: when one firm of three has nothing left to lend, the other two lend 50 each, "
           "and when the government repays 60 they are repaid 30 each and the third nothing, where repayment by "
           "capitalization would have given it 17.1. Firms that hold 30 and 10 of the debt receive the firms' "
-          "interest 3 to 1.")
+          "interest 3 to 1. Valued at one price, holdings of 30 and 10 of a debt of 80 become 60 and 20.")
 
 
 def check_markup_amounts():

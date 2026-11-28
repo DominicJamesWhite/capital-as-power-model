@@ -23,7 +23,25 @@ synchronicity of public debt and general asset concentration" ("Corporate owners
 public debt", 2015). After that the core adds to each firm's record what it lends the government
 and takes off what the government repays it, and repays each firm in proportion to what it holds.
 The public debt module pays interest to firms by the same record. A bought firm's holdings pass to
-its buyer; a closed firm's leave the record. The module reports the part of the government's debt
+its buyer; a closed firm's leave the record.
+
+Every holding is valued at one price (`one_price`). The debt is a stream of interest capitalized,
+and Nitzan and Bichler write that the power to tax was "discounted as vendible bonds on the open
+market" (chapter 13, "The government bond"). So each year, before the year's loans, the module
+values each firm's holdings so that together they come to the debt. For example, if firms hold
+600 and the debt is 900, each firm's holdings are multiplied by 1.5. The price moves for four
+reasons:
+
+  - the debt grows and shrinks with all income, because the government's interest is a fixed
+    part of income, and nobody lends that change
+  - what the government borrows to bail out the top 100 adds to the debt, and nobody lends it
+  - the proceeds of privatisation retire debt, and nobody is repaid
+  - the holdings of firms that closed leave the record, and the debt they held is still owed
+
+With `one_price` off, holdings change only by what firms lend and are repaid. They then come to
+about 0.6 of the debt after 60 years, and the government repays no more than they come to.
+
+The module reports the part of the government's debt
 held by dominant capital: its part of the debt that firms hold. With `holdings` off, that part is
 taken to equal dominant capital's part of all capitalization, and firms are repaid in proportion
 to their capitalization.
@@ -151,11 +169,11 @@ With no source in the book: the interest part of the first year, the government'
 as a fixed part of all income, the stock that bailouts add to the debt and proceeds take from
 it, the tax pressed by the holders of the added debt and its single rate on all income, the
 number of years of falling unemployment before they press, the first year's holdings in
-proportion to capitalization, the form of the rise as a part of what is kept, and military jobs as a measure of
+proportion to capitalization, one price for debt that was lent and debt that nobody lent, the form of the rise as a part of what is kept, and military jobs as a measure of
 military spending.
 """
 import numpy as np
-from core import Publish, Transfer, lend_to_government, WAGE_EARNERS, GOVERNMENT, HELD
+from core import Publish, Scale, Transfer, lend_to_government, WAGE_EARNERS, GOVERNMENT, HELD
 
 PRESSED = "tax pressed by the holders of the public debt"   # this module's income component; the core sets it
 PRESSED_EARNINGS = "tax on earnings pressed by the holders of the public debt"
@@ -180,8 +198,9 @@ class Debt:
     def __init__(self, government_part=0.02, start=0.20, holders_press=0.05, cut_surplus=True, owners_pace=2.3,
                  cut_part=0.24, rise_part=0.045, rise_pace=5.2, owners_resist=0.039, recovery_years=2,
                  rise_kept=True, kept_earnings=0.155, kept_wages=0.054, war_earnings=1.80, war_wages=0.25,
-                 holdings=True):
+                 holdings=True, one_price=True):
         self.holdings = holdings             # keep each firm's holdings of the public debt, so that firms are repaid and paid interest by what they lent
+        self.one_price = one_price           # value every firm's holdings at one price each year, so that they add up to the debt (chapter 13: bonds "discounted as vendible bonds on the open market")
         self.government_part = government_part   # government interest payments as a part of all income
         self.share = start
         self.holders_press = holders_press   # tax pressed by the holders of the added debt, as a part of it in a year (Bohn 1998)
@@ -246,7 +265,12 @@ class Debt:
             self.share = float(A["interest_owed"])
         if "debt_owed" in A:
             self.debt = float(A["debt_owed"])
-        changes = [Publish(k, v, self.name) for k, v in self.accounts(L).items()]
+        published = self.accounts(L)
+        changes = [Publish(k, v, self.name) for k, v in published.items()]
+        # One price for every holding: each firm's holdings are revalued so that together they come to the debt.
+        held = L.extra.get(HELD)
+        if self.holdings and self.one_price and held is not None and held.sum() > 0:
+            changes.append(Scale(HELD, published["government_debt"] / float(held.sum()), self.name))
         # The holders of the added debt press for repayment in a lasting recovery: one rate on the wage bill
         # and on every firm's earnings before this tax, and the government repays them what it collects.
         if "unemployment" in A:

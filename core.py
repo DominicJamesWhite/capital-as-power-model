@@ -776,7 +776,9 @@ def readouts(L, top=100, mask=None, group=None):
 
 
 def _logmean(a, b):
-    out = np.where(np.isclose(a, b), a, (a - b) / (np.log(a) - np.log(b) + (a == b)))
+    # Close is judged by the ratio alone: earnings per employee near 0 (a firm that paid out all it had)
+    # can be far apart in ratio although both are tiny, and then only the true log mean divides exactly.
+    out = np.where(np.isclose(a, b, atol=0.0), a, (a - b) / (np.log(a) - np.log(b) + (a == b)))
     return out
 
 
