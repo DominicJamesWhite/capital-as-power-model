@@ -1,4 +1,4 @@
-"""Thirty-one checks of the model's bookkeeping. They test the arithmetic, not the theory.
+"""Thirty-two checks of the model's bookkeeping. They test the arithmetic, not the theory.
 
 The core is the part of the code in core.py that keeps the list of firms and does the bookkeeping.
 Differential capitalization is the average capitalization of the largest firms against the average
@@ -37,6 +37,7 @@ firm's. Each check builds a small list of firms or a short run and tests one thi
 - 29: each firm pays out, keeps and buys equipment for itself.
 - 30: each firm's own pay, by its size.
 - 31: sales firm by firm, by who buys from each firm.
+- 32: in the sabotage module, each firm moving its own markup from its own position in its industry.
 
 Check 6 also tests that the figures a module declares for the workbench are figures it supplies.
 
@@ -2142,6 +2143,49 @@ def check_sales_by_buyer():
           f"smaller firm alone, it sells all it offers and its rival bears the whole 100 unsold.")
 
 
+def check_own_markups():
+    """With `own_markups` on, the sabotage module moves each firm's markup from its own position. Industry 0 holds
+    one firm of 1,000 employees, which is the only firm of dominant capital (top=1), and nine firms of 10. Industry 1
+    holds ten firms of 100. Unemployment stays at the level where wages keep pace with prices, and every industry sets
+    out to hire as fast as the working population grows, so only the hold towards the target moves a markup."""
+    from modules.sabotage import Sabotage
+
+    class Steady:
+        name, supplies = "steady", ("industry_growth", "industry_sought")
+
+        def start(self, L):
+            return {"industry_sought": np.full(L.sector_of.size, L.shared["workforce_growth"])}
+
+        def propose(self, L, rng):
+            return []
+
+    employees = np.array([1000.0] + [10.0] * 9 + [100.0] * 10)
+    industry = np.array([0] * 10 + [1] * 10)
+
+    def one_year(own):
+        L = Ledger(employees=employees.copy(), epe=0.10, industry=industry, sector_of_industry=np.array([0, 0]),
+                   shared={"workforce": employees.sum() / 0.95, "workforce_growth": 0.02})
+        s = Sabotage(top=1, own_markups=own)
+        Model(L, [s, Steady()], seed=0).step()
+        return L.markup()
+
+    on, off = one_year(True), one_year(False)
+    hold, gap = Sabotage().hold, Sabotage().target_markup - 0.10
+    held = 1000.0 / 1090.0
+    # On: the firm of dominant capital closes the part of the gap that its group holds of the industry; a small firm
+    # alone closes only its own share of it; in industry 1 each firm has a tenth of the industry.
+    assert np.isclose(on[0], 0.10 + held * hold * gap, rtol=1e-9)
+    assert np.allclose(on[1:10], 0.10 + (10.0 / 1090.0) * hold * gap, rtol=1e-9)
+    assert np.allclose(on[10:], 0.10 + 0.1 * hold * gap, rtol=1e-9)
+    # Off: every firm of industry 0 follows the industry's markup, which closes the held part of the gap, and
+    # industry 1, which dominant capital does not hold, does not move.
+    assert np.allclose(off[:10], 0.10 + held * hold * gap, rtol=1e-9) and np.allclose(off[10:], 0.10, rtol=1e-12)
+    print(f"32. Own markups: with each firm moving its own markup, the one firm of dominant capital in an industry "
+          f"goes from 0.1000 to {on[0]:.4f}, a small firm beside it to {on[1]:.4f}, and a firm with a tenth of an "
+          f"industry that dominant capital does not hold to {on[10]:.4f}. With every firm following its industry, all "
+          f"ten firms of the first industry go to {off[0]:.4f} and the second industry stays at {off[10]:.4f}.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -2174,4 +2218,5 @@ if __name__ == "__main__":
     check_plant_by_firm()
     check_own_pay()
     check_sales_by_buyer()
-    print("All thirty-one checks passed.")
+    check_own_markups()
+    print("All thirty-two checks passed.")
