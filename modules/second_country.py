@@ -70,6 +70,7 @@ the border are counted in the buyer's industry afterwards, because a firm has on
 import numpy as np
 from core import Merge, Scale, Publish, SetAttribute, readouts
 from modules.mergers import Mergers
+from modules.sales import sought_by_buying
 
 HOME, SECOND = 1.0, 2.0      # the country numbers carried by each firm
 GROUP = "second_country_group"   # 1 for a firm in the second country's dominant group at the start of the last year, 0 otherwise
@@ -81,6 +82,7 @@ class _View:
     def __init__(self, L, pos, K, shared, accounts):
         self.pos, self.n, self.ind, self._K = pos, L.n[pos], L.ind[pos], K[pos]
         self.sector_of, self.shared, self.accounts = L.sector_of, shared, accounts
+        self.extra = {name: values[pos] for name, values in L.extra.items()}
 
     def __len__(self):
         return self.pos.size
@@ -234,7 +236,8 @@ class SecondCountry:
             mood = mood * (1 - min(1.0, self.local.counterforce * self.roadblocks))
             # the first country's hundred largest also seek abroad the firms they buy in place of jobs held back
             # for want of sales (the sales module; 0 without it), as the merger rule has them do at home
-            seek = self.home.base_rate + A.get("bought_not_built", 0.0)
+            own = sought_by_buying(L)          # each buyer's own part, when each firm holds back for itself
+            seek = self.home.base_rate + (A.get("bought_not_built", 0.0) if own is None else own[top1])
             want1 = seek * n[top1] * p * n[free2].sum() / n_second * mood
             b, t, inward = self._buy(top1, want1, free2, n, rng, self.home.max_targets)
             cross_b += [int(x) for x in b]; cross_t += [int(x) for x in t]

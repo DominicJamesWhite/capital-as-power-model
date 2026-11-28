@@ -19,6 +19,7 @@ markup at which a new firm starts, and the part of a closed firm's buyers that t
 """
 import numpy as np
 from core import Scale, Found, Set, Publish, top_positions
+from modules.sales import held_back
 
 
 class Greenfield:
@@ -67,7 +68,10 @@ class Greenfield:
         rate = rate - A.get("crisis", 0.0)                      # stagflation's cut in hiring: the crisis
         # production held back for want of sales (another module); 0 without it. It is a part of what the firm
         # would otherwise employ, so a firm that holds back everything keeps nobody and never fewer.
-        rate = rate - np.where(dominant, A.get("sales_cut", 0.0), 0.0) * (1 + rate)
+        # With each firm holding back for its own unsold goods, the sales module keeps each firm's part.
+        own = held_back(L)
+        cut = np.where(dominant, A.get("sales_cut", 0.0), 0.0) if own is None else own
+        rate = rate - cut * (1 + rate)
         jobs = rate * n
         up = jobs > 0
         kept_on = np.where(up, 1 - min(1.0, A.get("hiring_drag", 0.0)), 1.0)
