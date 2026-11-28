@@ -11,7 +11,7 @@ firms sell.
   1. Wage earners buy with all the money they have: the wage bill, plus the payments they
      received, less the taxes and interest they paid, plus what households borrowed, less what
      they paid back.
-  2. An organ of government that a module names as a buyer, such as the armed forces, buys with
+  2. A government agency that a module names as a buyer, such as the armed forces, buys with
      all it received. Money that the government holds buys nothing: it keeps it and uses it
      before it borrows again.
   3. A tax is a rate on income set in law. Each module that taxes sets its rate once, to cover
@@ -30,10 +30,10 @@ firms sell.
      decide two outlays: what they pay out, which moves each year part of the way toward a
      part of what owners earned (`paid_out`), and the equipment of the year's new jobs, which
      they order whatever they have kept. With the capacity module on, a job needs equipment only
-     where the firm's plant did not already hold it. Firms also order the plant that goes with
+     where the firm's equipment did not already hold it. Firms also order the equipment that goes with
      last year's cost cuts (cost cutting and capacity modules). Owners are paid first. Firms buy
-     plant only with what is left after the payout (`plant_waits`), and the jobs whose plant they
-     could not buy stay on order. The capacity module counts them again the next year, so plant is counted
+     equipment only with what is left after the payout (`plant_waits`), and the jobs whose equipment they
+     could not buy stay on order. The capacity module counts them again the next year, so equipment is counted
      only when it is paid for. With the capacity module on, this is done firm by firm (`by_firm`; see
      FIRM BY FIRM below). What firms keep is not decided. It is worked out at the
      end of the year, as what owners earned less what was paid out to them, and published as a
@@ -42,11 +42,11 @@ firms sell.
   5. Firms buy from firms. A cost in a price that a module marks as laid out on what firms
      sell, such as the outlay on advertising, is collected from buyers and spent in the same
      year. It is on both sides of the account and is never unsold.
-  5a. Firms replace worn plant. Each firm's price carries a cost for the plant in use that wears
+  5a. Firms replace worn equipment. Each firm's price carries a cost for the equipment in use that wears
      out in the year, `replaced` times `job_cost` of the wage for each employee, and firms spend
-     it in the same year on what firms sell, as in part 5. Every firm prices for the plant behind
-     its jobs at standard use, so the cost is the same for every firm whatever plant stands idle.
-     Idle plant is not replaced (capacity module). Owners' income is net of this cost, as it is
+     it in the same year on what firms sell, as in part 5. Every firm prices for the equipment behind
+     its jobs at standard use, so the cost is the same for every firm whatever equipment stands idle.
+     Idle equipment is not replaced (capacity module). Owners' income is net of this cost, as it is
      in the national accounts, so the payout and what firms keep do not pay for it.
 
 What is left is unsold. Unsold goods are income to nobody: the wages were paid, so the whole
@@ -86,7 +86,7 @@ When nothing is unsold, none of these happens. The module also reports each year
 two conditions of accumulation hold: differential capitalization that is not falling, and a
 capitalist share of income that is not falling.
 
-WHAT IT RESTS ON
+WHAT IT IS BASED ON
 
   - "Can Capitalists Afford Recovery?" (2014): "a crisis of accumulation is not a crisis of
     production or consumption, but a crisis of capitalist power", and "for capitalists,
@@ -154,21 +154,21 @@ from the national accounts of the United States for 1947 to 2019 (Bureau of Econ
     (data/private_investment.csv and data/capitalist_share.csv). The model has two incomes:
     owners' earnings and the wage bill. Its capitalist share is set beside profit and interest
     as a part of national income, so its wage bill stands for all the rest of national income.
-    Plant is measured against the same income. Against private wages alone, which were 0.45 of
+    Equipment is measured against the same income. Against private wages alone, which were 0.45 of
     national income, the same stock was 3.0 years.
   - `replaced`, 0.08. The depreciation of private nonresidential fixed assets at current cost,
     divided by the net stock at the end of the year before (Bureau of Economic Analysis, fixed
     assets, 1951 to 2019): median 0.081. With `job_cost`, firms replace 0.13 of the wage bill a
-    year. In the record depreciation was 0.13 of national income less profit and interest (0.10
+    year. In US data depreciation was 0.13 of national income less profit and interest (0.10
     to 0.14 in half of the years), and private nonresidential investment 0.17 (0.15 to 0.19), of
-    which 0.045 was net (data/private_investment.csv). The record's gross investment did not move with hiring: a fit
+    which 0.045 was net (data/private_investment.csv). Gross investment in US data did not move with hiring: a fit
     on the growth of private employment explains none of its variation, while net investment
     stayed above nothing in all 13 years in which employment fell. Chapter 12, "In sum": owners
     price "toward earning a target rate of return at some standard capacity utilization", so the
     cost is priced at standard use. Chapter 11, "Summing up": "'Material capital' is backward
     looking. It is a stock of past, ploughed-back earnings corrected for depreciation." That the
-    whole of the cost is spent in the same year is our own reading of the record's net
-    investment that never fell below nothing. With 0, nothing is replaced and the run is the run
+    whole of the cost is spent in the same year is this model's own reading of net
+    investment in US data, which never fell below nothing. With 0, nothing is replaced and the run is the run
     without this part.
   - `benefit`, 0.13. Unemployment insurance paid for each person out of work, as a part of
     the wages and salaries for each employee, 1960 to 2019 (Bureau of Economic Analysis and
@@ -179,7 +179,7 @@ from the national accounts of the United States for 1947 to 2019 (Bureau of Econ
 
 WHAT GOES SHORT FIRST
 
-When owners and firms plan to lay out more than owners have, the plant waits and the payout does
+When owners and firms plan to lay out more than owners have, the equipment waits and the payout does
 not (`plant_waits`, on).
 
   - Brav, Graham, Harvey and Michaely, "Payout policy in the 21st century" (NBER working paper
@@ -192,22 +192,22 @@ not (`plant_waits`, on).
   - The national accounts agree. The fit for `paid_out` above finds that the payout moves by
     0.02 for each unit built.
   - In the model owners cannot raise money from outside. The money they lack was spent on goods
-    that others bought, so the plant waits.
+    that others bought, so the equipment waits.
 
 In terms of power: owners take their income first, and building for industry waits. With the
-setting off, all that owners and firms buy counts as building, and plant is counted for every new
+setting off, all that owners and firms buy counts as building, and equipment is counted for every new
 job, paid for or not.
 
 FIRM BY FIRM
 
-With the capacity module on, each firm pays out, keeps and buys plant for itself (`by_firm`, on).
-The totals of the account do not change: owners pay out, then buy plant with what is left. What
-changes is which firms pay out and which firms' plant is bought.
+With the capacity module on, each firm pays out, keeps and buys equipment for itself (`by_firm`, on).
+The totals of the account do not change: owners pay out, then buy equipment with what is left. What
+changes is which firms pay out and which firms' equipment is bought.
 
   - Each firm's payout moves each year half of the way toward three quarters of its own income, as
     the payout of all owners does above. A new firm starts with none. Holders of debt pay out of the
     interest they receive in the same way.
-  - A firm whose order of plant is larger than its income of last year (`pays_below`) pays only
+  - A firm whose order of equipment is larger than its income of last year (`pays_below`) pays only
     `growing_pays` of its usual payout. Fama and French ("Disappearing dividends", Journal of
     Financial Economics, 2001, figure 6) split listed US firms the same way, by whether investment
     is larger than earnings. Among firms with investment larger than earnings, 68.6 per cent paid a
@@ -216,9 +216,9 @@ changes is which firms pay out and which firms' plant is bought.
     of those two ratios, 1.00 and 0.48. The source counts firms that pay at all; the model reads it
     as the part of the usual payout paid, which is the same thing added up over many firms. The
     split at 1 is theirs.
-  - A firm buys its plant first with what it kept of its own income. Owners lent the government
+  - A firm buys its equipment first with what it kept of its own income. Owners lent the government
     part of what they kept, so each firm has that part less. Lenders lend what firms and holders kept
-    and did not build with to the firms whose plant is still unpaid, in proportion to what each
+    and did not build with to the firms whose equipment is still unpaid, in proportion to what each
     lacks. Of this money from others `debt_part`, 0.54, is lent and the rest is owners' money put in.
     0.54 is the part of their first year's money that US firms founded in 2004 owed as debt of every
     kind (Kauffman Firm Survey: Robb and Robinson, "The capital structure decisions of new firms",
@@ -232,25 +232,25 @@ listed firms by sales. Fama and French find that "Larger firms and more profitab
 likely to pay dividends. Dividends are less likely for firms with more investments", and that firms
 that have never paid have "investment outlays ... much larger than their earnings". The model does
 not make size count apart from income, because the study covers listed firms only. The book says
-nothing on how firms pay for plant. With `by_firm` off, all firms are one: every firm pays out, and
-the plant of all firms shares what is left, with no loan recorded.
+nothing on how firms pay for equipment. With `by_firm` off, all firms are one: every firm pays out, and
+the equipment of all firms shares what is left, with no loan recorded.
 
 WHO BUYS FROM WHOM
 
 Each firm's sales come from what buyers spent with it. Four buyers spend: consumers
-(wage earners and owners out of what they are paid), buyers of plant (new plant and the plant
+(wage earners and owners out of what they are paid), buyers of equipment (new equipment and the equipment
 replaced), the government, and firms for their other outlays, such as advertising.
 
   1. Each industry sells to these buyers in its own mix. The mix comes from the input-output use tables
      of the United States, 1997 to 2019 (Bureau of Economic Analysis, summary tables before
      redefinitions, at producers' prices; data/final_uses_by_industry.csv). Consumers are personal
-     consumption and housebuilding. Plant is nonresidential private fixed investment. The government is
+     consumption and housebuilding. Buyers of equipment are nonresidential private fixed investment. The government is
      what general government buys from firms, which is its intermediate inputs and its investment,
      other than for defence: the armed forces buy through military orders (force module), so defence
      is not counted twice. Exports, imports, inventories and the government's own output are left out.
-     Of these purchases, consumers made 0.77, buyers of plant 0.15 and the government 0.08. The model's
+     Of these purchases, consumers made 0.77, buyers of equipment 0.15 and the government 0.08. The model's
      400 industries are given the 66 commodities in proportion to what was bought of each. So 10 per
-     cent of the industries sell mostly plant, such as machinery and computer services, and 30 per cent, such as
+     cent of the industries sell mostly equipment, such as machinery and computer services, and 30 per cent, such as
      housing, hospitals and food, sell only or almost only to consumers.
   2. Each buyer spends on each industry in proportion to what the industry offers, weighted by the
      industry's part of that buyer's purchases. Firms' other outlays are spread by what each industry
@@ -260,9 +260,9 @@ replaced), the government, and firms for their other outlays, such as advertisin
      industry, to the power minus `switching`. The industry's price is the mean of its firms' prices
      in logarithms, weighted by what they offer, so a firm that holds much of its industry moves that
      price with its own and loses fewer buyers. A firm founded in the year keeps its industry's price.
-  4. Some organs of government name the firms they buy from (`named`). The armed forces buy from the
-     firms that hold military orders (force module). The organs that buy services taken over buy from
-     the firms that took them over (privatisation module). Each organ spends what it received with
+  4. Some government agencies name the firms they buy from (`named`). The armed forces buy from the
+     firms that hold military orders (force module). The agencies that buy services taken over buy from
+     the firms that took them over (privatisation module). Each agency spends what it received with
      those firms, in proportion to what the module recorded for each. The rest of what the government
      buys, such as spending in a slump, goes by the government's mix of industries.
   5. No firm sells more than it offers. Buyers who find a firm sold out buy from the other firms of
@@ -314,7 +314,7 @@ the other reading, in which owners as a class lay out all they receive a year la
 
 WHAT IS LEFT OUT
 
-The record shows the rate of tax falling a little in a slump, through taxes on income that rise
+US data shows the rate of tax falling a little in a slump, through taxes on income that rise
 faster than income and through cuts. Here a rate set in law does not fall. Only the holders of
 the debt (the debt module) move what is collected.
 
@@ -334,13 +334,13 @@ from core import (ScaleComponent, SetComponent, SetAttribute, Publish, Transfer,
                   WAGE_EARNERS, GOVERNMENT, ROUNDING)
 from modules.capacity import plant_held, cuts_held, cuts_ordered
 
-# What consumers, buyers of plant and the government bought of each private commodity, in the United States,
+# What consumers, buyers of equipment and the government bought of each private commodity, in the United States,
 # 1997 to 2019 (Bureau of Economic Analysis, input-output use tables). See "WHO BUYS FROM WHOM".
 FINAL_USES = Path(__file__).resolve().parent.parent / "data" / "final_uses_by_industry.csv"
 
 
 def buyer_mix(industries):
-    """Each industry's part of what consumers, buyers of plant and the government buy, as three numbers for each
+    """Each industry's part of what consumers, buyers of equipment and the government buy, as three numbers for each
     industry that add up to 1. The model's industries are given the commodities of the use tables in proportion
     to what was bought of each: a commodity that took a tenth of all these purchases is the commodity of a tenth
     of the industries. The order of industries is the order of the file, so the mix is the same in every run."""
@@ -368,8 +368,8 @@ SHORTFALL = "sales shortfall"
 # counted in wages. It equals what the shortfall takes from the markup, so the price does not move.
 CARRIED = "unsold goods carried"
 
-# A cost component bought from firms: the plant that wears out in a year and that firms replace, for each
-# employee and counted in wages. Every firm prices for the plant behind its jobs at standard use, so it is
+# A cost component bought from firms: the equipment that wears out in a year and that firms replace, for each
+# employee and counted in wages. Every firm prices for the equipment behind its jobs at standard use, so it is
 # the same for every firm: `replaced` times `job_cost`. Firms spend it in the same year on what firms sell.
 REPLACED = "replacement of plant"
 
@@ -386,9 +386,9 @@ UNCOVERED = "lent for a loss beyond earnings"
 
 # Attributes for the account firm by firm (`by_firm`, with the capacity module on):
 PAYOUT = "payout"                       # what the firm pays out to its owners in a year when it pays, in years of the wage
-PLANT_LENT = "lent for plant"           # what lenders lent the firm last year for plant it could not pay for itself, in money;
+PLANT_LENT = "lent for plant"           # what lenders lent the firm last year for equipment it could not pay for itself, in money;
                                         # the failure module adds it to the firm's debt
-# The jobs of each firm's order, and the plant for cuts, that nobody paid for: these stay on order (capacity module).
+# The jobs of each firm's order, and the equipment for cuts, that nobody paid for: these stay on order (capacity module).
 from modules.capacity import UNPAID, UNPAID_CUTS     # noqa: E402
 PARTS = (PAYOUT, UNPAID, UNPAID_CUTS)   # the attributes that a part of a firm takes with it when it is sold
 
@@ -415,9 +415,9 @@ class Sales:
         "accumulation_differential": ("Differential accumulation holds", "index", "1 if differential capitalization has not fallen over the years judged, 0 if it has."),
         "accumulation_share": ("Capitalist share holds", "index", "1 if the capitalist share of income has not fallen over the years judged, 0 if it has."),
         "crisis_of_capital": ("Crisis for capital", "index", "1 if either condition of accumulation fails, 0 if both hold."),
-        "plant_unpaid": ("Plant not paid for", "share", "Part of the plant that firms ordered last year that owners had no money for. It stays on order."),
-        "payers_part": ("Firms paying in full", "share", "Part of all firms that paid their usual payout in full last year. A firm whose order of plant was larger than its income paid less."),
-        "plant_lent_part": ("Plant bought with others' money", "share", "Part of the plant that firms bought last year with money that lenders lent them or owners put in, beyond what each firm kept."),
+        "plant_unpaid": ("Equipment not paid for", "share", "Part of the equipment that firms ordered last year that owners had no money for. It stays on order."),
+        "payers_part": ("Firms paying in full", "share", "Part of all firms that paid their usual payout in full last year. A firm whose order of equipment was larger than its income paid less."),
+        "plant_lent_part": ("Equipment bought with others' money", "share", "Part of the equipment that firms bought last year with money that lenders lent them or owners put in, beyond what each firm kept."),
         "sales_growth_top_percent": ("Sales growth of the largest firms", "rate", "Growth of what the largest 1 per cent of firms by last year's sales sold, from the year before to last year."),
         "sales_growth_rest": ("Sales growth of the other firms", "rate", "Growth of what the other 99 per cent of firms sold, from the year before to last year. Firms founded in the year are left out."),
         "sales_growth_spread": ("Spread of firms' sales growth", "rate", "Standard deviation, across firms, of the logarithm of each firm's sales against its sales the year before."),
@@ -427,21 +427,21 @@ class Sales:
                  payout_follows=0.5, benefit=0.13, judged_over=5, significant=0.01, top=100,
                  replaced=0.08, plant_waits=True, by_firm=True, pays_below=1.0, growing_pays=0.74, debt_part=0.54,
                  switching=3.9, named=True):
-        self.named = named              # an organ of government that names the firms it buys from buys from them;
+        self.named = named              # a government agency that names the firms it buys from buys from them;
                                         # False: it buys by the government's mix of industries
         self.switching = switching      # how buyers move between firms of an industry when one firm's price changes against
                                         # the others' (Hottman, Redding and Weinstein 2016: elasticity of substitution between firms)
         self.mix = None                 # each industry's part of what each buyer buys (buyer_mix)
         self.sold = None                # this year's sales firm by firm, from reckon to propose
         self.job_cost = job_cost        # money spent on equipment for each new job, in years of the wage
-        self.plant_waits = plant_waits  # firms keep their payout and delay the plant that owners have no money for (Brav, Graham, Harvey and Michaely 2005)
-        self.by_firm = by_firm          # each firm pays out, keeps and buys plant for itself (needs the capacity module); False: all firms as one
-        self.pays_below = pays_below    # a firm pays its usual payout in full while its order of plant is at most this many times its income (Fama and French 2001)
+        self.plant_waits = plant_waits  # firms keep their payout and delay the equipment that owners have no money for (Brav, Graham, Harvey and Michaely 2005)
+        self.by_firm = by_firm          # each firm pays out, keeps and buys equipment for itself (needs the capacity module); False: all firms as one
+        self.pays_below = pays_below    # a firm pays its usual payout in full while its order of equipment is at most this many times its income (Fama and French 2001)
         self.growing_pays = growing_pays  # the part of its usual payout that a firm pays when its order is larger (Fama and French 2001, 1978 and 1998)
-        self.debt_part = debt_part      # part of the money that others put into a firm's plant that is lent to it (Kauffman Firm Survey, Robb and Robinson 2010)
+        self.debt_part = debt_part      # part of the money that others put into a firm's equipment that is lent to it (Kauffman Firm Survey, Robb and Robinson 2010)
         self.payout_holders = None      # what holders of debt are paid out of the interest they receive, in years of the wage (by_firm)
         self.firm = None                # this year's account firm by firm, from reckon to propose
-        self.replaced = replaced        # part of the plant in use that wears out in a year and is replaced (fixed assets of the United States)
+        self.replaced = replaced        # part of the equipment in use that wears out in a year and is replaced (fixed assets of the United States)
         self.price_give = price_give    # part of its shortfall that a price-cutting seller takes out of its markup within a year
         self.held_back = held_back      # fall in the hiring rate of a firm of dominant capital per unit of the unsold part
         self.buy_instead = buy_instead  # employees that such a firm seeks by purchase for each job it holds back
@@ -513,20 +513,20 @@ class Sales:
         # What each party had to spend.
         has_wages = (max(wages + net.get(WAGE_EARNERS, 0.0) + lent - repaid, 0.0)
                      + self.carried[WAGE_EARNERS])
-        # The government buys through the organs that a module names as buyers. What it collects and does not
+        # The government buys through the agencies that a module names as buyers. What it collects and does not
         # pay out it holds, and uses before it borrows: money held buys nothing.
         has_government = organs + self.carried[GOVERNMENT]
         # The equipment of the jobs that firms added last year. With the capacity module on, only the jobs that
-        # plant did not already hold need equipment: people taken back on into idle plant need none.
-        # A job whose plant owners had no money for last year is still on order (capacity module).
+        # equipment did not already hold need equipment: people taken back on into idle equipment need none.
+        # A job whose equipment owners had no money for last year is still on order (capacity module).
         held = plant_held(L)
         added = float(A.get("jobs_created", 0.0)) if held is None else float(np.maximum(n - held, 0.0).sum())
-        # The plant for last year's cost cuts, and the part of it still on order, in jobs of standard plant.
+        # The equipment for last year's cost cuts, and the part of it still on order, in jobs of standard equipment.
         cuts = cuts_ordered(L)
         for_cuts = 0.0 if cuts is None else float(cuts.sum())
         ordered = building = self.job_cost * wage * (added + for_cuts)
-        # The plant replaced, which firms priced for and bought from firms. Net building, as the national accounts
-        # count it, is all building less the wear of all plant: idle plant wears out too and is not replaced.
+        # The equipment replaced, which firms priced for and bought from firms. Net building, as the national accounts
+        # count it, is all building less the wear of all equipment: idle equipment wears out too and is not replaced.
         replacement = float((n * wage * L.components.get(REPLACED, 0.0)).sum())
         idle = 0.0 if held is None else float(np.maximum(held - n, 0.0).sum())
         # What is paid out is below nothing after a year in which owners lost more than they earned: they
@@ -535,7 +535,7 @@ class Sales:
         self.firm = None
         if self.by_firm and held is not None:
             # Firm by firm: each firm's order, and what it pays out. A firm pays its usual payout in full while its
-            # order of plant is at most `pays_below` times its income of last year; otherwise it pays the part
+            # order of equipment is at most `pays_below` times its income of last year; otherwise it pays the part
             # `growing_pays` of it. Holders of debt pay out of the interest they receive as owners do.
             jobs = np.maximum(n - held, 0.0)
             cut_jobs = np.zeros(len(L)) if cuts is None else cuts
@@ -559,19 +559,19 @@ class Sales:
         unsold = rest - by_owners
         if unsold < 1e-12 * offered:                      # a rounding error is not unsold goods
             by_owners, unsold = rest, 0.0
-        if self.firm is not None:                         # what owners had left for plant after the payout
+        if self.firm is not None:                         # what owners had left for equipment after the payout
             self.firm["money"] = max(rest - min(outlay, rest), 0.0)
         if self.plant_waits:
-            # Firms keep their payout and delay building: what owners had no money for is plant not bought,
+            # Firms keep their payout and delay building: what owners had no money for is equipment not bought,
             # and its jobs stay on order for next year.
             building = min(building, max(by_owners - min(outlay, by_owners), 0.0))
-        # Plant bought for cuts wears out too and is not replaced (capacity module).
+        # Equipment bought for cuts wears out too and is not replaced (capacity module).
         cut_plant = cuts_held(L)
         worn = idle + (0.0 if cut_plant is None else float(cut_plant.sum()))
         net_building = building - self.replaced * self.job_cost * wage * worn
         # What each firm sold, and the part of its loss beyond the earnings it priced for: its lenders lend it that.
         plant = min(building, by_owners)
-        # An organ that names the firms it buys from spends with them what it received, in the part it bought.
+        # An agency that names the firms it buys from spends with them what it received, in the part it bought.
         # The rest of what the government bought goes by its mix of industries.
         named = []
         if self.named:
@@ -606,7 +606,7 @@ class Sales:
     def sell(self, L, asked, spent, unsold):
         """What each firm sold in the year just ended, from what each buyer spent (see WHO BUYS FROM WHOM).
 
-        `spent` holds what consumers, buyers of plant, the government and firms (for their other outlays) spent in
+        `spent` holds what consumers, buyers of equipment, the government and firms (for their other outlays) spent in
         all, in money. Each buyer spends on each industry in proportion to what the industry offers, weighted by
         the industry's part of that buyer's purchases (buyer_mix); firms' other outlays are spread by what each
         industry offers. Within an industry, a firm whose price rose against its industry over the year loses
@@ -639,7 +639,7 @@ class Sales:
             W = np.bincount(ind, w, k)
             has = W[ind] > 0
             demand = np.where(has, on_industry[ind] * w / np.where(has, W[ind], 1.0), 0.0)
-            for amount, part in spent.get("named", ()):  # organs that buy from the firms they name
+            for amount, part in spent.get("named", ()):  # agencies that buy from the firms they name
                 demand = demand + amount * part
             sold = np.minimum(demand, offered)
             excess = np.bincount(ind, demand - sold, k) + np.where(W > 0, 0.0, on_industry)
@@ -709,7 +709,7 @@ class Sales:
                    # the merger module adds this to the employees each buyer seeks next year
                    Publish("bought_not_built", float(self.buy_instead * held_back), self.name),
                    Publish("sales_account", dict(a), self.name),
-                   # the capacity module takes this part of each firm's order off its plant next year
+                   # the capacity module takes this part of each firm's order off its equipment next year
                    Publish("plant_unpaid", float(1.0 - a["building"] / a["building_ordered"]) if a["building_ordered"] > 0 else 0.0,
                            self.name),
                    Publish("kept_part", float(a["kept"] / a["priced_earnings"]), self.name),
@@ -735,12 +735,12 @@ class Sales:
         return changes + by_firm + self.pay_out_of_work(L)
 
     def plant_by_firm(self, L, a, asked, kept):
-        """Who pays for the plant bought, firm by firm, and what each firm pays out next year.
+        """Who pays for the equipment bought, firm by firm, and what each firm pays out next year.
 
         Each firm's income of the year is the part of its priced earnings that it received, plus its other income.
-        What it keeps is that income less what it paid out. It buys its plant first with what it kept. Owners lent
+        What it keeps is that income less what it paid out. It buys its equipment first with what it kept. Owners lent
         the government part of what they kept, so each firm has that part less. Lenders lend what firms and holders
-        of debt kept and did not build with to the firms whose plant is still unpaid, in proportion to what each
+        of debt kept and did not build with to the firms whose equipment is still unpaid, in proportion to what each
         still lacks. What is left unpaid stays on order. The totals are those of the account."""
         f, wage = self.firm, L.shared["wage"]
         order, paid = f["order"], f["paid"]
@@ -756,7 +756,7 @@ class Sales:
         bought = first + loans
         with np.errstate(divide="ignore", invalid="ignore"):
             unpaid = np.where(order > 0, np.clip(1.0 - bought / order, 0.0, 1.0), 0.0)
-        # Of the money that others put into a firm's plant, `debt_part` is lent and the rest is owners' money put in.
+        # Of the money that others put into a firm's equipment, `debt_part` is lent and the rest is owners' money put in.
         lent_part = self.debt_part * loans
         a["lent_for_plant"], a["put_in_for_plant"] = float(lent_part.sum()), float(loans.sum() - lent_part.sum())
         # What each firm pays out moves part of the way toward the paid-out part of its income; holders of debt
