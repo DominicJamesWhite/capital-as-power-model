@@ -10,7 +10,8 @@
 Only the starting point of a historical start is historical. Every later year is made by the modules.
 
 The figures a start takes are states: how many people are out of work, how fast the working
-population grows, how many employees are organised, and how firms differ in size. Results, such as
+population grows, how many employees are organised, how firms differ in size, and how much more the
+federal government taxed corporate profits than wages (the law of the redistribution module). Results, such as
 the capitalist share of income, differential capitalization and the pace of mergers, are not fed in.
 `compare` gives the figures in the data that a run can be set against.
 """
@@ -25,6 +26,7 @@ COUNT = 300_000      # firms in a run unless the run says otherwise
 NAMES = ("stated", "1950", "present")
 PRESENT = range(2021, 2026)   # the last five years of data
 SIZES_YEAR = 2023             # the last year of the Census table of firm sizes
+TAXES_PRESENT = range(2013, 2018)   # the last five years of the federal tax on corporate income in data/federal_tax_rates.csv
 
 
 def series(name, column):
@@ -84,6 +86,16 @@ def census_sizes(rng, count, year=SIZES_YEAR):
     return sizes
 
 
+def taxed_excess(years):
+    """How much more of corporate profits the federal government took in tax than of the compensation of
+    employees, as a part of 1: the mean of the given years."""
+    with open(DATA / "federal_tax_rates.csv", newline="", encoding="utf-8") as f:
+        rows = [r for r in csv.DictReader(f) if int(r["year"]) in years]
+    if len(rows) != len(years):
+        raise ValueError(f"data/federal_tax_rates.csv has no figure for some of the years {years[0]} to {years[-1]}.")
+    return float(np.mean([float(r["excess_points"]) for r in rows])) / 100
+
+
 def conditions(name="stated", seed=0, draws=False):
     """The conditions of a start, as a dict. `year` is the label of the starting year (0 for stated)."""
     if name not in NAMES:
@@ -91,7 +103,7 @@ def conditions(name="stated", seed=0, draws=False):
     sab = Sabotage()
     if name == "stated":
         c = {"name": name, "year": 0, "unemployment": sab.labour_holds_at, "growth": 0.017,
-             "organised": None, "sizes": "stated", "drawn_from": None}
+             "organised": None, "taxed_excess": None, "sizes": "stated", "drawn_from": None}
         if draws:
             us = us_conditions()
             year = sorted(us)[np.random.default_rng([seed, 57]).integers(len(us))]
@@ -99,9 +111,11 @@ def conditions(name="stated", seed=0, draws=False):
         return c
     us = us_conditions()
     if name == "1950":
-        return {"name": name, "year": 1950, **us[1950], "sizes": "stated", "drawn_from": None}
+        return {"name": name, "year": 1950, **us[1950], "taxed_excess": taxed_excess(range(1950, 1951)),
+                "sizes": "stated", "drawn_from": None}
     mean = {k: float(np.mean([us[y][k] for y in PRESENT])) for k in ("unemployment", "growth", "organised")}
-    return {"name": name, "year": PRESENT[-1], **mean, "sizes": SIZES_YEAR, "drawn_from": None}
+    return {"name": name, "year": PRESENT[-1], **mean, "taxed_excess": taxed_excess(TAXES_PRESENT),
+            "sizes": SIZES_YEAR, "drawn_from": None}
 
 
 def starting_ledger(seed=0, count=None, industries=400, sectors=20, start=None):
@@ -121,13 +135,29 @@ def starting_ledger(seed=0, count=None, industries=400, sectors=20, start=None):
                           "workforce_growth": start["growth"], "perm_sector": 0.0, "perm_nation": 0.0})
 
 
+def law_strength(excess, full_rate):
+    """The strength of the law of redistribution that taxes firms' earnings at `excess` more than wages.
+
+    The law taxes earnings at full_rate times its strength, so the strength is excess ÷ full_rate. Where
+    wages paid the higher rate, the excess is below 0 and there is no such law: the strength is 0."""
+    if full_rate <= 0:
+        return 0.0
+    s = max(excess, 0.0) / full_rate
+    if s > 1:
+        raise ValueError(f"The start taxes earnings {excess:.3f} more than wages, above the redistribution "
+                         f"module's full_rate of {full_rate}. A law cannot be stronger than 1.")
+    return s
+
+
 def apply(start, modules):
-    """Set the settings of modules that a start fixes. The labour module starts from the organised part."""
-    if start.get("organised") is None:
-        return
+    """Set the settings of modules that a start fixes. The labour module starts from the organised part.
+    The redistribution module starts with the law that the start's federal taxes give."""
     for m in modules:
-        if getattr(m, "name", None) == "labour":
+        name = getattr(m, "name", None)
+        if name == "labour" and start.get("organised") is not None:
             m.start_level = start["organised"]
+        if name == "redistribution" and start.get("taxed_excess") is not None:
+            m.strength = law_strength(start["taxed_excess"], m.full_rate)
 
 
 def compare(start):

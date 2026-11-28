@@ -110,7 +110,7 @@ With `--draws`, each seed takes the unemployment, the growth of the working popu
 
 ### The historical starts
 
-The 1950 and present starts change four figures of the stated start. Everything else in the table above stays the same, including the markup of 0.10 and the closed boundaries.
+The 1950 and present starts change five figures of the stated start. Everything else in the table above stays the same, including the markup of 0.10 and the closed boundaries.
 
 | What | 1950 | Present | Source in `data/` |
 |---|---|---|---|
@@ -118,6 +118,7 @@ The 1950 and present starts change four figures of the stated start. Everything 
 | Growth of the working population | 1.2 per cent a year | 1.2 per cent a year, the mean of 2021 to 2025 | `labour_force.csv` (BLS) |
 | Organised employees, the labour module's `start` | 30.4 per cent | 10.1 per cent, the mean of 2021 to 2025 | `union_membership.csv`: union members as a part of wage and salary workers (Mayer 2004; BLS) |
 | Employees of each firm | as the stated start | drawn with the spread of US employer firms in 2023 | `firm_sizes.csv` (Census) |
+| The law of redistribution, module 44's `strength` | 0.94: federal taxes took 38.7 per cent of corporate profits and 14.3 per cent of the compensation of employees, 24.4 points more, and the law takes 0.26 of earnings at full strength | 0: in 2013 to 2017, the last five years of the series, wages paid 13.6 points more than profits | `federal_tax_rates.csv` (Bureau of Economic Analysis) |
 
 For the present start, each firm falls in one of the Census size classes with the part of firms that the Census counts in that class. Inside a class it is drawn evenly on a log scale between the bounds of the class. Inside the open top class, 10,000 employees or more, it is drawn from a Pareto curve whose mean is that class's employees for each firm, 33,972. In a draw of 200,000 firms, 59.9 per cent have fewer than 5 employees, against 59.7 per cent in the data. The mean firm has 27.7 employees, against 24.5.
 
@@ -133,12 +134,14 @@ What runs from each start show, with every module, from 30,000 firms over 60 yea
 
 | Start | Seeds | Unemployment, last 20 years | Differential capitalization at the end | Firms at the end |
 |---|---|---|---|---|
-| Stated | 0 to 5 | 6.6 to 7.3 per cent | 237 to 302 | 51,364 to 54,464 |
-| Stated, with draws | 0 to 5 | 5.8 to 6.6 per cent | 234 to 292 | 43,169 to 53,758 |
-| 1950 | 0 to 2 | 6.2 to 6.3 per cent | 226 to 307 | 46,398 to 50,681 |
-| Present | 0 to 2 | 21.5 to 25.8 per cent | 5 to 9 | 476 to 963 |
+| Stated | 0 to 5 | 3.3 to 4.0 per cent | 467 to 548 | 83,015 to 89,628 |
+| Stated, with draws | 0 to 5 | 3.7 to 4.8 per cent | 384 to 514 | 66,086 to 87,324 |
+| 1950 | 0 to 3 | 5.2 to 5.3 per cent | 363 to 384 | 65,200 to 67,703 |
+| Present | 0 to 2 | 16.3 to 42.1 per cent | 2 to 26 | 257 to 2,910 |
 
-The present start falls into a slump from year 2. By year 10, 17 to 26 per cent of people are out of work, and up to 13,000 firms close in one year. The run from seed 2 stops in year 29, when the core's checks find an impossible value. The slump comes from the sales module: with it left out, unemployment in year 10 is 6.8 per cent against 17.1 (seed 0). With the basic set alone, the present start keeps unemployment near 6 per cent for 25 years.
+The 1950 start begins with the law of redistribution at 0.94. With the law at 0, unemployment over the last 20 years is 4.1 to 4.4 per cent, differential capitalization 463 to 505 and 76,192 to 81,393 firms are left (seeds 0 to 3).
+
+The present start falls into a slump from year 2. By year 10, 10 to 25 per cent of people are out of work, and up to 10,000 firms close in one year. No run stops.
 
 ## What happens in one year
 
@@ -5413,7 +5416,7 @@ Neither step 1 nor step 2 can take the strength above 1 or below 0 while `win` a
 | `full_rate` | 0.26 | The part of firms' earnings taken at full strength. 0 switches the module off. | United States federal accounts of the 1950s: taxes on corporate profits less taxes on compensation, 0.236, over the top rate of the income tax, 0.905 |
 | `win` | 0.25 | The part of what is not yet law that resistance wins in a year, at full resistance | The top rate of the federal income tax, 1931 to 1936. 1931 to 1944 gives 0.19. |
 | `erode` | 0.047 | The part of what is law that owners take away in a year, at full cohesion and no resistance left | The same rate, 1963 to 1988. The top rate of the corporate tax over the same years gives 0.017. |
-| `strength` | 0 | The strength of the law in the first year | The stated start has no resistance, so no law |
+| `strength` | 0 | The strength of the law in the first year. The 1950 start sets it to 0.94 and the present start to 0 | The stated start has no resistance, so no law. A historical start divides how much more of corporate profits than of the compensation of employees the federal government took in tax by `full_rate`: 0.244 ÷ 0.26 in 1950. In 2013 to 2017 wages paid 13.6 points more than profits, so there is no such law (`data/federal_tax_rates.csv`) |
 
 ### What it reads from other modules and what it gives them
 
@@ -5436,7 +5439,8 @@ It publishes three numbers. No module reads them.
 - **Several readings are additions.** The forms of steps 1 and 2 are additions. So is reading the top rate of the income tax as the strength of this law, and paying all of the excess to wage earners: the record gives what owners paid beyond wage earners, not who received it.
 - **The size of the tax is rough.** Personal taxes fall on owners' dividends and interest as well as on wages, so the excess of the 1950s is too small. The corporate tax is not the only tax owners pay.
 - **The law cannot fall below 0.** From the 1980s wages paid the higher rate in the record. In the model the debt module has owners cut the rates on earnings in other taxes faster than on wages, which covers part of that.
-- **The starts from 1950 and the present begin with no law.** In 1950 the top rate was 84 per cent.
+- **Two readings of the law give different starts.** A start sets the law from the rate it takes, the excess of the tax on profits over the tax on wages. Read as the top rate of the income tax, the law would start at 0.84 in 1950 and at 0.37 for the present. The two readings agree for the 1950s and part from the 1970s on, when the top rate stayed high and the excess fell below 0.
+- **A start from 1950 with the law is further from the data.** The 1950 start keeps the stated markup, so the law takes from a capitalist share that is already too low. Over the first 10 years the share is 0.085, against 0.108 without the law and 0.147 in 1950 in the data. More firms close, and unemployment over the last 20 years is 5.2 to 5.3 per cent over seeds 0 to 3, against 4.1 to 4.4 with the law at 0. The law falls only from 0.94 to 0.87 in 60 years.
 - **What is missing.** The tax is on firms' earnings, not on owners' other income. The law pays all wage earners alike. Pay to people out of work, pensions and health care are separate programmes, and only the first is in the model (module 11).
 
 - **It ends the slump that remains in the full run.** With every module on, from 30,000 firms, unemployment over the last 20 of 60 years is 3.3 to 4.0 per cent over six seeds, against 3.4 to 4.1 without the module. With public hiring in the privatisation module switched off (`build` 0), it is 4.0 and 4.3 per cent (seeds 0 and 1), against 9.2 and 10.6. The worst year is 5.2 per cent, against 16.3 and 17.0. The cause of the slump is still there: firms pay for plant only for new jobs. But wage earners now spend what owners would have kept, so goods do not go unsold. In seed 0, unsold goods over years 50 to 60 are 0.3 per cent of what firms priced, against 18.4 per cent without the module. From 300,000 firms, unemployment over the last 20 years is 4.2 and 4.0 per cent, against 5.8 and 5.3.

@@ -20,6 +20,7 @@ Each file is a small CSV table with one row for each year. A blank cell means th
 | `corporate_debt.csv` | Debt securities and loans owed by nonfinancial corporations at the end of the year, and the same as a part of GDP | millions of dollars; per cent | 1946 to 2025 | Federal Reserve, Financial Accounts of the United States, series BCNSDODNS; GDP from the Bureau of Economic Analysis, series GDPA; both through FRED |
 | `mergers.csv` | Money spent on mergers and acquisitions, as a part of money spent on new plant and equipment: the "buy-to-build" indicator | per cent | 1887 to 2017 | Nitzan and Bichler's series (1895 to 2007) and Joseph Francis's two series (to 2012 and to 2017), from the workbooks of Bichler and Nitzan (2013) and Francis (2018) at bnarchives.net |
 | `kept_and_borrowed.csv` | Corporate profit before tax plus net interest (owners' income); the net saving of domestic business; the net lending of government at all levels; and the saving and the government's net borrowing as parts of owners' income | billions of dollars; part of 1 | 1929 to 2025 | Bureau of Economic Analysis, series A053RC, W255RC, A127RC and A922RC, through FRED |
+| `federal_tax_rates.csv` | Federal taxes on corporate income as a part of corporate profits before tax; federal personal taxes and contributions for social insurance as a part of the compensation of employees; the first less the second; and the top rate of the federal income tax | per cent; points | 1929 to 2017 | Bureau of Economic Analysis, series A678RC (federal taxes on corporate income, which stops in 2017), A053RC, A074RC, FRSI and A033RC, through FRED; Internal Revenue Service, Statistics of Income, Historical Table 23 |
 | `firm_survival.csv` | New employer firms, the same firms five years later, and the part still there | number; part of 1 | firms founded 1978 to 2018 | US Census Bureau, Business Dynamics Statistics, 2023 release, table by firm age: firms aged 5 in a year, divided by firms aged 0 five years before |
 | `firm_deaths.csv` | Employer firms, the firms that closed all their establishments in the year, and these as a part of the firms of the year before | number; part of 1 | 1978 to 2023 (closures from 1979) | as above |
 | `dominant_capital.csv` | The 100 and 500 largest listed firms against the average firm, and their part of all corporate profit | ratio; per cent | 1950 to 2018 | Workbooks of Nitzan and Bichler (2011) and Bichler and Nitzan (2021) at bnarchives.net |
@@ -47,6 +48,7 @@ The book's notes to Figure 14.2 define the first ratio as "the average market ca
 | Capitalist share of national income | 14.7% | 2021 to 2025: 17.8%; 17.2%; 17.9%; 17.6%; 18.0% |
 | Union members as a part of wage and salary workers | 30.4% (Mayer) | 2021 to 2025: 10.3%; 10.1%; 10.0%; 9.9%; 10.0% (BLS) |
 | Federal debt held by the public, as a part of GDP | 73.0% | 2021 to 2025: 93.8%; 93.1%; 94.3%; 96.0%; 97.8% |
+| Federal tax on corporate profits less federal tax on compensation | 24.4 points | 2013 to 2017: -13.7; -13.1; -13.5; -14.0; -14.0 points |
 | Debt of nonfinancial corporations, as a part of GDP | 23.5% | 2021 to 2025: 55.5%; 52.9%; 50.6%; 49.5%; 49.2% |
 | Buy-to-build indicator | 3.0% (Nitzan and Bichler); 1.7% (Francis, 2018) | 2013 to 2017, Francis: 44.8%; 73.0%; 78.6%; 56.8%; 52.1% |
 | Market value of the 100 largest against the average listed firm | 5.7 | 2006 to 2010: 30.7; 32.6; 30.7; 28.3; 25.4 |
@@ -64,6 +66,7 @@ Figures that set the start. `starts.py` reads them; `modules.md` gives the value
 - **Growth of the working population.** 1.2% a year in both historical starts, against 1.7% in the stated start.
 - **Organised labour.** The labour module's setting `start`, the part of employees who are organised: 30.4% in 1950 and 10.1% for the present, against Brennan's 3% for 1900 in the stated start.
 - **Firm sizes.** The present start draws firms with the spread of the Census size classes of 2023. In 2023, 60% of employer firms had fewer than 5 employees and 30% of employees worked in firms with 10,000 or more. Census figures start in 1978, so the 1950 start keeps the stated sizes.
+- **The law that taxes owners for wage earners.** The redistribution module's law taxes firms' earnings for wage earners. A start sets it from how much more of corporate profits the federal government took in tax than of the compensation of employees. In 1950 that was 24.4 points (38.7% against 14.3%), so the law starts at 0.244 ÷ 0.26, 0.94. In 2013 to 2017, the last five years of the series, wages paid 13.6 points more than profits, so the present start has no such law. The stated start has none either.
 
 Figures that could set the start but do not yet:
 

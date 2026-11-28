@@ -1763,7 +1763,22 @@ def check_starts():
     assert mods[0].start_level == c["organised"]
     starts.apply(old, mods)
     assert mods[0].start_level == c["organised"]             # the stated start leaves the setting as it is
-    drawn = [starts.conditions("stated", seed, draws=True)["drawn_from"] for seed in range(5)]
+    from modules.redistribution import Redistribution
+    law = [Redistribution()]
+    assert old["taxed_excess"] is None and np.isclose(c["taxed_excess"], 0.244) and p["taxed_excess"] < 0
+    starts.apply(old, law)
+    assert law[0].strength == 0.0                             # the stated start begins with no law
+    starts.apply(c, law)
+    assert np.isclose(law[0].strength * law[0].full_rate, 0.244)   # the 1950 law taxes earnings 0.244 more than wages
+    law_1950 = law[0].strength
+    starts.apply(p, law)
+    assert law[0].strength == 0.0                             # wages paid the higher rate: no such law
+    try:
+        starts.apply(c, [Redistribution(full_rate=0.2)])
+        raise AssertionError("a law stronger than 1 was accepted")
+    except ValueError:
+        pass
+    drawn =[starts.conditions("stated", seed, draws=True)["drawn_from"] for seed in range(5)]
     assert len(set(drawn)) > 1 and all(1950 <= y <= 2025 for y in drawn)
     try:
         starts.conditions("1960")
@@ -1773,7 +1788,8 @@ def check_starts():
     print(f"26. Starts: the stated start gives the same firms as before; the 1950 start takes unemployment of 5.2%, "
           f"growth of {c['growth']:.2%} and organised employees of 30.4%; the present start takes the means of 2021 "
           f"to 2025 and firm sizes of 2023, with {(n < 5).mean():.1%} of firms under 5 employees against "
-          f"{small:.1%} in the data and {n.mean():.1f} employees for each firm against {mean:.1f}; draws give "
+          f"{small:.1%} in the data and {n.mean():.1f} employees for each firm against {mean:.1f}; the law of "
+          f"redistribution starts at {law_1950:.2f} in 1950 and at 0 for the present and the stated start; draws give "
           f"years {', '.join(map(str, drawn))}; an unknown start is refused.")
 
 
