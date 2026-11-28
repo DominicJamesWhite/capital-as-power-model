@@ -1122,6 +1122,7 @@ def check_payers():
     import registry
     from stage2 import starting_ledger
     from modules.force import ARMED_FORCES
+    from modules.privatisation import SERVICES
     from modules.wants import OUTLAY
 
     # 1. By hand: a party that spends all it receives holds nothing, and it cannot also hold money.
@@ -1141,7 +1142,7 @@ def check_payers():
     names = ["sales", "force", "privatisation", "externalisation", "wants"]
     m = Model(starting_ledger(0, 5000), registry.basic() + registry.make(names), seed=0)
     arms = pay = burdens = advertising = short = 0.0
-    kept = held = 0.0
+    kept = held = bought_services = 0.0
     too_little = 0
     for step in range(45):
         outlay = float((m.L.n * m.L.shared["wage"] * m.L.components[OUTLAY]).sum())
@@ -1154,6 +1155,11 @@ def check_payers():
         # public employees and people out of work in full, from the tax and what owners lent, and keeps nothing.
         tax = rows["military orders paid by the government"]["paid"] if "military orders paid by the government" in rows else 0.0
         assert abs(parties[ARMED_FORCES]["received"] - tax) <= tol and parties[ARMED_FORCES]["holds"] is None
+        # The organs that buy the services taken over by the top 100 receive exactly what the government paid for
+        # them, and hold nothing.
+        services = rows["purchases of services taken over"]["paid"] if "purchases of services taken over" in rows else 0.0
+        assert abs(parties[SERVICES]["received"] - services) <= tol and parties[SERVICES]["holds"] is None
+        bought_services = max(bought_services, services / (r["employment"] * m.L.shared["wage"]))
         collected = rows["pay of public employees"]["paid"]
         # Every transfer of the year is paid in full, except a tax a firm cannot pay from its earnings of the year.
         # Owners lend out of what their firms have after the year's changes and taxes, and the government borrows
@@ -1190,7 +1196,9 @@ def check_payers():
             # what it collected in that year beyond its spending and its repayments (when it paid out more than it
             # collected, what it drew from its holdings went to those it paid, and is counted with them)
             gained = max(last[GOVERNMENT]["holds"] - (m.history[-3]["parties"][GOVERNMENT]["holds"] if step > 1 else 0.0), 0.0)
-            assert abs(a["government_had"] - last[ARMED_FORCES]["received"] - kept - gained) <= tol
+            organs = sum(last[p]["received"] for p in sorted(m.L.buyers))
+            assert m.L.buyers == {ARMED_FORCES, SERVICES}
+            assert abs(a["government_had"] - organs - kept - gained) <= tol
             net = last[WAGE_EARNERS]["received"] - last[WAGE_EARNERS]["paid"]
             assert abs(a["wage_earners_had"] - max(a["wages"] + net, 0.0) - kept_wages) <= tol
         kept, kept_wages = 0.0, 0.0
@@ -1204,7 +1212,8 @@ def check_payers():
     print(f"16. Payers: a party that spends all it receives holds nothing. In a run of 45 years from 5,000 firms with "
           f"the sales, force, privatisation, externalisation and wants modules, the armed forces received exactly the "
           f"military orders that the government paid (at most {arms:.1%} of all income) and the sales account counted "
-          f"them as bought by the government; the government paid out all it collected and borrowed, and added to the money "
+          f"them as bought by the government, as it did the services taken over by the top 100 that government organs "
+          f"went on buying (at most {bought_services:.1%} of the wage bill); the government paid out all it collected and borrowed, and added to the money "
           f"it holds (at most {held:.1%} of the wage bill) only in years when it had repaid all it owed, "
           f"public employees (at most {pay:.1%}) among them; it paid every transfer in full, and so did lenders, while firms paid every tax in full except where their earnings fell short (the largest shortfall of any transfer was {short:.0e} of what was asked){f', except in {too_little} years in which owners together had less to lend than it needed and every firm paid all it had' if too_little else ''}; wage earners paid in full for the burdens on employees and communities (at most "
           f"{burdens:.1%}); and the outlay on advertising (at most {advertising:.1%} of what firms offered) was on "

@@ -51,8 +51,12 @@ is able to act in concert, and popular resistance holds the pool shut and adds t
      Wage earners and firms pay the tax to the government, and the government pays it out to
      wage earners as the pay of public employees. A firm cannot pay more than it earns. With
      a pool of 5 per cent of the working population, the rate is a little under 5 per cent.
-     When dominant capital takes over part of the pool, the tax falls for everybody. The
-     module publishes the rate.
+     The module publishes the rate.
+  9. Services taken over are still paid for. Government organs go on buying the services
+     that dominant capital took over, from the firms that now run them. Each year they pay
+     the wage of the employees who came from the pool, grown with the working population.
+     The same tax pays for it. So the takeover moves spending from public pay to purchases,
+     and does not leave the tax with a surplus.
 
 Nothing in the rule comes from outside. Cohesion comes from the compass, resistance from the
 resistance module, and the pool is filled and emptied only by those two.
@@ -131,16 +135,21 @@ government to tax" (chapter 13), and gives no rule for who pays the tax for publ
 One rate on all income is the rule of the public debt module. That a public employee is paid
 the wage of the firms is an addition.
 
+Part 9 rests on the note in chapter 17 that carries the passage on privatisation: government
+expenditures "haven't fallen. They have risen from 14 per cent of GDP in the 1960s to 17 per
+cent in the 1980s, and remained more or less at that level since then", while services were
+given or sold to dominant capital. That paying the wage, and not the price, is an addition.
+
 In part 4a, the part of the worth that is paid is a plain setting
 with no source. Its default of one half is the middle between giving and selling at full
 worth, and nothing more. Using the proceeds to retire debt is an addition.
 
 WHAT IS MISSING
 
-The module does not show the payments that government organs go on making to the firms that
-now run the services. Once a service is taken over, the tax for it stops, and the earnings on
-privatised employees come from a markup, which whoever buys the services pays in the price,
-as with every markup in the model. Public employees pay no tax on their own pay. The
+Government organs pay the firms the wage of the employees taken over, not the price. The
+markup on those employees is paid by other buyers, as with every markup in the model. The
+organs buy from all firms through the sales account, not from the firms that took over the
+services. Public employees pay no tax on their own pay. The
 sale of state-owned firms as whole firms is not modelled, only the takeover of employment.
 The pool has no industries: privatised employees take the industry of the firm that receives
 them. The book places privatisation in a breadth phase, beside mergers, and this rule does not
@@ -156,6 +165,8 @@ TAX_EARNINGS = "tax on earnings for public employment"
 TAX_WAGES = "tax on wages for public employment"
 PAY = "pay of public employees"
 LENT = "lent to the government for public employment"   # below 0 in a year, repaid by it
+SERVICES = "organs buying services taken over"   # a party that spends all it receives, in the same year, on what firms sell
+PURCHASES = "purchases of services taken over"
 
 
 class Privatisation:
@@ -163,7 +174,7 @@ class Privatisation:
     reads = ("cohesion", "resistance")
     supplies = ("privatisation_jobs", "public_workforce_change", "public_pool", "privatisation_door",
                 "privatisation_rate", "public_hiring_rate", "privatised_part_of_top",
-                "privatisation_proceeds", "public_pay_tax")
+                "privatisation_proceeds", "public_pay_tax", "services_bought")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "privatisation_jobs": ("Public jobs taken over", "number", "Takeover planned for the year, in employees."),
         "public_workforce_change": ("Change in public employment", "number", "Planned takeover less planned public hiring, in employees."),
@@ -174,10 +185,11 @@ class Privatisation:
         'privatised_part_of_top': ('Top 100 employees from privatisation', 'share', "Part of the top 100's employees that came from the public pool."),
         'privatisation_proceeds': ('Privatisation proceeds', 'number', "What the top 100 paid for the year's takeover, in money."),
         "public_pay_tax": ("Tax for public employment", "share", "The rate charged on wages and on earnings to pay public employees."),
+        "services_bought": ("Services taken over, bought by government", "share", "What government organs pay for the services that the top 100 took over, as a part of the wage bill."),
     }
 
     def __init__(self, start_part=0.05, absorb=0.3, defend=2.0, max_growth=0.25, build=0.1,
-                 floor=0.005, price_part=0.5, top=100):
+                 floor=0.005, price_part=0.5, go_on_buying=True, top=100):
         self.start_part = start_part    # the pool at the start, as a part of the working population that the ledger counts
         self.absorb = absorb            # part of the pool that dominant capital takes over in a year when the door is fully open
         self.defend = defend            # part of the door that is shut per unit of popular resistance
@@ -185,6 +197,7 @@ class Privatisation:
         self.build = build              # part of the people out of work that government organs hire in a year at full popular resistance; 0 switches public hiring off
         self.floor = floor              # unemployment cannot fall below this (the same figure as in the green-field module)
         self.price_part = price_part    # part of the worth of a takeover that dominant capital pays to the government; a plain setting with no source: 0 gives the services away, 1 sells them at full worth
+        self.go_on_buying = go_on_buying  # True: government organs go on buying the services taken over, at the wage of the employees who came with them (chapter 17, note: "government expenditures haven't fallen"); False: the government stops paying for them
         self.top = top
         self.proceeds = 0.0             # what dominant capital paid for this year's takeover, in money
         self.pool = 0.0                 # publicly run employment, in employees
@@ -194,6 +207,7 @@ class Privatisation:
         self.door = 0.0
         self.rate = 0.0                 # the tax for the pay of public employees, as a part of earnings; set in law once, then moved only as the debt module orders
         self.in_law = False             # whether the rate has been set
+        self.bought_part = 0.0          # what government organs paid for the services taken over, as a part of the wage bill
         self.wage_rate = 0.0            # the rate on wages: the same as the rate on earnings when set, then moved as the debt module orders
 
     def readouts(self, L, held):
@@ -206,12 +220,15 @@ class Privatisation:
                "public_hiring_rate": self.planned_build / W,
                "privatised_part_of_top": min(1.0, self.taken / held) if held > 0 else 0.0,
                "privatisation_proceeds": self.proceeds,                                  # read by module 2, which retires government debt with it
-               "public_pay_tax": self.rate}
+               "public_pay_tax": self.rate,
+               "services_bought": self.bought_part}
         return [Publish(key, float(value), self.name) for key, value in out.items()]
 
     def start(self, L):
         # What each firm pays in tax for public employment is recorded by the core in this component.
         L.add_component(TAX, self.name, kind="income", transfers=True)
+        if self.go_on_buying:
+            L.add_party(SERVICES, buys=True)
         self.pool = self.start_part * L.shared["workforce"]                              # part 1
         top = top_positions(L.cap(), np.arange(len(L)), self.top)
         return {c.key: c.value for c in self.readouts(L, L.n[top].sum())}
@@ -254,6 +271,10 @@ class Privatisation:
         wage = L.shared["wage"]
         pay = self.pool * wage
         wages = wage * employed
+        # Government organs go on buying the services that the top 100 took over, from the firms that now run
+        # them, at the wage of the employees who came with them: spending does not fall with privatisation.
+        bought = self.taken * wage if self.go_on_buying else 0.0
+        self.bought_part = float(bought / wages) if wages > 0 else 0.0
         base = np.maximum(L.earnings() - L.n * L.components[TAX], 0.0)
         # The rate is set in law in the first year with public pay, to cover that year's pay.
         # The difference between the pay and the tax at that rate is lent by owners, or repays them.
@@ -270,7 +291,10 @@ class Privatisation:
             changes += [Transfer(TAX_EARNINGS, payer=self.rate * base, receiver=GOVERNMENT, source=self.name),
                         Transfer(TAX_WAGES, payer=WAGE_EARNERS, receiver=GOVERNMENT, source=self.name,
                                  amount=self.wage_rate * wages)]
-            changes += lend_to_government(LENT, float(pay - tax), L, GOVERNMENT, self.name, taxed, (base.sum(), wages))
+            changes += lend_to_government(LENT, float(pay + bought - tax), L, GOVERNMENT, self.name, taxed,
+                                          (base.sum(), wages))
             if pay > 0:
                 changes.append(Transfer(PAY, payer=GOVERNMENT, receiver=WAGE_EARNERS, source=self.name, amount=pay))
+            if bought > 0:
+                changes.append(Transfer(PURCHASES, payer=GOVERNMENT, receiver=SERVICES, source=self.name, amount=bought))
         return changes + self.readouts(L, held + take)
