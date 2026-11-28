@@ -55,8 +55,8 @@ unsold amount. What they are paid the next year follows that lower income.
 
 Owners then respond, and each response lowers the unsold amount:
 
-  - Each firm's loss is what it offered less what its own buyers spent with it (`by_buyer`; see WHO
-    BUYS FROM WHOM). The losses of all firms add up to the unsold amount, as a result and not by a
+  - Each firm's loss is what it offered less what its own buyers spent with it (see WHO BUYS FROM
+    WHOM). The losses of all firms add up to the unsold amount, as a result and not by a
     rule that shares it out.
   - A firm outside dominant capital takes half of its loss out of its price, where it stays
     until a later rise restores it. It books the other half once, on the next year's earnings.
@@ -124,9 +124,8 @@ WHAT IS ADDED
 
 The book gives no account of how much can be sold. Everything here is an addition: the account
 itself; that owners lay out all they are paid; that the equipment of a new
-job is bought on top of it; how buyers spread across industries and firms (WHO BUYS FROM WHOM), or, with
-that rule off, that the shortfall falls on firms by one measure of standing alone, whether they are of
-dominant capital; how far small sellers cut prices; that dominant capital
+job is bought on top of it; how buyers spread across industries and firms (WHO BUYS FROM WHOM); how far
+small sellers cut prices; that dominant capital
 cuts its hiring by the unsold part and buys firms in place of the jobs; and the number of
 years over which the two conditions are judged; and that a payment to people out of work is a
 fixed part of the wage, paid by a tax at a rate set once.
@@ -238,7 +237,7 @@ the plant of all firms shares what is left, with no loan recorded.
 
 WHO BUYS FROM WHOM
 
-With `by_buyer` on, each firm's sales come from what buyers spent with it. Four buyers spend: consumers
+Each firm's sales come from what buyers spent with it. Four buyers spend: consumers
 (wage earners and owners out of what they are paid), buyers of plant (new plant and the plant
 replaced), the government, and firms for their other outlays, such as advertising.
 
@@ -246,11 +245,12 @@ replaced), the government, and firms for their other outlays, such as advertisin
      of the United States, 1997 to 2019 (Bureau of Economic Analysis, summary tables before
      redefinitions, at producers' prices; data/final_uses_by_industry.csv). Consumers are personal
      consumption and housebuilding. Plant is nonresidential private fixed investment. The government is
-     what general government buys from firms, which is its intermediate inputs and its investment.
-     Exports, imports, inventories and the government's own output are left out. Of these purchases,
-     consumers made 0.75, buyers of plant 0.15 and the government 0.10. The model's 400 industries
-     are given the 66 commodities in proportion to what was bought of each. So 11 per cent of the
-     industries sell mostly plant, such as machinery and computer services, and 28 per cent, such as
+     what general government buys from firms, which is its intermediate inputs and its investment,
+     other than for defence: the armed forces buy through military orders (force module), so defence
+     is not counted twice. Exports, imports, inventories and the government's own output are left out.
+     Of these purchases, consumers made 0.77, buyers of plant 0.15 and the government 0.08. The model's
+     400 industries are given the 66 commodities in proportion to what was bought of each. So 10 per
+     cent of the industries sell mostly plant, such as machinery and computer services, and 30 per cent, such as
      housing, hospitals and food, sell only or almost only to consumers.
   2. Each buyer spends on each industry in proportion to what the industry offers, weighted by the
      industry's part of that buyer's purchases. Firms' other outlays are spread by what each industry
@@ -297,22 +297,15 @@ manufacturing firms, 1974 to 1993, that the spread of one-year sales growth fall
 to the power minus 0.20. In the model the spread is 0.02 to 0.04 at every size
 (`sales_growth_spread`): firms' sales move much less than in the data, and no less in large firms.
 
-With `by_buyer` off, the unsold amount is shared out by the rule below.
-
-WHO BEARS A SHORTFALL WITH `by_buyer` OFF
-
-Within one industry the book says little. Nitzan's thesis (1992, chapter 8, "Inflationary
-restructuring: why?") reports the dual-economy finding that firms in the "big economy" enjoyed
-higher returns and that "their performance in terms of key financial indicators was much more
-stable and far less risky". The figure is from outside the tradition: Crouzet and Mehrotra
-(American Economic Review, 2020), from the Quarterly Financial Report of United States
-manufacturing, 1977 to 2014. They find that "a 1 percent drop in GDP is associated with a 2.5
-percent drop in sales at the top 1 percent of firms and a 3.1 percent drop in sales in the bottom
-99 percent", that the difference holds with industry controls, and that it is "concentrated at the
-very top of the distribution", with no measurable difference within the bottom 99 per cent.
-`top_sensitivity`, 0.81, is 2.5 ÷ 3.1; one standard error of their difference gives 0.74 to 0.87. In
-terms of power: the largest firms hold their buyers, and the others bear more of what goes unsold.
-A top 100 of 30,000 to 300,000 firms is the top 0.03 to 0.3 per cent, at the top of their scale.
+Wage earners and owners buy by one mix of industries. Better-paid households spend in a different
+mix, but the difference is too small to change which industries sell. In the Consumer Expenditure
+Survey for 2023 (Bureau of Labor Statistics, "Consumer Expenditures in 2023", table 2, quintiles of
+income before taxes), 9 per cent of the spending of the highest fifth of households would have to
+move between 13 kinds of goods to match the mix of the other four fifths. The highest fifth spends
+more on vehicles (10 against 7 per cent), education and entertainment, and less on food at home,
+utilities and health care. Owners' payout buys about 12 per cent of what consumers buy in the model,
+so a mix of their own would move about 1 per cent of consumers' spending between industries. The
+highest fifth of households is not the same as owners, so this only gives the size of the effect.
 
 With the first three figures, the account is the one the paper reports from Kalecki
 and from Baran and Sweezy: the part of owners' income that is not paid out and not built with
@@ -399,7 +392,7 @@ PLANT_LENT = "lent for plant"           # what lenders lent the firm last year f
 from modules.capacity import UNPAID, UNPAID_CUTS     # noqa: E402
 PARTS = (PAYOUT, UNPAID, UNPAID_CUTS)   # the attributes that a part of a firm takes with it when it is sold
 
-# Attributes for sales firm by firm (`by_buyer`):
+# Attributes for sales firm by firm:
 LAST_PRICE = "price last year"          # the price of one employee's output a year before; 0 for a firm with no year behind it
 LAST_SALES = "sales last year"          # what the firm sold the year before, in money; a buyer adds what its targets sold
 
@@ -431,12 +424,10 @@ class Sales:
     }
 
     def __init__(self, job_cost=1.6, price_give=0.5, held_back=1.0, buy_instead=1.0, paid_out=0.75,
-                 payout_follows=0.5, benefit=0.13, judged_over=5, significant=0.01, top=100, top_sensitivity=0.81,
+                 payout_follows=0.5, benefit=0.13, judged_over=5, significant=0.01, top=100,
                  replaced=0.08, plant_waits=True, by_firm=True, pays_below=1.0, growing_pays=0.74, debt_part=0.54,
-                 by_buyer=True, switching=3.9, named=True):
-        self.by_buyer = by_buyer        # each firm's sales come from what each buyer spends in its industry (see WHO BUYS FROM WHOM);
-                                        # False: the unsold amount is shared out by `top_sensitivity`
-        self.named = named              # an organ of government that names the firms it buys from buys from them (with by_buyer);
+                 switching=3.9, named=True):
+        self.named = named              # an organ of government that names the firms it buys from buys from them;
                                         # False: it buys by the government's mix of industries
         self.switching = switching      # how buyers move between firms of an industry when one firm's price changes against
                                         # the others' (Hottman, Redding and Weinstein 2016: elasticity of substitution between firms)
@@ -461,7 +452,6 @@ class Sales:
         self.judged_over = judged_over  # years over which each condition of accumulation is judged
         self.significant = significant  # a fall smaller than this part of the level counts as steady
         self.top = top
-        self.top_sensitivity = top_sensitivity  # fall of a dominant firm's sales, in logarithms, for each unit of the fall of the others' (Crouzet and Mehrotra 2020)
         self.payout_follows = payout_follows   # part of the gap between what owners are paid and the paid-out part of the last income that closes in a year
         self.payout = None              # what owners are paid and lay out in a year, in years of the wage
         self.carried = {WAGE_EARNERS: 0.0, GOVERNMENT: 0.0}   # money that found no goods to buy last year
@@ -470,11 +460,10 @@ class Sales:
 
     def register(self, L):
         L.add_attribute(UNCOVERED, 0.0, 0.0, adds=True, owner=self.name)
-        if self.by_buyer:
-            # A buyer keeps its own price of last year and adds the sales of the firms it buys.
-            L.add_attribute(LAST_PRICE, 0.0, 0.0, owner=self.name)
-            L.add_attribute(LAST_SALES, 0.0, 0.0, adds=True, owner=self.name)
-            self.mix = buyer_mix(L.sector_of.size)
+        # A buyer keeps its own price of last year and adds the sales of the firms it buys.
+        L.add_attribute(LAST_PRICE, 0.0, 0.0, owner=self.name)
+        L.add_attribute(LAST_SALES, 0.0, 0.0, adds=True, owner=self.name)
+        self.mix = buyer_mix(L.sector_of.size)
         if self.by_firm:
             # A buyer pays out what both firms paid, owes both loans and has both orders. A new firm pays nothing
             # until its payout has grown toward the paid-out part of its income.
@@ -580,26 +569,22 @@ class Sales:
         cut_plant = cuts_held(L)
         worn = idle + (0.0 if cut_plant is None else float(cut_plant.sum()))
         net_building = building - self.replaced * self.job_cost * wage * worn
-        # The part of the unsold goods beyond what firms can book as a loss: their lenders lend it to them.
-        if self.by_buyer:
-            # Firm by firm: what each firm sold, and the part of its loss beyond the earnings it priced for.
-            plant = min(building, by_owners)
-            # An organ that names the firms it buys from spends with them what it received, in the part it bought.
-            # The rest of what the government bought goes by its mix of industries.
-            named = []
-            if self.named:
-                for p in sorted(flows):
-                    attribute = L.orders.get(p) if p in L.buyers else None
-                    weight = np.maximum(L.extra[attribute], 0.0) if attribute in L.extra else None
-                    if weight is not None and weight.sum() > 0 and flows[p]["received"] > 0:
-                        named.append((flows[p]["received"] * part, weight / weight.sum()))
-            on_named = sum(amount for amount, _ in named)
-            spent = {"consumption": by_wages + by_owners - plant, "plant": plant + replacement,
-                     "government": max(by_government - on_named, 0.0), "firms": outlays - replacement, "named": named}
-            self.sold = self.sell(L, asked, spent, unsold)
-            beyond = float(self.sold["beyond"].sum())
-        else:
-            beyond = max(unsold - (1.0 - ROUNDING) * priced, 0.0)
+        # What each firm sold, and the part of its loss beyond the earnings it priced for: its lenders lend it that.
+        plant = min(building, by_owners)
+        # An organ that names the firms it buys from spends with them what it received, in the part it bought.
+        # The rest of what the government bought goes by its mix of industries.
+        named = []
+        if self.named:
+            for p in sorted(flows):
+                attribute = L.orders.get(p) if p in L.buyers else None
+                weight = np.maximum(L.extra[attribute], 0.0) if attribute in L.extra else None
+                if weight is not None and weight.sum() > 0 and flows[p]["received"] > 0:
+                    named.append((flows[p]["received"] * part, weight / weight.sum()))
+        on_named = sum(amount for amount, _ in named)
+        spent = {"consumption": by_wages + by_owners - plant, "plant": plant + replacement,
+                 "government": max(by_government - on_named, 0.0), "firms": outlays - replacement, "named": named}
+        self.sold = self.sell(L, asked, spent, unsold)
+        beyond = float(self.sold["beyond"].sum())
         income = priced - unsold + beyond + to_firms + holders     # owners' money income of the year
         had = income - borrowed + repaid - lent - beyond  # what owners had, after what they lent and were repaid
         # What is paid out to owners moves part of the way toward the paid-out part of the year's income.
@@ -708,24 +693,14 @@ class Sales:
 
         unsold = a["unsold"] / a["offered"]               # the unsold part of everything offered
         sold = 1.0 - a["unsold"] / a["priced_earnings"]   # the part of priced earnings that was received
-        if self.by_buyer:
-            # Each firm's own loss, from what its buyers spent with it (sell). A firm of dominant capital holds back
-            # the unsold part of its own goods: the top 100 together hold back the part of their goods they did not sell.
-            s = self.sold
-            lost = s["lost"]
-            kept = 1.0 - lost
-            total = float(lost.max()) if len(L) else 0.0
-            offered_top = float(s["offered"][dominant].sum())
-            held_back = self.held_back * (float(s["loss"][dominant].sum()) / offered_top if offered_top > 0 else 0.0)
-        else:
-            total = min(1.0 - sold, 1.0 - ROUNDING)
-            lost = self.split(L.n * asked, dominant, total)
-            kept = 1.0 - lost
-            if total >= 1.0 - ROUNDING:                       # buyers did not even pay back the wage bill: every firm
-                kept = np.full(len(L), ROUNDING)              # keeps exactly the allowance for rounding
-                lost = 1.0 - kept
-            # A firm of dominant capital holds back the unsold part of its own goods.
-            held_back = self.held_back * unsold * (float(lost[dominant][0]) / total if total > 0 and dominant.any() else 1.0)
+        # Each firm's own loss, from what its buyers spent with it (sell). A firm of dominant capital holds back
+        # the unsold part of its own goods: the top 100 together hold back the part of their goods they did not sell.
+        s = self.sold
+        lost = s["lost"]
+        kept = 1.0 - lost
+        total = float(lost.max()) if len(L) else 0.0
+        offered_top = float(s["offered"][dominant].sum())
+        held_back = self.held_back * (float(s["loss"][dominant].sum()) / offered_top if offered_top > 0 else 0.0)
         by_firm = self.plant_by_firm(L, a, asked, kept) if self.firm is not None else []
         changes = [Publish("unsold", float(unsold), self.name),
                    Publish("sold_part", float(sold), self.name),
@@ -742,26 +717,16 @@ class Sales:
                    Publish("accumulation_differential", differential, self.name),
                    Publish("accumulation_share", share, self.name),
                    Publish("crisis_of_capital", float(differential + share < 2.0), self.name)]
-        # Firms of dominant capital lose a smaller part of their priced earnings than the rest: in the
-        # logarithm, their fall is `top_sensitivity` times the fall of the other firms. The parts are set
-        # so that the losses add up to the unsold amount. A firm of dominant capital keeps its price and
-        # books the whole loss once, on this year's earnings. Any other firm takes a part of the loss out
-        # of its price, where it stays until a later rise restores it, and books the rest. A firm cannot
-        # book a loss larger than the earnings it priced for. When buyers did not even pay back the wage
-        # bill, the rest of the loss is paid out of what owners hold, which is not part of any firm's
-        # earnings, such as public debt repaid to them, and the firm keeps the core's allowance for
-        # rounding. The failure module then finds it with no cover for its interest.
+        # A firm of dominant capital keeps its price and books its whole loss once, on this year's earnings.
+        # Any other firm takes a part of its loss out of its price, where it stays until a later rise restores
+        # it, and books the rest. A firm cannot book a loss larger than the earnings it priced for: its lenders
+        # lend it the rest (sell), and the failure module then finds it with no cover for its interest.
         price_cut = np.where(dominant, 0.0, self.price_give * lost)
-        # What lenders lend each firm for a loss beyond its priced earnings, in proportion to those earnings.
-        if self.by_buyer:
-            uncovered = self.sold["beyond"]
-            top_rise, rest_rise, spread = self.growth(L, self.sold["sold"])
-            changes += [SetAttribute(LAST_PRICE, L.p.copy(), self.name), SetAttribute(LAST_SALES, self.sold["sold"], self.name),
-                        Publish("sales_growth_top_percent", top_rise, self.name), Publish("sales_growth_rest", rest_rise, self.name),
-                        Publish("sales_growth_spread", spread, self.name)]
-        else:
-            weight = L.n * asked if (L.n * asked).sum() > 0 else L.n
-            uncovered = a["lent_to_firms"] * weight / weight.sum() if a["lent_to_firms"] > 0 else np.zeros(len(L))
+        uncovered = self.sold["beyond"]
+        top_rise, rest_rise, spread = self.growth(L, self.sold["sold"])
+        changes += [SetAttribute(LAST_PRICE, L.p.copy(), self.name), SetAttribute(LAST_SALES, self.sold["sold"], self.name),
+                    Publish("sales_growth_top_percent", top_rise, self.name), Publish("sales_growth_rest", rest_rise, self.name),
+                    Publish("sales_growth_spread", spread, self.name)]
         changes += [SetComponent(SHORTFALL, kept / (1.0 - price_cut), self.name),
                     SetComponent(CARRIED, asked * (lost - price_cut), self.name),
                     SetAttribute(UNCOVERED, uncovered, self.name)]
@@ -803,27 +768,6 @@ class Sales:
                 SetAttribute(UNPAID, unpaid * f["jobs"], self.name), SetAttribute(UNPAID_CUTS, unpaid * f["cut_jobs"], self.name),
                 Publish("payers_part", float(f["pays"].mean()) if len(L) else 0.0, self.name),
                 Publish("plant_lent_part", float(loans.sum() / bought_all) if bought_all > 0 else 0.0, self.name)]
-
-    def split(self, priced, dominant, total):
-        """Each firm's lost part of its priced earnings, when `total` of all priced earnings went unsold.
-
-        A firm outside dominant capital keeps the part x of its priced earnings and a firm of dominant
-        capital keeps x to the power `top_sensitivity`, with x set so that the losses, weighted by priced
-        earnings, add up to `total`."""
-        r = self.top_sensitivity
-        if total <= 0 or r == 1.0:
-            return np.full(priced.size, total)
-        top, rest = float(priced[dominant].sum()), float(priced[~dominant].sum())
-        target = total * (top + rest)
-        lo, hi = 0.0, 1.0                   # what is lost falls as x rises: find x by halving the interval
-        for _ in range(100):
-            x = 0.5 * (lo + hi)
-            if top * (1.0 - x ** r) + rest * (1.0 - x) > target:
-                lo = x
-            else:
-                hi = x
-        x = 0.5 * (lo + hi)
-        return np.where(dominant, 1.0 - x ** r, 1.0 - x)
 
     def pay_out_of_work(self, L):
         """Part 3a: pay to people out of work, from a tax at a rate set in law in the first year."""
