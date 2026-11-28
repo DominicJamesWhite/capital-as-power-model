@@ -68,10 +68,11 @@ their hundred largest firms from both countries together. Employees of a firm bo
 the border are counted in the buyer's industry afterwards, because a firm has one industry.
 """
 import numpy as np
-from core import Merge, Scale, Publish, readouts
+from core import Merge, Scale, Publish, SetAttribute, readouts
 from modules.mergers import Mergers
 
 HOME, SECOND = 1.0, 2.0      # the country numbers carried by each firm
+GROUP = "second_country_group"   # 1 for a firm in the second country's dominant group at the start of the last year, 0 otherwise
 
 
 class _View:
@@ -139,6 +140,7 @@ class SecondCountry:
     def start(self, L):
         second = self.industries(L)
         L.add_attribute("country", np.where(second[L.ind], SECOND, HOME), HOME)
+        L.add_attribute(GROUP, 0.0, 0.0, owner=self.name)   # the sabotage module reads which firms hold an industry with the five
         out = dict(self.home.start(L))
         out.update(second_country_held=np.zeros(second.size), second_country_labour=self.labour_shift * second,
                    border_open=self.permeability, second_conglomerate=0.0, second_roadblocks=0.0)
@@ -301,4 +303,5 @@ class SecondCountry:
                 ("second_firms", r2["firms"]),
                 ("second_part_of_employees", n_second / total)):
             changes.append(Publish(key, value, self.name))
+        changes.append(SetAttribute(GROUP, dominant2.astype(float), self.name))
         return changes
