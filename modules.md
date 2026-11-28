@@ -19,7 +19,7 @@ Every section on a module has the same six headings: what it is about, what the 
 
 **Firm.** The model holds a list of firms. For each firm it records the number of employees, the industry it is in, its earnings for each employee, and two numbers called hype and risk. A firm in the model is a legal owner of earnings and nothing more. When one firm buys another, the two become one firm, so after many mergers one firm may stand for a whole group of companies.
 
-**Wage.** There is one wage for the whole economy. It starts at 1. Everything in money is measured against it.
+**Wage.** There is one wage for the whole economy. It starts at 1. Everything in money is measured against it. Each firm pays its own employees more or less than the wage, by its size (module 29). The wage is then the average pay of all employees of firms.
 
 **Markup.** What a firm adds to its wage cost when it sets a price. If the wage is 100 and the markup is 0.10, the price is 110 and the firm earns 10 for each employee.
 
@@ -1056,7 +1056,7 @@ The markup and the other income are each built from named parts. The code calls 
 | Income component | Money for each employee that is not from a markup | 0 | Interest received from households |
 | Cost component | A cost other than the wage, for each employee, counted in wages | 0 | 0.03 is a cost of 3 per cent of the wage |
 
-A cost component enters the firm's price and never its earnings. "How the price is worked out" below explains why it exists.
+A cost component enters the firm's price and never its earnings. "How the price is worked out" below explains why it exists. A cost component can be marked as pay: it is what the firm pays its own employees above the wage, or below it if negative. Wage earners receive it, so the wage bill is the wage times each firm's employees and its own pay.
 
 **Each component belongs to one module.** A module registers its components when the run starts. Only the owner may change a component. Any module may read any of them. The core stops the run with a message if a module tries to change a component it does not own, or tries to change earnings or a price directly.
 
@@ -1084,6 +1084,7 @@ A cost component enters the firm's price and never its earnings. "How the price 
 | cost difference | cost | cost cutting | How far the firm's cost for each employee stands below the wage (a saving, below 0) or above it (a lag, above 0) as a result of its yearly draws |
 | unsold goods carried | cost | sales | What the firm laid out on goods it did not sell. It equals what the sales shortfall takes from the markup, so the price does not move. |
 | outlay on wants | cost | wants | The outlay of the firm's industry on shaping what buyers want, for each employee. The module marks it as laid out on what other firms sell. |
+| own pay | cost, marked as pay | hierarchy | What the firm pays each employee above the wage, or below it if negative. Larger firms pay more. |
 
 The base, the stagflation lead, the cost-cutting edge and the cost difference belong to modules of the basic set. The rest belong to other modules, and each is present only when its module runs. Three markup components are marked "hold on buyers". The next part explains why they are treated differently. The sales shortfall is alone in a group of its own: it multiplies the markup like any other part, but it is a level that its module sets each year, so the core does not cancel it against the gains and losses of other modules. It is also marked as a part that firms did not receive while their price stayed as it was. A rule that sets a price, such as those of the stagflation, coalitions and nature modules, works on the markup without it, which the core gives as the priced markup. Otherwise a firm that received a millionth of its earnings in a slump would have its markup multiplied a million times by a price rise, and the gain would show in full once its goods sold again.
 
@@ -1204,6 +1205,7 @@ The model holds the book's "units per employee" at one for every firm, because i
 2. A premium that the overlap group does not count is not in the markup, and so it is not in the price.
 3. A module that wants to move a markup without moving the price must say what happened to cost. It does so by moving a cost component of its own the other way.
 4. A cost component is counted in wages, so the cost rises when the wage rises.
+4a. A firm's own pay is part of its cost. The markup is tacked onto it, as the book's passage says, so higher pay raises the price and leaves earnings as they were.
 5. Other income, such as interest, is not a receipt from sales and is no part of the price.
 6. A component that starts a run at a value other than its no-change value alters the opening prices. A module registers such a component in a step of its own, which the core runs for every module, in the alphabetical order of their names, before any module starts. Every module therefore reads the same opening prices. Only the wants module needs this.
 
@@ -1512,7 +1514,7 @@ With this module off, the green-field and merger modules take the two rates as z
 - **A rate set in law rises slowly.** It is set in the module's first year with anything to pay. After that it moves as the debt module orders: after a deficit it rises to bring in 4.5 per cent of the deficit a year, so a module whose spending starts small, such as the force module when force first rises, has a low rate for years, and the government borrows most of what it pays. In the record, rates of tax also rose in wars, which the model does not have.
 - **A surplus takes money out of spending for a year.** When the top 100 take over public services, the pay of public employees falls and the tax for it does not, so the government repays owners, and once it owes nothing it holds the money until a later year in which it is short. Neither is spent. The next year owners have the rates cut by a part of that surplus (the debt module), so a surplus wears away over a few years and does not build up over decades.
 - **In a year when everything would be sold anyway, what the government buys with borrowed money is taken from what owners could buy.** Wage earners and the government buy first, and owners buy what is left.
-- **Plant waits in most years, and the default run swings in a cycle of about six years.** Each firm pays out, keeps and buys plant for itself (step 4a). In the default run from 30,000 firms (seeds 0 to 5), over the last 20 years, firms bought 0.032 to 0.034 of the wage bill in plant for new jobs and cuts, and 31 to 39 per cent of each year's order. Plant on order was 0.39 to 0.50 years of what firms spend on plant, against 0.24 years of unfilled orders of nondefense capital goods other than aircraft in US data, 1992 to 2019 (the scorecard's test "Plant on order"). With all firms as one (`by_firm` off), it was 2.8 to 3.2 years. Lenders and owners outside each firm paid for 22 to 24 per cent of the plant bought. Only 41 to 50 per cent of firms paid their usual payout in full. Unemployment swings between about 2.5 and 7 per cent, and closures come in bursts, from a handful of firms in a year to several thousand. Firms under five years old owe 0.4 to 0.6 of a year's sales, older firms 0.27 (seeds 0 and 3, year 60). With nothing lent for plant (`debt_part` 0), unemployment over the last 20 years is 5.2 per cent (seed 0), 0.14 per cent of firms close in a year, and the worst year is 8.4 per cent. The government borrows 0.04 to 0.06 of owners' income, against 0.26 in US data. Nothing cancels an order.
+- **Plant waits in most years, and the default run swings in a cycle of about six years.** Each firm pays out, keeps and buys plant for itself (step 4a). In the default run from 30,000 firms (seeds 0 to 5), over the last 20 years, firms bought 0.031 to 0.034 of the wage bill in plant for new jobs and cuts, and 28 to 40 per cent of each year's order. Plant on order was 0.38 to 0.56 years of what firms spend on plant, against 0.24 years of unfilled orders of nondefense capital goods other than aircraft in US data, 1992 to 2019 (the scorecard's test "Plant on order"). With all firms as one (`by_firm` off), it was 2.8 to 3.2 years. Lenders and owners outside each firm paid for 22 to 25 per cent of the plant bought. Only 38 to 51 per cent of firms paid their usual payout in full. Unemployment swings between about 3 and 6.5 per cent, and closures come in bursts, from a handful of firms in a year to several thousand. Firms under five years old owe 0.4 to 0.6 of a year's sales, older firms 0.27 (seeds 0 and 3, year 60). With nothing lent for plant (`debt_part` 0), unemployment over the last 20 years is 5.2 per cent (seed 0), 0.14 per cent of firms close in a year, and the worst year is 8.4 per cent. The government borrows 0.05 to 0.07 of owners' income, against 0.26 in US data. Nothing cancels an order.
 
   How US firms pay for plant: from 1952 to 2019 the gross saving of nonfinancial corporations was 0.99 of their capital spending in the median year. New shares added nothing (median -0.005 of capital spending), and new debt 0.26, much of which bought financial assets (Federal Reserve, Financial Accounts, table F.103). So firms in the record pay for plant mostly with what they keep, as here. No lender in the model lends for plant.
 
@@ -3616,11 +3618,11 @@ Name in the model: `hierarchy`
 
 ### What it is about
 
-The model knows how many employees each firm has, and it pays every one of them the same wage. It says nothing about who gives orders to whom inside a firm, or about who is paid what. This module works out a chain of command for every firm from its number of employees, and a rate of pay for each rank of that chain. It then reports how unequal pay is.
+The model knows how many employees each firm has. It says nothing about who gives orders to whom inside a firm. This module works out a chain of command for every firm from its number of employees, and a rate of pay for each rank of that chain. A larger firm has more ranks, and each rank is paid more than the one below, so a larger firm pays more on average. Each firm pays its employees that average. The module then reports how unequal pay is, and how much more large firms pay than small ones.
 
 Think of a workshop of five people and a corporation of 100,000. The workshop has an owner and four workers. The corporation has shop-floor workers, supervisors, managers, directors and a chief executive, and each layer is paid more than the one below. The larger the firm, the more layers it has, and the higher the pay at the top.
 
-The module only measures. It changes no firm, and no other module reads what it reports. Every other figure of a run is exactly the same with the module on or off.
+Each firm's pay is part of its cost, so it is in its price. It does not change the firm's earnings. Wage earners receive it with the wage. With `own_pay` off, every firm pays the one wage, the module only measures, and every other figure of a run is the same with the module on or off.
 
 ### What the theory says
 
@@ -3653,16 +3655,22 @@ He reports what it finds:
 
 Both papers print the equations. Neither prints the values of a, b or r that Fix fitted. The values are drawn in charts.
 
+In Fix's model each firm's average pay is the pay of its bottom rank times the average of its ranks' multiples (his equation 24). His table of settings says the pay of the bottom rank "sets the base level income of the firm, which determines firm average pay", and that it is "specific to each firm". He draws it at random for each firm, from a distribution fitted to listed US firms, and not by size. So in his model a larger firm pays more on average only because it has more ranks.
+
+How a firm's pay enters its price comes from the book. Chapter 12, "The markup and the target rate of return", reports that firms "started by calculating what they considered to be 'normal' unit cost", and "they tacked onto this cost a 'conventional' markup". A firm's own pay is part of its unit cost, so the markup is added to it.
+
+The book gives no rule for pay between firms. Chapter 8, "Reducing skilled to unskilled labour", notes how far it differs: "a Pfizer chemist earning $150,000 a year" against "an Intel assembly-line worker whose wage is only $10,000".
+
 ### What the module does each year
 
 1. **It works out the ranks of each firm.** The span of control between rank h − 1 and rank h is 1.2 times the exponential of 0.125 times h. So rank 2 holds the people of rank 1 divided by 1.54, rank 3 holds the people of rank 2 divided by 1.75, and the steps widen toward the top. Each count is rounded down to a whole number. The top rank is the last rank that holds at least one person. The same two numbers apply to every firm.
 2. **It fits the ranks to the firm's employees.** The model gives the total employees of a firm and not the size of its bottom rank. The module works out the total for a long list of bottom ranks and reads the bottom rank back from the total, as Fix does. The bottom rank then takes whoever is left after the higher ranks are counted, so the ranks add up to the firm's employees exactly. A firm with fewer than one employee has one rank.
 3. **It sets the pay of each rank.** The average pay of rank h is the average pay of rank h − 1 times 1.1 to the power h. Rank 2 is paid 1.21 times rank 1, and rank 3 is paid 1.33 times rank 2.
-4. **It makes the pay add up to the wage bill.** The module reads the one wage of the model as the average pay of every firm. It sets the pay of the bottom rank of each firm so that the pay of all its ranks adds up to the firm's employees times the wage. The pay of the top rank therefore comes out of the same wage bill, and the bottom rank of a large firm is paid less than the wage.
+4. **It sets each firm's own pay.** The bottom rank is paid the same in every firm. That pay is set each year so that all employees of all firms average the wage. A firm's average pay is then the average of its ranks' multiples, divided by the same average over all employees, times the wage. In the default run from 30,000 firms (seed 0, year 60), a firm of 1 employee pays 0.67 of the wage, a firm of 100 pays 0.95, a firm of 1,000 pays 1.02 and a firm of 100,000 pays 1.07. The difference from the wage is a cost marked as pay (`own pay`). It is in the firm's price, the markup is added to it, and wage earners receive it with the wage. The module sets it at the start of each year from the firm's employees then. A new firm pays the wage until the next year. With `own_pay` off, the module reads the one wage as the average pay of every firm, and sets the pay of the bottom rank of each firm so that the pay of all its ranks adds up to the firm's employees times the wage.
 5. **It measures the top rank.** The pay of the top rank divided by the wage is the ratio that Fix calls the CEO pay ratio. The hierarchical power of the top rank is the employees of the firm divided by the number of people in the top rank.
-6. **It reports** twelve numbers, listed below. They are measured at the start of the year.
+6. **It reports** fourteen numbers, listed below. They are measured at the start of the year.
 
-**An example.** A firm has 100 employees. The rule gives it six ranks, with 44, 28, 16, 8, 3 and 1 people from the bottom up. Their pay, as a multiple of the wage, is 0.71, 0.86, 1.15, 1.68, 2.70 and 4.78. The one person at the top is paid 4.78 times the wage and has a hierarchical power of 100. A firm of 100,000 employees has eleven ranks. Its top rank holds two people, and each is paid 307 times the wage. Its bottom rank is paid 0.63 of the wage.
+**An example.** A firm has 100 employees. The rule gives it six ranks, with 44, 28, 16, 8, 3 and 1 people from the bottom up. Each rank is paid a multiple of the bottom rank: 1, 1.21, 1.61, 2.36, 3.80 and 6.73. The average of these multiples over the 100 people is 1.41. If all employees of firms average 1.49 times the pay of the bottom rank, as in year 60 of the default run, this firm pays 1.41 ÷ 1.49 = 0.95 of the wage on average. Its bottom rank is paid 0.67 of the wage, and the one person at the top 4.5 times the wage, with a hierarchical power of 100.
 
 ### Settings
 
@@ -3675,12 +3683,17 @@ Both papers print the equations. Neither prints the values of a, b or r that Fix
 | `largest_firm` | 10,000,000,000 | The largest number of employees that the list of step 2 covers | A limit of the arithmetic, with no source |
 | `grid` | 4,000 | The number of entries in that list | A limit of the arithmetic, with no source |
 | `top` | 100 | How many firms count as dominant capital, which is the book's name for the largest firms | The book, chapter 14 |
+| `own_pay` | on | Each firm pays its employees the average pay of its ranks (step 4). Off: every firm pays the wage. | Fix's equation 24, with the bottom rank paid the same in every firm, which is our own choice |
+| `large` | 500 | The smallest firm counted as large in the readout of the pay gap | The size classes of the Census Bureau's Statistics of US Businesses |
+| `small` | 20 | Firms below this many employees count as small in that readout | The same tables |
 
 ### What it reads from other modules and what it gives them
 
 It reads no number that another module publishes. It reads each firm's employees and capitalization.
 
-It publishes twelve numbers. Nobody reads any of them.
+It owns the cost component `own pay`. Other modules read it through each firm's price and the wage bill.
+
+It publishes fourteen numbers. Nobody reads any of them.
 
 | Name in the code | What it is |
 |---|---|
@@ -3696,11 +3709,17 @@ It publishes twelve numbers. Nobody reads any of them.
 | `hierarchy_top_percent_held` | The part of the best paid one per cent who work in the 100 largest firms |
 | `hierarchy_gini` | The Gini index of pay among all employees. It is 0 when everyone is paid the same and close to 1 when one person receives nearly everything. |
 | `hierarchy_tail_exponent` | The exponent of a power law fitted to the pay of the best paid one per cent, with Fix's estimator |
+| `hierarchy_pay_large_small` | Average pay in firms of 500 or more employees divided by average pay in firms of fewer than 20. It is 0 if either group is empty. The scorecard sets it beside US data (test "Pay in large firms against small"). |
+| `hierarchy_pay_dominant` | Average pay in the 100 largest firms divided by the average pay of all employees of firms |
 
 ### What is known to be wrong or untested
 
 - **The form of the rule is Fix's, and none of its numbers is a figure he prints.** The two numbers for the span of control are readings of a chart. The value of r is picked from the range his charts draw.
-- **Every firm has the same r and the same average pay.** Fix gives every firm its own value of r, drawn from a distribution fitted to the pay of chief executives in a commercial database, and its own average pay.
+- **Every firm has the same r, and the bottom rank is paid the same everywhere.** Fix gives every firm its own value of r and its own pay in the bottom rank, each drawn from a distribution fitted to listed US firms. So firms here differ in pay only by size: not by industry, and not by the strength of organised labour.
+- **Large firms pay too little more than small ones.** In the default run from 30,000 firms, firms of 500 or more employees pay 1.25 times what firms of fewer than 20 pay, over the last 20 years. In the Census Bureau's Statistics of US Businesses, annual payroll per employee in such firms was 1.43 times that in small firms in 2017 and 1.49 times in 2021. Part of the US gap comes from the industries that small firms are in, which the model does not separate. The model's figure also rests on few firms: in year 60 of seed 0, 0.1 per cent of firms have fewer than 20 employees, against about 90 per cent of US employer firms.
+- **Pay does not always rise with size.** Because each rank holds a whole number of people, a firm of 20 pays 0.82 of the wage and a firm of 10 pays 0.85. The steps are Fix's.
+- **The pay of the top ranks counts as pay.** Fix and the theory treat much of it as income from ownership. The model counts it in the wage bill, because the national accounts that its capitalist share is set beside count executives' pay as compensation of employees.
+- **Lenders lend more to firms that pay more.** The failure module lends against a firm's sales, and a firm's sales include its pay. So a small firm borrows less than if it paid the wage, and a large firm more. Small and new firms then fail less often. In the default run from 30,000 firms (seeds 0 to 5), 0.2 to 0.7 per cent of firms close in a year over the last 20 years, against 0.5 to 1.5 per cent with every firm paying the wage. Firms under five years old owe 0.36 to 0.54 of a year's sales, against 0.43 to 0.61. Of the new firms, 91 per cent are still there after five years (seed 0), against 81 per cent. Both move away from US data.
 - **The bottom rank takes the remainder.** This is our own, and it is needed because a firm's employees in the model are not a whole number.
 - **The 100 largest firms stand for dominant capital.** Fix uses the 350 largest firms.
 - **Pay does not differ inside a rank.** Fix's third assumption is left out, so the top of the distribution of pay is a set of steps, and the fitted exponent is rougher than his.
@@ -3711,7 +3730,7 @@ It publishes twelve numbers. Nobody reads any of them.
 - **The levels depend heavily on r.** In trial runs with r at 1.05 the top rank of the 100 largest firms was paid 29 times the wage after 105 years, and the best paid one per cent received 3 per cent of all pay. With 1.2 the figures were 60,000 times and 56 per cent.
 - **Pay at the top depends almost only on the number of ranks.** In trial runs the highest pay of any top rank stood at 109 times the wage for forty years, then at 308, then at 962.
 - **The pay of the top rank in the middle firm falls over a run.** In trial runs it fell from 4.7 to 1.9 times the wage, because the many newly founded firms have only a handful of employees and two or three ranks.
-- **How the module acts together with the others has not been studied.** The only thing it reads that they change is the number of employees.
+- **What own pay changes in the default run.** From 30,000 firms (seeds 0 to 5), unemployment over the last 20 years is 4.8 to 4.9 per cent, against 4.6 to 4.9 with every firm paying the wage. The worst year is 6.3 to 6.5 per cent, against 6.4 to 7.3. After 60 years 55,000 to 61,000 firms are left, against 51,000 to 59,000, and differential capitalization is 329 to 367, against 302 to 331. The 100 largest firms pay 1.06 times the average pay. From 300,000 firms, unemployment is 4.6 per cent for both seeds, against 4.6 and 4.5.
 - **What trial runs show.** These trials started with 60,000 firms, a fifth of the full count, and ran for 60 and 119 years, so they show direction and not size. The 100 largest firms went from 8 ranks in the year labelled 1890 to 10 by 1920 and to between 11 and 12 by 1990. The pay of their top rank went from 19 times the wage to 109, to 300 around 1970 and to 680 in 1995. The best paid one per cent received 5.5 per cent of all pay in 1890 and 9.1 per cent in 1995. The part of them who worked in the 100 largest firms rose from 1 per cent to 62 per cent, and the fitted exponent fell from 7.4 to 3.0.
 - **At the full count.** In one run of 60 years from 300,000 firms, every printed figure was the same with the module on and off. The 100 largest firms had 8 ranks on average at the start, nearly 11 by the year labelled 1920, and 11 from 1930. The pay of their top rank went from 21 times the wage at the start to 296 times in 1920 and 353 times in 1950. The best paid one per cent received 5.5 per cent of all pay at the start and 6.8 per cent in 1950. The part of them who worked in the 100 largest firms rose from 0.3 per cent to 13 per cent. The fitted exponent fell from 7.4 to 4.3. The Gini index stayed between 0.23 and 0.24. The pay of the top rank in the middle firm fell from 4.7 to 1.9 times the wage.
 

@@ -134,7 +134,7 @@ class SlumpSpending:
     def propose(self, L, rng):
         A = L.accounts
         wage = L.shared["wage"]
-        income = float(L.earnings().sum()) + wage * float(L.n.sum())
+        income = float(L.earnings().sum()) + L.wage_bill()
         # part 1: last year's gap of output below the output at the usual level of unemployment
         u = float(A.get("unemployment", 0.0))
         gap = max(u - self.usual_unemployment, 0.0) / (1.0 - self.usual_unemployment)

@@ -174,7 +174,7 @@ class Owners:
         # part of each firm that belongs in the end to the richest one per cent of households
         rich = d * self.rich_direct + through * (self.wide * self.rich_wage_funds
                                                  + (1.0 - self.wide) * self.rich_profit_funds)
-        income = E.sum() + L.shared["wage"] * n.sum()
+        income = E.sum() + L.wage_bill()
         e_through = float((through * E).sum() / E.sum())
         return {"owners_indirect": float((through * K).sum() / K.sum()),
                 "owners_indirect_top": float((through[top] * K[top]).sum() / K[top].sum()),
@@ -203,7 +203,8 @@ class Owners:
         offer = np.zeros(count)
         offer[listed] = self.sell_rate * np.maximum(d[listed] - self.control_block, 0.0) * K[listed]
         # part 4: the money the two kinds of fund bring
-        from_wages = self.save_wages * L.shared["wage"] * L.n.sum()
+        from_wages = (self.save_wages * L.shared["wage"] * L.n.sum() if not L.pays_own()
+                      else self.save_wages * L.wage_bill())
         from_earnings = self.save_earnings * E.sum()
         money = from_wages + from_earnings
         offered = offer.sum()

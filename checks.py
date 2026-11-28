@@ -2007,6 +2007,57 @@ def check_plant_by_firm():
           f"as debt, which the failure module adds to its debt alone.")
 
 
+def check_own_pay():
+    """Each firm's own pay: a larger firm pays more, all employees of firms average the wage, the pay is in the
+    price and not taken from earnings, and wage earners receive it as part of the wage bill."""
+    from modules.hierarchy import Hierarchy, PAY
+
+    def ledger():
+        return Ledger(employees=[1.0, 100.0, 10000.0], epe=0.3, industry=[0, 0, 0], sector_of_industry=[0],
+                      shared={"workforce": 10101.0})
+
+    # 1. Three firms of 1, 100 and 10,000 employees. The larger firm pays more, and the three average the wage.
+    plain, L = ledger(), ledger()
+    Hierarchy().register(L)
+    pay = L.own_pay()
+    assert pay[0] < pay[1] < pay[2] and np.isclose((L.n * pay).sum(), L.n.sum())
+    assert np.isclose(L.wage_bill(), L.n.sum()) and plain.wage_bill() == plain.n.sum()
+    # The pay is in the price; earnings per employee are those of a firm that pays the wage.
+    assert np.allclose(L.e, plain.e) and np.allclose(L.p - L.e, pay)
+    try:
+        L.add_component("bad pay", "x", kind="income", wages=True)
+        raise AssertionError("an income component was accepted as pay")
+    except LedgerError:
+        pass
+
+    # 2. In a year the smallest firm grows to 1,000 employees and wage earners pay 100 in tax. Its pay was set from
+    #    the start of the year, so the wage bill is the wage times each firm's employees and own pay, and wage earners
+    #    have that much in the settlement. Without own pay they have the wage times all employees.
+    class Grow:
+        name, supplies = "grow", ()
+
+        def start(self, L):
+            return {}
+
+        def propose(self, L, rng):
+            return [Scale("employees", np.array([1000.0, 1.0, 1.0]), self.name),
+                    Transfer("tax", payer=WAGE_EARNERS, receiver=GOVERNMENT, source=self.name, amount=100.0)]
+
+    bills = {}
+    for own in (True, False):
+        m = Model(ledger(), [Hierarchy(own_pay=own), Grow()], top=1)
+        m.step()
+        had = m.settlement["parties"][WAGE_EARNERS]["wage_bill"]
+        assert np.isclose(had, m.L.wage_bill())
+        bills[own] = (had, m.L.n.sum(), m.L.own_pay()[0])
+    assert bills[False][0] == bills[False][1] and bills[True][2] < 1.0
+    assert np.isclose(bills[True][0], 10101.0 + 999.0 * bills[True][2])     # the others keep their pay; the grown firm pays its own
+    print(f"30. Own pay: firms of 1, 100 and 10,000 employees pay {pay[0]:.2f}, {pay[1]:.2f} and {pay[2]:.2f} times the "
+          f"wage, which they average. The pay is in each price and earnings are unchanged. When the smallest firm grows to "
+          f"1,000 employees during a year, still paying {bills[True][2]:.2f}, wage earners have a wage bill of "
+          f"{bills[True][0]:,.0f} against {bills[True][1]:,.0f} employees.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -2037,4 +2088,5 @@ if __name__ == "__main__":
     check_scorecard()
     check_redistribution()
     check_plant_by_firm()
-    print("All twenty-eight checks passed.")
+    check_own_pay()
+    print("All thirty checks passed.")

@@ -129,6 +129,11 @@ def zombies(year):
     return published(year, "zombie_share"), 1.0
 
 
+def pay_gap(year):
+    gap = published(year, "hierarchy_pay_large_small")
+    return None if gap <= 0 else (gap, 1.0)
+
+
 def make_tests():
     share = spread(column("capitalist_share", "capitalist_share_pct", 1950).values(), 0.01)
     unemp = spread(column("unemployment", "unemployment_pct", 1950).values(), 0.01)
@@ -217,6 +222,14 @@ def make_tests():
              source="Ryan Banerjee and Boris Hofmann, 'The rise of zombie firms: causes and consequences', "
                     "BIS Quarterly Review, September 2018.",
              us=None, low=0.02, high=0.12, span="14 rich countries", range="the figures of the study for the late 1980s and for 2016", yearly=zombies),
+        dict(key="pay_gap", label="Pay in large firms against small", unit="number",
+             model="Average pay in firms of 500 or more employees divided by average pay in firms of fewer than 20 "
+                   "(hierarchy module).",
+             data="Annual payroll per employee in employer firms of 500 or more employees divided by the same in firms of "
+                  "fewer than 20.",
+             source="Census Bureau, Statistics of US Businesses, tables of firms, employment and payroll by enterprise size, "
+                    "2017 and 2021.",
+             us=None, low=1.43, high=1.49, span="United States", range="the figures for 2017 and 2021", yearly=pay_gap),
     ]
 
 

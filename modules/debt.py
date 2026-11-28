@@ -196,7 +196,7 @@ class Debt:
 
     def accounts(self, L):
         capitalist = L.earnings().sum()
-        income = capitalist + L.shared["wage"] * L.n.sum()
+        income = capitalist + L.wage_bill()
         nrr = L.shared["nrr"]
         K = L.cap()
         top = np.sort(K)[-100:].sum() / K.sum()       # dominant capital's part of all capitalization
@@ -232,7 +232,7 @@ class Debt:
             self.jobless.append(float(A["unemployment"]))
         press = self.holders_press * max(self.added, 0.0) if self.recovering() else 0.0
         if press > 0:
-            wages = L.shared["wage"] * L.n.sum()
+            wages = L.wage_bill()
             base = np.maximum(L.earnings() - L.n * L.components[PRESSED], 0.0)
             rate = press / (wages + base.sum())
             changes += [Transfer(PRESSED_EARNINGS, payer=rate * base, receiver=GOVERNMENT, source=self.name),
@@ -246,7 +246,7 @@ class Debt:
             if self.military is not None:
                 armed = max(jobs - self.military, 0.0)
             self.military = jobs
-        income = float(L.earnings().sum()) + L.shared["wage"] * L.n.sum()
+        income = float(L.earnings().sum()) + L.wage_bill()
         changes += self.order_cut(A.get("government", {}), income, armed)
         return changes
 

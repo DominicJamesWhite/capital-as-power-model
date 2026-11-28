@@ -336,7 +336,7 @@ class Privatisation:
         # wage bill and on each firm's earnings before this tax. The government pays it out as pay.
         wage = L.shared["wage"]
         pay = self.pool * wage
-        wages = wage * employed
+        wages = L.wage_bill()
         # Government organs go on buying the services that the top 100 took over, from the firms that now run
         # them, at the wage of the employees who came with them: spending does not fall with privatisation.
         bought = self.taken * wage if self.go_on_buying else 0.0

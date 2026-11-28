@@ -217,7 +217,7 @@ class PublicDebt:
         # last year, are below nothing has no income to tax and pays no tax on it.
         base = np.maximum(E - L.n * L.components[INCOME], 0.0)
         K = np.maximum(K, 0.0)                               # a firm worth nothing holds no public debt
-        wages = L.shared["wage"] * L.n.sum()
+        wages = L.wage_bill()
         top = top_positions(K, np.arange(count), self.top)
         dominant = np.zeros(count, dtype=bool)
         dominant[top] = True

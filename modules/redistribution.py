@@ -126,7 +126,7 @@ class Redistribution:
         base = np.maximum(L.earnings() - L.n * L.components[COMPONENT], 0.0)
         tax = rate * base
         asked = float(tax.sum())
-        income = float(L.earnings().sum()) + L.shared["wage"] * float(L.n.sum())
+        income = float(L.earnings().sum()) + L.wage_bill()
         changes = [Publish("redistribution_law", s, self.name), Publish("redistribution_rate", rate, self.name),
                    Publish("redistribution_paid", asked / income if income > 0 else 0.0, self.name)]
         if asked > 0:                                                              # part 3

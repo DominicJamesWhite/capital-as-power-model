@@ -178,7 +178,8 @@ class HouseholdDebt:
     def start(self, L):
         k = L.sector_of.size
         L.add_component(INCOME, self.name, kind="income", transfers=True)   # the interest is a transfer that wage earners pay
-        self.principal = self.start_principal * L.shared["wage"] * L.n.sum()
+        self.principal = (self.start_principal * L.shared["wage"] * L.n.sum() if not L.pays_own()
+                          else self.start_principal * L.wage_bill())
         out = {key: 0.0 for key in self.supplies}
         out["household_debt_markup_part"] = np.ones(k)
         out["household_debt_reach"] = self.reach
@@ -189,7 +190,7 @@ class HouseholdDebt:
         A = L.accounts
         k = L.sector_of.size
         wage, employed = L.shared["wage"], L.n.sum()
-        wages = wage * employed
+        wages = L.wage_bill()
         price = (L.p * L.n).sum() / employed
         rate = L.shared["nrr"] * self.rate_multiple                                   # part 5
 

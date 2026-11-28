@@ -239,7 +239,7 @@ class Force:
         # earnings before this tax, and the armed forces spend what is paid on the orders.
         price = float((L.n[mine] * L.p[mine]).sum() / held) if mine.size else float((L.n * L.p).sum() / employed)
         orders = self.jobs * price
-        wages = L.shared["wage"] * employed
+        wages = L.wage_bill()
         base = np.maximum(L.earnings() - L.n * L.components[TAX], 0.0)
         # The rate is set in law in the first year with orders, to cover them. The tax goes to
         # the government, which pays the armed forces for the orders. The difference is lent by owners, or

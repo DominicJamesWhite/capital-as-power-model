@@ -392,7 +392,7 @@ class Sales:
         """The account of the year just ended, in money. Returns it as a dictionary."""
         A = L.accounts
         wage, n = L.shared["wage"], L.n
-        wages = float(wage * n.sum())
+        wages = float(L.wage_bill())
         priced = float((n * wage * asked).sum())          # the earnings that the firms priced for
         outlays = float((n * wage * L.outlays_on_firms()).sum())      # costs in prices that firms lay out on what firms sell
         goods = wages + priced                            # what is offered to wage earners, the government and owners
@@ -620,7 +620,7 @@ class Sales:
         """Part 3a: pay to people out of work, from a tax at a rate set in law in the first year."""
         wage = L.shared["wage"]
         employed = L.n.sum()
-        wages = wage * employed
+        wages = L.wage_bill()
         pay = self.benefit * wage * max(L.shared["workforce"] - employed, 0.0)
         base = np.maximum(L.earnings() - L.n * L.components[BENEFIT_TAX], 0.0)
         if self.benefit_rate is not None:   # once in law, the rates move as the debt module orders after a surplus or a deficit

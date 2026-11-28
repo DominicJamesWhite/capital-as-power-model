@@ -26,6 +26,12 @@ A cost component is a named cost other than the wage, counted in wages for each 
 it belongs to one module. Other income (interest, for example) is not a receipt from sales and
 is no part of the price.
 
+The wage is the same for every firm. A module can give a firm its own pay with a cost component
+marked as pay: what the firm pays each employee above the wage, or below it if the value is
+negative. Like any cost, it is in the price, and the markup is tacked onto it. Unlike other costs,
+wage earners receive it: the wage bill is the wage times each firm's employees and its own pay
+(Ledger.wage_bill). Without such a component, the wage bill is the wage times all employees.
+
 How the markup components combine is declared when a component is registered. A component
 either "stacks" (it multiplies with everything else) or belongs to a named "overlap group".
 Inside an overlap group only the largest premium counts in full. Each of the other premiums
@@ -287,6 +293,8 @@ class Component:
     bought_from_firms: bool = False # cost component only: firms lay this cost out on what firms of the ledger sell
     unpriced: bool = False          # markup component only: a part of the markup that firms did not receive,
                                     # while their price stays as it was (see Ledger.priced_markup)
+    wages: bool = False             # cost component only: what the firm pays its own employees above the wage
+                                    # (below it if negative); it is part of the wage bill (see Ledger.wage_bill)
 
 
 def group_value(values, part, discounts_overlap=False):
@@ -381,7 +389,7 @@ class Ledger:
     # ---- components
 
     def add_component(self, name, owner, kind="markup", group=None, default=None, values=None,
-                      paid_from_wages=False, transfers=False, bought_from_firms=False, unpriced=False):
+                      paid_from_wages=False, transfers=False, bought_from_firms=False, unpriced=False, wages=False):
         """Register a component of earnings per employee. A module calls this in its start().
 
         kind    "markup" (neutral value 1), "income" (neutral value 0, in money per employee) or
@@ -399,6 +407,9 @@ class Ledger:
         unpriced  markup component only, in an overlap group of its own: the part of the markup that
                 firms did not receive, while their price stays as it was. A rule that sets a price
                 works on the markup without it (priced_markup).
+        wages   cost component only: what the firm pays its own employees above the wage, counted in
+                wages (below it if negative). It is in the price like any cost, and it is part of the
+                wage bill, so wage earners receive it (wage_bill, own_pay).
         The base markup exists from the start; registering it gives it its owner."""
         if kind not in ("markup", "income", "cost"):
             raise LedgerError(f"component '{name}': kind must be 'markup', 'income' or 'cost'")
@@ -419,9 +430,11 @@ class Ledger:
             raise LedgerError(f"component '{name}': only a cost component can be laid out on what firms sell")
         if unpriced and (kind != "markup" or group != name):
             raise LedgerError(f"component '{name}': only a markup component in an overlap group of its own can be unpriced")
+        if wages and (kind != "cost" or bought_from_firms):
+            raise LedgerError(f"component '{name}': only a cost component that is not laid out on what firms sell can be pay")
         self.info[name] = Component(kind, owner, neutral, neutral if default is None else float(default),
                                     group, bool(paid_from_wages), bool(transfers), bool(bought_from_firms),
-                                    bool(unpriced))
+                                    bool(unpriced), bool(wages))
         start = neutral if values is None else values
         self.components[name] = np.broadcast_to(np.asarray(start, dtype=float), self.n.size).copy()
         if group is not None:
@@ -511,6 +524,27 @@ class Ledger:
 
     def has_costs(self):
         return any(c.kind == "cost" for c in self.info.values())
+
+    def pays_own(self):
+        """Whether any firm pays its employees other than the wage: a cost component marked as pay exists."""
+        return any(c.wages for c in self.info.values())
+
+    def own_pay(self):
+        """Each firm's average pay, as a multiple of the wage: 1 plus its cost components marked as pay."""
+        out = np.ones(self.n.size)
+        for name in sorted(self.components):
+            if self.info[name].wages:
+                out = out + self.components[name]
+        return out
+
+    def wage_bill(self, which=None):
+        """What firms pay their employees in a year, in money: the wage times employees, plus each firm's
+        pay above or below the wage (cost components marked as pay). `which` picks firms (a mask or positions)."""
+        n = self.n if which is None else self.n[which]
+        if not self.pays_own():
+            return self.shared["wage"] * n.sum()
+        pay = self.own_pay() if which is None else self.own_pay()[which]
+        return self.shared["wage"] * (n * pay).sum()
 
     def unit_cost(self):
         """The cost of one employee's output: the wage and the named costs."""
@@ -643,10 +677,11 @@ def readouts(L, top=100, mask=None, group=None):
         other = n * L.other_income()                              # other income, in money
         from_markup = E[members].sum() - other[members].sum()
         # Total income counts each income once: an income paid out of wages is already in the wage bill.
-        total_income = from_markup + wage * emp + (n * L.other_income(only_outside_wages=True))[members].sum()
+        total_income = (from_markup + (wage * emp if not L.pays_own() else L.wage_bill(members))
+                        + (n * L.other_income(only_outside_wages=True))[members].sum())
         other_part, other_part_top = other[members].sum() / E[members].sum(), other[g].sum() / E[g].sum()
     else:
-        total_income = E[members].sum() + wage * emp
+        total_income = E[members].sum() + (wage * emp if not L.pays_own() else L.wage_bill(members))
         other_part = other_part_top = 0.0
     return {
         "firms": members.size,
@@ -974,7 +1009,7 @@ class Model:
                               and not t.loan)
             of_wages = [t for t in transfers if isinstance(t.payer, str) and t.payer == WAGE_EARNERS]
             asked_wages = sum(float(t.amount) for t in of_wages)
-            wage_bill = L.shared["wage"] * L.n[~closing].sum()
+            wage_bill = L.wage_bill(~closing)
             if asked_wages > wage_bill:
                 uncollected += sum(float(t.amount) for t in of_wages
                                  if isinstance(t.receiver, str) and t.receiver == GOVERNMENT) * (1.0 - wage_bill / asked_wages)
@@ -1206,7 +1241,7 @@ class Model:
         L.refresh()
         out = np.zeros(count, dtype=bool) if closing is None else closing     # firms that close this year take no part
         takes_part = ~out & (L.n > 0)              # a firm with no employees records nothing, so it receives nothing
-        wage_bill = L.shared["wage"] * L.n[~out].sum()
+        wage_bill = L.wage_bill(~out)
         means = np.where(out, 0.0, np.maximum(L.n * L.e, 0.0) * (1.0 - ROUNDING))    # what each firm has: its earnings before any transfer
 
         rows = []
