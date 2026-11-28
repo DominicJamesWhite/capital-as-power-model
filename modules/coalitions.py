@@ -138,7 +138,7 @@ WHAT IS MISSING
     that a module for boundaries or for the armed forces would need to read the coalitions.
 """
 import numpy as np
-from core import Scale, ScaleComponent, Publish, top_positions
+from core import Scale, MoveMarkup, Publish, top_positions
 
 PREMIUM = "war premium"    # this module's part of the markup. It multiplies the other parts
 
@@ -249,6 +249,8 @@ class Coalitions:
             premium = np.where(mine, np.maximum(markup - usual, 0.0), 0.0)
             new = (1 + markup - self.fade * (1 - violence) * premium) * (1 + r) - 1   # the price rises and the wage does not
             new = np.where(mine, new, markup)
-            changes += [ScaleComponent(PREMIUM, new / markup, self.name),   # the module changes its own part of the markup, and the price follows
+            # The module moves its own part of the markup by the amount of the change, and the price follows. The
+            # core adds the amount to what other modules propose for the same firm in the year.
+            changes += [MoveMarkup(PREMIUM, new - markup, self.name),
                         Scale("employees", np.where(mine, 1 - self.volume_cost * r, 1.0), self.name)]
         return changes

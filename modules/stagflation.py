@@ -11,7 +11,7 @@ With no source in the book: the size of the price rises, the parts obtained by s
 by wages, the cut in hiring, and the rise in risk.
 """
 import numpy as np
-from core import Scale, ScaleComponent, Set, Publish, top_positions, squeeze
+from core import Scale, MoveMarkup, Set, Publish, top_positions
 
 # The part of what a firm's price rises gained it over wages that still stands. The book says the
 # gains "last only as long as the underlying bout of inflation continues" (chapter 16,
@@ -72,17 +72,18 @@ class Stagflation:
         # (another module), a firm received less than that this year, and the part it did not receive is no
         # part of its price.
         markup = L.priced_markup()
-        # The new markup is the one at which the firm's wage and markup together have risen by its price
-        # rise. Where wages rise faster than the price, the firm's margin bears the difference, and a fall
-        # is taken out of the margin as a part of what is left (squeeze in core.py).
-        new_markup = squeeze(markup, (1 + markup) * ((1 + price_rise) / (1 + wage_rise) - 1))
+        # The move is the amount by which the markup must change for the firm's wage and markup together to
+        # rise by its price rise. Where wages rise faster than the price, the firm's margin bears the difference.
+        # The core adds this amount to the amounts other modules propose for the same firm in the year, and
+        # takes a fall out of the margin as a part of what is left (squeeze in core.py).
+        move = (1 + markup) * ((1 + price_rise) / (1 + wage_rise) - 1)
         # The markup changes through this module's own component. The core works out earnings per
         # employee and the price from the new wage and the new markup, so the price rises by the firm's
         # price rise, or a little more where its margin was squeezed. (A firm that carries a named cost of another
         # module sees that cost rise with the wage and not with the price.) At the end of the year
         # the core keeps in the component only the part of the gain that no fall of the markup has
         # taken away.
-        changes += [ScaleComponent(LEAD, new_markup / markup, self.name),
+        changes += [MoveMarkup(LEAD, move, self.name),
                     Scale("risk", np.where(dominant, 1 + self.risk_rise * push, 1.0), self.name),
                     Set("wage", wage * (1 + wage_rise), self.name)]
         return changes

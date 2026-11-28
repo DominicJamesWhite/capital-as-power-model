@@ -1,4 +1,4 @@
-"""Thirty-two checks of the model's bookkeeping. They test the arithmetic, not the theory.
+"""Thirty-four checks of the model's bookkeeping. They test the arithmetic, not the theory.
 
 The core is the part of the code in core.py that keeps the list of firms and does the bookkeeping.
 Differential capitalization is the average capitalization of the largest firms against the average
@@ -38,6 +38,8 @@ firm's. Each check builds a small list of firms or a short run and tests one thi
 - 30: each firm's own pay, by its size.
 - 31: sales firm by firm, by who buys from each firm.
 - 32: in the sabotage module, each firm moving its own markup from its own position in its industry.
+- 33: each firm holds the public debt it lent, and is repaid and paid interest by what it holds.
+- 34: two modules that move one firm's markup by an amount in the same year add their amounts.
 
 Check 6 also tests that the figures a module declares for the workbench are figures it supplies.
 
@@ -45,8 +47,8 @@ Run from the folder that holds this file:
     python checks.py
 """
 import numpy as np
-from core import (Ledger, Model, Scale, SetComponent, ScaleComponent, Merge, Found, Set, Publish, Transfer, LedgerError,
-                  readouts, top_positions, group_value, lend_to_government, HOLD_ON_BUYERS, BASE, WAGE_EARNERS, GOVERNMENT,
+from core import (Ledger, Model, Scale, SetComponent, ScaleComponent, MoveMarkup, Merge, Found, Set, Publish, Transfer, LedgerError,
+                  readouts, top_positions, group_value, squeeze, lend_to_government, HOLD_ON_BUYERS, BASE, WAGE_EARNERS, GOVERNMENT,
                   LENT, REPAID, WriteOff, OWNERS)
 
 
@@ -1587,7 +1589,8 @@ def check_markups_near_nothing():
         s = Stagflation(top=1)
         s.start(L)
         L.accounts.update(stagflation_intensity=1.0, unemployment=0.05, resistance=resistance)
-        return [c for c in s.propose(L, np.random.default_rng(0)) if isinstance(c, ScaleComponent) and c.name == LEAD][0].factor
+        changes = Model(L, [])._amounts_to_ratios(s.propose(L, np.random.default_rng(0)))   # the core's reckoning of the amount
+        return [c for c in changes if isinstance(c, ScaleComponent) and c.name == LEAD][0].factor
     f = lead_factor(0.0)
     small = 1 + 0.10 * (0.6 + 0.03)                # in the first year of a period, small firms obtain 0.63 of the top 100's price rise
     assert np.isclose(f[1], ((1 + 0.10) * small / 1.05 - 1) / 0.10)
@@ -2246,6 +2249,58 @@ def check_public_debt_holders():
           "interest 3 to 1.")
 
 
+def check_markup_amounts():
+    """Two modules that move one firm's markup by an amount in the same year add their amounts. The firms start with
+    a markup of 0.10, and the second firm's base is cut so that its markup is 0.001."""
+    def one_year(a, b, ratio=1.0):
+        L = Ledger(employees=[100.0, 100.0], epe=0.10, industry=[0, 0], sector_of_industry=[0])
+        L.components[BASE][1] = 0.001
+        L.refresh()
+        up = Fixed("up", lambda L: [MoveMarkup("up part", a, "up")], lambda L: L.add_component("up part", "up"))
+        other = Fixed("other", lambda L: [MoveMarkup("other part", b, "other"), ScaleComponent("other ratio", ratio, "other")],
+                      lambda L: (L.add_component("other part", "other"), L.add_component("other ratio", "other")))
+        m = Model(L, [up, other], top=1, netting=False)
+        m.step()
+        return L.markup(), L.components["up part"], L.components["other part"], m.history[-1]["attribution"]
+
+    # Two rises of 0.05: the markup of 0.001 becomes 0.101. Multiplying the two ratios would give 0.001 * 51 * 51 = 2.6.
+    mk, up, other, credit = one_year(0.05, 0.05)
+    assert np.allclose(mk, [0.20, 0.101], rtol=1e-12)
+    assert np.allclose(up, other) and np.allclose(up * other, [2.0, 101.0], rtol=1e-12)
+    assert np.isclose(credit["up"], credit["other"], rtol=1e-9)
+    # A rise of 0.06 and a fall of 0.05 add to a rise of 0.01: 0.10 becomes 0.11, as the issue's example asks. The
+    # fall's part of the ratio is below 1 and the rise's above it.
+    mk, up, other, _ = one_year(0.06, -0.05)
+    assert np.isclose(mk[0], 0.11, rtol=1e-12) and up[0] > 1.0 > other[0]
+    # Two falls of 0.08 from 0.10 are taken once, by the rule for a fall, and leave the markup above zero.
+    mk, *_ = one_year(-0.08, -0.08)
+    assert np.isclose(mk[0], np.sqrt(0.01 + 0.16 ** 2) - 0.16, rtol=1e-12) and (mk > 0).all()
+    # A rise and a fall that almost cancel on a markup of a millionth give each part a finite value.
+    L = Ledger(employees=[100.0], epe=1e-6, industry=[0], sector_of_industry=[0])
+    pair = Fixed("pair", lambda L: [MoveMarkup("up part", 0.0121, "pair"), MoveMarkup("down part", -0.0122, "pair")],
+                 lambda L: (L.add_component("up part", "pair"), L.add_component("down part", "pair")))
+    Model(L, [pair], netting=False).step()
+    assert np.isclose(L.markup()[0], squeeze(np.array([1e-6]), -0.0001)[0], rtol=1e-9)
+    assert np.isfinite(L.components["up part"]).all() and (L.components["down part"] > 0).all()
+    # A ratio acts on the markup after the amounts: a rise of 0.05 each, then the ratio 0.5.
+    mk, *_ = one_year(0.05, 0.05, 0.5)
+    assert np.allclose(mk, [0.10, 0.0505], rtol=1e-12)
+    # One module alone: its component takes the whole ratio, and the other's stays at 1.
+    mk, up, other, _ = one_year(0.05, 0.0)
+    assert np.allclose(mk, [0.15, 0.051], rtol=1e-12) and (other == 1.0).all()
+    # A module may move by an amount only a markup component in no group.
+    bad = Fixed("bad", lambda L: [MoveMarkup("grouped", 0.01, "bad")], lambda L: L.add_component("grouped", "bad", group="g"))
+    try:
+        Model(Ledger(employees=[100.0], epe=0.10, industry=[0], sector_of_industry=[0]), [bad]).step()
+        raise AssertionError("an amount was accepted for a component in a group")
+    except LedgerError:
+        pass
+    print("34. Moves by an amount: two modules that each add 0.05 to a markup of 0.001 in the same year take it to "
+          "0.101, where multiplying their ratios would take it to 2.6. A rise of 0.06 and a fall of 0.05 take a markup "
+          "of 0.10 to 0.11. Two falls of 0.08 from 0.10 are taken once and leave 0.0287. A rise and a fall that almost "
+          "cancel on a markup of a millionth leave every part finite.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -2280,4 +2335,5 @@ if __name__ == "__main__":
     check_sales_by_buyer()
     check_own_markups()
     check_public_debt_holders()
-    print("All thirty-three checks passed.")
+    check_markup_amounts()
+    print("All thirty-four checks passed.")
