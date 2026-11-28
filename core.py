@@ -49,6 +49,17 @@ How markup components combine. A module says how when it registers a component:
   - A value below 1 is a discount, and a discount always counts in full. A switch for
     comparisons, `discounts_overlap`, lets the discounts of a group overlap as its premiums do.
 
+How moves of a markup in one year combine. A module moves its component either by a ratio
+(ScaleComponent) or by an amount added to the markup (MoveMarkup):
+
+  - The core adds the amounts of every module for each firm and moves the firm's priced markup
+    once by the sum. A fall is taken out of the margin by squeeze. With a markup of 0.10, a rise
+    of 0.06 and a fall of 0.05 give 0.11.
+  - Ratios then multiply the result.
+
+Each component that moved by an amount takes a part of the move. The rises share a rise by all of
+them, and the falls share the rest of the move, each in proportion to its amount.
+
 What a multiplying component holds. The base markup is a level: the markup the firm would have
 with no gains or losses from other modules. Every other multiplying component holds the part of
 its owner's moves of the markup that still stands. At the end of each year the core cancels,
@@ -108,6 +119,7 @@ over the same buyers combine. These are this model's own choices:
 
   - splitting the markup into named components;
   - which components multiply together and which share buyers in a group;
+  - adding the year's moves by an amount before the ratios multiply;
   - the rule for a group, and how a gain is divided among the members of a group;
   - cancelling opposite moves among the multiplying components;
   - a payer who cannot pay in full pays every one of its transfers in the same proportion.
@@ -183,6 +195,24 @@ class ScaleComponent:
     """Multiply a component by a factor. Only the module that owns the component may do this."""
     name: str
     factor: object       # one number for all firms, or an array with one number per firm
+    source: str
+
+
+@dataclass
+class MoveMarkup:
+    """Move each firm's markup by an amount, kept in a component that the module owns and that
+    multiplies with the others (a component in no group). The amount is a number added to the
+    markup that the firm's price asks (Ledger.priced_markup), as it stands at the start of the year.
+
+    A rule that works out a change of the markup as an amount proposes it this way, and not as a
+    ratio with ScaleComponent. The core adds the amounts of every module for each firm and moves
+    the markup once by the sum, by the rule for a fall (squeeze). It then gives each component
+    its part of the move: the rises share a rise by all of them, and the falls share the rest,
+    each in proportion to its amount. Ratios from ScaleComponent multiply the
+    result. So two rules that each add 0.05 to a markup of 0.001 add 0.10 together, where their
+    ratios multiplied would add 2.6."""
+    name: str
+    amount: object       # one number for all firms, or an array with one number per firm
     source: str
 
 
@@ -916,6 +946,47 @@ class Model:
         L.components[BASE][act] *= np.exp(ya * np.where(ya > 0, keep_up, keep_down) - ya)
         L.refresh()
 
+    # ---- moves of the markup by an amount
+
+    def _amounts_to_ratios(self, changes):
+        """Add up the year's moves of the markup by an amount (MoveMarkup) and turn them into ratios.
+
+        For each firm the core adds the amounts of every module and moves the markup that its price
+        asks once by the sum, with squeeze. A fall is so never taken twice from what is left. The
+        move is then a ratio of the new markup to the old one. The rises share the move from the old
+        markup to the old markup plus every rise, and the falls share the move from there to the new
+        markup, each in proportion to its amount and counted in logarithms. The parts multiply back
+        to the whole ratio, and the year's gain is credited to each module by its part. Where one
+        module alone moved a firm's markup, its component takes the whole ratio. Ratios proposed with ScaleComponent multiply with these, so they act on the
+        markup after the amounts have been added. Adding the amounts is a rule made for this model."""
+        moves = [c for c in changes if isinstance(c, MoveMarkup)]
+        if not moves:
+            return changes
+        L, count = self.L, len(self.L)
+        amounts = [np.broadcast_to(np.asarray(c.amount, dtype=float), count) for c in moves]
+        for c, a in zip(moves, amounts):
+            if not np.all(np.isfinite(a)):
+                raise LedgerError(f"module '{c.source}' moved the markup of '{c.name}' by an amount that is not finite")
+        total = sum(amounts, np.zeros(count))
+        rises = sum((np.maximum(a, 0.0) for a in amounts), np.zeros(count))
+        falls = sum((np.maximum(-a, 0.0) for a in amounts), np.zeros(count))
+        before = L.priced_markup()
+        after = squeeze(before, total)
+        ratio = after / before
+        # The rises take the move from the old markup to the old markup plus all the rises; the falls take the move
+        # from there to the new markup. Each side is shared in proportion to the amounts on it. Both moves are
+        # finite, however near to each other the rises and the falls come.
+        up = np.log((before + rises) / before)
+        down = np.log(after / (before + rises))
+        safe = lambda x: np.where(x > 0.0, x, 1.0)
+        out = [c for c in changes if not isinstance(c, MoveMarkup)]
+        for c, a in zip(moves, amounts):
+            alone = (a == total) & (a != 0.0)
+            part = np.where(a > 0.0, up * a / safe(rises), np.where(a < 0.0, down * -a / safe(falls), 0.0))
+            out.append(ScaleComponent(c.name, np.where(alone, ratio, np.exp(part)), c.source))
+        out.sort(key=lambda c: c.source)
+        return out
+
     # ---- one step
 
     def step(self):
@@ -923,7 +994,7 @@ class Model:
         changes = []
         for m in self.modules:          # each module has its own random stream, so listing order cannot matter
             for c in m.propose(L, self.streams[m.name]):
-                if isinstance(c, (SetComponent, ScaleComponent)):
+                if isinstance(c, (SetComponent, ScaleComponent, MoveMarkup)):
                     if c.name not in L.info:
                         raise LedgerError(f"module '{m.name}' tried to change the component '{c.name}', "
                                           f"which no module has registered")
@@ -934,6 +1005,9 @@ class Model:
                     if L.info[c.name].settled:
                         raise LedgerError(f"module '{m.name}' tried to set the component '{c.name}' directly. It "
                                           f"records transfers, and the core sets it from the module's Transfer changes.")
+                    if isinstance(c, MoveMarkup) and (L.info[c.name].kind != "markup" or L.info[c.name].group is not None):
+                        raise LedgerError(f"module '{m.name}' tried to move the markup by an amount through the component "
+                                          f"'{c.name}'. Only a markup component in no group can hold such a move.")
                 elif isinstance(c, SetAttribute):
                     if L.extra_owner.get(c.name) != m.name:
                         raise LedgerError(f"module '{m.name}' tried to set the attribute '{c.name}', which it does "
@@ -957,6 +1031,7 @@ class Model:
                                       f"SetComponent or ScaleComponent.")
                 changes.append(c)
         changes.sort(key=lambda c: c.source)     # a stable sort: listing order cannot matter, a module's own order is kept
+        changes = self._amounts_to_ratios(changes)
         self._check_mergers([c for c in changes if isinstance(c, Merge)])
         attribution = {}
 

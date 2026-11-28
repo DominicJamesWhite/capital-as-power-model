@@ -6,8 +6,7 @@ markup (see "How the price is worked out" in modules.md), so a movement of the m
 this rule is a movement of the price against the wage, and the module proposes no price. Nobody steers the economy. Each industry follows its
 own conditions, and unemployment and the capitalist share of income are totals that come out.
 
-The rule has five parts, each tied to a passage of the book (see modules.md), and a sixth that is off
-by default:
+The rule has six parts, each tied to a passage of the book (see modules.md):
   1. Earnings come from a markup.
   2. Where an industry is not concentrated, growth of capacity beyond the growth of the
      working population wears the markup down (sellers undercut each other). The growth
@@ -24,7 +23,7 @@ by default:
      rule: above the unemployment at which wages keep pace with prices the level rises 0.75 for
      each point of unemployment, close to the authors' own 0.8 in the same paper; below it wage
      earners can press for more, and the level falls 2.6 for each point.
-  6. With the setting own_markups on, each firm moves its own markup. Parts 2, 4 and 5 are worked out
+  6. With the setting own_markups on (the default), each firm moves its own markup. Parts 2, 4 and 5 are worked out
      from the firm's own markup and from the part of its industry with which it sets its price: for a
      firm of the group that holds the industry, the part the group holds; for any other firm, its own
      share. The book: "Dominant capital, to the extent that it acts in concert, can benefit from higher
@@ -34,14 +33,14 @@ by default:
      those who set it" (chapter 12, "The markup and the target rate of return"). That markups rise with
      a firm's share inside an industry comes from US data (De Loecker, Eeckhout and Unger 2020; Traina
      2018; Hottman, Redding and Weinstein 2014). Using the share itself as the measure is this model's
-     own choice. The part is off because, with it on, a firm whose markup is near nothing can be raised
-     by this module and by the stagflation module in the same year, and the core multiplies the two
-     changes (see modules.md).
+     own choice. The module proposes each firm's change as an amount, and the core adds it to the amounts
+     of the stagflation and coalitions modules for the same firm (MoveMarkup in core.py). With the setting
+     off, every firm of an industry follows the industry's markup.
 
 Every other rate below is this model's own choice, with no source.
 """
 import numpy as np
-from core import ScaleComponent, Publish, top_positions, squeeze, BASE
+from core import ScaleComponent, MoveMarkup, Publish, top_positions, squeeze, BASE
 
 
 class Sabotage:
@@ -52,7 +51,7 @@ class Sabotage:
 
     def __init__(self, normal_markup=0.10, target_markup=0.30, erosion=1.0, response=0.5,
                  hold=0.1, share_gain=0.75, labour_gain=2.6, gain_years=3.0, labour_holds_at=0.05, volume_cost=0.5,
-                 top=100, own_markups=False):
+                 top=100, own_markups=True):
         self.normal_markup = normal_markup    # the markup at which small firms neither expand nor cut back
         self.target_markup = target_markup    # the markup dominant capital holds an industry toward
         self.erosion = erosion                # fall in the markup per unit of capacity growth beyond the growth of the working population (part 2)
@@ -191,7 +190,7 @@ class Sabotage:
         ind, k = L.ind, L.sector_of.size
         at = lambda x: x[ind] if np.ndim(x) else x          # an industry's number, for each of its firms
         safe = np.maximum(n, 1e-12)
-        m = L.markup() / L.components.get("sales shortfall", 1.0)   # each firm's markup, as its price asks it
+        m = L.priced_markup()                                        # each firm's markup, as its price asks it
         group = self.in_concert(L)
         acts_with = np.where(group, at(held), L.n / safe[ind])      # the part of its industry a firm sets its price with
         wages = at(gain) * (1 + m) ** 2 + at(L.accounts.get("currency_markup", 0.0))   # part 5, at the firm's own markup
@@ -217,7 +216,9 @@ class Sabotage:
         top_rise = np.bincount(ind[top], L.n[top] * np.maximum(held_rise[top], 0.0), k) / top_safe
         top_markup = np.where(n_top > 0, np.bincount(ind[top], L.n[top] * new[top], k) / top_safe, markup)
         small, dominant = self.hiring(L, held, markup, top_rise, top_markup)
-        return [ScaleComponent(BASE, new / m, self.name),   # the price follows: the core works it out
+        # The module proposes the amount. The core adds it to the amounts that other modules propose for the same
+        # firm in the year (the stagflation and coalitions modules) and moves the markup once by the sum.
+        return [MoveMarkup(BASE, change, self.name),   # the price follows: the core works it out
                 Publish("hire_small", small, self.name),
                 Publish("hire_dominant", dominant, self.name),
                 Publish("entry_open", 1 - held, self.name)]
