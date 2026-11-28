@@ -6,13 +6,13 @@ countries and runs by default.
 Firms in dominant capital acquire firms they can reach. A firm can reach targets in its own
 industry, and targets in its sector and in the rest of the nation to the extent that those
 boundaries are open. The volume acquired falls as dominant capital comes to hold most of what
-it can reach, so a merger wave inside a closed envelope runs out by itself.
+it can reach, so a merger wave inside closed boundaries runs out by itself.
 
 A merger adds employees and earnings and leaves total capitalization unchanged, then lowers
 the buyer's risk a little. It also lowers hiring, because money spent on buying is not spent
 on building.
 
-Additions to the book: the base rate, the fall in risk, the drag on hiring, and the choice of
+With no source in the book: the base rate, the fall in risk, the drag on hiring, and the choice of
 targets at random.
 """
 import numpy as np

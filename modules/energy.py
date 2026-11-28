@@ -1,8 +1,8 @@
-"""Module 32: energy capture and hierarchy (a physical account kept beside the ledger).
+"""Module 32: energy capture and hierarchy (a physical account kept beside the list of firms).
 
 THE RULE IN PLAIN WORDS
 
-The ledger counts firms in money. This module keeps a second account, in joules, of the
+The list of firms counts firms in money. This module keeps a second account, in joules, of the
 energy the society converts in a year. It divides that energy into two flows, as "Growing
 Through Sabotage" (2020) does: hierarchical energy, which is used to impose and sustain
 hierarchical power, and livelihood energy, which is everything else. It reports the part of
@@ -28,7 +28,7 @@ markup, earnings or capitalization. The module proposes no change to any firm.
   4. Energy for containing resistance. Resistance raises the energy that a given hierarchy
      needs. The energy for command is multiplied by one plus the level of popular resistance
      times a setting.
-  5. Energy for organised force. If the organised force module is on, the energy converted
+  5. Energy for the armed forces. If module 17 (war and the armed forces) is on, the energy converted
      in military jobs is hierarchical energy as well. The part of it that parts 3 and 4
      already counted is not counted twice.
   6. The two flows. Hierarchical energy is the sum of parts 3 to 5. Livelihood energy is all
@@ -60,7 +60,7 @@ markup, earnings or capitalization. The module proposes no change to any firm.
                                    6 democratizing with less energy, 0 not yet known
        energy_grievance            the number of part 8
 
-WHAT IT RESTS ON
+WHAT IT IS BASED ON
 
   - Bichler and Nitzan, "Growing Through Sabotage: Energizing Hierarchical Power" (2020).
     Section 9.2: "Our starting point
@@ -121,18 +121,18 @@ WHAT IT RESTS ON
     conflictual language for power and hierarchy, and a cooperative one for subsistence and
     livelihood". A joule that set earnings would be one more universal measure. Section 9.2
     adds that the split itself "is bound to be coloured by our political, ideological and
-    theoretical disposition". The account is therefore kept beside the money ledger.
+    theoretical disposition". The account is therefore kept apart from the money in the list of firms.
 
-WHAT IS ADDED
+RULES MADE FOR THIS MODEL
 
 The 2020 paper gives the two flows, the share H, the four trajectories and the statement that
 hierarchy and the containing of resistance use energy. It gives no rule for measuring either
 flow, and says that the split depends on the observer. Fix gives one printed formula, for
-whole countries. Everything else is added:
+whole countries. Everything else is this model's own choice:
   - Applying Fix's formula to each firm. Fix estimated it on the average size of firms in
     whole countries. He shows that sectors lie on the same trend, and he prints no formula
     for sectors or for single firms. Two other ways of applying it do not work here. Applied
-    to the average firm of the whole ledger, the formula makes energy per head fall over
+    to the average firm of the whole list of firms, the formula makes energy per head fall over
     the years, because the model founds many small firms. Applied to the average firm of
     each industry, it makes energy per head rise without limit when there is no limit on
     size, and it makes energy fall whenever small firms are founded.
@@ -145,7 +145,7 @@ whole countries. Everything else is added:
   - The span of control of 2.5. Fix draws his fitted spans in a chart and prints no figure.
     He uses spans between 2 and 3 in the appendix that prints the formula of part 1.
   - The doubling of the energy for command at full resistance, the five years of part 7, and
-    the rate of part 8. The form of parts 4, 5 and 8 is also added.
+    the rate of part 8. The form of parts 4, 5 and 8 is also this model's own choice.
   - The observer. The rule takes a narrow view of hierarchical energy, between the ruler and
     the social democrat of the paper's Figure 6. The paper says that the trajectories, and
     not the levels, are what all observers can agree on.
@@ -155,10 +155,10 @@ WHAT IS MISSING
 The paper's central claim about limits is not built: "the size and height of hierarchical
 institutions are capped by their ability to capture energy". Nothing in this module holds a
 merger back for want of energy, because the literature gives no rule for how much energy can
-be had. The reverse firm, that too much hierarchy lowers the energy captured, appears only
-through unemployment. The ledger holds no government organs, so the government employment
+be had. The reverse effect, that too much hierarchy lowers the energy captured, appears only
+through unemployment. The list of firms holds no government agencies, so the government employment
 that Fix measures is absent, and so are the churches, schools, courts and police the paper
-lists. The self-employed and businesses that are not corporations are not in the ledger
+lists. The self-employed and businesses that are not corporations are not in the list of firms
 either, so the average size of a firm is far above the average size of a firm in Fix's data
 and the level of energy per head is too high. Propaganda is not counted, although the
 module on the shaping of wants holds a money outlay for it, because turning money
@@ -197,15 +197,15 @@ class Energy:
 
     def __init__(self, coefficient=14.3, exponent=1.02, largest_size=3000.0, span=2.5,
                  managers_from=3, containment=1.0, window=5, grievance=0.5, top=100):
-        self.coefficient = coefficient        # gigajoules per head per year where the average firm has one member (Fix 2017, caption of Figure 19: Epc = 14.3 L^1.02); its use here is an addition: Fix fitted the formula to the average size of firms in whole countries, and the rule applies it to each single firm
-        self.exponent = exponent              # power of the average size of firms in the same printed formula; its use on single firms is the same addition
-        self.largest_size = largest_size      # the largest number of employees the formula is applied to; a larger firm converts per employee what a firm of this size converts; an addition, read from Fix's statement that sector data reach two orders of magnitude beyond national data
-        self.span = span                      # people in one rank divided by people in the rank above, the same in every firm (Fix 2017, appendix H); 2.5 is an addition, the middle of the 2 to 3 he uses in appendix I
+        self.coefficient = coefficient        # gigajoules per head per year where the average firm has one member (Fix 2017, caption of Figure 19: Epc = 14.3 L^1.02); its use here is this model's own choice: Fix fitted the formula to the average size of firms in whole countries, and the rule applies it to each single firm
+        self.exponent = exponent              # power of the average size of firms in the same printed formula; applying it to single firms is this model's own choice
+        self.largest_size = largest_size      # the largest number of employees the formula is applied to; a larger firm converts per employee what a firm of this size converts; this model's own choice, read from Fix's statement that sector data reach two orders of magnitude beyond national data
+        self.span = span                      # people in one rank divided by people in the rank above, the same in every firm (Fix 2017, appendix H); 2.5 is this model's own choice, the middle of the 2 to 3 he uses in appendix I
         self.managers_from = managers_from    # the rank, counted from the bottom, from which people count as managers; Fix 2017 uses the third
-        self.containment = containment        # extra energy for command at full popular resistance, as a multiple of the energy for command; an addition
-        self.window = window                  # years over which the trajectory is judged; an addition
-        self.grievance = grievance            # rise in popular resistance per unit of yearly fall in livelihood energy per head (a fall of 10 per cent adds 0.05); an addition; 0 makes the module a pure readout
-        self.top = top                        # the number of largest firms that stands for dominant capital
+        self.containment = containment        # extra energy for command at full popular resistance, as a multiple of the energy for command; no source
+        self.window = window                  # years over which the trajectory is judged; no source
+        self.grievance = grievance            # rise in popular resistance per unit of yearly fall in livelihood energy per head (a fall of 10 per cent adds 0.05); no source; 0 makes the module a pure readout
+        self.top = top                        # the number of largest firms counted as dominant capital
         if span <= 1.0:
             raise ValueError("each rank must hold fewer people than the rank below it")
         if (1 + containment) / span ** (managers_from - 1) >= 1.0:
@@ -223,7 +223,7 @@ class Energy:
         return np.where(ranks >= m, part, 0.0)
 
     def measure(self, L):
-        """The energy account of the ledger as it stands. Flows are in gigajoules per year."""
+        """The energy account of the list of firms as it is at the time. Flows are in gigajoules per year."""
         A = L.accounts
         size = np.clip(L.n, 1.0, self.largest_size)                                # an organisation has at least one member
         energy = L.n * self.coefficient * size ** self.exponent                    # part 1
@@ -231,7 +231,7 @@ class Energy:
         need = 1.0 + self.containment * min(1.0, max(0.0, A.get("resistance", 0.0)))   # part 4
         hierarchical = energy * self.command_part(L.n) * need                        # parts 3 and 4
         H = hierarchical.sum() / total
-        # part 5: military jobs (the organised force module; 0 without it), less what is already counted
+        # part 5: military jobs (module 17, war and the armed forces; 0 without it), less what is already counted
         military = A.get("force_jobs", 0.0) * L.shared["workforce"] * total / L.n.sum()
         force = military * (1.0 - H)
         H = (hierarchical.sum() + force) / total

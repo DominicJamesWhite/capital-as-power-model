@@ -25,7 +25,8 @@ units of the yearly wage.
      shifted times the wage. The price of the firm does not change.
   4a. Who pays. The firm's gain from a burden on its employees or on communities is paid by
      wage earners, in money and in the same year: they meet the cost that the firm did not.
-     The module proposes it as a payment from wage earners to firms, and the core settles it.
+     The module proposes it as a payment from wage earners to firms. The core (the part of the
+     code in core.py that keeps the list of firms and does the bookkeeping) settles it.
      A firm with 100 employees that has shifted 1 per cent of the wage for each of them onto
      communities receives one wage a year from wage earners. The gain from a burden on later
      years is paid by nobody now living. It is an entry in the firm's accounts: the firm
@@ -60,7 +61,7 @@ units of the yearly wage.
        externalisation_struck_dominant   number of those among the hundred largest firms
        externalisation_grievance         the number of part 8
 
-WHAT IT RESTS ON
+WHAT IT IS BASED ON
 
   - DT Cochrane, "From Colonialism to Climate Change: The Power to Externalize" (2017), a talk
     in the Third Speaker Series on the Capitalist Mode of Power, record 519 of the authors'
@@ -74,8 +75,8 @@ WHAT IT RESTS ON
     economic activity are systematically imposed on vulnerable communities via the
     interconnected processes of production and accounting. Finally, I will consider how
     externalities have made their way back onto the books through uprisings, court rulings
-    and environmental disasters." The account itself, parts 1 and 4, rests on "costs were
-    routinely excluded from accounts". Parts 2 and 3 rest on "a power process" and "imposed
+    and environmental disasters." The account itself, parts 1 and 4, is based on "costs were
+    routinely excluded from accounts". Parts 2 and 3 are based on "a power process" and "imposed
     on vulnerable communities". Parts 5 and 6 are the three ways back that he names.
   - DT Cochrane, "Disobedient Things: The Deepwater Horizon Oil Spill and Accounting for
     Disaster" (Valuation Studies, 2020), record 636 of the
@@ -85,7 +86,7 @@ WHAT IT RESTS ON
     would come two weeks later, on June 25, when BP's market capitalization would be just
     over half its pre-disaster value." The factor of part 6 is set from that figure. Of the
     recovery: "Over the next 20 days, the company would recover about 20 percent of its
-    relative pre-disaster value". Part 7 rests on this. The paper defines power as
+    relative pre-disaster value". Part 7 is based on this. The paper defines power as
     "confidence in obedience" and says that things can disobey as people can, which is the
     ground for a disaster that needs no uprising.
   - Jeffrey Monaghan and DT Cochrane, "Fight to Win! Tools for Confronting Capital" (2012),
@@ -96,7 +97,7 @@ WHAT IT RESTS ON
     anti-sweatshop activists to focus their attention on the sportswear company". And: "The
     company differentially accumulated 13.5 percent per year from 1981 to 1996, then from
     1996 to 1999 it differentially deccumulated at a stunning 28 percent per year." The
-    larger return for firms with more power in part 5 rests on this.
+    larger return for firms with more power in part 5 is based on this.
   - Capital as Power (2009), chapter 13, "Absorptiveness". The discounters look to see
     "whether environmental policies raise the effective penalty for polluters ... Any regular
     effect on profit is instantly discounted into present value, and the power process this
@@ -117,16 +118,16 @@ WHAT IT RESTS ON
   - Capital as Power, chapter 12. Unemployment weakens employees against owners. This is the
     ground for the weakness of employees in part 2.
 
-WHAT IS ADDED
+RULES MADE FOR THIS MODEL
 
 The literature says that costs are kept off the books, that this is a power process, that
 the burdens fall on the vulnerable, and that they return through uprisings, court rulings and
 disasters. It gives no rule and, apart from the fall of BP, no figure. Everything that turns
-these statements into numbers is added:
+these statements into numbers is this model's own choice:
   - The three bearers and the rule that says how weak each is.
   - Part 4a. Cochrane says that the burdens are "imposed on vulnerable communities" and does
     not say in what form they are borne. That wage earners pay the same amount in money, and
-    that a burden on later years is an entry in the accounts and not money, are our own.
+    that a burden on later years is an entry in the accounts and not money, have no source.
   - The measure of a firm's power to shift, and the part open to every firm. The book says
     that cost cutting does not let dominant capital beat the average. Cochrane calls
     externalisation a power process. The rule lets size count, which goes beyond the book.
@@ -146,7 +147,7 @@ Colonialism is in the title of the talk and is not in the rule. The model has on
 there is no bearer abroad. Nike's shift of jobs to low-wage zones is absent for the same
 reason. The rule does not say what a burden is made of, so it cannot tell a poisoned river
 from an unsafe mine. Employees and communities carry their burden as money that wage earners
-pay; no bearer loses health, land or employment in the ledger. A burden that the state takes
+pay. No bearer loses health, land or employment in the list of firms. A burden that the state takes
 on is not told apart: the book reports the view that the state "serves to absorb, temporarily
 or permanently, the bloating social cost of accumulation" (chapter 4, "The state
 imperative"), and here wage earners pay directly. A disaster
@@ -164,7 +165,7 @@ PAID = "burdens paid by wage earners"   # an income component that the core sets
 BORNE = "burdens borne by employees and communities"   # the transfer: wage earners pay, firms receive
 
 BEARERS = ("employees", "communities", "later_years")
-# Added per-firm numbers. Each holds one plus the quantity, because a change can only multiply.
+# Numbers this module keeps for each firm. Each holds one plus the quantity, because a change can only multiply.
 ON = {b: "offbooks_on_" + b for b in BEARERS}     # yearly burden per employee on each bearer, in units of the wage
 STOCK = "offbooks_stock"                          # built-up burden on later years per employee, in years of the wage
 MARK = "offbooks_risk_mark"                       # the factor by which this module has raised the firm's risk
@@ -194,20 +195,20 @@ class Externalisation:
     def __init__(self, attempt=0.0015, ceiling=0.015, open_to_all=0.3, labour_helpless_at=0.10,
                  return_rate=0.2, focus=1.0, return_risk=1.0, hazard=0.05, largest_chance=0.05,
                  strike_risk=1.8, calm=0.2, deepest_cut=0.5, grievance=0.3, top=100):
-        self.attempt = attempt                  # burden a firm with full power shifts onto a fully weak bearer in a year, per employee, as a part of the wage; an addition
-        self.ceiling = ceiling                  # the largest burden per employee that one bearer can be made to carry, as a part of the wage; an addition
-        self.open_to_all = open_to_all          # part of the power to shift that every firm has whatever its size (chapter 16: benefits "spill over to other firms"); the number is an addition
-        self.labour_helpless_at = labour_helpless_at   # unemployment at which employees cannot refuse a burden at all; an addition
-        self.return_rate = return_rate          # part of the burdens on employees and communities that returns to the books in a year at full popular resistance, for a firm without power; an addition
-        self.focus = focus                      # how much more is returned from a firm with full power (1 doubles it); the direction is from Monaghan and Cochrane on Nike, the number is an addition
-        self.return_risk = return_risk          # rise in a firm's risk per unit of the part of its earnings that a return takes away; an addition
-        self.hazard = hazard                    # yearly chance of a disaster per unit of a firm's built-up burden on later years (in years of the wage per employee); an addition
-        self.largest_chance = largest_chance    # the yearly chance of a disaster never exceeds this; an addition
-        self.strike_risk = strike_risk          # a disaster multiplies the firm's risk by this; 1.8 lowers capitalization to about 0.55, after Cochrane (2020): BP fell to "just over half its pre-disaster value"; the value is an addition: it copies the lowest point of one company after one disaster, and the literature gives no general figure
-        self.calm = calm                        # part of the risk added by this module that fades each year; Cochrane (2020) reports a partial recovery within weeks, the number is an addition
-        self.deepest_cut = deepest_cut          # the largest part of a firm's earnings per employee that returns can take away in one year; an addition that keeps earnings positive
-        self.grievance = grievance              # rise in popular resistance per unit of burden borne by employees and communities, per member of the working population, in units of the wage; an addition
-        self.top = top                          # the number of largest firms that stands for dominant capital
+        self.attempt = attempt                  # burden a firm with full power shifts onto a fully weak bearer in a year, per employee, as a part of the wage; no source
+        self.ceiling = ceiling                  # the largest burden per employee that one bearer can be made to carry, as a part of the wage; no source
+        self.open_to_all = open_to_all          # part of the power to shift that every firm has whatever its size (chapter 16: benefits "spill over to other firms"); the number has no source
+        self.labour_helpless_at = labour_helpless_at   # unemployment at which employees cannot refuse a burden at all; no source
+        self.return_rate = return_rate          # part of the burdens on employees and communities that returns to the books in a year at full popular resistance, for a firm without power; no source
+        self.focus = focus                      # how much more is returned from a firm with full power (1 doubles it); the direction is from Monaghan and Cochrane on Nike, the number has no source
+        self.return_risk = return_risk          # rise in a firm's risk per unit of the part of its earnings that a return takes away; no source
+        self.hazard = hazard                    # yearly chance of a disaster per unit of a firm's built-up burden on later years (in years of the wage per employee); no source
+        self.largest_chance = largest_chance    # the yearly chance of a disaster never exceeds this; no source
+        self.strike_risk = strike_risk          # a disaster multiplies the firm's risk by this; 1.8 lowers capitalization to about 0.55, after Cochrane (2020): BP fell to "just over half its pre-disaster value"; the value is this model's own choice: it copies the lowest point of one company after one disaster, and the literature gives no general figure
+        self.calm = calm                        # part of the risk added by this module that fades each year; Cochrane (2020) reports a partial recovery within weeks, the number has no source
+        self.deepest_cut = deepest_cut          # the largest part of a firm's earnings per employee that returns can take away in one year; this model's own choice, which keeps earnings positive
+        self.grievance = grievance              # rise in popular resistance per unit of burden borne by employees and communities, per member of the working population, in units of the wage; no source
+        self.top = top                          # the number of largest firms counted as dominant capital
 
     def start(self, L):
         for name in list(ON.values()) + [STOCK, MARK]:
@@ -260,8 +261,8 @@ class Externalisation:
         gain = sum(shifted.values()) * wage
         loss_people = (back["employees"] + back["communities"]) * wage
         loss = loss_people + back["later_years"] * wage
-        # The module sets its own income component: the burdens off the books times the wage. As
-        # before, returns cannot take away more than a set part of earnings per employee in one year.
+        # The module sets its own income component: the burdens off the books times the wage.
+        # Returns cannot take away more than a set part of earnings per employee in one year.
         own = L.components[INCOME] + L.components[PAID]
         whole = sum(new_x.values()) * wage
         income = np.maximum(whole, own - self.deepest_cut * e)
@@ -284,7 +285,7 @@ class Externalisation:
                    Scale(STOCK, (1.0 + new_stock) / (1.0 + stock), self.name)]
         changes += [Scale(ON[b], (1.0 + new_x[b]) / (1.0 + x[b]), self.name) for b in BEARERS]
 
-        # Parts 8 and 9: grievance and readouts, as the account stands after this year's changes.
+        # Parts 8 and 9: grievance and readouts, as the account is after this year's changes.
         employed, heads = n.sum(), L.shared["workforce"]
         on = {b: float((n * new_x[b]).sum()) for b in BEARERS}
         total = sum(on.values())

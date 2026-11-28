@@ -1,9 +1,10 @@
 """How close a run comes to US data.
 
-Each test sets one figure that a run produces beside the same figure in published data. The run's
-figure is taken over its last `WINDOW` years. The data give a typical value, the mean of the
-years they cover, and a range: the middle half of those years, from the lowest quarter to the
-highest quarter. Where a source gives only two figures, the range runs from one to the other.
+Each test compares one figure from a run with the same figure in published data. The run's
+figure covers its last `WINDOW` years (20). The data give a typical value, which is the mean of
+the years they cover. They also give a range, which is the middle half of those years: from the
+year at the lowest quarter to the year at the highest quarter. Where a source gives only 2
+figures, the range runs from one to the other.
 
 The figures here are results. No module reads them, and none of them is fed into a run.
 
@@ -22,9 +23,9 @@ Each entry has:
     low, high the range in the data
     range     what the range is, if it is not the middle half of the years
     span      the years the data cover
-    yearly    a function of one year of a run that returns (part, whole); the run's figure is the
-              sum of the parts over the window divided by the sum of the wholes, so that a year
-              with a small whole does not swamp the others
+    yearly    a function of one year of a run that returns (part, whole). The run's figure is the
+              sum of the parts over the last WINDOW years divided by the sum of the wholes. This
+              stops a year with a small whole from outweighing the others
 
 `python scorecard.py` prints the tests and the data.
 """
@@ -33,7 +34,7 @@ from pathlib import Path
 import numpy as np
 
 DATA = Path(__file__).resolve().parent / "data"
-WINDOW = 20                    # the last years of a run that a test looks at
+WINDOW = 20                    # how many of a run's last years a test looks at
 
 
 def column(name, col, first=None, last=None):
@@ -94,7 +95,7 @@ def waiting(year):
 
 def against_other_income(name, first, last):
     """A column of private_investment.csv as a part of national income less corporate profit and net interest:
-    the income that the model's wage bill stands for, since the model's capitalist share is profit and interest
+    the income that matches the model's wage bill, because the model's capitalist share is profit and interest
     as a part of national income."""
     part = column("private_investment", name, first, last)
     income = column("capitalist_share", "national_income_bn", first, last)
@@ -170,30 +171,30 @@ def make_tests():
              data="The net borrowing of government at all levels, as a part of corporate profit before tax plus net interest.",
              source="Bureau of Economic Analysis, series A922RC, A053RC and W255RC, in data/kept_and_borrowed.csv.",
              us=g[0], low=g[1], high=g[2], span="1960 to 2019", yearly=borrowed),
-        dict(key="gross_building", label="What firms spend on plant", unit="share",
-             model="The equipment that firms bought for new jobs plus the plant replaced, from the sales account, as a part of the wage bill.",
+        dict(key="gross_building", label="What firms spend on equipment", unit="share",
+             model="The equipment that firms bought for new jobs plus the equipment they replaced, from the sales account, as a part of the wage bill.",
              data="Private nonresidential fixed investment, as a part of national income less corporate profit and net "
-                  "interest: the income that the model's wage bill stands for.",
+                  "interest: the income that matches the model's wage bill.",
              source="Bureau of Economic Analysis, fixed assets accounts (series i3ntotl1es00) and series A051RC, W255RC "
                     "and A032RC, in data/private_investment.csv and data/capitalist_share.csv.",
              us=gross[0], low=gross[1], high=gross[2], span="1951 to 2019", yearly=gross_building),
-        dict(key="net_building", label="Net addition to plant", unit="share",
-             model="The equipment that firms bought for new jobs less the wear of idle plant, which is not replaced, as a part of the wage bill.",
+        dict(key="net_building", label="Net addition to equipment", unit="share",
+             model="The equipment that firms bought for new jobs less the wear of idle equipment, which firms do not replace, as a part of the wage bill.",
              data="Private nonresidential fixed investment less the depreciation of the same assets at current cost, as a "
                   "part of national income less corporate profit and net interest.",
              source="Bureau of Economic Analysis, fixed assets accounts (series i3ntotl1es00 and m1ntotl1es00) and series "
                     "A051RC, W255RC and A032RC, in data/private_investment.csv and data/capitalist_share.csv.",
              us=net[0], low=net[1], high=net[2], span="1951 to 2019", yearly=net_building),
-        dict(key="plant_waiting", label="Plant on order, in years of spending on plant", unit="number",
-             model="Plant that firms ordered and owners had no money for, in years of what firms spend on plant, from "
-                   "the sales account.",
+        dict(key="plant_waiting", label="Equipment ordered and not yet paid for, in years of spending on equipment", unit="number",
+             model="Equipment that firms ordered and could not yet pay for, in years of what firms spend on equipment, "
+                   "from the sales account.",
              data="Unfilled orders of nondefense capital goods other than aircraft, in years of shipments of the same goods.",
              source="Census Bureau, Manufacturers' Shipments, Inventories, and Orders, series ANXAUO and ANXAVS, in "
                     "data/capital_goods_orders.csv.",
              us=wait[0], low=wait[1], high=wait[2], span="1992 to 2019", yearly=waiting),
-        dict(key="plant_in_use", label="Plant in use", unit="share",
-             model="Plant in use as a part of all plant, where plant is counted at the use that business takes as "
-                   "standard (capacity module).",
+        dict(key="plant_in_use", label="Equipment in use", unit="share",
+             model="Equipment in use as a part of all equipment, where equipment is counted at the rate of use that "
+                   "business takes as standard (capacity module).",
              data="Capacity utilisation in manufacturing, divided by its mean over 1948 to 2025 (79.8 per cent), which is "
                   "taken as the standard. The data can go above 1; the model cannot.",
              source="Federal Reserve Board, release G.17, series CUMFNS, in data/capacity_utilisation.csv.",
@@ -214,8 +215,8 @@ def make_tests():
              us=float(np.mean(list(s.values()))), low=float(np.quantile(list(s.values()), 0.25)),
              high=float(np.quantile(list(s.values()), 0.75)), span="firms founded 1978 to 2018", yearly=surviving),
         dict(key="zombies", label="Firms kept alive by lenders", unit="share",
-             model="Firms at least 10 years in the list that earned less than their interest for at least 3 years in a row, "
-                   "as a part of all firms at least 10 years in the list.",
+             model="Firms at least 10 years in the list of firms that earned less than their interest for at least 3 years "
+                   "in a row, as a part of all firms at least 10 years in the list.",
              data="Listed firms outside finance, over 10 years old, whose earnings were below their interest for three "
                   "years in a row, as a part of such firms in 14 rich countries. The study gives 'around 2% in the late "
                   "1980s' and 'some 12% in 2016'.",

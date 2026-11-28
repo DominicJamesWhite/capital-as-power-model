@@ -1,24 +1,26 @@
 r"""Every module of the model together, from one of three starts.
 
-Nothing is entered by hand after the start. The model has to produce its own merger waves,
-its own periods of stagflation and its own openings of boundaries.
+Nothing is entered by hand after the first year. The modules produce the merger waves, the periods
+of stagflation and the openings of the boundaries around sectors and countries.
 
 Run from the folder that holds this file:
     python full.py [firms] [years] [seed]
         [--with name,name]    modules to run in place of others, by their names in registry.py
-                              (for example envelope, in place of the boundary contest)
+                              (for example envelope, module 9, in place of module 14, the contest
+                              over the boundaries around sectors and countries)
         [--without name,name] modules to leave out, for a test (for example failure)
         [--start name]        the conditions of the first year (see starts.py): stated (the default),
-                              1950 or present. A historical start takes only its first year from the data
-        [--draws]             with the stated start: each seed takes the conditions of one year of the US data,
-                              picked at random from 1950 to 2025, so that results can be shown for several draws
-        [--basic]             start from the basic set of ten modules in registry.py, not from every module;
+                              1950 or present. A start from 1950 or the present takes only its first year
+                              from US data
+        [--draws]             with the stated start: each seed takes the conditions of 1 year of US data,
+                              picked at random from 1950 to 2025, so results can be shown for several draws
+        [--basic]             run only the basic set of 10 modules in registry.py;
                               --with then adds modules to it
-        [--overlap part]     the part of a smaller premium's excess that counts in the overlap group
-                             "hold on buyers": 0 (the default) means only the largest premium counts,
-                             1 means the premiums multiply
-        [--discounts-overlap] for comparisons only: the discounts of that group overlap as its premiums do
-                             (left out, every discount counts in full)
+        [--overlap part]     how much of a smaller markup premium counts when several premiums come from
+                             a hold on the same buyers (firm size, protection and wants). 0, the default,
+                             means only the largest premium counts. 1 means the premiums multiply together
+        [--discounts-overlap] for comparisons only: discounts from a hold on the same buyers overlap in
+                             the same way as the premiums. Without it, every discount counts in full
 For example:
     python full.py 30000 60 0 --with envelope
 """
@@ -29,7 +31,7 @@ import registry
 import scorecard
 import starts
 
-START = 0      # the label of the first year of the stated start: years are counted from 0
+START = 0      # the stated start counts years from 0
 
 
 def all_modules():
@@ -44,9 +46,9 @@ def describe(c):
     first = (f"Stated start with the conditions of the US in {c['drawn_from']}. Years are counted from 0."
              if c["name"] == "stated" else
              f"Start from the US data of {'1950' if c['name'] == '1950' else 'the last five years'}. "
-             "Only the first year is historical; every later year is made by the modules.")
+             "Only the first year comes from the data. The modules make every later year.")
     return (f"{first} Unemployment {c['unemployment']:.1%}, growth of the working population {c['growth']:.1%}, "
-            f"organised employees {c['organised']:.1%}, firm sizes "
+            f"employees in a union {c['organised']:.1%}, firm sizes "
             f"{'stated' if c['sizes'] == 'stated' else 'of US employer firms in ' + str(c['sizes'])}.")
 
 
@@ -83,7 +85,7 @@ def run(count=300_000, years=119, seed=0, modules=None, every=5, quiet=False, ov
     for step in range(1, years + 1):
         try:
             r = m.step()
-        except LedgerError as stop:      # the core's guard found an impossible value, or a module broke a rule
+        except LedgerError as stop:      # core.py found an impossible value, or a module broke a rule
             print(f"The run ended in year {c['year'] + step}. {stop}")
             break
         r["year"] = c["year"] + step
@@ -143,7 +145,7 @@ if __name__ == "__main__":
     if draws:
         argv.remove("--draws")
     start = None
-    if "--basic" in argv:                      # the basic set of ten modules
+    if "--basic" in argv:                      # the basic set of 10 modules
         argv.remove("--basic")
         start = registry.BASIC
     overlap = None

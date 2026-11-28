@@ -24,6 +24,23 @@ This project is independent. The authors of the theory have not reviewed or endo
 
 The model was built with Claude.
 
+## Terms from the theory
+
+The model uses these terms from the book.
+
+- **Capitalization**: the price owners put on a firm's expected future earnings.
+- **Hype**: how far owners' expectations of earnings run ahead of the earnings.
+- **Risk**: how uncertain owners think those earnings are.
+- **Normal rate of return**: the return owners expect from an ordinary investment, such as 5 per cent a year.
+- **Dominant capital**: the largest firms and the government agencies allied with them. The model counts it as the 100 largest firms.
+- **Differential accumulation**: the largest firms growing faster than the average firm.
+- **Differential capitalization**: the average capitalization of the 100 largest firms divided by the average capitalization of all firms.
+- **Strategic sabotage**: earning more by keeping prices high and holding back what is produced.
+- **Green-field growth**: growing by hiring new employees.
+- **Amalgamation**: growing by buying other firms.
+- **Regime**: the main way the largest firms beat the average for a time. In a breadth regime they buy other firms. In a depth regime they raise prices.
+- **Stagflation**: prices rising while unemployment also rises. In the theory, large firms raise prices faster than others during it.
+
 ## How the model works
 
 ### Firms
@@ -45,13 +62,13 @@ For example, take a firm with 1,000 employees that earns 2 for each of them. Hyp
 
 The formula comes from the book.
 
-A firm in the model is an owner of earnings, and nothing more. The model does not record what a firm makes. When one firm buys another, the two become one firm. After many mergers, a single firm in the model may stand for what you would call a group of companies.
+A firm in the model is an owner of earnings, and nothing more. The model does not record what a firm makes. When one firm buys another, the two become one firm. After many mergers, a single firm in the model may be what you would call a group of companies.
 
 Each firm pays its employees an average that depends on its size. A larger firm has more ranks of command, and each rank is paid more than the one below, as in Blair Fix's model of hierarchy. A firm of 100,000 employees pays about 1.6 times what a firm of one employee pays. Organised employees are paid 1.16 times others of the same rank, as in US surveys from 1936 to 2016, so firms in industries where more employees are organised pay more. The model's wage is the average pay of all employees of firms. A firm's pay is part of its cost, and its markup is added on top.
 
-Each firm sells to its own buyers. Every industry sells to consumers, to firms that buy plant and to the government in a fixed mix, taken from the US input-output tables. For example, an industry that makes machinery sells mostly plant, so it loses most when firms build less. Within an industry, a firm whose price rises against its rivals' loses buyers to them. When buyers spend less than firms offer, each firm loses what its own buyers did not buy.
+Each firm sells to its own buyers. Every industry sells to consumers, to firms that buy equipment and to the government in a fixed mix, taken from the US input-output tables. For example, an industry that makes machinery sells mostly equipment, so it loses most when firms build less. Within an industry, a firm whose price rises against its rivals' loses buyers to them. When buyers spend less than firms offer, each firm loses what its own buyers did not buy.
 
-Debts are kept separately. The government's debt, corporate debt and household debt are each one running total, not firms in the list.
+Debts are kept separately. The government's debt, corporate debt and household debt are each one running total, and none of them is a firm in the list.
 
 ### The main result
 
@@ -69,7 +86,7 @@ The list of firms does nothing by itself. Every change comes from a module.
 
 Each module describes one way that power is used. Every module runs in every run. The model is all of them working together.
 
-Modules are kept separate so that each one can be replaced by a better version, not so that it can be left out. A module run without the others can give results that mean nothing. For example, the sales module with only the ten modules below gives about 18 per cent unemployment, because nobody in that run borrows.
+Modules are kept separate so that each one can be replaced by a better version. They are not meant to be left out. A module run without the others can give results that mean nothing. For example, the sales module with only the ten modules below gives about 18 per cent unemployment, because nobody in that run borrows.
 
 These ten make up the basic set, the smallest group of modules that runs by itself:
 
@@ -80,9 +97,9 @@ These ten make up the basic set, the smallest group of modules that runs by itse
 | Mergers | Large firms buy other firms. |
 | Cost cutting | Firms lower their costs. Rivals copy them, so the gain does not last. |
 | Stagflation | Large firms raise prices faster than small ones. Unemployment and risk rise with prices. |
-| Compass | Decides whether large firms lean towards mergers or towards raising prices. |
+| Buying firms or raising prices | Decides whether large firms lean towards mergers or towards raising prices. |
 | Resistance | Wage earners and others push back when prices, unemployment or mergers go too far. |
-| Envelope | Opens the boundaries between industries, sectors and countries, so that large firms can buy firms beyond them. |
+| Boundaries | Opens the boundaries between industries, sectors and countries, so that large firms can buy firms beyond them. |
 | Debt | Records lending. |
 | Failure | Each firm carries a debt. Lenders lend a firm what it cannot pay, but close it once it has owed more than it is worth for three years, and its employees lose their jobs. Small firms pay lenders more than large ones. |
 
@@ -93,14 +110,14 @@ In a full run, three of these ten are replaced by fuller versions. Only one modu
 | Job | Runs by default | Can run in its place |
 |---|---|---|
 | Buying other firms | Second country: the merger rule, applied to each of two countries | Mergers, with one country |
-| Choosing between buying firms and raising prices | The compass that needs a consensus | The compass of the basic set, and two others |
-| Opening and closing boundaries | The contest over a boundary | Envelope |
+| Choosing between buying firms and raising prices | The version that waits until most of the top 100 agree | The basic set's version, and two others |
+| Opening and closing boundaries | The contest over a boundary | The basic set's boundary module |
 
 Each default is the one closer to the book. `modules.md` says why, under "Which modules run".
 
 The tests in `checks.py` use the basic set. It has no government, no account of what can be sold and no household debt, so its results are not the model's results.
 
-You can replace any module with a different version. This is deliberate. The theory describes relations between people, and there is often more than one reasonable way to write such a relation as a rule.
+You can replace any module with a different version. The theory describes relations between people, and there is often more than one reasonable way to write such a relation as a rule.
 
 ### Rules the model follows
 
@@ -121,7 +138,7 @@ python full.py 30000 60
 
 The three numbers you can give are the number of firms, the number of years and a seed for the random numbers. If you leave them out, the model runs 300,000 firms for 119 years. From 300,000 firms, 60 years take about 13 minutes, and 119 years take longer. From 30,000 firms, 60 years take under a minute.
 
-Run a module in place of another by naming it, for example the envelope in place of the contest over a boundary:
+Run a module in place of another by naming it. For example, run `envelope`, the basic set's boundary module, in place of the contest over a boundary:
 
 ```
 python full.py 30000 60 0 --with envelope
@@ -178,22 +195,22 @@ The page opens at http://127.0.0.1:8765. It runs on your own computer and sends 
 What works:
 
 - The bookkeeping is exact. The model can say how much of any year's change came from each module.
-- Every module runs together with the others for 60 years, from 30,000 or 300,000 firms, without the core's checks stopping the run.
+- Every module runs together with the others for 60 years, from 30,000 or 300,000 firms, without the checks in `core.py` stopping the run. `core.py` keeps the list of firms and does the bookkeeping.
 - The basic set produces waves of mergers, periods of rising prices with unemployment, and resistance, without anyone entering them by hand.
 
 What does not work yet:
 
-- **Unemployment swings in a cycle of about six years.** With every module on, unemployment over the last 20 of 60 years is 4.9 to 5.0 per cent from 30,000 firms (six seeds), and 4.6 per cent from 300,000 firms (two seeds). In the later years it swings between about 3 and 6.5 per cent. Closures come in bursts: from a handful of firms in one year to several thousand two years later. Firms add plant mostly for new jobs, and they hire about as fast as the working population grows. That growth slows as fewer people are left outside wage employment. Firms then build less, and goods go unsold. Two things hold the slumps down:
+- **Unemployment swings in a cycle of about six years.** With every module on, unemployment over the last 20 of 60 years is 4.9 to 5.0 per cent from 30,000 firms (six seeds), and 4.6 per cent from 300,000 firms (two seeds). In the later years it swings between about 3 and 6.5 per cent. Closures come in bursts: from a handful of firms in one year to several thousand two years later. Firms buy equipment mostly for new jobs, and they hire about as fast as the working population grows. That growth slows as fewer people are left outside wage employment. Firms then build less, and goods go unsold. Two things hold the slumps down:
   - public hiring in the privatisation module, which takes people out of work into public employment while popular resistance lasts. These public jobs end as firms hire again, at the pace of the US emergency work programmes of the 1930s.
   - a law that popular resistance wins, which taxes firms' earnings and pays wage earners (module 44, `redistribution`). Wage earners spend what owners would have kept, so goods sell.
 
-  With public hiring and the law both off, unemployment is 7.3 per cent with both seeds 0 and 1, and the worst year 14.0 and 13.4 per cent. Counted with the people in these public jobs as out of work, the default run gives 5.4 to 5.8 per cent. Counted with every public employee as out of work, it gives 6.8 to 7.2 per cent. Owners never weaken the law in a run, because the cohesion of the top 100 stays low. In US data the top rate of the income tax fell by two thirds from 1963 to 1988.
+  With public hiring and the law both off, unemployment is 7.3 per cent with both seeds 0 and 1, and the worst year 14.0 and 13.4 per cent. Counted with the people in these public jobs as out of work, the default run gives 5.4 to 5.8 per cent. Counted with every public employee as out of work, it gives 6.8 to 7.2 per cent. Owners never weaken the law in a run, because the top 100 firms seldom act together. In US data the top rate of the income tax fell by two thirds from 1963 to 1988.
 
-  Each firm pays out, keeps and buys plant for itself. A firm whose order of plant is larger than its income pays out less, and lenders lend it what other firms kept. Plant on order is 0.4 to 0.6 years of what firms spend on plant, against 0.24 years of unfilled orders of capital goods in US data. The government borrows only 0.04 to 0.07 of owners' income, against 0.26 in US data. `modules.md` says more under the sales, capacity, privatisation and redistribution modules.
+  Each firm decides for itself what it pays out, what it keeps and what equipment it buys. A firm whose order of equipment is larger than its income pays out less, and lenders lend it what other firms kept. Equipment ordered and not yet paid for is 0.4 to 0.6 years of what firms spend on equipment, against 0.24 years of unfilled orders of capital goods in US data. The government borrows only 0.04 to 0.07 of owners' income, against 0.26 in US data. `modules.md` says more under the sales, capacity, privatisation and redistribution modules.
 - **The sales module with too few others.** With the basic set and the `sales` module alone, a slump leaves about a fifth of people out of work for decades, and with `proletarianization` as well, about three in ten, although very few firms close. The government's debt can grow far beyond a year's income in such a run. `modules.md` says more.
-- **Too few firms fail.** With every module, 0.2 to 1.4 per cent of firms close in a year, against 8.9 per cent of US employer firms, and 84 and 93 per cent of new firms are still there after five years (seeds 0 and 1), against 47 per cent in the US. New firms fail more than old ones because they borrow for their plant. Small firms pay less than large ones, so lenders, who lend against sales, lend them less, and they fail less often than if every firm paid the wage. With the basic set alone a few hundred firms in 170,000 close in 60 years, and the number of firms grows about fivefold. In the record many more fail every year. And almost no firm in the model earns less than its interest for three years in a row, against about one listed firm in eight in the record: lenders close such a firm first, because by then it owes more than it is worth.
+- **Too few firms fail.** With every module, 0.2 to 1.4 per cent of firms close in a year, against 8.9 per cent of US employer firms, and 84 and 93 per cent of new firms are still there after five years (seeds 0 and 1), against 47 per cent in the US. New firms fail more than old ones because they borrow for their equipment. Small firms pay less than large ones, so lenders, who lend against sales, lend them less, and they fail less often than if every firm paid the wage. With the basic set alone a few hundred firms in 170,000 close in 60 years, and the number of firms grows about fivefold. In US data many more fail every year. And almost no firm in the model earns less than its interest for three years in a row, against about one listed firm in eight in US data: lenders close such a firm first, because by then it owes more than it is worth.
 - **Some results contradict the theory.** For example, the theory says mergers and price rises take turns. In the model they do not yet do so clearly.
-- **Some numbers have no source.** Many settings are our own guesses. `modules.md` says which settings come from the literature and which do not.
+- **Some numbers have no source.** Many settings are this model's own choices, with no source. `modules.md` says which settings come from the literature and which do not.
 - **History.** A run from 1950 or from the present takes only its first year from the data. It does not yet reproduce what came after. A start from the present falls into a deep slump within ten years. In a run from 30,000 firms (seed 0), unemployment reaches 13 per cent in year 10 and averages 13 per cent over the last 20 of 60 years, and about 3,700 firms are left.
 
 ## What is in this folder
@@ -240,7 +257,7 @@ A replacement does the same job as a module that is already there, in its own wa
 
 If your version is closer to the book or to the evidence than the default, it can become the default. Move it to `MODULES` and the old module to `REPLACEMENTS`.
 
-### What we ask of a module
+### What a module must do
 
 - **Base it on the literature where you can.** Say which passage each rule comes from. If a rule is your own, say so.
 - **Make every number a setting.** Say whether it comes from a source or is your own choice.

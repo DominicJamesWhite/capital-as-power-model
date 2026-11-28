@@ -1,14 +1,14 @@
 """Module 6: stagflation (Capital as Power, chapter 16).
 
-Inflation is a struggle over distribution carried out through prices. When the compass raises
+Inflation is a struggle over distribution carried out through prices. When module 7 raises
 the intensity, the firms of dominant capital raise their prices. Other firms raise theirs by
 part of that amount, and wages rise by another part. A firm gains when its price rises faster
 than wages. The module also cuts hiring, and that cut is the crisis: the book says the
 conditions inflation needs "have to be actively created and instituted by the key players".
 Inflation raises the risk of dominant capital, and it feeds resistance.
 
-Additions to the book: the size of the price rises, the parts obtained by small firms and by
-wages, the cut in hiring, and the rise in risk.
+With no source in the book: the size of the price rises, the parts obtained by small firms and
+by wages, the cut in hiring, and the rise in risk.
 """
 import numpy as np
 from core import Scale, ScaleComponent, Set, Publish, top_positions, squeeze
@@ -16,7 +16,7 @@ from core import Scale, ScaleComponent, Set, Publish, top_positions, squeeze
 # The part of what a firm's price rises gained it over wages that still stands. The book says the
 # gains "last only as long as the underlying bout of inflation continues" (chapter 16,
 # "Capitalization risk"). A later fall of the firm's markup, from any rule, is taken out of this
-# component first (see Model._net in core.py). A markup component that stacks.
+# component first (see Model._net in core.py). A markup component that multiplies with the base.
 LEAD = "stagflation lead"
 
 
@@ -36,10 +36,10 @@ class Stagflation:
         self.wage_part = wage_part    # part that wages obtain; near 1 where labour is strong
         self.crisis = crisis          # cut in every hiring rate at full intensity
         self.risk_rise = risk_rise    # rise in dominant capital's risk per unit of its price rise
-        self.catch_up = catch_up      # yearly rise in the part small firms obtain while a bout lasts
+        self.catch_up = catch_up      # yearly rise in the part small firms obtain while a period of stagflation lasts
         self.slack = slack            # fall in the part wages obtain per unit of unemployment above usual
         self.usual_unemployment = usual_unemployment
-        self.years = 0                # how long the present bout has lasted
+        self.years = 0                # how long the present period of stagflation has lasted
         self.top = top
 
     def start(self, L):
@@ -61,7 +61,7 @@ class Stagflation:
         resistance = min(1.0, L.accounts.get("labour_strength", L.accounts.get("resistance", 0.0)))
         # The parts are not fixed: the outcome depends on "the relative power of the leading firms,
         # capital in general and labour groups" (chapter 16). Wages do better where resistance is
-        # high and worse where unemployment is high; other firms catch up as the bout goes on.
+        # high and worse where unemployment is high; other firms catch up as the period goes on.
         weak = self.slack * max(0.0, L.accounts["unemployment"] - self.usual_unemployment)
         wage_part = np.clip(self.wage_part + (1 - self.wage_part) * resistance - weak, 0.0, 1.0)
         small_part = min(1.0, self.small_part + self.catch_up * self.years)

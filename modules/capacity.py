@@ -1,43 +1,50 @@
-"""Module 12: plant that stands idle.
+"""Module 12: equipment that stands idle.
 
 THE RULE IN PLAIN WORDS
 
-Each firm holds plant for a number of jobs: the people it can employ at the use of its plant that
-business takes as standard. At the start of a run every firm holds plant for the people it employs.
+Each firm holds equipment for a number of jobs. That number is the people it can employ when it
+uses its equipment at the rate business takes as standard. At the start of a run every firm holds
+equipment for exactly the people it employs.
 
-  1. A firm that employs more people than its plant holds has built the difference. A firm that
-     employs fewer has plant standing idle beyond the standard.
-  2. Idle plant wears out and is not replaced (`wear`). Plant in use is kept up: firms pay for
-     its replacement in their prices and buy it from other firms (the sales module, part 5a).
-  3. When a firm buys another, it takes over the other's plant, idle or not. When a firm closes,
-     its plant leaves with it, as the sabotage module counts the capacity of a closed firm as
-     capacity that left its industry. A new firm builds all of its plant. Public employees whom
-     the top 100 take over (privatisation module) arrive with their plant.
-  4. The sales module, when this module is on, counts as building only the jobs that plant did
-     not already hold. A firm that takes people back on into idle plant buys no equipment.
-  5. Each year a firm orders plant for the jobs its plant does not hold. The module counts the
-     plant as built, and keeps the order. The sales module says, firm by firm, how much of each
-     order nobody paid for. The next year the module takes that much off the firm's plant, so those
-     jobs are ordered again. Plant is counted only when it is paid for. With the sales module's
-     account for all firms as one, every order loses the same part (`plant_unpaid`).
-  6. A firm that cut its costs last year orders the plant that goes with the cut (cost cutting
-     module). This module keeps that plant apart from the plant for jobs, in jobs of standard
-     plant, and keeps the order. Owners buy it with the plant for jobs, and the part they had no
-     money for stays on order, in the same way. Plant bought for cuts wears out at `wear` and is
-     not replaced, because prices carry the replacement of standard plant only. It holds no jobs.
+  1. A firm that employs more people than its equipment holds has built the difference. A firm that
+     employs fewer has equipment standing idle beyond the standard.
+  2. Idle equipment wears out and is not replaced (`wear`). Firms keep up the equipment in use: they
+     pay for its replacement in their prices and buy it from other firms (the sales module, part 5a).
+  3. A firm that buys another takes over the other's equipment, idle or not. A firm that closes
+     takes its equipment with it, because the sabotage module counts the capacity of a closed firm
+     as capacity that left its industry. A new firm builds all of its equipment. Public employees
+     whom the top 100 take over (privatisation module) arrive with their equipment.
+  4. With this module on, the sales module counts as built only the jobs that equipment did not
+     already hold. A firm that takes people back on into idle equipment buys no equipment.
+  5. Each year a firm orders equipment for the jobs its equipment does not hold. The module counts
+     the equipment as built and keeps a record of the order. The sales module says, firm by firm,
+     how much of each order nobody paid for. The next year this module takes that much off the
+     firm's equipment, so the firm orders those jobs again. Equipment counts only once it is paid
+     for. When the sales module treats all firms as one account, every order loses the same part
+     (`plant_unpaid`).
+  6. A firm that cut its costs last year orders the equipment that goes with the cut (cost cutting
+     module). This module keeps that equipment apart from the equipment for jobs. It counts it in
+     jobs of standard equipment and keeps a record of the order. Owners pay for it together with
+     the equipment for jobs. The part they had no money for stays on order. Equipment bought for
+     cuts wears out at `wear` and is not replaced, because prices carry the replacement of
+     standard equipment only. It holds no jobs.
 
-The module publishes the part of all plant that stands idle beyond the standard, the jobs
-ordered in the year as a part of employees, and the part of all plant that firms bought for
-cuts. It changes no term of any firm other than its own record of plant and of orders.
+The module publishes three numbers:
 
-WHAT IT RESTS ON
+  - the part of all equipment that stands idle beyond the standard
+  - the jobs ordered in the year, as a part of employees
+  - the part of all equipment that firms bought for cuts
+
+It changes nothing about any firm except its own record of equipment and of orders.
+
+WHAT IT IS BASED ON
 
   - Chapter 12, "The pace of industry": "business can tolerate neither full-capacity
     utilization nor maximum growth". "In sum": owners limit industry "by pricing products
     toward earning a target rate of return at some standard capacity utilization". An endnote
     of the chapter: conventional measures "usually estimate normal utilization to be in the
-    70–90 per cent range". The plant of this module is counted at that standard, so idle plant
-    here is plant idle beyond it.
+    70–90 per cent range". This module counts equipment at that standard, so idle equipment
+    here is equipment idle beyond it.
   - Chapter 12, "Immaterial assets": "the widespread practice of post-merger 'downsizing' to
     shed excess capacity".
   - Chapter 14: in a merger "no new capacity is created", and, Proposition 3, "Mergers and
@@ -48,30 +55,35 @@ FIGURES
   - `wear`, 0.08. The depreciation of private nonresidential fixed assets at current cost,
     divided by the net stock at the end of the year before (Bureau of Economic Analysis, fixed
     assets, 1951 to 2019): median 0.081, all years between 0.064 and 0.092, 0.072 before 1980 and
-    0.086 after it. That idle plant wears at the rate of all plant is our own reading.
-  - The cost of equipping a job that plant did not hold stays the sales module's `job_cost`, 1.6
-    years of the wage: the plant behind a job in the record, against the income that the model's
-    wage bill stands for.
+    0.086 after it. That idle equipment wears out at the rate of all equipment is this model's
+    own choice.
+  - The cost of equipping a job that equipment did not hold is the sales module's `job_cost`,
+    1.6 years of the wage. That is the equipment behind a job in US data, divided by the income
+    that the model's wage bill represents.
 
-WHAT IS ADDED
+RULES MADE FOR THIS MODEL
 
-That plant is counted in jobs; that a run starts with no idle plant; that idle plant is not
-replaced; that the plant of a closed firm is lost and not sold to the firms that take on its
-buyers; that people hired by any module other than the privatisation module need plant like
-any others; that an order that was not paid for is carried in full to the next year; that plant bought for cuts wears at the rate of all
-plant and is not replaced.
+The book gives no rule for these:
+
+  - Equipment is counted in jobs.
+  - A run starts with no idle equipment.
+  - Idle equipment is not replaced.
+  - The equipment of a closed firm is lost. It is not sold to the firms that take on its buyers.
+  - People hired by any module other than the privatisation module need equipment like any others.
+  - An order that nobody paid for is carried in full to the next year.
+  - Equipment bought for cuts wears out at the rate of all equipment and is not replaced.
 """
 import numpy as np
 from core import Publish, SetAttribute, top_positions
 from modules.costcutting import CUT
 
-PLANT = "plant in place"     # each firm's plant, in the jobs it holds at the standard use, if every order last year was paid for
-ORDERED = "plant ordered"    # each firm's order of plant last year, in jobs; the sales module says what part was not paid for
-DEEP = "plant for cuts"      # each firm's plant bought for cost cuts, in jobs of standard plant, if every order last year was paid for
-DEEP_ORDERED = "plant for cuts ordered"   # each firm's order of plant for cuts last year, in jobs of standard plant
+PLANT = "plant in place"     # each firm's equipment, in the jobs it holds at the standard use, if every order last year was paid for
+ORDERED = "plant ordered"    # each firm's order of equipment last year, in jobs. The sales module says what part was not paid for
+DEEP = "plant for cuts"      # each firm's equipment bought for cost cuts, in jobs of standard equipment, if every order last year was paid for
+DEEP_ORDERED = "plant for cuts ordered"   # each firm's order of equipment for cuts last year, in jobs of standard equipment
 SPLIT = (PLANT, ORDERED, DEEP, DEEP_ORDERED)   # the attributes that a part of a firm takes with it when it is sold
-# With the sales module's account firm by firm, the jobs of each firm's order last year, and the plant for cuts, that
-# nobody paid for. The sales module sets them; without them every firm's order loses the same part (`plant_unpaid`).
+# The jobs of each firm's order last year, and of its equipment for cuts, that nobody paid for. The sales module sets
+# them when it keeps an account for each firm. Without them every firm's order loses the same part (`plant_unpaid`).
 UNPAID = "plant ordered not paid for"
 UNPAID_CUTS = "plant for cuts ordered not paid for"
 
@@ -85,7 +97,7 @@ def _unpaid(L, name, ordered):
 
 
 def plant_held(L):
-    """Each firm's plant, in jobs, less the part of last year's order that owners had no money for.
+    """Each firm's equipment, in jobs, less the part of last year's order that owners had no money for.
     None without the capacity module."""
     held = L.extra.get(PLANT)
     if held is None:
@@ -95,7 +107,7 @@ def plant_held(L):
 
 
 def cuts_held(L):
-    """Each firm's plant bought for cost cuts, in jobs of standard plant, less the part of last year's order that
+    """Each firm's equipment bought for cost cuts, in jobs of standard equipment, less the part of last year's order that
     owners had no money for. None without the capacity module."""
     held = L.extra.get(DEEP)
     if held is None:
@@ -105,7 +117,7 @@ def cuts_held(L):
 
 
 def cuts_ordered(L):
-    """Each firm's order of plant for cost cuts this year, in jobs of standard plant: the plant for last year's cut
+    """Each firm's order of equipment for cost cuts this year, in jobs of standard equipment: the equipment for last year's cut
     (cost cutting module), and the part of last year's order that owners had no money for. None without the
     capacity module."""
     if DEEP not in L.extra:
@@ -119,16 +131,16 @@ def cuts_ordered(L):
 class Capacity:
     name = "capacity"
     reads = ()                    # it also reads privatisation_jobs and plant_unpaid when the privatisation and sales modules are on,
-                                  # and the cost cutting module's record of the plant for each firm's cut
+                                  # and the cost cutting module's record of the equipment for each firm's cut
     supplies = ("idle_part", "places_built", "cuts_part")
     figures = {                   # what the workbench calls each published number: label, unit, note
-        "idle_part": ("Idle plant", "share", "Part of all plant that stands idle beyond the standard use."),
-        "places_built": ("Jobs ordered", "rate", "Jobs that plant did not hold, for which firms order plant this year, as a part of employees."),
-        "cuts_part": ("Plant for cost cuts", "share", "Part of all plant that firms bought to cut their costs."),
+        "idle_part": ("Idle equipment", "share", "Part of all equipment that stands idle beyond the standard use."),
+        "places_built": ("Jobs ordered", "rate", "Jobs that firms order equipment for this year, because their equipment did not hold them, as a part of employees."),
+        "cuts_part": ("Equipment for cost cuts", "share", "Part of all equipment that firms bought to cut their costs."),
     }
 
     def __init__(self, wear=0.08, top=100):
-        self.wear = wear          # part of idle plant, and of plant for cuts, that wears out in a year (fixed assets of the United States)
+        self.wear = wear          # part of idle equipment, and of equipment for cuts, that wears out in a year (US fixed assets)
         self.top = top            # the firms that take over public services, as in the privatisation module
 
     def start(self, L):
@@ -140,17 +152,17 @@ class Capacity:
 
     def propose(self, L, rng):
         held, n = plant_held(L), L.n
-        built = np.maximum(n - held, 0.0)            # jobs that plant does not hold: the order of this year
+        built = np.maximum(n - held, 0.0)            # jobs that equipment does not hold: this year's order
         idle = np.maximum(held - n, 0.0)
         plant = n + idle * (1.0 - self.wear)
-        # Public employees whom the top 100 take over this year (privatisation module) arrive with their plant:
-        # a takeover creates no new capacity. The module adds them to the top 100 in proportion to employees.
+        # Public employees whom the top 100 take over this year (privatisation module) arrive with their equipment,
+        # because a takeover creates no new capacity. The module shares them among the top 100 by employees.
         arriving = float(L.accounts.get("privatisation_jobs", 0.0))
         if arriving > 0:
             top = top_positions(L.cap(), np.arange(len(L)), self.top)
             plant[top] += arriving * n[top] / max(float(n[top].sum()), 1e-300)
         whole = float(np.maximum(held, n).sum())
-        # Plant for cost cuts: what was paid for wears out, and this year's order is counted as built.
+        # Equipment for cost cuts: what was paid for wears out, and the module counts this year's order as built.
         cuts, ordered = cuts_held(L), cuts_ordered(L)
         deep = cuts * (1.0 - self.wear) + ordered
         everything = whole + float(cuts.sum())

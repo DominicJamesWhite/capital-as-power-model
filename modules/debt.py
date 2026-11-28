@@ -11,8 +11,8 @@ value and corporate debt is that interest capitalized at the normal rate of retu
 Figure 12.4, the ratio of interest to profit against unemployment, is then a result of a run to
 be measured, not a rule.
 
-The module keeps its own accounts and changes no entry in the ledger: it divides the
-capitalist income of the envelope into interest and profit, and puts a price on two running
+The module keeps its own accounts and changes nothing in the list of firms: it divides the
+capitalist income of the economy into interest and profit, and puts a price on two running
 totals of debt, one for corporations and one for the government (the power to tax).
 
 Sandy Brian Hager's work on the ownership of the United States public debt finds that it is
@@ -22,8 +22,8 @@ dominant capital's part of all capitalization. It does not pay that interest to 
 
 Other modules change the government's debt, and the numbers they publish are 0 when they
 are off. The risk shaping module publishes what the government borrows to bail out dominant
-capital. The modules that tax at a rate set in law (public debt, privatisation, organised
-force, sales, and this module) report what they leave the government short of or with to
+capital. The modules that tax at a rate set in law (public debt, privatisation, the armed
+forces, sales, and this module) report what they leave the government short of or with to
 spare, the module for spending in a slump reports what it spends, and the core keeps one account
 for the government: owners lend it what it is short of
 after it has used the money it holds, and it repays them with what is left over, no more than
@@ -44,13 +44,13 @@ Sandy Brian Hager writes that the interests of the large holders of the debt "ar
 by an austerity program of social spending cuts" (Public Debt, Inequality, and Power, 2016,
 chapter 1), and Bichler and Nitzan that the deficits after 2008 were reversed "because of the
 public debt" ("Can Capitalists Afford Recovery?", 2014). Neither gives a figure.
-`holders_press`, 0.05, is our own choice from the record. Henning Bohn ("The Behavior of U.S.
+`holders_press`, 0.05, is this model's own choice, from US data. Henning Bohn ("The Behavior of U.S.
 Public Debt and Deficits", 1998) is reported to find that the primary surplus of the United
 States rose by about 0.05 of national income for each year of national income that the debt
-held by the public came to, 1916 to 1995; the paper is not on disk and the figure has not been
-checked against it. The same regression on the national accounts gives 0.07 (give or take
+held by the public came to, 1916 to 1995; the paper is not in the project's files and the figure has not
+been checked against it. The same regression on the national accounts gives 0.07 (give or take
 0.035) for 1960 to 2007 and below 0 for 1960 to 2019, when holders accepted more debt after
-2008, so the record supports anything from a little below 0 to about 0.1. With federal military
+2008, so the data support anything from a little below 0 to about 0.1. With federal military
 spending held apart as well, as Bohn does, it is 0.061 (give or take 0.032) for 1960 to 2007. In terms of power:
 what the holders of the debt can make the government collect from everybody else, for them.
 With no added debt the tax is nothing, so a run without the modules that add debt is unchanged.
@@ -58,11 +58,11 @@ With no added debt the tax is nothing, so a run without the modules that add deb
 The holders press only in a lasting recovery: when unemployment has fallen in each of the last
 `recovery_years` years, 2. Hager writes that "Any effort to drastically reduce the debt without a
 sustained recovery would likely encounter resistance from dominant owners" (chapter 4, "Fixing or
-Flipping?"). How many years of falling unemployment make a recovery lasting is our own choice. In
-the United States record, 1981 to 2017, the change of federal receipts that came from changes of
+Flipping?"). How many years of falling unemployment make a recovery lasting is this model's own choice. In
+US data, 1981 to 2017, the change of federal receipts that came from changes of
 effective rates rose with the debt held by the public in such years (0.003 of the debt, give or
-take 0.008) and fell with it in other years (0.027, give or take 0.014), so the record leans the
-same way, weakly. The record does not settle the number of years: in the regression of the
+take 0.008) and fell with it in other years (0.027, give or take 0.014), so the data lean the
+same way, weakly. The data do not settle the number of years: in the regression of the
 primary surplus on the debt, split by whether unemployment had fallen in each of the last 1 to 4
 years, holders pressed harder in recovery years over 1960 to 2007, the more so the longer the
 recovery (by 0.04 of the debt after one year, 0.07 after two, 0.10 after three), but less hard over
@@ -95,7 +95,7 @@ the rate on earnings down by `owners_resist` of itself a year: in the same fit t
 on profits fell by 3.9 per cent of itself a year apart from the balance (give or take 1.8), and
 the rate on wages did not fall. The rise after deficits and this fall belong together: with the
 average deficit of those years, 2.2 per cent of national product, they give a fall of the rate
-on profits of 1.7 per cent of itself a year, against 1.9 in the record from 1951 to 2017. Part
+on profits of 1.7 per cent of itself a year, against 1.9 in US data from 1951 to 2017. Part
 of that fall may be profits taxed abroad, which the model does not have. About a third of it came
 after 1984 (the rate fell from 22 to 14 per cent), and Hager and Baines ("The Tax Advantage of Big
 Business", 2020) find from company accounts that after 1984 "the domestic ETR of the top decile
@@ -118,32 +118,32 @@ come from wages, and the rate on earnings rose eight times in a year. Both figur
 same accounts as the rest, with the change of military spending as a part of national product held
 apart: a deficit of 1 per cent of national product was followed by a fall of the part of profits
 kept of 0.155 per cent (give or take 0.156) and of the part of pay kept of 0.054 per cent (give or
-take 0.071). Both are smaller than their errors: once war is held apart, the record shows little
-rise after deficits. In the record the rates lay between 0.10 and 0.47 on profits and between 0.14
+take 0.071). Both are smaller than their errors: once war is held apart, US data show little
+rise after deficits. In US data the rates lay between 0.10 and 0.47 on profits and between 0.14
 and 0.29 on pay, where the change of a rate and the change of the part kept fit about as well (on
 profits a share of the variation explained of 0.33 for the part kept and 0.36 for the rate). The
-record cannot tell the two apart; the part kept is chosen because a rate of tax is a part of the
+data cannot tell the two apart; the part kept is chosen because a rate of tax is a part of the
 income it is charged on.
 
 Rates also rise in a war. Nitzan and Bichler write that after the Second World War "sharp
 increases in corporate taxation" lowered the share of after-tax profit and interest in national
 income, and that "Subsequently, though, the effective tax rate drifted downwards" (chapter 13,
-"Owners and technocrats", note). When military jobs (the force module) rose last year as a part
+"Owners and technocrats", note). When military jobs (module 17, war and the armed forces) rose last year as a part
 of the working population, the part of earnings kept falls by `war_earnings`, 1.80, times the
 rise, in proportion, and the part of wages kept by `war_wages`, 0.25, times it. In the same
 accounts a rise of federal military spending of 1 per cent of national product came with a fall of
 the part of profits kept of 1.80 per cent (give or take 0.45) and of the part of pay kept of 0.25
 per cent (give or take 0.20) in the same year. A fall of military spending came with a cut less
-than twice its error, which is left out. The force module's military jobs as a part of the working population
-stand for its orders as a part of all income. In the record the rise comes in the same year as the
-spending; here it comes in the year after the force module publishes it. In terms of power: in a
+than twice its error, which is left out. Module 17's military jobs as a part of the working population
+are used as a measure of its orders as a part of all income. In US data the rise comes in the same
+year as the spending; here it comes in the year after module 17 publishes it. In terms of power: in a
 war, owners let the government tax them to pay for the war that their own contractors supply.
 
-Additions to the book: the interest part of the first year, the government's interest stream
+With no source in the book: the interest part of the first year, the government's interest stream
 as a fixed part of all income, the stock that bailouts add to the debt and proceeds take from
 it, the tax pressed by the holders of the added debt and its single rate on all income, the
 number of years of falling unemployment before they press, repaying them in proportion to
-capitalization, the form of the rise as a part of what is kept, and military jobs standing for
+capitalization, the form of the rise as a part of what is kept, and military jobs as a measure of
 military spending.
 """
 import numpy as np
@@ -181,13 +181,13 @@ class Debt:
         self.rise_part = rise_part           # the part of a deficit that a rise of the rates brings in, in a year (the same accounts)
         self.rise_pace = rise_pace           # how many times as fast the rate on earnings rises as the rate on wages, in proportion (the same accounts)
         self.owners_resist = owners_resist   # the part of itself by which the rate on earnings falls each year whatever the balance, in proportion (the same accounts)
-        self.recovery_years = recovery_years # years running of falling unemployment before the holders press (Hager 2016, chapter 4; the number is our own)
+        self.recovery_years = recovery_years # years running of falling unemployment before the holders press (Hager 2016, chapter 4; the number is this model's own)
         self.rise_kept = rise_kept           # after a deficit, the rise takes a part of what is kept after the rates in law (True), or brings in `rise_part` of the deficit (False)
         self.kept_earnings = kept_earnings   # how far the part of earnings kept falls, in proportion, for a deficit of all income (United States federal accounts, 1951 to 2017)
         self.kept_wages = kept_wages         # the same for the part of wages kept (the same accounts)
         self.war_earnings = war_earnings     # how far the part of earnings kept falls, in proportion, when military jobs rise by the whole working population (the same accounts)
         self.war_wages = war_wages           # the same for the part of wages kept (the same accounts)
-        self.military = None                 # military jobs last year, as a part of the working population (the force module); None without it
+        self.military = None                 # military jobs last year, as a part of the working population (module 17, the armed forces); None without it
         self.jobless = []                    # unemployment of past years, as the core published it
         self.ordered = (1.0, 1.0)            # the change ordered last year: each rate on earnings and on wages next year, as a part of this year's
         self.published = (1.0, 1.0)          # the same change with the owners' wearing down, as published
@@ -239,7 +239,7 @@ class Debt:
                         Transfer(PRESSED_WAGES, payer=WAGE_EARNERS, receiver=GOVERNMENT, source=self.name,
                                  amount=rate * wages)]
             changes += lend_to_government(REPAID, -press, L, GOVERNMENT, self.name)
-        # The rise of military jobs last year, as a part of the working population (the force module).
+        # The rise of military jobs last year, as a part of the working population (module 17, the armed forces).
         armed = 0.0
         if "force_jobs" in A:
             jobs = float(A["force_jobs"])

@@ -1,11 +1,11 @@
 """Three modules alone: sabotage, green-field growth and mergers.
 
-Four runs from the same starting position, to see what each module adds.
-Each run of 80 years takes about two minutes at 300,000 starting firms.
-  A. green-field growth and sabotage only;
-  B. the same with mergers, every boundary beyond the industry closed;
-  C. as B, with the sector boundary opened by hand in year 40 (a what-if run);
-  E. as B, with the modules listed in the opposite order.
+This file makes 4 runs from the same starting firms, to show what each module adds. Each run of
+80 years takes about 2 minutes with 300,000 firms at the start.
+  A. Green-field growth (firms growing by hiring) and sabotage only.
+  B. Green-field growth, sabotage and mergers. Firms can buy only within their own industry.
+  C. B, with the boundary around each sector opened by hand in year 40 (a what-if run).
+  E. B, with the modules listed in the opposite order. The results must be identical.
 
 Run from the folder that holds this file:
     python stage2.py [firms]
@@ -29,7 +29,7 @@ COUNT = starts.COUNT
 
 
 def starting_ledger(seed=0, count=None, industries=400, sectors=20):
-    """Many small firms of similar size: the stated start in starts.py."""
+    """Many small firms of similar size, as in the stated start in starts.py."""
     return starts.starting_ledger(seed, count or COUNT, industries, sectors)
 
 
@@ -44,7 +44,7 @@ def run(label, modules, events=None, seed=0):
             m.L.shared[key] = value
         try:
             r = m.step()
-        except LedgerError as stop:      # the core's guard found an impossible value; report it and end this run
+        except LedgerError as stop:      # core.py found an impossible value; report it and end this run
             print(f"  The run ended in year {year}. {stop}")
             break
         for s, v in r["attribution"].items():
@@ -71,9 +71,9 @@ if __name__ == "__main__":
         COUNT = int(sys.argv[1])
     run("A. Green-field growth and sabotage", mods()[:2])
     b = run("B. With mergers, closed at the industry", mods())
-    run("C. As B, sector boundary opened by hand in year 40 (what-if)", mods(),
+    run("C. As B, with the sector boundary opened by hand in year 40 (what-if)", mods(),
         events={40: {"perm_sector": 1.0}})
-    if COUNT <= 50_000:        # the order check is run at a small count, where it is quick
+    if COUNT <= 50_000:        # check the order only with 50,000 firms or fewer, where it is quick
         e = run("E. As B, modules listed in the opposite order", mods(order=(2, 1, 0)))
         same = all(x["dk"] == y["dk"] for x, y in zip(b.history, e.history))
         print()

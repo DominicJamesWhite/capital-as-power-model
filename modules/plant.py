@@ -1,9 +1,10 @@
-"""Module 41: capitalization against plant and equipment. A readout. It changes nothing.
+"""Module 41: capitalization against buildings and equipment. It only measures, and changes nothing.
 
-The module keeps a record, in money, of the plant and equipment that green-field hiring has paid
-for. It reports the ratio of all capitalization to that record, and the growth rates of the two.
-No module reads what it publishes. The record never enters earnings, hype, risk, price or
-capitalization, so a run with this module gives exactly the figures of the run without it.
+The module keeps a running total, in money, of the buildings and equipment that green-field
+hiring has paid for. It reports the ratio of all capitalization to that total, and the growth
+rates of the two. No module reads what it publishes. The total never enters earnings, hype,
+risk, price or capitalization, so a run with this module gives exactly the figures of the run
+without it.
 
 SOURCE
 
@@ -20,10 +21,11 @@ WHAT THE LITERATURE SAYS
     bonds and divides it by the current replacement cost of corporate fixed assets (plant and
     equipment)". "Since both magnitudes are denominated in current prices, the ratio between them
     is a pure number."
-  - The level. If capitalization mirrored plant, the ratio "should have been 1". In fact "the
-    historical mean value of the series is not 1, but 1.24", and "over the past 75 years it has
-    oscillated between a low of 0.6 and a high of 2.8". The book finds no reason for the level:
-    "the question remains as to why Tobin's Q should average 1.24, rather than 1.01 or 20".
+  - The level. If capitalization mirrored the value of buildings and equipment, the ratio
+    "should have been 1". In fact "the historical mean value of the series is not 1, but 1.24",
+    and "over the past 75 years it has oscillated between a low of 0.6 and a high of 2.8". The
+    book finds no reason for the level: "the question remains as to why Tobin's Q should average
+    1.24, rather than 1.01 or 20".
   - The growth rates. Figure 10.4 shows both growth rates "smoothed as 10-year moving averages".
     "The gyrations of capitalization, instead of amplifying those of 'real' assets, move in
     exactly the opposite direction." These are "very long-term waves of roughly 30-year
@@ -31,12 +33,12 @@ WHAT THE LITERATURE SAYS
     capitalization accelerates, and vice versa." "During the 1940s and 1970s, when the dollar
     value of 'real assets' expanded the fastest, capitalists saw their capitalization growth
     dwindle." The endnote adds that deflating both series gives a similar result.
-  - What the record is not. "A collection of capital goods cannot have a definite physical
-    quantity." The comparison is made only by assuming "that the material quantity of capital
-    goods (whether that quantity 'exists' or not) can be measured by their prices". Chapter 12:
-    "on the company books, physical assets are recorded not at current market value, but at
-    cost", and "the very cost of producing plant and equipment is already a manifestation of
-    systemic conflict and struggle".
+  - Why equipment cannot be counted as a quantity. "A collection of capital goods cannot have a
+    definite physical quantity." The comparison is made only by assuming "that the material
+    quantity of capital goods (whether that quantity 'exists' or not) can be measured by their
+    prices". Chapter 12: "on the company books, physical assets are recorded not at current
+    market value, but at cost", and "the very cost of producing plant and equipment is already a
+    manifestation of systemic conflict and struggle".
   - Building and buying. Chapter 15: "we use the term 'green-field investment' to denote the
     purchase of newly produced plant and equipment. The production of these items is distinct
     from the process of accumulation." In a merger "no new capacity is created". The ratio and
@@ -46,64 +48,68 @@ WHAT THE LITERATURE SAYS
   - The conclusion. "For the capitalist, the real thing is the nominal capitalization of future
     earnings. This capitalization is not 'connected' to reality; it is the reality."
   The literature gives the measure, three figures for its level (1.24, 0.6 and 2.8), the ten-year
-  smoothing and the length of the waves. It gives no rule for how much plant a new employee
-  needs, for how plant wears out, or for the size of the opposite movement.
+  smoothing and the length of the waves. It gives no rule for how much equipment a new employee
+  needs, for how equipment wears out, or for the size of the opposite movement.
 
 RULE
 
-  1. The opening record. In the first year the record is set equal to all capitalization divided
-     by the starting ratio, which is 1. The cost of plant for one employee, in opening prices, is
-     the opening record divided by the number of employees. That cost stays fixed in opening
-     prices for the whole run.
-  2. Building. Each year the module counts the employees newly hired in every industry that grew
-     in the year before. The plant built for them costs their number, times the cost of plant
-     for one employee, times the price level. The price level is the average price of all
-     firms, weighted by employees. A merger builds nothing, so it adds nothing to the record.
-  3. Wear. Each year a fixed part of the plant wears out. The worn plant of employees who are
-     still employed is replaced at current prices. Plant that has no employee, because its
-     employees were dismissed, wears out and is not replaced.
-  4. Two records. The record at cost adds each year's building and replacement at the prices paid
-     and never revalues them. The record at current cost is revalued every year by the rise in
+  1. The starting total. In the first year the total is set equal to all capitalization divided
+     by the starting ratio, which is 1. The cost of equipment for one employee, in first-year
+     prices, is the starting total divided by the number of employees. That cost stays fixed in
+     first-year prices for the whole run.
+  2. Buying equipment. Each year the module counts the employees newly hired in every industry
+     that grew in the year before. The equipment bought for them costs their number, times the
+     cost of equipment for one employee, times the price level. The price level is the average
+     price of all firms, weighted by employees. A merger builds nothing, so it adds nothing to
+     the total.
+  3. Wear. Each year a fixed part of the equipment wears out. The module replaces the worn
+     equipment of employees who are still employed, at current prices. Equipment that has no
+     employee, because its employees were dismissed, wears out and is not replaced.
+  4. Two totals. The total at cost adds each year's buying and replacement at the prices paid
+     and never revalues them. The total at current cost is revalued every year by the rise in
      the price level, as the book's "current replacement cost" is.
-  5. The readouts. The module publishes all capitalization divided by the record at current cost,
-     which is the ratio of Figure 10.2, and all capitalization divided by the record at cost. It
-     publishes the mean, the lowest and the highest value of the first ratio so far. It publishes
-     the yearly growth of capitalization and of the record at current cost, each averaged over
-     the last ten years, as in Figure 10.4. It publishes the correlation between those two
-     averaged growth rates over the last thirty years. It publishes the part of the record that
-     has no employee. It publishes the correlation, over the last thirty years, between the ratio
-     and the ratio of employees acquired to employees hired, both averaged over five years, as in
-     Figure 15.3.
+  5. The readouts. The module publishes:
+       - all capitalization divided by the total at current cost, which is the ratio of
+         Figure 10.2, and all capitalization divided by the total at cost
+       - the mean, the lowest and the highest value of the first ratio so far
+       - the yearly growth of capitalization and of the total at current cost, each averaged
+         over the last ten years, as in Figure 10.4
+       - the correlation between those two averaged growth rates over the last thirty years
+       - the part of the total that has no employee
+       - the correlation, over the last thirty years, between the ratio and the ratio of
+         employees acquired to employees hired, both averaged over five years, as in
+         Figure 15.3
 
-Every reading describes the start of the year, because a module sees only the start-of-step
-ledger. The module uses no random numbers.
+Every reading describes the start of the year, because a module sees only the list of firms as
+it stood at the start of the step. The module uses no random numbers.
 
-WHAT IS ADDED
+RULES MADE FOR THIS MODEL
 
 The ratio, the current-cost basis, the ten-year smoothing and the five-year smoothing of Figure
-15.3 are the book's. Everything else is an addition:
+15.3 are the book's. Everything else is this model's own:
   - the starting ratio of 1. The book says the level has no explanation, so the level in the model
     is a convention and only the movement carries meaning;
-  - a fixed cost of plant for one employee. The book denies that plant has a material quantity.
-    The model counts employees and nothing else, so the record is a count of employees hired,
-    stated in money;
-  - pricing plant at the average price of all firms;
-  - the yearly rate of wear, and the replacement of worn plant only where employees remain;
+  - a fixed cost of equipment for one employee. The book denies that equipment has a material
+    quantity. The model counts employees and nothing else, so the total is a count of employees
+    hired, stated in money;
+  - pricing equipment at the average price of all firms;
+  - the yearly rate of wear, and the replacement of worn equipment only where employees remain;
   - counting hiring industry by industry, so that dismissals in one industry do not cancel
-    building in another, and building new plant for every hire even when idle plant stands
+    buying in another, and buying new equipment for every hire even when idle equipment stands
     elsewhere;
   - taking the capitalization of all firms as "stocks and bonds". The debt module divides the
-    same earnings into interest and profit, so the firms in the ledger already capitalize both;
+    same earnings into interest and profit, so the capitalization of the firms already covers
+    both;
   - the correlation coefficient and the window of thirty years. The book shows a chart and
     reports no coefficient. Thirty years is the length it gives for one wave.
 
 WHAT IS MISSING
 
-The record is one number for the whole ledger. A merged firm keeps only the buyer's value of an
-added attribute, so a record held firm by firm would lose the plant of every acquired firm.
+The total is one number for the whole economy. A merged firm keeps only the buyer's value of an
+added attribute, so a total held firm by firm would lose the equipment of every acquired firm.
 The module therefore cannot show the book's comparison of Microsoft with General Motors, or the
-ratio of dominant capital alone. Employees hired by the force module and employees who arrive
-through privatisation are not counted as building.
+ratio of dominant capital alone. Employees hired by module 17 (war and the armed forces) and
+employees who arrive through privatisation are not counted as buying equipment.
 """
 import numpy as np
 from core import Publish
@@ -136,30 +142,30 @@ class Plant:
     reads = ("industry_growth",)
     supplies = KEYS
     figures = {                   # what the workbench calls each published number: label, unit, note
-        "plant_ratio": ("Capitalization against plant", "times", "All capitalization divided by plant at current cost."),
-        "plant_ratio_at_cost": ("Capitalization against plant at cost", "times", "All capitalization divided by plant at the prices paid."),
-        "plant_ratio_mean": ("Capitalization against plant, mean so far", "times", ""),
-        "plant_ratio_low": ("Capitalization against plant, lowest so far", "times", ""),
-        "plant_ratio_high": ("Capitalization against plant, highest so far", "times", ""),
-        "plant_record": ("Plant at current cost", "number", "In money."),
-        "plant_record_at_cost": ("Plant at cost", "number", "In money."),
-        "plant_built": ("Plant built", "number", "Building and replacement in the year, in money."),
-        "plant_idle": ("Idle plant", "share", "Part of the plant record that has no employee."),
+        "plant_ratio": ("Capitalization against equipment", "times", "All capitalization divided by equipment at current cost."),
+        "plant_ratio_at_cost": ("Capitalization against equipment at cost", "times", "All capitalization divided by equipment at the prices paid."),
+        "plant_ratio_mean": ("Capitalization against equipment, mean so far", "times", ""),
+        "plant_ratio_low": ("Capitalization against equipment, lowest so far", "times", ""),
+        "plant_ratio_high": ("Capitalization against equipment, highest so far", "times", ""),
+        "plant_record": ("Equipment at current cost", "number", "In money."),
+        "plant_record_at_cost": ("Equipment at cost", "number", "In money."),
+        "plant_built": ("Equipment bought", "number", "New and replacement equipment bought in the year, in money."),
+        "plant_idle": ("Idle equipment", "share", "Part of the equipment total that has no employee."),
         "plant_growth_capitalization": ("Growth of capitalization", "rate", "Averaged over the last 10 years."),
-        "plant_growth_record": ("Growth of plant", "rate", "Averaged over the last 10 years."),
-        "plant_growth_correlation": ("Capitalization against plant growth", "number", "Correlation of the two growth rates over the last 30 years."),
+        "plant_growth_record": ("Growth of equipment", "rate", "Averaged over the last 10 years."),
+        "plant_growth_correlation": ("Capitalization growth against equipment growth", "number", "Correlation of the two growth rates over the last 30 years."),
         "plant_buy_build_correlation": ("Ratio against buying", "number", "Correlation over the last 30 years between the ratio and employees bought for each employee hired."),
     }
 
     def __init__(self, start_ratio=1.0, wear=0.05, smooth=10, window=30, smooth_ratio=5):
-        self.start_ratio = start_ratio    # capitalization divided by the record in the first year (addition; 1 is the value the book says a mirror would give)
-        self.wear = wear                  # part of the plant that wears out each year (addition)
+        self.start_ratio = start_ratio    # capitalization divided by the total in the first year (this model's own choice; the book says the ratio would be 1 if capitalization mirrored equipment)
+        self.wear = wear                  # part of the equipment that wears out each year (this model's own choice)
         self.smooth = smooth              # years over which each growth rate is averaged: Figure 10.4's "10-year moving averages"
-        self.window = window              # years over which each correlation is taken (addition; the book's waves are "of roughly 30-year duration")
+        self.window = window              # years over which each correlation is taken (this model's own choice; the book's waves are "of roughly 30-year duration")
         self.smooth_ratio = smooth_ratio  # years over which the ratio and the buying-to-building ratio are averaged: Figure 15.3's "5-year moving averages"
-        self.per_employee = None          # cost of plant for one employee, in opening prices; fixed by part 1
-        self.current = self.cost = None   # the record at current cost and the record at cost
-        self.before = None                # last year's employees by industry, price level, capitalization and record
+        self.per_employee = None          # cost of equipment for one employee, in first-year prices; fixed by part 1
+        self.current = self.cost = None   # the total at current cost and the total at cost
+        self.before = None                # last year's employees by industry, price level, capitalization and total
         self.ratios, self.growth_cap, self.growth_record, self.buy_build = [], [], [], []
 
     def start(self, L):
@@ -173,17 +179,17 @@ class Plant:
         by_industry = np.bincount(L.ind, L.n, L.sector_of.size)
         built, b = 0.0, self.before
 
-        if b is None:                                      # part 1: the opening record
+        if b is None:                                      # part 1: the starting total
             self.current = self.cost = cap / self.start_ratio
             self.per_employee = self.current / (price * employees)
         else:
-            # part 2: plant for the employees hired last year, industry by industry
+            # part 2: equipment for the employees hired last year, industry by industry
             growth = np.broadcast_to(np.asarray(A["industry_growth"], dtype=float), by_industry.size)
             hired = float((np.maximum(growth, 0.0) * b["by_industry"]).sum())
             new = hired * self.per_employee * price
-            # part 4: the record at current cost is revalued; the record at cost is not
+            # part 4: the total at current cost is revalued; the total at cost is not
             revalued = self.current * price / b["price"]
-            # part 3: worn plant is replaced only where employees remain
+            # part 3: worn equipment is replaced only where employees remain
             in_use = min(revalued, self.per_employee * price * employees)
             replaced = self.wear * in_use
             built = new + replaced

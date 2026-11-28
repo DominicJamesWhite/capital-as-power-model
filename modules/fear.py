@@ -1,6 +1,6 @@
-"""Module 40: the power index and systemic fear. A readout, with one link.
+"""Module 40: the power index and systemic fear. It measures, and passes one number to the hype module.
 
-The module changes no term of any firm. It measures two things that Bichler and Nitzan define in
+The module changes nothing about any firm. It measures two things that Bichler and Nitzan define in
 "A CasP Model of the Stock Market" (2016), and it publishes one number that the hype
 module reads. With the hype module off, a run with this module gives exactly the figures of the
 run without it.
@@ -50,7 +50,7 @@ WHAT THE LITERATURE SAYS
     harder". "And since the future is too bleak to rely on, this reassurance can come only from
     current profit."
   The literature gives the two definitions, one figure for the ceiling (two standard deviations)
-  and the direction of the link. It gives no rule that turns the distance of the power index
+  and the direction of the tie between the two. It gives no rule that turns the distance of the power index
   from its mean into a degree of fear.
 
 RULE
@@ -71,25 +71,25 @@ RULE
      over the last ten years, between the yearly change of the logarithm of the price and the
      yearly change of the logarithm of the earnings. A reading near 1 means that capitalization
      followed current earnings. A reading near 0 means that it did not.
-  5. The link. The module publishes a number between 0 and 1 named "power_fear". The number is 0
+  5. Fear passed to the hype module. The module publishes a number between 0 and 1 named "power_fear". The number is 0
      when the power index is at or below its mean. It rises in a straight line with the distance
      of part 2 and is 1 at the ceiling. The hype module multiplies every change that the year
      would bring to a multiple by one minus the number. This covers the corrections of the herd,
-     the push from mergers and the push of insiders, upward and downward alike. The multiple of
+     the rise from mergers and the effect of insiders, upward and downward alike. The multiple of
      a firm is the earnings that owners expect divided by the earnings that have arrived. At
      the ceiling the multiple stands still, so owners price each firm on its current earnings
      alone and capitalization follows current earnings. The number has no effect on anything
      when the hype module is off.
 
 The module acts on nothing else. Every reading describes the year before, because a module sees
-only the ledger at the start of a step.
+only the list of firms as it stood at the start of a step.
 
-WHAT IS ADDED
+RULES MADE FOR THIS MODEL
 
 The ratio, the normalisation to a mean of 100, the two standard deviations and the window of ten
-years are the paper's. Everything else is an addition:
+years are the paper's. Everything else is this model's own:
   - taking capitalization for each employee of the hundred largest firms as the share price;
-  - using only the history of the run so far, where the authors look back over the whole record;
+  - using only the history of the run so far, where the authors look back over 132 years of US data;
   - waiting for thirty readings before the distance is reported (with fewer, a slow early rise
     reads as a ceiling, because the index has hardly varied yet);
   - correlating yearly changes over ten years, where the 2016 paper correlates monthly levels
@@ -99,20 +99,20 @@ years are the paper's. Everything else is an addition:
   - the form of part 5: fear is 0 at the mean, rises in a straight line, and is 1 at the ceiling;
   - the route of part 5 through the hype module, and the holding still of the multiple. The
     paper says that pricing "comes to depend on current rather than future earnings". It does
-    not say that the corrections of forecasters stop. Holding the multiple still is the plainest
+    not say that the corrections of forecasters stop. Holding the multiple still is the simplest
     way to make price depend on current earnings in a formula where the multiple is the only
     forward-looking term. The read of "power_fear" in the hype module is the only place where
     another module depends on this one.
   - The hype module also reads a number named "systemic_fear", which the eruptions module
-    supplies. This module publishes under a different name so that the two cannot collide.
+    supplies. This module publishes under a different name so that the two stay separate.
 
 WHAT IS MISSING
 
 The paper says that resistance is what turns the index back from its ceiling. This module does
 not tell the resistance module anything, so the index is turned back only by what the model
 already contains. The paper also names the profit share, risk and the normal rate of return as
-things that become harder to move near the ceiling. Only hype is linked here. The risk shaping
-module is not linked, because it would read a lasting high index as a lasting crisis.
+things that become harder to move near the ceiling. Only hype is tied to the index here. The risk shaping
+module is not tied to it, because it would read a lasting high index as a lasting crisis.
 """
 import numpy as np
 from core import Publish, top_positions
@@ -138,11 +138,11 @@ class Fear:
     }
 
     def __init__(self, ceiling=2.0, calm=0.0, least_years=30, window=10, link=1.0, top=100):
-        self.ceiling = ceiling          # standard deviations above the mean at which the power index meets its limit: the paper's "two standard deviations above the mean is the historical asymptote". Its use as a setting is an addition: the paper says "it seems", it describes three moments in the record of the United States, and the index here is the model's own, measured against the history of the run
-        self.calm = calm                # standard deviations from the mean at or below which there is no fear (addition; the paper reports fear near zero in the decades when the index stood below its mean)
-        self.least_years = least_years  # readings needed before the mean and the standard deviation are used (addition)
-        self.window = window            # years over which price and current earnings are correlated: the paper's ten-year average (its use on yearly changes is an addition)
-        self.link = link                # part of the fear that is passed to the hype module; 0 leaves the module a pure readout (addition)
+        self.ceiling = ceiling          # standard deviations above the mean at which the power index meets its limit: the paper's "two standard deviations above the mean is the historical asymptote". Its use as a setting is this model's own choice: the paper says "it seems", it describes three moments in US data, and the index here is the model's own, measured against the history of the run
+        self.calm = calm                # standard deviations from the mean at or below which there is no fear (this model's own choice; the paper reports fear near zero in the decades when the index stood below its mean)
+        self.least_years = least_years  # readings needed before the mean and the standard deviation are used (this model's own choice)
+        self.window = window            # years over which price and current earnings are correlated: the paper's ten-year average (its use on yearly changes is this model's own choice)
+        self.link = link                # part of the fear that is passed to the hype module; 0 leaves the module measuring only (this model's own choice)
         self.top = top                  # dominant capital is the hundred largest firms, as in the book
         self.index, self.price, self.earnings = [], [], []
         self.at_ceiling = 0

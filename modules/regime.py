@@ -1,6 +1,7 @@
-"""Module 7: the differential compass (Capital as Power, chapters 14, 16 and 17).
+"""Module 7: the choice between buying firms and raising prices (Capital as Power, chapters 14, 16 and 17).
 
-It can run in place of the compass that needs a consensus (module 15), which runs by default.
+It can run in place of the version that waits for a consensus among the largest firms (module 15),
+which runs by default.
 
 Dominant capital aims to beat the average. Merger is its usual route. The book says that
 "temporary declines in mergers and acquisitions typically were 'compensated' for by sharp
@@ -13,15 +14,15 @@ of mergers and does not compare differential accumulation with its own past.
 The module supplies two numbers: cohesion (how far dominant capital can act in concert) and the
 intensity of stagflation. It never switches merger off.
 
-This whole rule is an addition to the book, which describes conduct and gives no rule.
+The book describes this conduct and gives no rule. This whole rule is this model's own.
 """
 import numpy as np
 from core import Publish, readouts
 
 
-class Compass:
-    name = "compass"
-    replaces = ("compass by targets", "compass by lead", "compass by consensus")   # only one compass runs
+class Regime:
+    name = "regime"
+    replaces = ("regime by targets", "regime by lead", "regime by consensus")   # only one module that makes this choice runs
     reads = ("concentration", "merger_volume", "unemployment")
     supplies = ("cohesion", "stagflation_intensity")
     figures = {                   # what the workbench calls each published number: label, unit, note
@@ -34,7 +35,7 @@ class Compass:
         self.long = long       # years that set the volume dominant capital has become used to
         self.slack = slack     # rise in cohesion per unit of unemployment above its usual level
         self.usual_unemployment = usual_unemployment
-        self.rise = rise       # yearly rise in intensity when recent gains fall short
+        self.rise = rise       # yearly rise in intensity when recent mergers fall short
         self.fall = fall       # yearly fall in intensity when they do not
         self.top = top
         self.lndk = []
@@ -43,7 +44,7 @@ class Compass:
     def cohesion(self, L):
         # Concentration "makes it easier for firms to collude" (chapter 15). Crisis lets "a consensus
         # emerge within dominant capital", and growth undermines "the ability to coordinate" (chapter 16),
-        # so cohesion rises with slack. That resistance lowers cohesion is an addition.
+        # so cohesion rises with slack. The rule that resistance lowers cohesion has no source.
         A = L.accounts
         slack = 1 + self.slack * (A["unemployment"] - self.usual_unemployment)
         loosened = A.get("breadth_cohesion", 1.0)   # proletarianization loosens cohesion while it lasts (another module); 1 without it

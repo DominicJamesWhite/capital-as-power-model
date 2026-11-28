@@ -2,32 +2,41 @@
 
 THE RULE IN PLAIN WORDS
 
-A boundary (first the sector, then the nation) is the object of a contest with two sides.
+Dominant capital, the 100 largest firms, tries to open the boundaries that limit which firms it
+can buy. Other forces try to keep them shut. The module moves 2 boundaries: first the one around
+each sector, then the one around the country.
 
-The push. Dominant capital pushes on a boundary together with the government organs it is
-tied to. The push is the product of three numbers, each between 0 and 1:
-  1. The need: the part of its reach that dominant capital already holds. This is the same
-     number the envelope module calls pressure, and the merger module supplies it.
-  2. The sway: how far dominant capital and government organs act as one body. It is measured
-     by the part of the government's debt that dominant capital holds, which the debt module
-     reports. The sway is complete when that part reaches a setting.
-  3. The commitment: one minus the intensity of stagflation. While dominant capital is gaining
-     through prices, it does not press for openings that would let rivals at its margins.
+The push to open a boundary is the product of 3 numbers, each between 0 and 1. Dominant capital
+pushes together with the government agencies it is tied to.
 
-The hold. The boundary is held by roadblocks, the number the resistance module raises with the
-volume of mergers. Popular resistance takes no part, because the population is "impartial to
-breadth".
+  1. The need: the part of the firms within its reach that dominant capital already holds. Module 9
+     calls the same number pressure. The merger module supplies it.
+  2. The sway: how far the top 100 and the government act as one. The module measures it by
+     the part of the government's debt that dominant capital holds, from the debt module. The sway is
+     complete when that part reaches `full_sway`.
+  3. The commitment: 1 minus the intensity of stagflation. Stagflation is the book's name for
+     inflation that comes with slow growth and high unemployment. While dominant capital gains
+     through prices, it does not press for openings that would let rivals take its margins.
 
-The outcome. When the push exceeds the hold, the nearest closed boundary opens at a speed in
-proportion to the excess. When the hold exceeds the push by a margin, the widest open boundary
-closes again. In a year in which a boundary opens, every firm of dominant capital loses a
-little of its markup, in proportion to the opening, because the wider field brings new rivals.
+The hold against opening is the roadblocks: a number that the resistance module raises as mergers
+grow. Popular resistance takes no part, because the population is "impartial to breadth".
 
-WHAT IT RESTS ON (Capital as Power, 2009, unless another source is named)
+The outcome:
+
+  - When the push is larger than the hold, the nearest closed boundary opens, at a speed in
+    proportion to the difference.
+  - When the hold is larger than the push by more than `close_margin`, the widest open boundary
+    closes again.
+  - In a year when a boundary opens, every firm of dominant capital loses a little of its markup,
+    in proportion to the opening, because the wider field brings new rivals.
+
+WHAT IT IS BASED ON (Capital as Power, 2009, unless another source is named)
 
   - Chapter 14, Proposition 5: "For amalgamation to run ahead of overall growth, dominant
     capital must successively break its 'envelopes', spreading from the industry, to the
-    sector, to the national economy, and ultimately to the world as a whole."
+    sector, to the national economy, and ultimately to the world as a whole." The book's
+    envelope is a boundary around an industry, a sector or a country. Amalgamation is growth by
+    buying other firms.
   - Chapter 15, "Three transformations": dominant capital "is bound to reach its 'envelope',
     namely the boundaries of its own corporate universe with few or no takeover targets to
     speak of". Amalgamation "is restricted by the ability of broader state institutions to
@@ -36,7 +45,7 @@ WHAT IT RESTS ON (Capital as Power, 2009, unless another source is named)
   - The footnote to that sentence: "The 1933 Glass-Steagall Act, for instance, barred US banks
     from making industrial investments", and "similar transformational effects were brought on
     by the post-war dismantling of the Japanese Zaibatsu". The 2001 regimes paper says the Act
-    "reversed an earlier diversification trend". This is the ground for a boundary closing.
+    "reversed an earlier diversification trend". This is the reason a boundary can close.
   - Chapter 15, "Breaking the envelope": "amalgamation is simply too important to give up",
     and "to take advantage of this broader pool, dominant capital has to break through its
     original 'envelope'". Mergers "create a strong drive toward 'jurisdictional integration',
@@ -44,7 +53,7 @@ WHAT IT RESTS ON (Capital as Power, 2009, unless another source is named)
     new rivals under new circumstances".
   - The footnote on South Africa: "With capital trapped at home, they gobbled up all available
     companies in their industries before acquiring companies in other sectors and becoming
-    conglomerates." This is the ground for the inner boundary giving way before the outer one.
+    conglomerates." This is the reason the inner boundary gives way before the outer one.
   - Chapter 15, "Differential advantage": mergers make the fused entities "increasingly
     intertwined with other larger firms and government bodies, and more involved in setting
     polices and regulations". Chapter 14 defines dominant capital as "the leading
@@ -52,40 +61,41 @@ WHAT IT RESTS ON (Capital as Power, 2009, unless another source is named)
     Third-Way governments", under which "capital controls gave way to deregulation".
   - Sandy Brian Hager, "What Happened to the Bondholding Class?" (2013), reporting Henry Carter
     Adams: "Through concentrated ownership of government bonds, the bondholding class exerts
-    control over the government apparatus". This is the ground for measuring the sway by
+    control over the government apparatus". This is the reason the module measures the sway by
     dominant capital's part of the government's debt.
   - Chapter 15, "Globalization": "dominant capital is often half-hearted about indiscriminate
     deregulation, particularly when such deregulation allows competitors to undermine its
     differential margins". Chapter 17: "the power processes that support one type of
-    differential accumulation tend to undermine the other". These are the ground for the
+    differential accumulation tend to undermine the other". These are the reasons for the
     commitment and for the loss of markup when a boundary opens.
   - The footnote that criticises studies which treat deregulation "as external societal
-    'shocks' to which business 'responds' with amalgamation". Nothing here comes from outside.
+    'shocks' to which business 'responds' with amalgamation". Nothing in this module comes from
+    outside the model.
 
-WHAT IS ADDED
+RULES MADE FOR THIS MODEL
 
 The literature says who opens a boundary, why, and what holds it. It gives no rule for the
-contest and no rates. The product of three numbers, the comparison with roadblocks, and every
-setting below are additions. Olson's own argument (that a wider jurisdiction breaks up the
-coalitions formed inside the narrower ones) is not used here; the book borrows only
-his term, and the loss of markup follows the book's sentences, not his.
+contest and no rates. The product of 3 numbers, the comparison with roadblocks and every setting
+below are this model's own choice. The module does not use Olson's own argument, that a wider
+jurisdiction breaks up the coalitions formed inside the narrower ones. The book borrows only his
+term. The loss of markup follows the book's sentences.
 
 WHAT IS MISSING
 
-The dismantling of the Zaibatsu and the unbundling of the South African groups were forced
-sales. The ledger does not record which of a firm's employees were acquired across which
-boundary, so this module cannot make dominant capital sell what a closed boundary forbids.
-A closing only stops further buying across the boundary.
+The dismantling of the Zaibatsu and the breaking up of the South African groups were forced
+sales. The list of firms does not record which of a firm's employees it bought across which
+boundary. So this module cannot make dominant capital sell what a closed boundary forbids. A
+closing only stops further buying across the boundary.
 """
 import numpy as np
 from core import ScaleComponent, Set, Publish, top_positions
 
-COST = "rival cost"    # this module's markup component: the markup lost to new rivals when a boundary opens; it stacks
+COST = "rival cost"    # this module's part of the markup: the markup lost to new rivals when a boundary opens. It multiplies the other parts
 
 
 class BoundaryContest:
     name = "boundary contest"
-    replaces = ("envelope",)      # both move the same two boundaries, so only one of them runs
+    replaces = ("envelope",)      # both move the boundaries around sectors and the country, so only one of them runs
     reads = ("pool_open", "concentration")
     supplies = ("pressure", "boundary_push", "boundary_hold")
     figures = {                   # what the workbench calls each published number: label, unit, note
@@ -107,7 +117,7 @@ class BoundaryContest:
         return {"pressure": 0.0, "boundary_push": 0.0, "boundary_hold": 0.0}
 
     def sway(self, L):
-        """How far dominant capital and government organs act as one body, from 0 to 1."""
+        """How far dominant capital and government agencies act as one, from 0 to 1."""
         A = L.accounts
         debt = A.get("government_debt", 0.0)
         if debt > 0:                                       # dominant capital's part of the government's debt (debt module)
@@ -122,7 +132,7 @@ class BoundaryContest:
         commitment = 1.0 - min(1.0, A.get("stagflation_intensity", 0.0))
         push = need * self.sway(L) * commitment
         hold = self.hold * A.get("roadblocks", 0.0)
-        hold = hold * (1.0 - A.get("barrier_bargain", 0.0))   # forced sales at home traded for an opening (another module); 0 without it
+        hold = hold * (1.0 - A.get("barrier_bargain", 0.0))   # forced sales at home traded for an opening (another module). 0 without it
         net = push - hold
         sector, nation = L.shared.get("perm_sector", 0.0), L.shared.get("perm_nation", 0.0)
         changes = [Publish("pressure", need, self.name),
@@ -138,7 +148,7 @@ class BoundaryContest:
                 new = min(1.0, nation + self.speed * net)
                 opened = new - nation
                 changes.append(Set("perm_nation", new, self.name))
-        elif -net > self.close_margin:                     # the hold wins: the widest open boundary closes first
+        elif -net > self.close_margin:                     # the hold is larger: the widest open boundary closes first
             back = self.speed * (-net - self.close_margin)
             if nation > 0.0:
                 changes.append(Set("perm_nation", max(0.0, nation - back), self.name))
@@ -148,5 +158,5 @@ class BoundaryContest:
             dominant = np.zeros(len(L), dtype=bool)
             dominant[top_positions(L.cap(), np.arange(len(L)), self.top)] = True
             f = np.where(dominant, 1.0 - self.rival_cost * opened, 1.0)
-            changes.append(ScaleComponent(COST, f, self.name))   # the price falls with the markup: the core works it out
+            changes.append(ScaleComponent(COST, f, self.name))   # the price falls with the markup. The core (core.py, which keeps the list of firms) works it out
         return changes

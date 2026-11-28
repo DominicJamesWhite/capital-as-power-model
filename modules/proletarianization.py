@@ -2,130 +2,145 @@
 
 THE RULE IN PLAIN WORDS
 
-Without this module the working population grows every year at a rate that is typed in as a
-setting. This module produces that rate. It holds a second population: people who live outside
-wage employment (on the land, in households, in other countries). Firms and government organs
-draw those people into the working population when few hands are idle, and the drawing slows
-as the outside population is used up. The ceiling on green-field growth is then a quantity
-inside the model: the number of people who are left to be drawn.
+Without this module the working population grows every year at a rate typed in as a setting.
+This module works out that rate. It keeps a count of a second population: people who live
+outside wage work (on the land, in households, in other countries). Firms and government agencies
+draw those people into the working population when few people are out of work. Drawing slows
+as fewer people are left outside wage work. Proletarianization is this drawing of people into
+wage work. The ceiling on green-field growth (growth by hiring new employees) is then a number
+inside the model: the people left to be drawn in.
 
-  1. The outside population. The module keeps a count of people outside wage employment. They
-     work for no firm, they are not in the ledger, and they are not part of the working
-     population that the ledger counts. At the start of a run there is one such person for
-     every person in the working population.
-  2. Natural increase. Both populations grow each year by the same rate of natural increase.
-     This rate is the one part of the growth of the working population that is still typed in.
-  3. The drive. Each year the module compares unemployment with a level called the sufficient
-     reserve. When unemployment is at or above that level, employers have idle hands enough,
-     and nobody is drawn in. When unemployment is below it, the drive is one minus
-     unemployment divided by the sufficient reserve. The drive is 1 when nobody is idle.
-  4. The barrier. Popular resistance stalls the drawing. The barrier is twice the level of
+  1. People outside wage work. They work for no firm, they are not in the list of firms, and
+     they are not part of the working population that the list of firms counts. At the start
+     of a run there is one such person for every person in the working population.
+  2. Natural increase. Both populations grow each year by the same rate of births over deaths.
+     This is the only part of the growth of the working population that is typed in.
+  3. The drive. Each year the module compares unemployment with a threshold (`sufficient_reserve`,
+     8 per cent by default). At or above it, employers have enough people out of work to hire,
+     and nobody is drawn in. Below it, the drive is one minus unemployment divided by the
+     threshold. For example, with unemployment at 4 per cent the drive is one half. The drive is
+     1 when nobody is out of work.
+  4. The barrier. Popular resistance slows the drawing. The barrier is twice the level of
      popular resistance and never more than 1.
-  5. The drawing. The number of people planned to be drawn in during the following year is a
-     fixed part of the outside population, times the drive, times one minus the barrier. The
-     number falls as the outside population falls, whatever the drive.
-  6. Falling back. When unemployment is above the sufficient reserve, a part of the people
-     who are idle beyond that reserve is planned to leave the working population for the
-     outside population in the following year. They can be drawn in again later.
+  5. Drawing people in. The number planned to be drawn in during the following year is a fixed
+     part of the people outside wage work, times the drive, times one minus the barrier. The
+     number falls as the people outside wage work fall, whatever the drive.
+  6. Falling back. When unemployment is above the threshold, a part of the people out of work
+     beyond the threshold is planned to leave the working population in the following year and
+     live outside wage work. They can be drawn in again later.
   7. The rate. The module sets the growth rate of the working population for the following
-     year to the natural increase, plus the planned drawing, minus the planned falling back,
-     both as parts of the working population. The other modules read that rate exactly as
-     they read the typed-in setting. In the first year of a run the typed-in rate is still in
-     force, and the module counts the people it implies as drawn from the outside population.
-  8. Loosening. The module publishes a number that the compass multiplies into the cohesion of
-     dominant capital. The number is 1 divided by (1 plus a weight times the year's planned
+     year. It is the natural increase, plus the planned drawing in, minus the planned falling
+     back, both as parts of the working population. The other modules read that rate exactly as
+     they read the typed-in setting. In the first year of a run the typed-in rate still applies,
+     and the module counts the people it adds as drawn from outside wage work.
+  8. Loosening. The module publishes a number that module 7 (the module that chooses between
+     buying firms and raising prices) multiplies into the cohesion of dominant capital (the 100
+     largest firms). The number is 1 divided by (1 plus a weight times the year's planned
      drawing as a part of the working population). It is 1 when nobody is being drawn in.
-  9. Readouts. The module publishes the outside population as a part of all people, the
-     drive, the barrier, the planned drawing and falling back as parts of the working
-     population, and the growth rate it has set.
+  9. Readouts. The module publishes:
+       - people outside wage work as a part of all people
+       - the drive and the barrier
+       - the planned drawing in and falling back, as parts of the working population
+       - the growth rate it has set
 
-Nothing in the rule comes from outside except the natural increase. Unemployment comes from
-the hiring and pricing of the other modules, and popular resistance from the resistance module.
+Everything in the rule except the natural increase comes from inside the model. Unemployment
+comes from the hiring and pricing of the other modules. Popular resistance comes from the
+resistance module.
 
-WHAT IT RESTS ON
+WHAT IT IS BASED ON
 
   - Capital as Power, chapter 14, Table 14.2, "External Breadth: Green-field Investment".
     "This method is labelled 'external' because, from a societal perspective, it involves a
     net addition of employees. Its upper ceiling is the extent of proletarianization." Parts
-    1 and 5 rest on this: the ceiling is the count of people not yet in wage employment.
+    1 and 5 are based on this: the ceiling is the count of people not yet in wage work.
   - Nitzan and Bichler, "Going Global: Differential Accumulation and the Great U-turn in
     South Africa and Israel" (2001). External breadth "involves the redistribution of new
     demand, principally generated by population growth and by proletarianization", and it is
     "far more sustainable, particularly as long as significant portions of the population are
-    yet to be proletarianized". Part 2 and part 5 keep the two sources apart, as this
-    sentence does.
+    yet to be proletarianized". Parts 2 and 5 keep the two sources apart, as this sentence does.
   - The same paper. "Having a large rural population does not guarantee proletarianization,
     which can stall for cultural or religious reasons." In South Africa "roughly half the
     population is still rural and yet to be proletarianized", and "for the time being, though,
     this potential is capped by lingering racial conflict, massive crime, growing corruption,
-    and an AIDS epidemic". Part 4 rests on this: a large outside population is not enough,
-    and conflict stalls the drawing.
+    and an AIDS epidemic". Part 4 is based on this: many people outside wage work are not
+    enough, and conflict slows the drawing.
   - The same paper. "Periods of rapid population growth and proletarianization tend to loosen
     the internal cohesiveness of corporate coalitions, making differential price increases
     both more difficult and less desirable (since they undermine market share). The situation
     changes markedly when population growth subsides or when proletarianization runs into
     barriers. When that happens, pricing power, as well as the benefit from deeper margins,
     tend to rise." And: "when proletarianization runs into barriers, the core groups
-    gravitate, with a mixture of fear and greed, toward depth". Part 8 rests on this.
+    gravitate, with a mixture of fear and greed, toward depth". Part 8 is based on this.
   - Bichler and Nitzan, The Global Political Economy of Israel (2002), chapter 2. "Green-field
     growth is tempting, particular in the presence of 'non-capitalist',
-    'proletarianisation-ready' populations in and outside one's own society." The outside
-    population of part 1 therefore includes people in other countries.
+    'proletarianisation-ready' populations in and outside one's own society." So the people
+    outside wage work in part 1 include people in other countries.
   - The same book, chapter 3, citing Farjoun. After 1967 "there was a growing need 'for a
     cheap, mobile labour force, with no social rights; a free labour force in the classical
     meaning of the term'. This was achieved by the proletarianisation of the Palestinian
     population, which was rapidly becoming the main labour pool". The same chapter: the annexation
     "was tantamount to a massive injection of breadth", and "by the mid-1970s, with the
-    integration complete, growth again plummeted". Part 3 rests on the words "a growing
-    need": the drawing answers the employers' want of hands. Part 5 rests on "with the
-    integration complete": a pool that has been drawn in gives no more growth.
+    integration complete, growth again plummeted". Part 3 is based on the words "a growing
+    need": employers draw people in when they want people to hire. Part 5 is based on "with
+    the integration complete": once people have been drawn in, they give no more growth.
   - The same book, chapter 1, speaks of "the controlled proletarianisation of a rapidly
     growing immigrant population" among "the institutions of differential accumulation".
-    Chapter 13 of Capital as Power treats corporations and government organs as bodies of one
-    mode of power. The module therefore names no separate actor that does the drawing.
+    Chapter 13 of Capital as Power treats corporations and government agencies as parts of one
+    mode of power. So the module names no separate actor that does the drawing.
   - Capital as Power, chapter 17. "The postwar rebuilding of Europe and Japan ... in some
     sense was equivalent to the re-proletarianization of their societies. The result was a
-    powerful breadth engine." Part 6 rests on this: people who were once in wage employment
-    can be outside it again, and drawing them back in is a new source of breadth.
+    powerful breadth engine." Part 6 is based on this: people who were once in wage work can
+    be outside it again, and drawing them back in is a new source of breadth.
   - Bichler and Nitzan, "Dominant Capital and the New Wars" (2004). "Accumulation, which
     during the nineteenth century was anchored largely in proletarianization and technical
     advances, has come to depend more and more on corporate amalgamation and inflationary
-    pricing." The drawing is therefore not tied to concentration: it is strongest at the
-    start of a run, when dominant capital holds little. "A breadth regime relies on
+    pricing." So the drawing is not tied to concentration. It is strongest at the start of a
+    run, when dominant capital holds little. "A breadth regime relies on
     proletarianization, on green-field investment and, particularly, on mergers."
   - Bichler and Nitzan, "Regimes of Differential Accumulation" (2001), conclusion. "Half of
     the world's population still lives pretty much outside the capitalist fold. Their
     proletarianization promises plenty of new green-field investment to come." The starting
-    figure of one outside person for each person in the working population borrows the word
-    "half" from this sentence and from the sentence on South Africa.
+    figure of one person outside wage work for each person in the working population takes
+    the word "half" from this sentence and from the sentence on South Africa.
   - Capital as Power, chapter 12. United States population growth "fell to 2.2 per cent
     between the Civil War and the turn of the twentieth century, and further down to 1.6 per
     cent between the turn of the century and the onset of the Great Depression". These are
-    figures to compare the produced rate with. They are not settings.
+    figures to compare the model's rate with. They are not settings.
 
-WHAT IS ADDED
+RULES MADE FOR THIS MODEL
 
-The literature says that the ceiling is the extent of proletarianization, that the drawing
-answers a need for hands, that it can stall, that it loosens the cohesion of dominant capital
-while it lasts, and that its end turns dominant capital toward depth. It gives no rule and no
-rate. Every number below is an addition. The form of the drive in part 3 is an addition, and
-so is the level called the sufficient reserve. Measuring the barrier by popular resistance is
-an addition: the literature names cultural and religious reasons and racial conflict, and the
-model has only one level of popular resistance. Part 6 is an addition in its form. The book's
-case of re-proletarianization followed a war, and the rule lets heavy unemployment do what the
-war did. The form and the weight of part 8 are additions. The starting figure borrows a
-fraction that the literature gives for the world and for South Africa near the year 2000.
+The literature says that:
+
+  - the ceiling is the extent of proletarianization
+  - the drawing answers a need for people to hire
+  - it can stall
+  - it loosens the cohesion of dominant capital while it lasts
+  - its end turns dominant capital toward depth (growth by raising prices)
+
+It gives no rule and no rate. Every number below is this model's own choice, and so are these:
+
+  - The form of the drive in part 3, and the threshold of unemployment.
+  - Measuring the barrier by popular resistance. The literature names cultural and religious
+    reasons and racial conflict. The model has only one level of popular resistance.
+  - The form of part 6. In the book, re-proletarianization followed a war. The rule lets heavy
+    unemployment do what the war did.
+  - The form and the weight of part 8.
+  - The starting figure. It takes a fraction that the literature gives for the world and for
+    South Africa near the year 2000.
 
 WHAT IS MISSING
 
-The natural increase is still typed in. The literature calls the drawn-in labour "cheap" and
-without "social rights", and the model has one wage, so the drawing does not weaken wages. The
-literature describes confiscation of land, occupation and controlled immigration as the means,
-and the rule has no such means: organised force helps only by wearing down popular resistance
-in the resistance module. The outside population does not resist on its own account. The
-outside population buys nothing and sells nothing, so the "new demand" of the 2001 paper
-appears only as new hands. The model has one country, so people drawn from abroad and people
-drawn from the land are not told apart.
+  - The model does not work out the natural increase. It is typed in.
+  - The literature calls the drawn-in labour "cheap" and without "social rights". The model
+    has one wage, so drawing people in does not weaken wages.
+  - The literature describes confiscation of land, occupation and controlled immigration as
+    the means. The rule has no such means. Module 17 (war and the armed forces) helps only by
+    wearing down popular resistance in the resistance module.
+  - People outside wage work do not resist on their own account.
+  - People outside wage work buy nothing and sell nothing, so the "new demand" of the 2001
+    paper appears only as new people to hire.
+  - The model has one country, so it does not tell people drawn from abroad apart from people
+    drawn from the land.
 """
 import numpy as np
 from core import Set, Publish
@@ -137,8 +152,8 @@ class Proletarianization:
     supplies = ("outside_population", "proletarianization_drive", "proletarianization_barrier",
                 "proletarianization_rate", "falling_back_rate", "workforce_growth_made", "breadth_cohesion")
     figures = {                   # what the workbench calls each published number: label, unit, note
-        "outside_population": ("Outside population", "share", "People outside wage employment, as a part of all people."),
-        "proletarianization_drive": ("Drive to draw people in", "index", "One minus unemployment divided by the sufficient reserve."),
+        "outside_population": ("People outside wage work", "share", "People who live outside wage work, as a part of all people."),
+        "proletarianization_drive": ("Drive to draw people in", "index", "One minus unemployment divided by the level at which employers have enough people out of work to hire."),
         "proletarianization_barrier": ("Barrier to drawing people in", "index", "Twice popular resistance, and never more than 1."),
         "proletarianization_rate": ("People drawn in", "rate", "Planned drawing in, as a part of the working population."),
         "falling_back_rate": ("People falling back", "rate", "Planned falling back, as a part of the working population."),
@@ -148,15 +163,15 @@ class Proletarianization:
 
     def __init__(self, start_outside=1.0, natural_increase=0.010, draw_rate=0.02, sufficient_reserve=0.08,
                  stall=2.0, falls_back=0.2, loosen=40.0):
-        self.start_outside = start_outside            # people outside wage employment at the start, for each person in the working population (addition; "half" is borrowed from two sentences about the world and South Africa near 2000, which say nothing about the country or the starting year of a run)
-        self.natural_increase = natural_increase      # yearly growth of both populations by births over deaths; the one part of growth still typed in (addition)
-        self.draw_rate = draw_rate                    # part of the outside population drawn in during a year when nobody is idle and nothing stalls the drawing (addition)
-        self.sufficient_reserve = sufficient_reserve  # unemployment at which employers have idle hands enough and draw nobody in (addition)
-        self.stall = stall                            # part of the drawing stopped per unit of popular resistance (addition)
-        self.falls_back = falls_back                  # part of the people idle beyond the sufficient reserve who leave the working population in a year (addition); 0 switches falling back off
-        self.loosen = loosen                          # fall in the cohesion of dominant capital per unit of yearly drawing, measured as a part of the working population (addition); 0 switches the loosening off
-        self.outside = 0.0                            # people outside wage employment, in the unit of employees
-        self.first = 0.0                              # the outside population at the start, grown by natural increase: what it would be had nobody been drawn
+        self.start_outside = start_outside            # people outside wage work at the start, for each person in the working population (this model's own choice; "half" is taken from two sentences about the world and South Africa near 2000, which say nothing about the country or the starting year of a run)
+        self.natural_increase = natural_increase      # yearly growth of both populations by births over deaths; the only part of growth typed in (no source)
+        self.draw_rate = draw_rate                    # part of the people outside wage work drawn in during a year when nobody is out of work and nothing slows the drawing (no source)
+        self.sufficient_reserve = sufficient_reserve  # unemployment at which employers have enough people out of work to hire and draw nobody in (no source)
+        self.stall = stall                            # part of the drawing stopped per unit of popular resistance (no source)
+        self.falls_back = falls_back                  # part of the people out of work beyond `sufficient_reserve` who leave the working population in a year (no source); 0 switches falling back off
+        self.loosen = loosen                          # fall in the cohesion of dominant capital per unit of yearly drawing, measured as a part of the working population (no source); 0 switches the loosening off
+        self.outside = 0.0                            # people outside wage work, counted in employees
+        self.first = 0.0                              # people outside wage work at the start, grown by natural increase: what it would be had nobody been drawn in
 
     def start(self, L):
         self.outside = self.first = self.start_outside * L.shared["workforce"]          # part 1
@@ -173,7 +188,7 @@ class Proletarianization:
 
         # Parts 2 and 7: the rate in force this year was set last year (in the first year it is the
         # typed-in rate). The green-field module adds in_force * W people this year. Those beyond
-        # the natural increase come from the outside population, or return to it if the number is negative.
+        # the natural increase come from outside wage work, or return to it if the number is negative.
         moved = (in_force - b) * W
         self.outside = max(self.outside * (1 + b) - moved, 0.0)
         self.first *= 1 + b

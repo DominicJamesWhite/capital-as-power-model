@@ -2,7 +2,7 @@
 
 THE RULE IN PLAIN WORDS
 
-A border runs through the ledger, around the last few sectors, as in the second_country and
+A border runs through the list of firms, around the last few sectors, as in the second_country and
 cross_border modules. This module gives the second country a currency of its own. The first
 country's currency is the unit in which everything is counted, as the United States dollar is
 in the literature. The module holds one number: the value of the second country's currency in
@@ -22,7 +22,7 @@ currency is a rise of the other. The number starts at 1.
   3. Foreign owners liquidate where earnings growth falls short. Each foreign-owned firm in a
      country is sold back to local owners with an added yearly chance equal to a set multiple
      of that country's shortfall, up to a limit. The cross_border module carries out the sales,
-     because it keeps the record of who owns what. While owners are leaving a country they buy
+     because it keeps track of who owns what. While owners are leaving a country they buy
      less there.
   4. A fallen currency makes firms cheap for owners who hold the other currency. The employees
      that a dominant group seeks across the border are multiplied by a power of the other
@@ -43,7 +43,7 @@ cross_border module reads and one that the sabotage module reads, all one year l
 the cross_border module (or a second_country module whose border has opened) no owner crosses
 the border, the currency stays at 1, and a run is identical to a run without this module.
 
-WHAT IT RESTS ON
+WHAT IT IS BASED ON
 
   - Capital as Power (2009), chapter 17, "The retreat of breadth". "The rapid breadth
     expansion, particularly in the emerging markets of Asia, created a massive build-up of
@@ -61,7 +61,7 @@ WHAT IT RESTS ON
     claims, in which foreign capitalists acquire an asset from (or sell one to) their domestic
     counterparts." Entering and leaving are therefore changes of owner and nothing else.
   - Chapter 9. "What previously required military conquest can now be done through currency
-    devaluation". Part 4 rests on this sentence and on the next source.
+    devaluation". Part 4 is based on this sentence and on the next source.
   - Jonathan Nitzan, "Asian Equities: Not for the Fainthearted" (The BCA Emerging Markets
     Strategist, February 1998).
     Holdings are counted in the owners' currency: "With the Asian asset class having lost over
@@ -73,24 +73,27 @@ WHAT IT RESTS ON
     earnings". On what devaluation does inside the country: "a combination of mass layoffs,
     wage reductions and rising prices of basic necessities". On what it does to other
     countries: "devaluation cannot be a solution for all countries: it solves the problem in
-    one country only by passing it to others". Parts 2, 4 and 5 rest on these sentences.
+    one country only by passing it to others". Parts 2, 4 and 5 are based on these sentences.
   - Nitzan and Bichler, The Global Political Economy of Israel (2002), chapter 4. Before the
     1983 crash "investors, who expected an imminent exchange rate correction, naturally sold
     their stocks to buy dollars". The plan that followed "followed the standard IMF template
     of devaluation, tight monetary and fiscal policy and, of course, a significant wage
-    erosion". Parts 1 and 5 rest on these.
+    erosion". Parts 1 and 5 are based on these.
 
-WHAT IS ADDED
+RULES MADE FOR THIS MODEL
 
 The literature says who sells, where, and that the currency then falls. It gives no rule and
-no rate for any of this. Every number below is an addition. Measuring "earnings growth" as
-earnings per employee over three years is an addition; the 1998 paper uses earnings per share.
-Making the currency move in proportion to the net change of owners is an addition. The whole
-of part 4 is an addition in form: the 1998 paper calls the fall "a short-term buying
-opportunity" and warns against it in the same breath. Part 5 gives a form to "wage reductions
-and rising prices"; the weights by each country's part of all employees stand for how much
-each country buys from the other, which the model does not hold. Applying part 5 to a rise of
-the currency as well as to a fall is an addition.
+no rate for any of this. These are this model's own choices:
+  - every number below
+  - measuring "earnings growth" as earnings per employee over three years (the 1998 paper uses
+    earnings per share)
+  - making the currency move in proportion to the net change of owners
+  - the form of part 4 (the 1998 paper calls the fall "a short-term buying opportunity" and
+    warns against it in the same sentence)
+  - the form of part 5, given to "wage reductions and rising prices". The weights by each
+    country's part of all employees represent how much each country buys from the other,
+    which the model does not hold.
+  - applying part 5 to a rise of the currency as well as to a fall
 
 WHAT IS MISSING
 
@@ -100,8 +103,8 @@ cross the border, so the 1998 paper's point that a fallen currency makes foreign
 cannot be shown. The paper says the "risk premium is now much higher" after the fall; this
 module does not change any firm's risk. It says "social unrest" follows; the model has one
 number for popular resistance in both countries, and this module does not raise it. No
-government organ defends the currency, and there are no reserves and no interest-rate spread.
-The ledger's own capitalization is not converted: only the three published readouts are
+government agency defends the currency, and there are no reserves and no interest-rate spread.
+The model's own capitalization is not converted: only the three published readouts are
 counted in the first country's currency. Flows are counted in employees, because that is what
 the cross_border module publishes.
 """
@@ -210,7 +213,7 @@ class Currencies:
         dk_common = float(Kc[top].mean() / Kc.mean())
         cap_part = float(Kc[second].sum() / Kc.sum())
         gain = 0.0
-        if "owned_abroad" in L.extra:                    # the cross_border module's record of ownership
+        if "owned_abroad" in L.extra:                    # the cross_border module's attribute that says who owns each firm
             held = second & (L.extra["owned_abroad"] > 1.5)
             home_pos = np.flatnonzero(~second)
             home_top = top_positions(K, home_pos, self.top)

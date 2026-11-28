@@ -16,7 +16,7 @@ What the literature says.
     industries before acquiring companies in other sectors and becoming conglomerates".
   - Dominant capital in such a country is measured against its own country: the Israel book
     takes "the five largest corporate groups" and compares them with the country's average.
-  - The controls rest on the country's regime, and dominant capital itself has them lifted once
+  - The controls come from the country's political regime, and dominant capital itself has them lifted once
     it has "grown 'too big'" for its own economy: "the only way to continue and accumulate
     differentially is to break the domestic 'envelope'", and "if dominant capital were to expand
     beyond the country's border, capital movement had to be made free".
@@ -52,15 +52,18 @@ Rule.
      country that its five largest firms hold, and a shift in the strength of labour in the
      second country. It publishes differential capitalization for each country and for both.
 
-Additions. The literature gives no rates and no rule for when controls are lifted. Every number
-below is an addition except the count of five. The form of parts 3 to 5 copies the model's own
-envelope module, which is itself an addition. All mergers are tagged "mergers", because the core
-divides a year's merger gain equally among the tags it finds.
+This model's own choices. The literature gives no rates and no rule for when controls are lifted.
+Every number below is this model's own except the count of five. The form of parts 3 to 5 copies
+module 9, which sets the boundaries between industries, sectors and countries, and whose rule is
+also this model's own. All mergers are tagged "mergers", because the core (core.py, which keeps
+the list of firms and does the bookkeeping) divides a year's merger gain equally among the tags it
+finds.
 
 What is missing. The second country has its own firms, its own dominant group, its own merger
 settings, its own roadblocks, its own permeability and its own strength of labour. It does not
-have its own wage, working population, unemployment, currency, compass, stagflation or popular
-resistance: those are still single numbers for both countries. The other modules still pick
+have its own wage, working population, unemployment, currency, choice between buying firms and
+raising prices (module 7), stagflation or popular resistance. Each of those is one number for
+both countries. The other modules still pick
 their hundred largest firms from both countries together. Employees of a firm bought across
 the border are counted in the buyer's industry afterwards, because a firm has one industry.
 """
@@ -72,7 +75,7 @@ HOME, SECOND = 1.0, 2.0      # the country numbers carried by each firm
 
 
 class _View:
-    """The firms of one country, presented to the merger rule as if they were a whole ledger."""
+    """The firms of one country, presented to the merger rule as if they were the whole list of firms."""
 
     def __init__(self, L, pos, K, shared, accounts):
         self.pos, self.n, self.ind, self._K = pos, L.n[pos], L.ind[pos], K[pos]
@@ -115,17 +118,17 @@ class SecondCountry:
         self.top = top                      # the second country's dominant capital: "the five largest corporate groups" (Israel book)
         self.from_mergers = from_mergers    # rise in the second country's roadblocks per unit of its own merger volume
         self.fade = fade                    # yearly decay of those roadblocks
-        self.threshold = threshold          # part of its reach the dominant group must hold before a boundary gives
+        self.threshold = threshold          # part of its reach the dominant group must hold before a boundary gives way
         self.speed = speed                  # yearly movement of a boundary per unit of net pressure
         self.close_margin = close_margin    # how far roadblocks must exceed pressure to close a boundary
         self.permeability = start_permeability   # how freely firms are bought across the border; 0 is full controls
         self.takeover = takeover            # yearly chance, at a fully open border, that one of the five is absorbed by a larger foreign firm
         self.labour_shift = labour_shift    # added to the unemployment level at which wages keep pace with prices, in the second country only
         self.home = home or Mergers()       # the first country's merger settings
-        # the second country's own merger settings: yearly appetite, fall in risk after a merger, effect of roadblocks
+        # the second country's own merger settings: employees a buyer seeks each year, fall in risk after a merger, effect of roadblocks
         self.local = Mergers(base_rate=base_rate, risk_cut=risk_cut, counterforce=counterforce, top=top)
         self.conglomerate = 0.0             # openness of the boundary between industries inside the second country
-        self.roadblocks = 0.0               # the second country's own counterforce to mergers
+        self.roadblocks = 0.0               # the second country's own roadblocks to mergers
         self.bought_in = self.bought_out = 0.0   # employees acquired across the border so far, inward and outward
 
     def industries(self, L):
@@ -259,7 +262,7 @@ class SecondCountry:
             self.conglomerate = min(1.0, c + self.speed * push_in)
         elif max(push_in, push_out) > 0:                 # then the border
             self.permeability = min(1.0, p + self.speed * max(push_in, push_out))
-        elif self.roadblocks - inside > self.close_margin:   # the counterforce wins: the border closes first
+        elif self.roadblocks - inside > self.close_margin:   # the roadblocks win: the border closes first
             back = self.speed * (self.roadblocks - inside - self.close_margin)
             if p > 0:
                 self.permeability = max(0.0, p - back)
@@ -281,7 +284,7 @@ class SecondCountry:
         for key, value in (
                 ("merger_volume", volume),
                 ("hiring_drag", self.home.drag * volume),
-                ("pool_open", pub1.get("pool_open", 0.0)),            # the first country's pool: its envelope module moves its boundaries
+                ("pool_open", pub1.get("pool_open", 0.0)),            # the part of its reach that the first country's top 100 do not yet hold; module 9 moves its boundaries
                 ("second_country_held", held),                        # the sabotage module holds these industries toward the target markup
                 ("second_country_labour", self.labour_shift * ind_second),
                 ("border_open", self.permeability),

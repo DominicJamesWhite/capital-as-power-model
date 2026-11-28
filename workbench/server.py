@@ -1,8 +1,9 @@
-r"""The workbench: a small local web server for playing with the capital as power model.
+r"""The workbench: a small web server on this computer for running the capital as power model
+and comparing runs.
 
-Start it from the project root:
+Start it from the folder that holds full.py:
 
-    .venv\Scripts\python.exe experiments\casp\model\workbench\server.py
+    python workbench/server.py
 
 and open http://127.0.0.1:8765 in a web browser. The page opens by itself unless --no-browser
 is given. --port N chooses another port. --runs FOLDER keeps the saved runs in another folder.

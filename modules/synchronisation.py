@@ -1,4 +1,4 @@
-"""Module 39: synchronisation of regimes. A readout. It changes no term of any firm.
+"""Module 39: synchronisation of regimes. It only measures, and changes nothing about any firm.
 
 Sources. Capital as Power (2009), chapter 14, "Spread, integration, oscillation". Chapter 17,
 "Amalgamation versus stagflation", Figure 17.1 with its notes, and the endnote that reports a
@@ -33,13 +33,13 @@ What the literature says.
 
 Rule.
   1. Every firm carries a serial number that belongs to this module. A firm that was in the
-     ledger last year and is gone this year was absorbed in a merger. Its employees are counted as
-     merger volume of the sector (and the country) in which it sat.
+     list of firms last year and is gone this year was absorbed in a merger. Its employees are counted as
+     merger volume of the sector (and the country) it was in.
   2. Each year the module records, for every sector, the employees absorbed as a part of the
      sector's employees, and the rise in the sector's price level. The price level of a sector is
      the average price of its firms, weighted by employees. If firms carry a country number, the
      module records the same two series for each country.
-  3. Each year the module also records the two indices of Figure 17.1 for the whole ledger: the
+  3. Each year the module also records the two indices of Figure 17.1 for the whole economy: the
      ratio of employees acquired to employees newly hired, and the average of standardized
      unemployment and standardized inflation.
   4. All series are smoothed as averages of the last five years. The correlations are taken over
@@ -47,20 +47,22 @@ Rule.
   5. The module publishes: the average correlation between the merger volumes of every pair of
      sectors; the same for their price rises; the average, over sectors, of the correlation between
      a sector's own merger volume and its own price rise; the part of the sectors in which any
-     merger took place; the book's correlation between the two indices for the whole ledger; and,
+     merger took place; the book's correlation between the two indices for the whole economy; and,
      with two countries, the correlation between the two countries' merger volumes and between
      their price rises. It also publishes the number of years it has on record.
-  Everything the module reports describes the year before, because a module sees only the ledger
-  at the start of the step.
+  Everything the module reports describes the year before, because a module sees only the list
+  of firms as it stood at the start of the step.
 
-Additions. The window of thirty years and the smoothing over five years are the book's. The use
-of the correlation coefficient is the book's, for the whole economy. Applying it to pairs of
-sectors and to two countries is an addition. Counting a sector's price rise as its depth is an
-addition: the book's depth is stagflation, and the model holds no unemployment by sector.
-Counting a merger in the sector of the firm that was absorbed is an addition. Taking the trend
-of the amalgamation index within the window, and not over the whole century, is an addition.
-The smallest value of the amalgamation index that the logarithm is given is an addition.
-The serial number is the one thing the module writes to the ledger. Nothing else reads it, and
+This model's own choices. The window of thirty years and the smoothing over five years are the
+book's. The use of the correlation coefficient is the book's, for the whole economy. These are
+this model's own:
+  - applying the correlation to pairs of sectors and to two countries
+  - counting a sector's price rise as its depth (the book's depth is stagflation, and the model
+    holds no unemployment by sector)
+  - counting a merger in the sector of the firm that was absorbed
+  - taking the trend of the amalgamation index within the window, and not over the whole century
+  - the smallest value of the amalgamation index that the logarithm is given
+The serial number is the one thing the module writes to the list of firms. Nothing else reads it, and
 no term of the capitalization formula depends on it.
 """
 import numpy as np
@@ -107,7 +109,7 @@ class Synchronisation:
     def __init__(self, window=30, smooth=5, least_index=1e-4):
         self.window = window            # years over which each correlation is taken: the book's "30-year moving correlation"
         self.smooth = smooth            # years averaged before correlating: Figure 17.1's "5-year moving averages"
-        self.least_index = least_index  # the smallest ratio of buying to hiring that is given to the logarithm (an addition)
+        self.least_index = least_index  # the smallest ratio of buying to hiring that is given to the logarithm (this model's own choice)
         self.next_number = 1.0
         self.before = None              # last year's serial numbers, sectors, countries, employees and price levels
         self.sector_mergers, self.sector_prices = [], []
@@ -166,7 +168,7 @@ class Synchronisation:
                 employees = np.maximum(np.bincount(groups, b["n"], k), 1e-12)
                 mergers.append(np.bincount(groups[gone], b["n"][gone], k) / employees)
                 prices.append(np.log(np.maximum(now[p_key], 1e-300) / np.maximum(b[p_key], 1e-300)))
-            # part 3: the two indices of Figure 17.1 for the whole ledger
+            # part 3: the two indices of Figure 17.1 for the whole economy
             hires = float(np.sum(A.get("new_hires", 0.0)))
             acquired = float(A["merger_volume"]) * b["n"].sum()
             self.amalgamation.append(acquired / hires if hires > 0 else float(A["merger_volume"]))

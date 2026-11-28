@@ -6,15 +6,15 @@ firms, each much smaller than the average, and less of it where entry to the ind
 barred. The average size of a firm therefore falls as the economy grows.
 
 A new firm is staffed out of the year's new employment of the small firms of its industry and
-takes nobody from an existing firm. It starts with the part of its industry's markup that stacks
-and with no premium or other income that it does not hold.
+takes nobody from an existing firm. It starts with the part of its industry's markup that any firm
+can have, and with no premium or other income that it does not hold.
 
 The buyers of a firm that closed (the failure module) turn to the firms left in its industry,
 which hire for them the next year in proportion to their size. The book says that "the number
 of firms in operation" is bounded "by what can be sold at a 'reasonable' profit" (chapter 12):
 a closure removes a seller, not what can be sold.
 
-Additions to the book: the part of new employment that goes to new firms, their size, the
+With no source in the book: the part of new employment that goes to new firms, their size, the
 markup at which a new firm starts, and the part of a closed firm's buyers that the others serve.
 """
 import numpy as np
@@ -127,8 +127,8 @@ class Greenfield:
             EH = L.earnings() * L.h
             where = np.repeat(np.arange(k), count)
             total = int(count.sum())
-            # A new firm starts with the part of its industry's markup that stacks, averaged over
-            # the industry's employees. It takes no part of a premium that rests on a hold on buyers
+            # A new firm starts with the part of its industry's markup that any firm can have, averaged
+            # over the industry's employees. It takes no part of a premium that depends on a hold on buyers
             # (a protection, a size premium, a hold on wants) and no other income, because it holds
             # none of these. The module hands the core the earnings per employee that this markup
             # gives at the wage of the start of the year, and the core places them in the new
@@ -137,7 +137,7 @@ class Greenfield:
             # when the wage rises, the new firm's markup is lower by the rise.
             # The core works out the new firm's price from the wage and that markup, so no price
             # is handed over. A new firm starts with no named cost of any module.
-            stacking = n * (L.shared["wage"] * L.stacking_markup())   # earnings from the stacking part of the markup
+            stacking = n * (L.shared["wage"] * L.stacking_markup())   # earnings from the part of the markup that any firm can have
             changes.append(Found(
                 employees=np.full(total, size),
                 epe=(np.bincount(ind, stacking, k) / n_j)[where],

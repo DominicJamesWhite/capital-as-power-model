@@ -51,7 +51,7 @@ Select "+ New".
 
 - **New run** sets up one run. It starts from the baseline of the experiment you last used, or from any run you pick under "Start from". Choose the number of firms and years, the seed, and the conditions of the first year. Then make one of three kinds of change:
   - **Change a setting** of any module.
-  - **Replace a module.** Select "Replace a module" to run a module in place of another, for example the envelope in place of the contest over a boundary.
+  - **Replace a module.** Select "Replace a module" to run a module in place of another, for example `envelope`, the basic set's boundary module, in place of the contest over a boundary.
   - **Switch a module off.** Select "Switch off" on its card. This is a test of what the module adds. The model is meant to run with every module.
 
   Select "Map" to see your changes on the map before you start.

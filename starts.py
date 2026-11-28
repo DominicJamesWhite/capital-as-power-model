@@ -1,19 +1,25 @@
 """Three ways to start a run.
 
-- stated: conditions the model states for itself. Many small firms of similar size, as in what the
-  book calls "the golden age of 'free competition'" (chapter 12). Years are counted from 0.
+- stated: conditions set in the model's code, with no data. Many small firms of similar size, as in
+  what the book calls "the golden age of 'free competition'" (chapter 12). Years are counted from 0.
   With draws on, each seed takes the unemployment, the growth of the working population and the
-  organised part of employees of one year picked at random from the US data of 1950 to 2025.
+  part of employees in a union of one year picked at random from the US data of 1950 to 2025.
 - 1950: the conditions of the United States in 1950, from the files in data/.
 - present: the conditions of the United States in the last five years of data, from data/.
 
-Only the starting point of a historical start is historical. Every later year is made by the modules.
+A start from 1950 or the present takes only the first year from US data. The modules make every
+later year.
 
-The figures a start takes are states: how many people are out of work, how fast the working
-population grows, how many employees are organised, how firms differ in size, and how much more the
-federal government taxed corporate profits than wages (the law of the redistribution module). Results, such as
-the capitalist share of income, differential capitalization and the pace of mergers, are not fed in.
-`compare` gives the figures in the data that a run can be set against.
+A start sets these conditions of the first year:
+- how many people are out of work
+- how fast the working population grows
+- how many employees are in a union
+- how firms differ in size
+- how much more the federal government taxed corporate profits than wages (the law of the
+  redistribution module).
+
+A start does not set results, such as the capitalist share of income, differential capitalization
+and the pace of mergers. `compare` gives the US figures that a run's first year can be checked against.
 """
 import csv
 from pathlib import Path
@@ -43,7 +49,7 @@ def organised():
 
 
 def us_conditions():
-    """Unemployment, growth of the labour force and the organised part of employees, by year, as parts of 1."""
+    """Unemployment, growth of the labour force and the part of employees in a union, by year, as parts of 1."""
     u = series("unemployment", "unemployment_pct")
     g = series("labour_force", "growth_pct")
     o = organised()
@@ -119,7 +125,7 @@ def conditions(name="stated", seed=0, draws=False):
 
 
 def starting_ledger(seed=0, count=None, industries=400, sectors=20, start=None):
-    """The firms and shared figures of the first year. `start` is a dict from `conditions`."""
+    """The list of firms and the figures they share in the first year. `start` is a dict from `conditions`."""
     count = count or COUNT
     start = start or conditions()
     rng = np.random.default_rng(seed)
@@ -150,8 +156,8 @@ def law_strength(excess, full_rate):
 
 
 def apply(start, modules):
-    """Set the settings of modules that a start fixes. The labour module starts from the organised part.
-    The redistribution module starts with the law that the start's federal taxes give."""
+    """Set the module settings that a start fixes. The labour module starts from the part of employees in
+    a union. The redistribution module starts with the law that matches the start's federal taxes."""
     for m in modules:
         name = getattr(m, "name", None)
         if name == "labour" and start.get("organised") is not None:
@@ -161,7 +167,7 @@ def apply(start, modules):
 
 
 def compare(start):
-    """Figures in the data for the starting year that a run produces and can be set against."""
+    """US figures for the starting year, to check a run's first year against. The run produces these."""
     if start["name"] == "stated":
         return {}
     share = series("capitalist_share", "capitalist_share_pct")

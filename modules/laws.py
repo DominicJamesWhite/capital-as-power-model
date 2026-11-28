@@ -20,7 +20,7 @@ The two parts use last year's resistance and cohesion, as other modules publishe
 part can take the strength above 1 or below 0 while `win` and `erode` are at most 1, so nothing
 holds it there.
 
-WHAT IT RESTS ON
+WHAT IT IS BASED ON
 
   - Capital as Power, chapter 12, "The differential underpinnings of universal sabotage". The means
     of differential accumulation include "patent and copyright laws, industrial policies, financial
@@ -40,7 +40,7 @@ WHAT IT RESTS ON
 
 THE PACES
 
-The top rate of the United States federal income tax is one law whose strength the record gives
+The top rate of the United States federal income tax is one law whose strength US data give
 year by year: the part of the highest incomes that the law takes (Internal Revenue Service,
 Statistics of Income, Historical Table 23, 1913 to 2018).
 
@@ -51,15 +51,15 @@ Statistics of Income, Historical Table 23, 1913 to 2018).
   - `erode`, 0.047 a year. From 1963 to 1988 the top rate fell from 91 to 28 per cent, by 0.047 a
     year in proportion. The top rate of the corporate income tax fell from 52 per cent in 1963 to 34
     in 1988, by 0.017 a year (Tax Foundation, from the same Internal Revenue Service tables). So
-    the record gives 0.017 to 0.047.
+    US data give 0.017 to 0.047.
 
-The record gives what the law did, not the resistance and the cohesion behind it. Reading each pace
-as the pace at full resistance or at full cohesion and no resistance left is an addition. It makes
-the rule slower than the record whenever resistance and cohesion are below 1.
+The data give what the law did, not the resistance and the cohesion behind it. Reading each pace
+as the pace at full resistance or at full cohesion and no resistance left has no source. It makes
+the rule slower than the data whenever resistance and cohesion are below 1.
 
-WHAT IS ADDED
+WHAT HAS NO SOURCE
 
-The form of both parts is an addition: winning in proportion to resistance and to what is not yet
+The form of both parts is this model's own: winning in proportion to resistance and to what is not yet
 law, and weakening in proportion to cohesion, to the resistance that is gone and to what is law.
 """
 

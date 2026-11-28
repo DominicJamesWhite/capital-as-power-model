@@ -2,7 +2,7 @@
 
 THE RULE IN PLAIN WORDS
 
-A border runs through the ledger: the industries of the last few sectors lie in a second
+A border runs through the list of firms: the industries of the last few sectors lie in a second
 country, as in the second_country module. This module lets ownership cross that border and
 moves nothing else. Every firm carries one more number, which says whether the firm is owned
 in the country where it sits (1) or by the dominant capital of the other country (2). A
@@ -43,7 +43,7 @@ country. The second_country module reads two numbers from this module so that it
 still rise with foreign purchases. It still handles the takeover of one of the five by a
 larger foreign firm.
 
-WHAT IT RESTS ON
+WHAT IT IS BASED ON
 
   - Capital as Power (2009), chapter 15, "Globalization". "By definition, capital mobility is a
     purely pecuniary process. Usually, the only thing that happens is a reshuffle of ownership
@@ -51,7 +51,7 @@ WHAT IT RESTS ON
     counterparts." "There is no cross-border flow of machines, structures, vehicles, technical
     know-how, or employees." "When ownership crosses a border, it alters the organization and
     institutions of power on both sides of that border." The ownership number, and the fact
-    that nothing else moves, rest on this. Part 3 rests on "or sell one to".
+    that nothing else moves, are based on this. Part 3 is based on "or sell one to".
   - Chapter 15, "Global production or global ownership?". "The key issue, therefore, is not the
     location of factories and employees, but of the capitalists." Between 1990 and 2006 "the
     global proportion of foreign-owned assets has nearly tripled, from 9 per cent to 26 per
@@ -70,7 +70,7 @@ WHAT IT RESTS ON
     corporations." "Free investment tends mostly to raise" differential accumulation. "Over 75
     per cent of all foreign direct investment takes the form of cross-border mergers and
     acquisitions." Capital mobility became "a 'necessity', mandated by the combination of
-    excess capacity and the cumulative build-up of giant firms". Part 4 rests on the first
+    excess capacity and the cumulative build-up of giant firms". Part 4 is based on the first
     sentence, and part 1 makes the buying grow with the size of the dominant group.
   - Chapter 15, "Capital flow and the creorder of global power". Foreign investment "consists
     of nothing more than the creation or alteration of legal entitlements", whose magnitude
@@ -78,32 +78,32 @@ WHAT IT RESTS ON
     pattern of these earnings reflect the control of business over industry, it follows that
     cross-border flow of capital reflects the restructuring not of global production, but of
     global capitalist power". The share of foreign operations in United States corporate
-    profit reached "one third of the total in recent years" (Figure 15.6). Part 5 rests on the
+    profit reached "one third of the total in recent years" (Figure 15.6). Part 5 is based on the
     second sentence, and the readout cb_foreign_earnings_home can be set against the third.
   - Nitzan and Bichler, The Global Political Economy of Israel (2002), chapter 6, on the
     report that invited foreign owners in: "there was complete silence on what would prevent
-    foreign owners from cooperating with their domestic counterparts". Part 5 also rests on
+    foreign owners from cooperating with their domestic counterparts". Part 5 is also based on
     this.
   - Bichler and Nitzan, "New Imperialism or New Capitalism?" (2006). Foreign assets were 20 per
     cent of world output in 1900, "a mere 5%" in 1945 and 92 per cent in 2000. Chapter 15 says
     of the fall that "instability, depression, wars and capital controls hampered the movement
     of capital". Parts 2 and 3 give that fall a form.
 
-WHAT IS ADDED
+RULES MADE FOR THIS MODEL
 
 The literature gives definitions and directions and no rule or rate for cross-border buying.
-Every number below is an addition. The form of part 1 copies the second_country module, which
-is itself an addition. Giving all foreign earnings to dominant capital is stronger than the
-book's "the bulk". Part 3 is an addition: the book says assets are sold back and that foreign
-holdings fell in the first half of the twentieth century, and it gives no rule. Part 5 is an
-addition: the literature says foreign ownership changes power on both sides of the border and
-does not say how markups respond. Counting flows in employees is an addition that follows the
-way this model already measures mergers against new hiring.
+Every number below is this model's own. The form of part 1 copies the second_country module,
+whose rule is also this model's own. Giving all foreign earnings to dominant capital goes
+further than the book's "the bulk". Part 3 is this model's own: the book says assets are sold
+back and that foreign holdings fell in the first half of the twentieth century, and it gives no
+rule. Part 5 is this model's own: the literature says foreign ownership changes power on both
+sides of the border and does not say how markups respond. Counting flows in employees is this
+model's own choice. It follows the way the model already measures mergers against new hiring.
 
 WHAT IS MISSING
 
 A firm is owned wholly at home or wholly abroad, so portfolio holdings of a part of a firm
-are not shown. Foreign earnings are not credited to any single firm, so the ledger's own
+are not shown. Foreign earnings are not credited to any single firm, so the model's own
 differential capitalization does not include them; only the published readouts do. A direct
 credit is not made, because the cost-cutting module pulls each firm's
 earnings per employee back toward its industry and would erase it. The merger modules do not

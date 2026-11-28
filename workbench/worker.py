@@ -403,7 +403,7 @@ def links_of(cls):
 
 
 def core_figures(notes):
-    """The figures the core bookkeeping reports each year."""
+    """The figures that the bookkeeping in core.py reports each year."""
     try:
         import core
         declared = getattr(core, "CORE_FIGURES", None)
@@ -428,7 +428,7 @@ START_LABELS = {"stated": "Stated by the model", "1950": "The United States in 1
 def catalogue():
     sections = md_sections()
     out = {"core": [], "optional": [], "problems": [], "readout_notes": readout_notes(), "start_year": None,
-           "scorecard": [], "starts": []}
+           "scorecard": [], "starts": [], "renamed": {}}
     out["core_figures"] = core_figures(out["readout_notes"])
     try:
         import full
@@ -462,6 +462,7 @@ def catalogue():
     try:
         import registry
         optional = dict(registry.REPLACEMENTS)
+        out["renamed"] = {**registry.ALIASES, **getattr(registry, "RENAMED", {})}   # old names, for saved runs
     except Exception as e:
         out["problems"].append(f"The list of replacements in registry.py could not be loaded: {type(e).__name__}: {e}")
         optional = {}
@@ -509,8 +510,20 @@ def build(spec):
             used[name] = _jsonable(given[name]) if name in given else s["default"]
         return obj, used
 
+    # A saved run may use a module's old name. Map old names to new ones, for the modules and for
+    # the settings, whose keys are "opt:" + a short name or "core:" + the name a module gives itself.
+    renamed = getattr(registry, "RENAMED", {})
+    aliases = registry.ALIASES
+
+    def new_id(mid):
+        kind, _, n = mid.partition(":")
+        n = aliases.get(n, n) if kind == "opt" else renamed.get(n, n)
+        return f"{kind}:{n}"
+    overrides = {new_id(mid): v for mid, v in overrides.items()}
+
     swap = []
     for key in spec.get("optional", []):
+        key = aliases.get(key, key) if aliases.get(key, key) in registry.REPLACEMENTS else key
         if key in registry.MODULES or key in registry.ALIASES:
             warnings.append(f"The module '{key}' now runs in every run, so choosing it changed nothing.")
         elif key not in registry.REPLACEMENTS:
@@ -518,7 +531,7 @@ def build(spec):
         else:
             swap.append(key)
     try:
-        keys = registry.plan(swap, spec.get("without", []))
+        keys = registry.plan(swap, [renamed.get(n, n) for n in spec.get("without", []) or []])
         default = registry.plan()
         classes = {k: registry.load(k) for k in set(keys) | set(default)}
     except (KeyError, ValueError) as e:

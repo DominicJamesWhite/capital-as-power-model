@@ -1,6 +1,6 @@
-r"""Module 42: other measures of concentration. A readout. It changes nothing.
+r"""Module 42: other measures of concentration. It only measures, and changes nothing.
 
-Each year the module measures the same ledger in four ways: the share of the hundred largest
+Each year the module measures the list of firms in four ways: the share of the hundred largest
 firms in the total, the differential measure, the Gini index and the Herfindahl-Hirschman
 index. It publishes all four, for capitalization and for earnings, so that the reader can see
 them move apart. No module reads what it publishes, and it adds no attribute to the firms, so
@@ -53,7 +53,7 @@ WHAT THE LITERATURE SAYS
   The literature gives the share of the top hundred and the differential measure exactly. It
   names the Gini and Herfindahl-Hirschman indices and gives no formula, no figure and no chart
   for either. It describes the case in which the share falls while the differential measure
-  rises. It does not describe the case the model produced, in which the share rises while the
+  rises. It does not describe the opposite case, in which the share rises while the
   differential measure falls.
 
 RULE
@@ -76,24 +76,24 @@ RULE
      1 when one firm holds everything. It is computed for capitalization and for earnings. The
      module also publishes 1 divided by the index, which is the number of equal firms that
      would give the same index.
-  7. The counts of years apart. The module counts the years so far in which the share of the
+  7. Years in which the measures moved apart. The module counts the years so far in which the share of the
      top hundred in capitalization fell while differential capitalization rose, which is the
      case the book describes. It counts the years in which that share rose while differential
      capitalization fell. It also counts the years in which the top hundred's share of employees
      and differential capitalization moved in opposite directions.
 
-Every reading describes the start of the year, because a module sees only the start-of-step
-ledger. The module uses no random numbers.
+Every reading describes the start of the year, because a module sees only the list of firms as
+it stood at the start of the step. The module uses no random numbers.
 
-WHAT IS ADDED
+RULES MADE FOR THIS MODEL
 
 The share of the top hundred, the differential measure, the ranking by capitalization and
-Equation (1) are the book's. Everything else is an addition:
+Equation (1) are the book's. Everything else is this model's own:
   - the formulas of the Gini and Herfindahl-Hirschman indices. They are the usual ones. The book
     names the indices and does not write them out;
-  - applying the two integral indices to the whole ledger, across all industries. The
+  - applying the two integral indices to all firms, across all industries. The
     Herfindahl-Hirschman index is commonly used inside one market. The book speaks of "the entire
-    distributional pattern of companies", so the whole ledger is used here;
+    distributional pattern of companies", so all firms are used here;
   - the number of equal firms that would give the same index;
   - the share of employees, which the book does not chart;
   - the three counts of years in which measures moved in opposite directions.
@@ -224,7 +224,7 @@ if __name__ == "__main__":
     readout = next(m for m in mods if isinstance(m, ConcentrationMeasures))
     full.run(count, years, seed, modules=mods, quiet=True)
     every = 5
-    print("Each line describes the ledger at the start of the year. The last three columns are the change")
+    print("Each line describes the list of firms at the start of the year. The last three columns are the change")
     print("over the five years before in the logarithm of the share, the differential measure and the")
     print("number ratio (capitalization). The first always equals the sum of the other two.")
     print("year    firms  share_K share_E share_n   diff_K   diff_E gini_K gini_E     hh_K  equal_firms "

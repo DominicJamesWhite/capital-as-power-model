@@ -28,8 +28,8 @@ THE RULE IN PLAIN WORDS
   4. A firm whose earnings fall short of its interest and of what it has to repay is lent the
      shortfall, at the rate of the year, and its debt grows. So is a firm whose buyers did not
      pay back even its wages: the sales module reports what its lenders lent it for that loss.
-     So is a firm that could not pay for its plant from what it kept: the sales module reports
-     what lenders lent it for plant, and that loan too is added at the rate of the year.
+     So is a firm that could not pay for its equipment from what it kept: the sales module reports
+     what lenders lent it for equipment, and that loan too is added at the rate of the year.
   5. Lenders refuse to lend more when a firm has owed more than it is worth for three years
      in a row (`patience`). What it is worth is its capitalization, the price owners put on
      all its expected earnings. Owners then have had nothing left in the firm for years, and
@@ -58,7 +58,7 @@ THE RULE IN PLAIN WORDS
 The module moves no money. Interest is a division of a firm's earnings between its lenders and
 its owners, and the module only keeps count of it.
 
-WHAT IT RESTS ON
+WHAT IT IS BASED ON
 
   - Chapter 12, "Is free competition free of power?": "The actual production of a single firm
     and the number of firms in operation therefore are bounded not by the state of industrial
@@ -66,7 +66,7 @@ WHAT IT RESTS ON
   - Chapter 12, "The maturity of capitalism": "economic fluctuations affect profit more than
     interest, so when unemployment rises so should the ratio of interest to profit. However,
     this triviality holds only in the short term. In the longer haul, interest payments are
-    much more flexible". Debt is "a promise of return". Parts 3 and 4 rest on this: what a firm
+    much more flexible". Debt is "a promise of return". Parts 3 and 4 are based on this: what a firm
     owes is fixed when it borrows, and comes to follow its sales only as its debt falls due.
   - Chapter 9, "Capitalization: a brief anthropology", quoting Bernoulli: the man "pressed by
     creditors" who would demand a thousand ducats to give up his prospects is worth a thousand,
@@ -88,7 +88,7 @@ WHAT IT RESTS ON
     that such a firm was still one the next year rose from 60 to 85 per cent. The authors
     measure lower interest rates as one cause, and take from earlier studies that weak "banks
     have incentives to roll over loans to non-viable firms rather than writing them off". In
-    terms of power: whether a firm that cannot pay goes on is the lenders' choice. Part 4 rests
+    terms of power: whether a firm that cannot pay goes on is the lenders' choice. Part 4 is based
     on this.
   - Chapter 12, "Equity versus debt": "As an absentee owner, the contemporary investor views both
     equity and debt as undifferentiated, self-expanding claims on the asset side of the balance
@@ -100,20 +100,20 @@ WHAT IT RESTS ON
     cent of the corporate bonds that households held in 2013, and 46 per cent of the shares.
   - Chapter 13, "The mega-machine resurrected: capital": "large-scale capitalist organizations
     are usually able to resurrect themselves through merger, restructuring and the
-    securitization of debt". Part 6 rests on this.
+    securitization of debt". Part 6 is based on this.
 
-WHAT IS ADDED
+WHAT HAS NO SOURCE
 
 The literature says that a firm's debt is a promise fixed when it is made, that small firms pay
 more for each unit of sales and at a higher rate, that firms which cannot pay are often carried
 by their lenders for years, and that large firms come back. It gives no rule for when lenders
-stop. These are additions: that lenders lend against sales at the first year's terms for each
+stop. These are this model's own, with no source: that lenders lend against sales at the first year's terms for each
 size; that the firm in between borrows at the normal rate of return; that a firm is refused
 when it has owed more than it is worth for `patience` years, 3, which is the span over which
 Banerjee and Hofmann count a firm as kept alive by its lenders, which is their definition and
 not a measure of how long lenders wait; what a restructuring writes off; the proportions of
 one country in one year for every year; and the sizes that divide the groups, fixed in the
-first year. `term`, 7.5 years, is our own choice within a range from a source. When one part
+first year. `term`, 7.5 years, is this model's own choice, within a range from a source. When one part
 in `term` of every debt falls due each year, half of what a firm owes falls due within about
 0.69 x `term` years. S&P Global Ratings give the median time left to run on a debt instrument
 of firms outside finance across the world as 5.9 years for investment grade (1 January 2024)
@@ -123,8 +123,8 @@ publisher's summaries, because the reports could not be downloaded.
 
 THE COUNT OF FIRMS KEPT ALIVE BY LENDERS
 
-The module also counts firms the way Banerjee and Hofmann do, to compare the model with the
-record: firms at least `zombie_age` years in the list (10) that have earned less than their
+The module also counts firms the way Banerjee and Hofmann do, to compare the model with their
+data: firms at least `zombie_age` years in the list (10) that have earned less than their
 interest for at least `zombie_years` years in a row (3), as a part of all firms at least 10
 years in the list (`zombie_share`), and the part of last year's such firms that are still so
 (`zombie_stay`). The count changes nothing. The firms of the first year start at 0 years, so
@@ -139,20 +139,20 @@ The firms of the first year are not counted as new.
 WHAT IS MISSING
 
 The count of firms kept alive by lenders is almost nil in the full run, never above 1 firm in
-10,000 in a year from 30,000 firms, against about 12 per cent of listed firms in the record. The
+10,000 in a year from 30,000 firms, against about 12 per cent of listed firms in Banerjee and Hofmann's count. The
 main reason is that almost no firm earns less than its interest at all. No markup falls below
 zero, so no firm earns less than nothing, and the lowest 1 per cent of firms earn about 5 per
 cent of their sales. Lenders closing firms is a small part of it: with lenders that never refuse,
-the count is still never above 2 firms in 1,000. Most firms that the record counts make losses
+the count is still never above 2 firms in 1,000. Most firms that Banerjee and Hofmann count make losses
 (Banerjee and Hofmann 2018: "the median ICRs are below minus 7"), owners value them above other
 firms, and they raise new shares worth about 18 per cent of their assets in a year (Banerjee and
 Hofmann 2020, Table A1). So owners carry most of them, not lenders. The model has no firm that
 makes a loss and no owner who pays in to cover one.
 
 
-Nobody receives a failed firm's plant: with the capacity module on, the plant is lost with the
-firm. Borrowing against sales buys nothing: that debt follows the firm's sales, and its sales
-do not follow its debt. Only a loan for plant (sales module) pays for something.
+Nobody receives a failed firm's equipment: with the capacity module on, the equipment is lost
+with the firm. Borrowing against sales buys nothing: that debt follows the firm's sales, and its sales
+do not follow its debt. Only a loan for equipment (sales module) pays for something.
 """
 import numpy as np
 from core import Dissolve, Scale, Publish, SetAttribute, WriteOff, OWNERS, top_positions
@@ -262,7 +262,7 @@ class Failure:
         short = np.maximum(interest + repaid - earnings, 0.0)   # what lenders lend to cover what the firm cannot pay
         # and what they lent it last year for a loss beyond its earnings, when buyers did not pay back its wages
         short = short + L.extra.get(UNCOVERED, 0.0)
-        # and what they lent it last year for plant it could not pay for from what it kept (sales module, firm by firm)
+        # and what they lent it last year for equipment it could not pay for from what it kept (sales module, firm by firm)
         if PLANT_LENT in L.extra:
             short = short + L.extra[PLANT_LENT]
         new_interest = interest * (1.0 - 1.0 / self.term) + rate * (borrowed + short)
@@ -310,7 +310,7 @@ class Failure:
                    SetAttribute(AGE, age, self.name), SetAttribute(BELOW, below, self.name),
                    Publish("zombie_share", float(zombie.sum() / old.sum()) if old.any() else 0.0, self.name),
                    Publish("zombie_stay", stay, self.name),
-                   # Counts of new firms, to compare with the record. They change nothing.
+                   # Counts of new firms, to compare with Census Bureau data. They change nothing.
                    Publish("new_firms", float((age == 1).sum()) if self.seen > 1 else 0.0, self.name),
                    Publish("five_year_survivors", float(((age == 6) & left).sum()) if self.seen > 6 else 0.0, self.name),
                    Publish("failures", float(closes.sum()), self.name),

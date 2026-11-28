@@ -1,10 +1,10 @@
 # How each module works
 
-This file describes every part of the model: what it does each year, which passage of the theory it rests on, and what is known to be wrong with it. `README.md` is the place to start if you have not seen the model before.
+This file describes every part of the model: what it does each year, which passage of the theory it is based on, and what is known to be wrong with it. `README.md` is the place to start if you have not seen the model before.
 
 The theory is set out in *Capital as Power: A Study of Order and Creorder* (2009) by Jonathan Nitzan and Shimshon Bichler. This file calls it "the book". Chapter and section names refer to it. It is free to read at [bnarchives.net](https://bnarchives.net).
 
-The book describes how owners behave and what follows. It gives no formulas and no rates. Every rule in this file is therefore our own way of writing down what the book describes, and almost every number is our own choice. Each section says which is which.
+The book describes how owners behave and what follows. It gives no formulas and no rates. Every rule in this file is this model's own way of writing down what the book describes, and almost every number is this model's own choice. Each section says which is which.
 
 The file has four parts:
 
@@ -17,7 +17,9 @@ Every section on a module has the same six headings: what it is about, what the 
 
 ## Words used in this file
 
-**Firm.** The model holds a list of firms. For each firm it records the number of employees, the industry it is in, its earnings for each employee, and two numbers called hype and risk. A firm in the model is a legal owner of earnings and nothing more. When one firm buys another, the two become one firm, so after many mergers one firm may stand for a whole group of companies.
+**Firm.** The model holds a list of firms. For each firm it records the number of employees, the industry it is in, its earnings for each employee, and two numbers called hype and risk. A firm in the model is a legal owner of earnings and nothing more. When one firm buys another, the two become one firm, so after many mergers one firm may be a whole group of companies.
+
+**The core.** The part of the code, in `core.py`, that keeps the list of firms and does the bookkeeping. It has no behaviour of its own: every change comes from a module.
 
 **Wage.** There is one wage for the whole economy. It starts at 1. Everything in money is measured against it. Each firm pays its own employees more or less than the wage, by its size (module 29). The wage is then the average pay of all employees of firms.
 
@@ -35,7 +37,7 @@ A firm with 1,000 employees that earns 2 for each of them, with hype of 1, risk 
 
 **Normal rate of return.** The rate of return that owners feel sure they can get. It is one number for the whole economy, 5 per cent, and only the policy rate module (module 22) changes it.
 
-**Dominant capital.** The book's name for the largest firms and the government bodies allied with them: "the leading corporate–government coalitions" (chapter 14, "Dominant capital"). The book measures it with "the top 100 corporations", which it uses "as a proxy for dominant capital" (chapter 14). The model does the same. In this file, dominant capital means the 100 firms with the highest capitalization in that year, and "small firms" means all the others. The list of 100 is drawn up afresh every year.
+**Dominant capital.** The book's name for the largest firms and the government agencies allied with them: "the leading corporate–government coalitions" (chapter 14, "Dominant capital"). The book measures it with "the top 100 corporations", which it uses "as a proxy for dominant capital" (chapter 14). The model does the same. In this file, dominant capital means the 100 firms with the highest capitalization in that year, and "small firms" means all the others. The list of 100 is drawn up afresh every year.
 
 **Differential capitalization.** The main result of the model. It is the average capitalization of the 100 largest firms divided by the average capitalization of all firms. A figure of 500 means that a typical top-100 firm is worth 500 times a typical firm.
 
@@ -47,11 +49,11 @@ A firm with 1,000 employees that earns 2 for each of them, with hype of 1, risk 
 
 **Creorder.** The book's word for a society seen as an order that is always being made and remade: "a creation of order, or creorder" (chapter 1).
 
-**Industry, sector and boundary.** Each firm is in one of 400 industries, and each industry is in one of 20 sectors. A top-100 firm can always buy firms in its own industry. Two boundaries limit what else it can buy: one around its sector and one around the rest of the economy, which this file calls the national boundary. Each boundary has an openness between 0 (closed) and 1 (fully open). At an openness of 0.3, a buyer can reach three tenths of the firms beyond that boundary. The book calls such a boundary an "envelope" (chapter 15, "Breaking the envelope").
+**Industry, sector and boundary.** Each firm is in one of 400 industries, and each industry is in one of 20 sectors. A top-100 firm can always buy firms in its own industry. Two boundaries limit what else it can buy: one around its sector and one around the rest of the economy, which this file calls the national boundary. Each boundary has an openness between 0 (closed) and 1 (fully open). At an openness of 0.3, a buyer can reach three tenths of the firms beyond that boundary. The book's word for a boundary around an industry, a sector or a country is "envelope" (chapter 15, "Breaking the envelope").
 
 **Setting.** A number that a module uses, with a name in the code and a default value. You can change any setting when you run the model.
 
-**An addition.** A rule or a number that we made up because the book and the papers do not supply one.
+**No source.** A rule or a number that this model sets itself, because the book and the papers give none. The tables say "No source" or "this model's own choice".
 
 **Year labels.** A run from the stated start counts its years from 0. A run from the 1950 start counts from 1950, and a run from the present start from 2025. Only the first year of those two is historical. Many results in this file give the years of a run from the stated start as labels that count from 1890. The year labelled 1930 is year 40 of such a run and has nothing to do with the real 1930.
 
@@ -64,18 +66,18 @@ Three jobs have more than one module. Only one module for each job runs.
 | Job | Runs by default | Can run in its place |
 |---|---|---|
 | Buying other firms | `second_country` (module 35), which applies the merger rule to each of two countries | `mergers` (module 4), with one country |
-| Choosing between buying firms and raising prices | `compass_consensus` (module 15) | `compass` (module 7), `compass_targets` and `compass_ahead` (both module 15) |
+| Choosing between buying firms and raising prices | `regime_consensus` (module 15) | `regime` (module 7), `regime_targets` and `regime_ahead` (both module 15) |
 | Opening and closing the boundaries around a sector and a country | `boundary_contest` (module 14) | `envelope` (module 9) |
 
 Each default is the one closer to the book. The results played no part in the choice.
 
-- **Buying other firms.** "For amalgamation to run ahead of overall growth, dominant capital must successively break its 'envelopes', spreading from the industry, to the sector, to the national economy, and ultimately to the world as a whole" (chapter 14, Proposition 5). "Without the globalization of ownership, dominant capital cannot break its national envelope; and if it cannot go global, its differential breadth is bound to collapse" (chapter 15, "Foreign investment and differential accumulation"). Module 4 has one country, so its largest firms have no envelope beyond the nation.
-- **Choosing between buying firms and raising prices.** Module 7 compares the mergers of the last 5 years with those of the last 20. Nothing in the book says that the largest firms compare recent years with earlier years, and the book says of the two regimes that "there is nothing automatic or equilibrating about them" (chapter 17, "A new type of cycle"). The compass that needs a consensus follows chapter 16, "The stagflation norm": crises "undermine the ability of most people to resist price increases" and "enable a consensus to emerge within dominant capital that inflation can be used with relative impunity".
-- **Opening and closing boundaries.** Module 9 opens a boundary when the largest firms hold most of what they can reach. The contest over a boundary also follows the book on who pushes and what holds a boundary shut. Dominant capital is "the leading corporate–government coalitions" (chapter 14, "Dominant capital"). It "is often half-hearted about indiscriminate deregulation, particularly when such deregulation allows competitors to undermine its differential margins" (chapter 15, "Capital flow and the creorder of global power"). Module 14 gives the rest.
+- **Buying other firms.** "For amalgamation to run ahead of overall growth, dominant capital must successively break its 'envelopes', spreading from the industry, to the sector, to the national economy, and ultimately to the world as a whole" (chapter 14, Proposition 5). "Without the globalization of ownership, dominant capital cannot break its national envelope; and if it cannot go global, its differential breadth is bound to collapse" (chapter 15, "Foreign investment and differential accumulation"). Module 4 has one country, so its largest firms have no boundary beyond the national one to open.
+- **Choosing between buying firms and raising prices.** Module 7 compares the mergers of the last 5 years with those of the last 20. Nothing in the book says that the largest firms compare recent years with earlier years, and the book says of the two regimes that "there is nothing automatic or equilibrating about them" (chapter 17, "A new type of cycle"). The version in module 15 that waits for a consensus among the largest firms follows chapter 16, "The stagflation norm": crises "undermine the ability of most people to resist price increases" and "enable a consensus to emerge within dominant capital that inflation can be used with relative impunity".
+- **Opening and closing boundaries.** Module 9 opens a boundary when the largest firms hold most of what they can reach. The contest over a boundary also follows the book on who pushes and what holds a boundary shut. Dominant capital is "the leading corporate–government coalitions" (chapter 14, "Dominant capital"). It "is often half-hearted about indiscriminate deregulation, particularly when such deregulation allows competitors to undermine its differential margins" (chapter 15, "Capital flow and the creorder of global power"). Module 14 gives the details.
 
 To run a replacement, name it with `--with`, for example `python full.py 30000 60 0 --with envelope`. To leave a module out for a test, name it with `--without`, for example `--without failure`.
 
-**The basic set** is modules 1 to 10: sabotage, debt, green-field growth, mergers, cost cutting, stagflation, the compass of module 7, resistance, the envelope of module 9 and failure. It runs by itself, and most tests in `checks.py` use it. It has no government, no account of what can be sold and no household debt, so its results are not the model's results. Many figures in this file were measured with it, and they say so. Run it with `python full.py 30000 60 0 --basic`. Add modules to it with `--with`.
+**The basic set** is modules 1 to 10: sabotage, debt, green-field growth, mergers, cost cutting, stagflation, the choice between buying firms and raising prices (module 7), resistance, the opening of boundaries (module 9) and failure. It runs by itself, and most tests in `checks.py` use it. It has no government, no account of what can be sold and no household debt, so its results are not the model's results. Many figures in this file were measured with it, and they say so. Run it with `python full.py 30000 60 0 --basic`. Add modules to it with `--with`.
 
 ## The starting position
 
@@ -89,7 +91,7 @@ A start sets only states: how many people are out of work, how fast the working 
 
 ### The stated start
 
-The stated start is meant to resemble what the book calls "the golden age of 'free competition'" (chapter 12, "From price taking to price making"): many small firms of similar size and no large ones. All of these figures are our own choices.
+The stated start is meant to resemble what the book calls "the golden age of 'free competition'" (chapter 12, "From price taking to price making"): many small firms of similar size and no large ones. Apart from the number of firms, all of these figures are this model's own choices.
 
 With `--draws`, each seed takes the unemployment, the growth of the working population and the organised part of employees of one year picked at random from the US data of 1950 to 2025. The three figures come from the same year, so they fit together. This gives the stated start a spread, so a result can be shown for several draws. The firms and every other figure stay as in the table.
 
@@ -183,7 +185,7 @@ Each year the model reports how much of the change in differential capitalizatio
 
 For example, differential capitalization rises by about 5 per cent in a year, which is a change of 0.049. The report might read: mergers +0.060, green-field growth −0.015, stagflation +0.010, turnover −0.006. The four add up to 0.049 exactly. They always do, with nothing left over.
 
-Two entries in such a report are not modules. "Turnover" is the effect of firms entering and leaving the top 100 when the list is redrawn. When some firms are bought and others close in the same year, the core first reckons the list without the firms that were bought and then without the closed firms, so each kind of change is credited with its own part. "Risk floor" is the effect of the rule that no firm's risk can go below 1.
+Two entries in such a report are not modules. "Turnover" is the effect of firms entering and leaving the top 100 when the list is redrawn. When some firms are bought and others close in the same year, the core first works out the list without the firms that were bought and then without the closed firms, so each kind of change is credited with its own part. "Risk floor" is the effect of the rule that no firm's risk can go below 1.
 
 ---
 
@@ -207,11 +209,11 @@ Chapter 12, "Pricing for power", "The capitalist norm", "The differential underp
 - Figure 12.1 sets the capitalist share of income against how far industry is held back. The share first rises as industry is held back and then falls when it is held back too far. It also falls when industry is held back too little: "When sabotage grows too loose, industry expands toward its societal potential, but that too is not good for business, since loss of control means 'glut' and falling capitalist earnings" (chapter 12, "Business as usual").
 - The authors measure the rising side for the United States. "Can Capitalists Afford Recovery?" (2014) sets the capitalist share of domestic income against unemployment three years earlier, from 1947 to 2013, and finds that "for every 1 per cent increase in unemployment, there is 0.8 per cent increase in the capitalist share of domestic income three years later". An earlier note, "Nonlinearities of the Sabotage-Redistribution Process" (2014), gives a slope of 0.3 for the same share against unemployment in the same year. The share takes years to follow unemployment, so the same-year slope is the smaller one.
 
-The book says that target markups exist and gives no way to work them out. Both slopes of step 1 are measured here in one fit, in the form the rule takes, from the United States national accounts, 1948 to 2019 (profit with its two adjustments, plus net interest, as a part of national income, and unemployment, from the Bureau of Economic Analysis and the Bureau of Labor Statistics). The yearly change of the share was set against last year's share and last year's unemployment, with one slope above 5 per cent unemployment and another below it. Each point below 5 per cent lowered the share's yearly change by 0.69 points (give or take 0.15), each point above it raised the change by 0.20 (give or take 0.06), and last year's share took 0.27 off it for each point. On average the share neither rose nor fell at 5.6 per cent unemployment. The levels that go with a point of unemployment are therefore 0.20 ÷ 0.27 = 0.75 above 5 per cent and 0.69 ÷ 0.27 = 2.6 below it, and the share closes the gap in about four years.
+The book says that target markups exist and gives no way to work them out. This model measures both slopes of step 1 in one fit, in the form the rule takes, from the United States national accounts, 1948 to 2019 (profit with its two adjustments, plus net interest, as a part of national income, and unemployment, from the Bureau of Economic Analysis and the Bureau of Labor Statistics). The fit sets the yearly change of the share against last year's share and last year's unemployment, with one slope above 5 per cent unemployment and another below it. Each point below 5 per cent lowered the share's yearly change by 0.69 points (give or take 0.15), each point above it raised the change by 0.20 (give or take 0.06), and last year's share took 0.27 off it for each point. On average the share neither rose nor fell at 5.6 per cent unemployment. The levels that go with a point of unemployment are therefore 0.20 ÷ 0.27 = 0.75 above 5 per cent and 0.69 ÷ 0.27 = 2.6 below it, and the share closes the gap in about four years.
 
 The figure above 5 per cent is close to the authors' 0.8. The fit does not settle the figures closely. When the fit also chooses where the break lies, it puts it at 5.5 per cent (4.5 to 6.3 per cent in nine resamplings out of ten). The slope above the break then lies between about 0.04 and 1.05, and the slope below it between about 1.7 and 5.5. The authors' own series is published only as five-year averages. In that series the low side is 1.6 against 0.7 above, measured the same way. Set as one level against unemployment three years earlier, it shows no break at all.
 
-In terms of power: when firms compete for the few people without work, wage earners can win higher wages against prices, and owners lose part of their share. When many are without work, owners gain. Apart from these figures and the delay in step 1, every rate in this module is our own.
+In terms of power: when firms compete for the few people without work, wage earners can win higher wages against prices, and owners lose part of their share. When many are without work, owners gain. Apart from these figures and the delay in step 1, every rate in this module is this model's own choice.
 
 ### What the module does each year
 
@@ -239,16 +241,16 @@ With only markups as income, the capitalist share of income is the average marku
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `normal_markup` | 0.10 | The markup at which small firms hire neither more nor less than the working population grows | Our own choice |
-| `target_markup` | 0.30 | The markup that dominant capital holds an industry towards | Our own choice |
-| `erosion` | 1.0 | How much the markup falls for each point by which an industry's hiring outruns the working population (step 2) | Our own choice |
-| `response` | 0.5 | Extra hiring by small firms for each point of markup above normal (step 5) | Our own choice |
-| `hold` | 0.1 | The part of the gap to the target that a fully held industry closes each year (step 3) | Our own choice |
-| `volume_cost` | 0.5 | Hiring that top-100 firms give up for each point by which they raise their markup (step 6) | Our own choice |
-| `share_gain` | 0.75 | The rise in the capitalist share that goes with each point of unemployment above the level in the row after next (step 1) | United States national accounts, 1948 to 2019, in the same fit as `labour_gain` (see "What the theory says"); the range the fit allows is about 0.04 to 1.05. The authors measure 0.8 against unemployment three years earlier ("Can Capitalists Afford Recovery?", 2014). Before the war they measure a negative slope, which this setting does not stand for. |
+| `normal_markup` | 0.10 | The markup at which small firms hire neither more nor less than the working population grows | No source |
+| `target_markup` | 0.30 | The markup that dominant capital holds an industry towards | No source |
+| `erosion` | 1.0 | How much the markup falls for each point by which an industry's hiring outruns the working population (step 2) | No source |
+| `response` | 0.5 | Extra hiring by small firms for each point of markup above normal (step 5) | No source |
+| `hold` | 0.1 | The part of the gap to the target that a fully held industry closes each year (step 3) | No source |
+| `volume_cost` | 0.5 | Hiring that top-100 firms give up for each point by which they raise their markup (step 6) | No source |
+| `share_gain` | 0.75 | The rise in the capitalist share that goes with each point of unemployment above the level in the row after next (step 1) | United States national accounts, 1948 to 2019, in the same fit as `labour_gain` (see "What the theory says"); the range the fit allows is about 0.04 to 1.05. The authors measure 0.8 against unemployment three years earlier ("Can Capitalists Afford Recovery?", 2014). Before the war they measure a negative slope, which this setting does not model. |
 | `gain_years` | 3 | The years by which the share follows unemployment. Each year the module closes one part in `gain_years` of what is missing. | "Can Capitalists Afford Recovery?" (2014), for the United States from 1947 to 2013 |
-| `labour_gain` | 2.6 | The fall in the capitalist share that goes with each point of unemployment below the level in the next row (step 1). It stands for the strength of wage earners when few people are without work. | United States national accounts, 1948 to 2019 (see "What the theory says"). With the break at 4 or 6 per cent in place of 5, the figure is 3.2 or 2.0; the range the fit allows is about 1.7 to 5.5. Set equal to `share_gain`, the rule is the same on both sides. |
-| `labour_holds_at` | 0.05 | The level of unemployment at which wages keep pace with prices. It stands for the strength of labour. | Our own choice, inside the range the same fit allows when it chooses the break itself (4.5 to 6.3 per cent, best at 5.5). In the same accounts the share neither rose nor fell on average at 5.6 per cent unemployment. |
+| `labour_gain` | 2.6 | The fall in the capitalist share that goes with each point of unemployment below the level in the next row (step 1). It measures the strength of wage earners when few people are without work. | United States national accounts, 1948 to 2019 (see "What the theory says"). With the break at 4 or 6 per cent in place of 5, the figure is 3.2 or 2.0; the range the fit allows is about 1.7 to 5.5. Set equal to `share_gain`, the rule is the same on both sides. |
+| `labour_holds_at` | 0.05 | The level of unemployment at which wages keep pace with prices. It measures the strength of labour. | This model's own choice, inside the range the same fit allows when it chooses the break itself (4.5 to 6.3 per cent, best at 5.5). In the same accounts the share neither rose nor fell on average at 5.6 per cent unemployment. |
 | `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
 
 One more number is fixed in the code and is not yet a setting you can change: `resistance_shift`, 0.05, the rise in `labour_holds_at` at full popular resistance.
@@ -275,9 +277,9 @@ It also reads, from other modules, `second_country_held` and `foreign_held` (bot
 ### What is known to be wrong or untested
 
 - **A long slump is answered only by a level of the markup and by the rehiring of the people of closed firms.** At 25 per cent unemployment the capitalist share stands 15 points higher, and small firms hire a little faster for it. The firms that are left take on the buyers of firms that close (the green-field module). In a screen of 106 mixes of modules from 30,000 firms, 8 of 112 runs ended with fewer than 1,000 firms and none was stopped by the core's guard. The worst are mixes with the sales module: with it and the proletarianization module alone, unemployment averaged about half over the last 20 years, and fewer than 1,000 firms were left.
-- **Unemployment still reaches the lowest level the green-field module allows in some years.** After a bout of stagflation the markup stands above the normal markup and small firms seek more people than there are. Step 1 takes the markup down faster when few people are without work, but not fast enough to keep unemployment above that level. With the basic set alone from 30,000 firms and two seeds, unemployment over the last 20 of 60 years averaged 2.7 per cent in both, and fell below 1 per cent in 23 and 20 per cent of the last 40 years. From 300,000 firms it averaged 5.6 per cent and fell below 1 per cent in 5 per cent of those years. Step 4 takes a fall out of the margin a little more slowly than plain subtraction, so after a bout of stagflation the markup comes down more slowly and small firms go on hiring. In a screen of 100 runs of mixes of modules, 1 averaged under 1 per cent. The book reports that unemployment in the United States has averaged about 7 per cent.
+- **Unemployment still reaches the lowest level the green-field module allows in some years.** After a period of stagflation the markup stands above the normal markup and small firms seek more people than there are. Step 1 takes the markup down faster when few people are without work, but not fast enough to keep unemployment above that level. With the basic set alone from 30,000 firms and two seeds, unemployment over the last 20 of 60 years averaged 2.7 per cent in both, and fell below 1 per cent in 23 and 20 per cent of the last 40 years. From 300,000 firms it averaged 5.6 per cent and fell below 1 per cent in 5 per cent of those years. Step 4 takes a fall out of the margin a little more slowly than plain subtraction, so after a period of stagflation the markup comes down more slowly and small firms go on hiring. In a screen of 100 runs of mixes of modules, 1 averaged under 1 per cent. The book reports that unemployment in the United States has averaged about 7 per cent.
 - **The falling side of Figure 12.1 appears only with the sales module on, and it does not last.** This module has no account of how much can be sold, so by itself it shows only the rising side: with the basic set alone the capitalist share averaged 14 per cent in years with unemployment under 5 per cent and 25 per cent in years with 10 to 15 per cent. With the sales module alone, in a run from 300,000 firms, unemployment rose from 6 to 22 per cent over five years and the share fell from 12 to 8 per cent, because goods were unsold. Over the next ten years unemployment went on to 50 per cent and the share rose to 34 per cent, because firms closed: step 2 counts their employees as hiring that did not happen and raises the markup of the firms that are left.
-- **How a large fall is taken out of the margin is our own rule.** The book says that a firm does not sell below a normal return, and gives no rule for how fast a margin thins. The shape was chosen by comparing runs of several smooth rules; nothing in the book or the evidence chooses it. With every module on, from 30,000 firms for 60 years, small firms that set out after a slump to hire far faster than the working population grows would, by plain subtraction, take an industry's markup below nothing in 677 industry-years. Step 4 left the lowest industry at 0.026.
+- **How a large fall is taken out of the margin has no source.** The book says that a firm does not sell below a normal return, and gives no rule for how fast a margin thins. The shape was chosen by comparing runs of several smooth rules; nothing in the book or the evidence chooses it. With every module on, from 30,000 firms for 60 years, small firms that set out after a slump to hire far faster than the working population grows would, by plain subtraction, take an industry's markup below nothing in 677 industry-years. Step 4 left the lowest industry at 0.026.
 - **Two changes to one markup in one year are multiplied.** If this module wants to raise a markup of 0.10 by 0.06 and another module wants to lower it by 0.05, the result is 0.10 × 1.6 × 0.5 = 0.08 and not 0.11.
 - **Strong labour cuts the lead of the largest firms.** With the basic set from 30,000 firms and two seeds, differential capitalization in the last year is 628 and 614 with the steeper low side of step 1, and 754 and 749 with the same slope on both sides. In years with unemployment under 5 per cent, the markup of the top 100 stands 1.58 times the average markup, against 1.63 with one slope. In the model's own division of the gain by source, the difference comes from this module, the green-field module and the stagflation module, and mergers make up part of it. The top 100 still gain on the average throughout the run.
 - **Three 5 per cent levels are separate settings.** `labour_holds_at` here and `usual_unemployment` in four other modules all default to 0.05. Changing one does not change the others.
@@ -297,7 +299,7 @@ This module keeps count of lending. It reports what part of owners' income is pa
 Chapter 12, "Equity versus debt", "Immaterial assets", "Material assets" and "The maturity of capitalism". Chapter 13, "The government bond" and "Government capitalized".
 
 - "Equity capitalizes the firm's differential ability to restrict industry for its own benefit, whereas debt capitalizes the average ability of all owners to limit industry at large."
-- So interest on debt stands for average sabotage, and profit on equity for differential sabotage.
+- So interest on debt measures average sabotage, and profit on equity measures differential sabotage.
 - The book adds that "long-term swings in the ratio of interest to profit can be interpreted as a proxy for the 'maturity' of capitalism", by which it means how strong and settled the existing institutions of power are. When these are solid, owners trust promised returns and debt grows.
 - The government bond is "the first systematic capitalization of power, namely, the power of government to tax".
 
@@ -312,11 +314,11 @@ The book gives no rule for how large the government's debt is, and no figure for
 1. It reports the interest part of owners' income: the interest that firms owed last year as a part of their earnings, which the failure module publishes. Each firm owes interest on its own debt, at the rate at which the debt was lent, so when profit falls interest does not fall with it, and the part rises. Without the failure module the part stays at its first value, 20 per cent.
 2. It reports corporate debt: the debt that firms owed last year, which the failure module publishes. Without the failure module it is the interest part × the earnings of all firms ÷ the normal rate of return. Debt is a promised return, so it is given a risk of 1.
 3. It works out the government's debt. The government's interest payments are taken to be 2 per cent of all income, and the debt is their value: 2 per cent of all income ÷ the normal rate of return.
-4. It adds what the government borrowed for bailouts and what owners lent it, and takes off what it repaid them and what it received from selling public services. The risk shaping module publishes the bailouts and the privatisation module the sales. What owners lent and were repaid is in the core's record of transfers. The government has one account, which the core keeps: each module that taxes at a rate set in law (public debt, privatisation, organised force and sales), and step 5 of this module, reports how far its tax falls short of what it makes the government pay, or how much it has to spare. The module for spending in a slump (module 43) raises no tax, so all it spends is a shortfall. The redistribution module (module 44) pays out exactly what its tax asks, so it leaves no gap. The core adds these up. The government first uses the money it holds, owners lend it the rest, and anything to spare repays its debt, no more than this module last reported it owes. What is left after that the government holds. With those modules off, all of these are zero. If sales ever brought in more than the whole debt, the module would report no debt and set the rest against later borrowing.
+4. It adds what the government borrowed for bailouts and what owners lent it, and takes off what it repaid them and what it received from selling public services. The risk shaping module publishes the bailouts and the privatisation module the sales. What owners lent and were repaid is in the core's record of transfers. The government has one account, which the core keeps: each module that taxes at a rate set in law (public debt, privatisation, the armed forces and sales), and step 5 of this module, reports how far its tax falls short of what it makes the government pay, or how much it has to spare. The module for spending in a slump (module 43) raises no tax, so all it spends is a shortfall. The redistribution module (module 44) pays out exactly what its tax asks, so it leaves no gap. The core adds these up. The government first uses the money it holds, owners lend it the rest, and anything to spare repays its debt, no more than this module last reported it owes. What is left after that the government holds. With those modules off, all of these are zero. If sales ever brought in more than the whole debt, the module would report no debt and set the rest against later borrowing.
 5. **The holders of the added debt press for repayment.** The added debt is what step 4 has added, less what it has taken off. In a lasting recovery, the module has the government tax one twentieth of it (`holders_press`), at one rate on all wages and on every firm's earnings. A recovery counts as lasting when unemployment has fallen in each of the last two years (`recovery_years`). In other years the holders press for nothing, as Hager says they resist cutting the debt sharply before a sustained recovery. The tax goes into the government's one account, so it first pays for whatever the other taxes do not cover, such as interest on the debt. What is left repays owners, each firm in proportion to its worth, as holdings of the debt are. Repayment is not income, so it raises no firm's earnings. With nothing added, there is no such tax.
 6. **The government never refuses to pay.** Hager writes that the first holders of the United States debt were a strong force against any refusal to pay it (*Public Debt, Inequality, and Power*, chapter 1). He reports the argument that a government can instead lower its debt quietly, by inflation (chapter 5). Here the debt is kept in money, so rising prices and wages make it smaller as a part of income. When the taxes do not reach, the core pays holders only what the government has. What it does not repay stays owed, and interest it does not pay is lost to them.
 7. It reports the part of the government's debt held by dominant capital. This is taken to be the same as the top 100's part of all capitalization.
-8. **The rates in law move with the government's account.** The module reads the government's account for last year from the core. It counts what the taxes set in law (public debt, privatisation, organised force and the sales module's tax for people out of work) brought in, against what the government paid for with them. The tax pressed by the holders of the debt (step 5) is not counted, because it is collected to repay them. The modules that tax apply a change the next year, so the module first allows for what the change it ordered last year will already do. If what remains is a surplus, owners have the rates cut by 24 per cent of it (`cut_part`), the rate on firms' earnings falling 2.3 times as fast as the rate on wages, in proportion (`owners_pace`). If it is a deficit, the rates rise by taking a part of what is kept after them. The part of firms' earnings kept after all the rates in law, added up, falls by 0.155 times the deficit as a part of all income, in proportion (`kept_earnings`), and the part of wages kept by 0.054 times it (`kept_wages`). A rate set this way comes closer to the whole of earnings after each deficit, and never reaches it. The rise comes in a slump as well as in a recovery, because in the record it did. When military jobs in the force module rose last year, as a part of the working population, the parts kept fall further: by 1.80 times the rise for earnings (`war_earnings`) and 0.25 times it for wages (`war_wages`). This is the rise of rates in a war. Whatever the balance, owners also wear the rate on earnings down by 3.9 per cent of itself a year (`owners_resist`). Every figure of this step comes from fits to the United States federal accounts, 1951 to 2017. If a surplus is larger than all the taxes it is counted against, no rate is left.
+8. **The rates in law move with the government's account.** The module reads the government's account for last year from the core. It counts what the taxes set in law (public debt, privatisation, the armed forces and the sales module's tax for people out of work) brought in, against what the government paid for with them. The tax pressed by the holders of the debt (step 5) is not counted, because it is collected to repay them. The modules that tax apply a change the next year, so the module first allows for what the change it ordered last year will already do. If what remains is a surplus, owners have the rates cut by 24 per cent of it (`cut_part`), the rate on firms' earnings falling 2.3 times as fast as the rate on wages, in proportion (`owners_pace`). If it is a deficit, the rates rise by taking a part of what is kept after them. The part of firms' earnings kept after all the rates in law, added up, falls by 0.155 times the deficit as a part of all income, in proportion (`kept_earnings`), and the part of wages kept by 0.054 times it (`kept_wages`). A rate set this way comes closer to the whole of earnings after each deficit, and never reaches it. The rise comes in a slump as well as in a recovery, because in US data it did. When military jobs in module 17 (war and the armed forces) rose last year, as a part of the working population, the parts kept fall further: by 1.80 times the rise for earnings (`war_earnings`) and 0.25 times it for wages (`war_wages`). This is the rise of rates in a war. Whatever the balance, owners also wear the rate on earnings down by 3.9 per cent of itself a year (`owners_resist`). Every figure of this step comes from fits to the United States federal accounts, 1951 to 2017. If a surplus is larger than all the taxes it is counted against, no rate is left.
 
 **An example.** Last year firms owed 22 per cent of their earnings as interest, and their debts came to 3,300. The module reports both. All income is 10,000, so the government pays interest of 200 and its debt is 200 ÷ 0.05 = 4,000. If the top 100 firms hold 30 per cent of all capitalization, they are taken to hold 1,200 of it. If owners have lent the government 1,000 in earlier years and unemployment has fallen for two years running, it taxes 50 this year; if unemployment rose last year, it taxes nothing for the holders. If no other tax falls short, it repays 50 to owners and the added debt falls to 950. If the tax for people out of work is 30 short, the 50 covers that first, owners are repaid 20, and the added debt falls to 980. If instead the taxes in law asked 100 of firms' earnings and 200 of wages and brought in 30 more than they paid for, owners have 24 per cent of the 30 cut, which is 7.2: the rate on wages falls to 0.983 of what it was and the rate on earnings to 0.962 (100 × 0.038 + 200 × 0.017 = 7.2). The rate on earnings then falls by the yearly 3.9 per cent as well, to 0.925. If they had fallen 40 short in an income of 400, with the rates in law adding up to 0.2 on earnings and 0.1 on wages, the deficit is a tenth of all income. Owners would keep 0.8 × exp(−0.0155) = 0.788 of their earnings, so the rate on earnings rises to 0.212, which is 1.062 times what it was, less the same 3.9 per cent, which leaves it at 1.021 times. Wage earners would keep 0.9 × exp(−0.0054) = 0.895 of their wages, so the rate on wages rises to 0.105.
 
@@ -324,42 +326,42 @@ The book gives no rule for how large the government's debt is, and no figure for
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `government_part` | 0.02 | The government's interest payments as a part of all income | Our own choice |
-| `start` | 0.20 | The interest part in the first year | Our own choice |
-| `holders_press` | 0.05 | The part of the added debt that its holders make the government collect each year | Our own choice from the record. Henning Bohn, "The Behavior of U.S. Public Debt and Deficits" (1998), finds for the United States, 1916 to 1995, that the primary surplus rises with the debt as a part of national income (from the abstract). The size often given for it, about 0.05 of national income for each year of national income the debt comes to, has not been checked against the paper, which is not on disk. The same regression on the national accounts (all governments' receipts less their spending other than interest, as a part of national income, against the federal debt held by the public a year before, with unemployment) gives 0.07, give or take 0.035, for 1960 to 2007, and below 0 for 1960 to 2019, when holders accepted far more debt after 2008. With federal military spending held apart as well, as Bohn does, it is 0.061, give or take 0.032, for 1960 to 2007, and 0.14, give or take 0.034, for 1960 to 1989. Here it applies to the debt added in the run, not to the debt at the start. In terms of power: what the holders of the debt can make the government collect from everybody else, for them. |
-| `cut_surplus` | on | Whether the rates in law move with the government's account (step 8). Off, every rate in law stays at its first value. | Hager, *Public Debt, Inequality, and Power* (2016), chapter 4, after Streeck: tax resistance by the powerful, and borrowing in place of taxing them. The United States record agrees that surpluses were answered by cuts: the cuts of 1921 to 1928 came in a decade of surpluses, and the cut of 2001 was argued for as the best use of the surplus. It also shows cuts in deficits (1981, 2003) and near balance (1964), which the model does not have. In terms of power: owners keep what the government does not need for what it has been made to pay. |
+| `government_part` | 0.02 | The government's interest payments as a part of all income | No source |
+| `start` | 0.20 | The interest part in the first year | No source |
+| `holders_press` | 0.05 | The part of the added debt that its holders make the government collect each year | This model's own choice, from US data. Henning Bohn, "The Behavior of U.S. Public Debt and Deficits" (1998), finds for the United States, 1916 to 1995, that the primary surplus rises with the debt as a part of national income (from the abstract). The size often given for it, about 0.05 of national income for each year of national income the debt comes to, has not been checked against the paper, which is not in the project's files. The same regression on the national accounts (all governments' receipts less their spending other than interest, as a part of national income, against the federal debt held by the public a year before, with unemployment) gives 0.07, give or take 0.035, for 1960 to 2007, and below 0 for 1960 to 2019, when holders accepted far more debt after 2008. With federal military spending held apart as well, as Bohn does, it is 0.061, give or take 0.032, for 1960 to 2007, and 0.14, give or take 0.034, for 1960 to 1989. Here it applies to the debt added in the run, not to the debt at the start. In terms of power: what the holders of the debt can make the government collect from everybody else, for them. |
+| `cut_surplus` | on | Whether the rates in law move with the government's account (step 8). Off, every rate in law stays at its first value. | Hager, *Public Debt, Inequality, and Power* (2016), chapter 4, after Streeck: tax resistance by the powerful, and borrowing in place of taxing them. US data agree that surpluses were answered by cuts: the cuts of 1921 to 1928 came in a decade of surpluses, and the cut of 2001 was argued for as the best use of the surplus. It also shows cuts in deficits (1981, 2003) and near balance (1964), which the model does not have. In terms of power: owners keep what the government does not need for what it has been made to pay. |
 | `owners_pace` | 2.3 | How many times as fast the rate on firms' earnings falls as the rate on wages, in proportion, when owners have the taxes cut | From the figures Hager gives in chapter 4: the effective rate of the largest corporations fell by 1.4 per cent of itself a year from 1956–61 to 2006–10 (45 to 23 per cent), and that of households by 0.6 per cent a year from 1979 to 2011 (35 to 29 per cent). The two spans are not the same, and the corporate rate is not all of owners' income. Using his figure for the richest 1 per cent of households (44 to 38 per cent, 1960 to 2001) in place of all households gives 3.8. In terms of power: owners' greater power to resist being taxed. |
 | `cut_part` | 0.24 | The part of a surplus that owners have cut from the rates in a year | United States federal accounts, 1951 to 2017 (FRED, saved on disk): the change in receipts that comes from changes in effective rates (federal taxes on corporate profits over profits; federal personal taxes and social insurance contributions over compensation of employees), as a part of national product, against last year's federal balance. The war years, the year's growth of profits against wages, and the year's change of unemployment are held apart. The last is there because effective rates also move by themselves with the cycle, as incomes move between tax brackets, and the rates in law in the model do not. A surplus of 1 per cent was followed by 0.24 per cent less in receipts (give or take 0.15). Most of it came off the personal and payroll taxes, which also fall on owners' own incomes. In terms of power: how much of what the government does not need owners take for themselves. |
-| `rise_kept` | on | Whether a rise after a deficit takes a part of what is kept after the rates in law (on), or brings in `rise_part` of the deficit with the rate on earnings rising `rise_pace` times as fast (off) | Our own choice of form. In the record the rates lay between 0.10 and 0.47 on profits and between 0.14 and 0.29 on pay. There the change of a rate and the change of the part kept fit about as well: on profits they explain 0.36 and 0.33 of the variation. So the record cannot tell the two apart. The part kept is chosen because a rate of tax is a part of the income it is charged on. With the rule that brings in a part of the deficit, a run with a deep slump took the rate for public pay to 5.4 times firms' earnings: when earnings had all but vanished, the money had to come from wages, and at 5.2 times the pace the rate on earnings rose eight times in a year. |
-| `kept_earnings` | 0.155 | How far the part of firms' earnings kept after the rates in law falls, in proportion, for a deficit as large as all income | The same federal accounts, 1951 to 2017, with the change of military spending as a part of national product held apart as well as the growth of profits against wages and the change of unemployment: after a deficit of 1 per cent of national product, the part of profits kept after federal taxes fell by 0.155 per cent (give or take 0.156). The figure is no larger than its error. With war years marked in place of military spending it is 0.247 (give or take 0.172). Once war is held apart, the record shows little rise of rates after deficits. In terms of power: how much of what the government lacks owners let it take back. |
+| `rise_kept` | on | Whether a rise after a deficit takes a part of what is kept after the rates in law (on), or brings in `rise_part` of the deficit with the rate on earnings rising `rise_pace` times as fast (off) | This model's own choice of form. In US data the rates lay between 0.10 and 0.47 on profits and between 0.14 and 0.29 on pay. There the change of a rate and the change of the part kept fit about as well: on profits they explain 0.36 and 0.33 of the variation. So the data cannot tell the two apart. The part kept is chosen because a rate of tax is a part of the income it is charged on. With the rule that brings in a part of the deficit, a run with a deep slump took the rate for public pay to 5.4 times firms' earnings: when earnings had all but vanished, the money had to come from wages, and at 5.2 times the pace the rate on earnings rose eight times in a year. |
+| `kept_earnings` | 0.155 | How far the part of firms' earnings kept after the rates in law falls, in proportion, for a deficit as large as all income | The same federal accounts, 1951 to 2017, with the change of military spending as a part of national product held apart as well as the growth of profits against wages and the change of unemployment: after a deficit of 1 per cent of national product, the part of profits kept after federal taxes fell by 0.155 per cent (give or take 0.156). The figure is no larger than its error. With war years marked in place of military spending it is 0.247 (give or take 0.172). Once war is held apart, US data show little rise of rates after deficits. In terms of power: how much of what the government lacks owners let it take back. |
 | `kept_wages` | 0.054 | The same for the part of wages kept | The same fit: 0.054 per cent (give or take 0.071) for the part of the pay of employees kept after federal personal taxes and social insurance contributions. The personal taxes also fall on owners' own incomes. |
-| `war_earnings` | 1.80 | How far the part of firms' earnings kept falls, in proportion, when military jobs rise by the whole working population | The same fit: a rise of federal military spending (national defence consumption and investment, FRED, saved on disk) of 1 per cent of national product came with a fall of the part of profits kept of 1.80 per cent (give or take 0.45) in the same year. A fall of military spending came with a cut less than twice its error (1.30, give or take 0.84), which the model leaves out; the slow fall after a war is the yearly wearing down of `owners_resist`. The rises that tell are those of 1951 to 1980, the wars in Korea and Vietnam. Nitzan and Bichler write that after the Second World War "sharp increases in corporate taxation" lowered the share of after-tax profit and interest in national income, and that "Subsequently, though, the effective tax rate drifted downwards" (chapter 13, "Owners and technocrats", note). Military jobs as a part of the working population stand for military orders as a part of all income, as they do in the force module. In the record the rise came in the same year as the spending; here it comes the year after. In terms of power: in a war, owners let the government tax them to pay for a war that their own contractors supply. |
+| `war_earnings` | 1.80 | How far the part of firms' earnings kept falls, in proportion, when military jobs rise by the whole working population | The same fit: a rise of federal military spending (national defence consumption and investment, FRED, saved on disk) of 1 per cent of national product came with a fall of the part of profits kept of 1.80 per cent (give or take 0.45) in the same year. A fall of military spending came with a cut less than twice its error (1.30, give or take 0.84), which the model leaves out; the slow fall after a war is the yearly wearing down of `owners_resist`. The rises that tell are those of 1951 to 1980, the wars in Korea and Vietnam. Nitzan and Bichler write that after the Second World War "sharp increases in corporate taxation" lowered the share of after-tax profit and interest in national income, and that "Subsequently, though, the effective tax rate drifted downwards" (chapter 13, "Owners and technocrats", note). Military jobs as a part of the working population are used as a measure of military orders as a part of all income, as in module 17. In US data the rise came in the same year as the spending; here it comes the year after. In terms of power: in a war, owners let the government tax them to pay for a war that their own contractors supply. |
 | `war_wages` | 0.25 | The same for the part of wages kept | The same fit: 0.25 per cent (give or take 0.20). |
-| `rise_part` | 0.045 | With `rise_kept` off: the part of a deficit that a rise of the rates brings in, in a year | The same fit: a deficit of 1 per cent was followed by 0.045 per cent more in receipts (give or take 0.033), so the record supports anything from none to about 0.1. Without the change of unemployment held apart the figure is 0.086, but part of that is effective rates rising by themselves as a slump ends. Split by the state of the economy when the deficit was run, it is 0.060 after two years of falling unemployment and 0.041 otherwise, which is no clear difference, so the rise is the same in a slump and a recovery. In terms of power: how much of what the government lacks owners let it take back. |
-| `rise_pace` | 5.2 | With `rise_kept` off: how many times as fast the rate on earnings rises as the rate on wages, in proportion, after a deficit | The same fit, on the change in each effective rate: after a deficit of 1 per cent the rate on profits rose by 1.0 per cent of itself (give or take 0.53) and the rate on wages by 0.19 per cent (give or take 0.24). The rise of the rate on wages is smaller than its error, so the figure is loose. The record does not bear out that rates on wages were raised before rates on owners. |
-| `owners_resist` | 0.039 | The part of itself by which the rate on earnings falls each year, whatever the balance | The same fit: apart from the balance, the effective rate on profits fell by 3.9 per cent of itself a year (give or take 1.8), and the rate on wages did not fall (it rose by 0.2 per cent, give or take 0.8). The fall and the rise after deficits belong together. With the average federal deficit of 1951 to 2017, 2.2 per cent of national product, they give a fall of the rate on profits of 1.7 per cent of itself a year, against 1.9 in the record (47 per cent in 1951, 14 per cent in 2017). Hager reports a fall of the same kind for the 2,500 largest corporations. Part of the measured fall is profits leaving the base that is taxed, as when firms report them abroad or are taxed as partnerships, and the model counts all of it as a fall of the rate. How large that part is can be bounded. The fall in the national accounts came mostly before 1984: the rate fell from 45 to 17 per cent over 1951 to 1983, and from 22 to 14 per cent over 1984 to 2017 (three-year averages). Hager and Baines ("The Tax Advantage of Big Business", *Politics & Society*, 2020) find from company accounts that after 1984 the rate on profits earned at home did not fall: for the largest tenth of nonfinancial corporations, "the domestic ETR of the top decile increases slightly over the entire period, from 30 percent in 1984–89 to 34 percent in 2010–18", while the rate they paid abroad fell from 47 to 25 per cent. So the fall after 1984, about a third of the whole, may be profits taxed abroad and not a lower rate at home. The model has no abroad, so for it the figure may be too high by up to a third. It is kept, because the fit has not been redone on profits earned at home. In terms of power: owners' steady power to resist being taxed. |
-| `recovery_years` | 2 | How many years running unemployment must have fallen before the holders of the debt press for repayment (step 5). At 0 they press every year. | Hager, chapter 4, "Fixing or flipping?": the dominant owners of the debt would resist cutting it sharply before a sustained recovery. The number of years is our own choice. In the same federal accounts, 1981 to 2017, the change of receipts from changes of effective rates rose with the debt held by the public after two years of falling unemployment (0.003 of the debt, give or take 0.008) and fell with it in other years (0.027, give or take 0.014), which leans the same way, weakly. The record does not settle the number of years. In the regression of the primary surplus on the debt (see `holders_press`), split by whether unemployment had fallen in each of the last 1 to 4 years, the pressing in recovery years was stronger than in other years over 1960 to 2007, and more so the longer the recovery (by 0.04 of the debt after one year, 0.07 after two and 0.10 after three). Over 1960 to 1989 alone, and over 1990 to 2019 alone, it was weaker in recovery years. Unemployment is the annual average of the Bureau of Labor Statistics rate (FRED, saved on disk). |
+| `rise_part` | 0.045 | With `rise_kept` off: the part of a deficit that a rise of the rates brings in, in a year | The same fit: a deficit of 1 per cent was followed by 0.045 per cent more in receipts (give or take 0.033), so the data support anything from none to about 0.1. Without the change of unemployment held apart the figure is 0.086, but part of that is effective rates rising by themselves as a slump ends. Split by the state of the economy when the deficit was run, it is 0.060 after two years of falling unemployment and 0.041 otherwise, which is no clear difference, so the rise is the same in a slump and a recovery. In terms of power: how much of what the government lacks owners let it take back. |
+| `rise_pace` | 5.2 | With `rise_kept` off: how many times as fast the rate on earnings rises as the rate on wages, in proportion, after a deficit | The same fit, on the change in each effective rate: after a deficit of 1 per cent the rate on profits rose by 1.0 per cent of itself (give or take 0.53) and the rate on wages by 0.19 per cent (give or take 0.24). The rise of the rate on wages is smaller than its error, so the figure is loose. US data do not bear out that rates on wages were raised before rates on owners. |
+| `owners_resist` | 0.039 | The part of itself by which the rate on earnings falls each year, whatever the balance | The same fit: apart from the balance, the effective rate on profits fell by 3.9 per cent of itself a year (give or take 1.8), and the rate on wages did not fall (it rose by 0.2 per cent, give or take 0.8). The fall and the rise after deficits belong together. With the average federal deficit of 1951 to 2017, 2.2 per cent of national product, they give a fall of the rate on profits of 1.7 per cent of itself a year, against 1.9 in US data (47 per cent in 1951, 14 per cent in 2017). Hager reports a fall of the same kind for the 2,500 largest corporations. Part of the measured fall is profits leaving the base that is taxed, as when firms report them abroad or are taxed as partnerships, and the model counts all of it as a fall of the rate. How large that part is can be bounded. The fall in the national accounts came mostly before 1984: the rate fell from 45 to 17 per cent over 1951 to 1983, and from 22 to 14 per cent over 1984 to 2017 (three-year averages). Hager and Baines ("The Tax Advantage of Big Business", *Politics & Society*, 2020) find from company accounts that after 1984 the rate on profits earned at home did not fall: for the largest tenth of nonfinancial corporations, "the domestic ETR of the top decile increases slightly over the entire period, from 30 percent in 1984–89 to 34 percent in 2010–18", while the rate they paid abroad fell from 47 to 25 per cent. So the fall after 1984, about a third of the whole, may be profits taxed abroad and not a lower rate at home. The model has no abroad, so for it the figure may be too high by up to a third. It is kept, because the fit has not been redone on profits earned at home. In terms of power: owners' steady power to resist being taxed. |
+| `recovery_years` | 2 | How many years running unemployment must have fallen before the holders of the debt press for repayment (step 5). At 0 they press every year. | Hager, chapter 4, "Fixing or flipping?": the dominant owners of the debt would resist cutting it sharply before a sustained recovery. The number of years is this model's own choice. In the same federal accounts, 1981 to 2017, the change of receipts from changes of effective rates rose with the debt held by the public after two years of falling unemployment (0.003 of the debt, give or take 0.008) and fell with it in other years (0.027, give or take 0.014), which leans the same way, weakly. The data do not settle the number of years. In the regression of the primary surplus on the debt (see `holders_press`), split by whether unemployment had fallen in each of the last 1 to 4 years, the pressing in recovery years was stronger than in other years over 1960 to 2007, and more so the longer the recovery (by 0.04 of the debt after one year, 0.07 after two and 0.10 after three). Over 1960 to 1989 alone, and over 1990 to 2019 alone, it was weaker in recovery years. Unemployment is the annual average of the Bureau of Labor Statistics rate (FRED, saved on disk). |
 
 ### What it reads from other modules and what it gives them
 
-It reads the record of transfers (`transfers`), the government's account (`government`) and last year's unemployment (`unemployment`) from the core, and `interest_owed` and `debt_owed` from the failure module. When the risk shaping and privatisation modules are on, it reads `bailout_borrowing` and `privatisation_proceeds` from them, and when the force module is on, `force_jobs`. From the government's account it reads what the taxes in law asked and the rates in law added up, each as a part of the income it is charged on.
+It reads the record of transfers (`transfers`), the government's account (`government`) and last year's unemployment (`unemployment`) from the core, and `interest_owed` and `debt_owed` from the failure module. When the risk shaping and privatisation modules are on, it reads `bailout_borrowing` and `privatisation_proceeds` from them, and when module 17 (war and the armed forces) is on, `force_jobs`. From the government's account it reads what the taxes in law asked and the rates in law added up, each as a part of the income it is charged on.
 
-It publishes six numbers: `interest_share`, `corporate_debt`, `government_debt`, `government_debt_dominant`, and `tax_kept_earnings` and `tax_kept_wages`, each rate in law on earnings and on wages next year as a part of this year's (below 1 after a cut, above 1 after a rise). The failure module reads `interest_share` in the first year only, to set what firms owe. No other module of the basic set reads them. The public debt module reads the government's debt and decides who is taxed for the interest and who receives it. The public debt, privatisation, organised force and sales modules read the two and multiply their rates by them.
+It publishes six numbers: `interest_share`, `corporate_debt`, `government_debt`, `government_debt_dominant`, and `tax_kept_earnings` and `tax_kept_wages`, each rate in law on earnings and on wages next year as a part of this year's (below 1 after a cut, above 1 after a rise). The failure module reads `interest_share` in the first year only, to set what firms owe. No other module of the basic set reads them. The public debt module reads the government's debt and decides who is taxed for the interest and who receives it. The public debt, privatisation, armed forces and sales modules read the two and multiply their rates by them.
 
 ### What is known to be wrong or untested
 
 - **No payment of interest is recorded.** With only the basic set, the module reports debts and no money moves. The failure module closes firms that could not have paid, but it charges nobody. In particular, when bailouts add to the government's debt and the public debt module is off, nobody pays interest on them, though their holders are repaid.
 - **What counts as a lasting recovery is crude.** Unemployment that falls by a tenth of a point two years running counts, and so does a fall from 40 to 39 per cent. The holders then press at the full rate, and the next year they may press for nothing.
-- **What owners are repaid buys nothing.** Neither does a surplus the government holds. With `cut_surplus` off, the taxes for public employees and for interest stay at their first rates while what they pay for shrinks, because the top 100 take over public services and the debt is repaid. With the sales, privatisation, public debt, organised force and household debt modules, the surplus then grows to about 3 per cent of all income and repays owners, goods go unsold, and many firms outside the top 100 close in the same two or three years: from 30,000 firms over 60 years, 22,305 firms closed (seed 0). With the rates moving as in step 8, the surplus is cut by about a quarter a year and so lasts a few years, and in that mix at most 34 firms close in 60 years.
-- **Each part of the rule raises or lowers unemployment by several points.** In the mix above, from 30,000 firms over 60 years, unemployment over the last 20 years is 7.1 per cent averaged over six seeds (5.5 to 8.1). With seeds 0 and 1 it is 7.4 and 7.7. With the rise that brings in a part of the deficit (`rise_kept` off) it was 5.3 over six seeds, and without the rise in a war 6.5 with seed 0. The rise that takes a part of what is kept brings in more, and more of it from wages, because wages are a larger part of all income in the model than pay is of national product in the record. The government then borrows less: 0.11 of owners' income over the last 20 years with seeds 0 and 1, against 0.20 and 0.19. Cutting the whole surplus at once, with no rise, no yearly fall and holders who press every year, gives 3.0 and 5.5. Cutting a quarter of it gives 5.0 and 8.6, adding the rise gives 6.8 and 11.0, adding the yearly fall gives 6.9 and 7.1, and having the holders wait for a recovery gives 5.5 and 5.4 (all with the older rise). A tax that rises in a slump takes from wages as well as from owners, and what it brings in beyond the deficit's cause repays the holders, who do not spend it. With the sales and proletarianization modules, where unemployment stays near 30 per cent, the rate on wages for people out of work ends 2.7 times and the rate on earnings 23 times as high as they began, the latter at 14 per cent of earnings.
-- **A rate in law comes close to all of earnings only in a collapse.** With the older rise, in one mix of a screen of 100 (sales, price leaders, hype, risk shaping, protections, privatisation, barriers, labour, energy, the second country, cross-border and sovereign funds), the rate for public pay rose to more than 5 times firms' earnings, and unemployment reached 85 per cent. With the rise that takes a part of what is kept, the highest rate of any one tax in that mix is 0.31 of earnings, unemployment peaks at 77 per cent and averages 17.3 over the last 20 years against 24.7. No rate of any one tax in the screen passes 0.5. The collapse itself has other causes.
-- **No cut in a deficit, and no cut after a war.** Cuts in deficits (1981, 2003) come in only through the steady fall of the rate on earnings, and so does the fall of rates after a war. The rise in a war needs the force module, and comes a year after its military hiring. The fit is weak: the rise after a deficit is no larger than its error, and the cut after a surplus 1.5 times its error. The rate measured on wages includes the personal taxes of owners, and the fall of the rate on profits includes profits moved abroad or out of the corporate tax, so the record cannot say exactly who bore the changes.
-- **The figures in this item were made before government organs went on buying the services that the top 100 take over (the privatisation module, step 9).** With that step on, unemployment over the last 20 years is 3.7 and 3.8 per cent (seeds 0 and 1), and with seed 0 nothing goes unsold before year 55. With every module on and that step off, a slump remains, and the government borrows for decades after it. From 30,000 firms, unemployment over the last 20 years is 7.1 and 6.9 per cent (seeds 0 and 1; 7.1 and 7.0 with the older rise), against 10.5 and 8.6 when the whole surplus is cut at once with no rise. Almost all of the difference comes from cutting a quarter of the surplus a year in place of all of it. With seed 0, unsold goods come to a quarter of owners' income by year 27, unemployment reaches 14 per cent in year 37, and from year 39 to year 60 the government borrows 3 to 8 per cent of all income each year, most of it for public pay, while the rates rise every year. The added debt ends at about one year of all income. When the whole surplus is cut at once with no rise, the slump comes near year 50 instead, and it too begins with unsold goods while the account is near balance and the holders press for nothing. From 300,000 firms (seed 0) unemployment over the last 20 years is 10.2 per cent, with a slump to 15 per cent, and 101,195 firms close (10.0 per cent and 88,499 with the older rise). Most of the borrowing pays people whom public hiring took on in the slump; the privatisation module says more.
+- **What owners are repaid buys nothing.** Neither does a surplus the government holds. With `cut_surplus` off, the taxes for public employees and for interest stay at their first rates while what they pay for shrinks, because the top 100 take over public services and the debt is repaid. With the sales, privatisation, public debt, armed forces and household debt modules, the surplus then grows to about 3 per cent of all income and repays owners, goods go unsold, and many firms outside the top 100 close in the same two or three years: from 30,000 firms over 60 years, 22,305 firms closed (seed 0). With the rates moving as in step 8, the surplus is cut by about a quarter a year and so lasts a few years, and in that mix at most 34 firms close in 60 years.
+- **Each part of the rule raises or lowers unemployment by several points.** In the mix above, from 30,000 firms over 60 years, unemployment over the last 20 years is 7.1 per cent averaged over six seeds (5.5 to 8.1). With seeds 0 and 1 it is 7.4 and 7.7. With the rise that brings in a part of the deficit (`rise_kept` off) it was 5.3 over six seeds, and without the rise in a war 6.5 with seed 0. The rise that takes a part of what is kept brings in more, and more of it from wages, because wages are a larger part of all income in the model than pay is of national product in US data. The government then borrows less: 0.11 of owners' income over the last 20 years with seeds 0 and 1, against 0.20 and 0.19. Cutting the whole surplus at once, with no rise, no yearly fall and holders who press every year, gives 3.0 and 5.5. Cutting a quarter of it gives 5.0 and 8.6, adding the rise gives 6.8 and 11.0, adding the yearly fall gives 6.9 and 7.1, and having the holders wait for a recovery gives 5.5 and 5.4 (all with `rise_kept` off). A tax that rises in a slump takes from wages as well as from owners, and what it brings in beyond the deficit's cause repays the holders, who do not spend it. With the sales and proletarianization modules, where unemployment stays near 30 per cent, the rate on wages for people out of work ends 2.7 times and the rate on earnings 23 times as high as they began, the latter at 14 per cent of earnings.
+- **A rate in law comes close to all of earnings only in a collapse.** With `rise_kept` off, in one mix of a screen of 100 (sales, price leaders, hype, risk shaping, protections, privatisation, barriers, labour, energy, the second country, cross-border and sovereign funds), the rate for public pay rose to more than 5 times firms' earnings, and unemployment reached 85 per cent. With the rise that takes a part of what is kept, the highest rate of any one tax in that mix is 0.31 of earnings, unemployment peaks at 77 per cent and averages 17.3 over the last 20 years against 24.7. No rate of any one tax in the screen passes 0.5. The collapse itself has other causes.
+- **No cut in a deficit, and no cut after a war.** Cuts in deficits (1981, 2003) come in only through the steady fall of the rate on earnings, and so does the fall of rates after a war. The rise in a war needs module 17, and comes a year after its military hiring. The fit is weak: the rise after a deficit is no larger than its error, and the cut after a surplus 1.5 times its error. The rate measured on wages includes the personal taxes of owners, and the fall of the rate on profits includes profits moved abroad or out of the corporate tax, so the data cannot say exactly who bore the changes.
+- **Step 9 of the privatisation module changes these figures.** In that step government agencies buy the services that the top 100 take over. With that step on, unemployment over the last 20 years is 3.7 and 3.8 per cent (seeds 0 and 1), and with seed 0 nothing goes unsold before year 55. With every module on and that step off, a slump remains, and the government borrows for decades after it. From 30,000 firms, unemployment over the last 20 years is 7.1 and 6.9 per cent (seeds 0 and 1; 7.1 and 7.0 with `rise_kept` off), against 10.5 and 8.6 when the whole surplus is cut at once with no rise. Almost all of the difference comes from cutting a quarter of the surplus a year in place of all of it. With seed 0, unsold goods come to a quarter of owners' income by year 27, unemployment reaches 14 per cent in year 37, and from year 39 to year 60 the government borrows 3 to 8 per cent of all income each year, most of it for public pay, while the rates rise every year. The added debt ends at about one year of all income. When the whole surplus is cut at once with no rise, the slump comes near year 50 instead, and it too begins with unsold goods while the account is near balance and the holders press for nothing. From 300,000 firms (seed 0) unemployment over the last 20 years is 10.2 per cent, with a slump to 15 per cent, and 101,195 firms close (10.0 per cent and 88,499 with `rise_kept` off). Most of the borrowing pays people whom public hiring took on in the slump; the privatisation module says more.
 - **From 300,000 firms the slump comes later, so more of it falls in the last 20 years.** With every module on, unemployment over the last 20 years is 10.2 and 10.7 per cent from 300,000 firms (seeds 0 and 1), against 6.6 to 7.1 from 30,000 (seeds 0 to 5). Over the whole 60 years it is 7.8 against 6.8 to 6.9. The top 100 start with a smaller part of all employees (0.5 per cent against 3 per cent), and in both runs the slump begins when they employ about 22 per cent, which from 300,000 firms comes about six years later: unsold goods pass a tenth of owners' income in year 28 or 29 against year 21 to 23, and unemployment peaks in year 41 or 42 against 35 to 37. The slump is also deeper: unsold goods reach 0.54 of owners' income against 0.34, and unemployment over the 12 years from the peak averages 11.7 per cent against 9.1. Why it is deeper has not been traced.
-- **From 300,000 firms the mix of sales, public debt, privatisation, organised force and household debt has one slump.** Unemployment rises to 16 per cent and averages 10.6 per cent over the last 20 years (seed 0; 9.3 with the older rise). 582 firms close, and the number of firms grows to 1.55 million.
-- **The figure for the holders' pressure is not settled by the record.** The figure usually given for Bohn's study and the regression up to 2007 agree, but the first has not been checked against his paper. Over 1960 to 2019 the regression gives a figure below 0.
-- **The link between interest and unemployment that the record shows does not come out of the model.** The failure module says how far off it is.
-- **The rule has not been read against the book line by line.** It was written quickly and has only been checked for running correctly.
+- **From 300,000 firms the mix of sales, public debt, privatisation, armed forces and household debt has one slump.** Unemployment rises to 16 per cent and averages 10.6 per cent over the last 20 years (seed 0; 9.3 with `rise_kept` off). 582 firms close, and the number of firms grows to 1.55 million.
+- **US data do not settle the figure for the holders' pressure.** The figure usually given for Bohn's study and the regression up to 2007 agree, but the first has not been checked against his paper. Over 1960 to 2019 the regression gives a figure below 0.
+- **The link between interest and unemployment that US data show does not come out of the model.** The failure module says how far off it is.
+- **The rule has not been read against the book line by line.** It has only been checked for running correctly.
 
 ---
 
@@ -391,7 +393,7 @@ The book gives no figure for how much hiring goes to new firms, how large a new 
 4. **Hiring cannot outrun the working population.** If the firms together want more people than are available, every firm's hiring is cut in the same proportion. Unemployment cannot fall below 0.5 per cent.
 5. **Part of small firms' hiring founds new firms.** In each industry, 35 per cent of the hiring by small firms goes to new firms. Where dominant capital holds part of the industry, less does: the 35 per cent is multiplied by the part that dominant capital does not hold. Each new firm has 15 per cent of the working population for each firm, which is what the average firm would employ if everybody had work. The measure is not the people whom existing firms employ now, because what it takes to enter an industry does not shrink when the firms in it dismiss people. In a slump a new firm is therefore larger beside the emptied firms, and the same hiring founds fewer firms.
 6. **The number of new firms is rounded.** The sum rarely comes out whole, so the module rounds it up or down by chance. An industry never founds more firms than its small firms' hiring that year can staff. The people who are left over stay with the firms that hired them. Founding a firm takes nobody from an existing firm.
-7. **A new firm starts plain.** It gets the average markup of its industry, counting only the parts of the markup that any firm can have (see "How modules share a quantity"). It gets no part of a premium that rests on something it does not hold, such as a patent. Its hype is 1 and its risk is the average risk.
+7. **A new firm starts plain.** It gets the average markup of its industry, counting only the parts of the markup that any firm can have (see "How modules share a quantity"). It gets no part of a premium that depends on something it does not hold, such as a patent. Its hype is 1 and its risk is the average risk.
 
 **An example.** The small firms of an industry hire 1,000 people in a year. Dominant capital holds 30 per cent of the industry. So 1,000 × 0.35 × 0.7 = 245 people go to new firms. There are 100 people in the working population for each firm, so a new firm has 15. That makes 16.3 new firms. The module founds 16, or 17 with a chance of one in three. If it founds 16, they take 240 people and the other 5 stay where they were hired.
 
@@ -399,9 +401,9 @@ The book gives no figure for how much hiring goes to new firms, how large a new 
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `new_firm_share` | 0.35 | The part of small firms' hiring that goes to new firms. | Our own choice |
-| `new_firm_size` | 0.15 | The size of a new firm, as a part of the working population for each firm | Our own choice. The book says only that new firms are smaller than the average |
-| `taken_on` | 1.0 | The part of the buyers of firms that closed whom the firms left in the industry serve and hire for, the year after | Our own choice, from the passage in step 2: all of them. No measurement was found. At 0 the module hires for none of them |
+| `new_firm_share` | 0.35 | The part of small firms' hiring that goes to new firms. | No source |
+| `new_firm_size` | 0.15 | The size of a new firm, as a part of the working population for each firm | This model's own choice. The book says only that new firms are smaller than the average |
+| `taken_on` | 1.0 | The part of the buyers of firms that closed whom the firms left in the industry serve and hire for, the year after | This model's own choice, from the passage in step 2: all of them. No measurement was found. At 0 the module hires for none of them |
 | `taken_by_top` | on | Whether top-100 firms take on their part of those buyers. Off, only the other firms of the industry do | The book, chapter 15: large firms grow with the rest, "letting employment expand in tandem with the business sector as a whole". Off, unemployment over the last 20 years was higher in all four runs tried (the basic set, and the basic set with the sales module, 30,000 firms, two seeds) |
 | `floor` | 0.005 | The lowest unemployment the module allows | A plain limit with no source |
 | `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
@@ -419,7 +421,7 @@ It reads:
 
 It publishes:
 
-- `industry_growth`: how fast each industry hired. The plant module reads it.
+- `industry_growth`: how fast each industry hired. The `plant` module reads it.
 - `industry_sought`: how fast the firms of each industry set out to hire, before the size of the working population limited them. The hiring for the buyers of closed firms is counted against the employees the industry had before those firms closed. The sabotage module reads it and takes off the part of the industry that closed, so capacity that only moved from one firm to another counts as no growth.
 - `new_hires`: the total hired, after the cutbacks of firms that shrank are taken off. The run report uses it to compare buying with building.
 - `jobs_created`: the employees added by the firms that grew. The sales module reads it to work out what new jobs cost to equip.
@@ -432,7 +434,7 @@ It also reads, from other modules, `sales_cut`, `force_hires`, `privatisation_jo
 - **A new firm's markup is a little low in a year when wages rise.** Its earnings are fixed in money at the start of the year and it is entered at the end. If the wage rises 3 per cent in between, its markup is 3 per cent lower than its industry's.
 - **An industry that hires very little founds no firms.** If the small firms of an industry hire fewer people in a year than one new firm employs, no firm is founded that year, however long this lasts. It happens only in industries that dominant capital holds almost wholly, and at 300,000 firms it stops a handful of foundings out of millions.
 - **The lowest unemployment of 0.5 per cent has no source.**
-- **The markup of a new firm is an addition.** The book gives no rule for it. Chapter 16 says only that final goods "can often be protected through patents, copyrights and other exclusionary threats", which makes a protection something its holder has and a newcomer does not.
+- **The markup of a new firm has no source.** The book gives no rule for it. Chapter 16 says only that final goods "can often be protected through patents, copyrights and other exclusionary threats", which makes a protection something its holder has and a newcomer does not.
 
 ---
 
@@ -444,7 +446,7 @@ This module runs in the basic set. In a full run module 35, the second country, 
 
 ### What it is about
 
-In this module the top-100 firms buy other firms. A supermarket chain that buys a rival chain doubles its staff and its earnings in a day, and no new shop is built. That is why the book treats merger as the strongest way for a large firm to grow against the average. The module also makes buying run out: the more of their own patch the large firms already own, the less there is left to buy.
+In this module the top-100 firms buy other firms. A supermarket chain that buys a rival chain doubles its staff and its earnings in a day, and no new shop is built. That is why the book treats merger as the strongest way for a large firm to grow against the average. The module also makes buying run out: the more of what they can reach the large firms already own, the less there is left to buy.
 
 ### What the theory says
 
@@ -468,36 +470,36 @@ The book gives no rate of buying and no rule for which firms are bought.
 
 **An example.** A buyer has 10,000 employees. Both boundaries are closed. In its industry, 30,000 people work for free firms and 20,000 for top-100 firms, itself included. The free part of its reach is 0.6. Roadblocks stand at 0.2. It seeks 0.15 × 10,000 × 0.6 × 0.8 = 720 employees. If all buyers together take 1 per cent of all employees, the merger volume is 0.01 and the hiring drag is 0.02, so the green-field module cuts all hiring by 2 per cent next year.
 
-The run report prints the ratio of employees bought to employees hired. It stands in for the book's "buy-to-build" indicator, which is measured in money.
+The run report prints the ratio of employees bought to employees hired. It takes the place of the book's "buy-to-build" indicator, which is measured in money.
 
 ### Settings
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `base_rate` | 0.15 | The employees a buyer seeks in a year, as a part of its own, when everything in its reach is free | Our own choice |
-| `risk_cut` | 0.99 | What the buyer's risk is multiplied by after a merger | Our own choice |
-| `drag` | 2.0 | The cut in hiring for each unit of merger volume | Our own choice |
-| `counterforce` | 1.0 | How strongly roadblocks slow buying | Our own choice |
+| `base_rate` | 0.15 | The employees a buyer seeks in a year, as a part of its own, when everything in its reach is free | No source |
+| `risk_cut` | 0.99 | What the buyer's risk is multiplied by after a merger | No source |
+| `drag` | 2.0 | The cut in hiring for each unit of merger volume | No source |
+| `counterforce` | 1.0 | How strongly roadblocks slow buying | No source |
 | `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
 
 One more number is fixed in the code and is not yet a setting you can change: `max_targets`, 200, the most firms one buyer can take in a year.
 
 ### What it reads from other modules and what it gives them
 
-It reads `roadblocks` from the resistance module and the openness of the two boundaries, which the envelope module sets.
+It reads `roadblocks` from the resistance module and the openness of the two boundaries, which module 9 sets.
 
 It publishes:
 
-- `merger_volume`, read by the compass and resistance modules
+- `merger_volume`, read by module 7 and the resistance module
 - `hiring_drag`, read by the green-field module
-- `pool_open`, the free part of dominant capital's reach, read by the envelope module
+- `pool_open`, the free part of dominant capital's reach, read by module 9
 
 It also reads, from other modules, `merger_hype`, `merger_appetite`, `line_barrier`, `eruption_stops_buying` and `bought_not_built`. The last comes from the sales module. It is added to the 15 per cent of its own employees that a buyer seeks each year, and it is zero when that module is off or nothing is unsold.
 
 ### What is known to be wrong or untested
 
-- **Mergers and stagflation do not clearly take turns.** The book says they do. In the model they do not yet do so clearly.
-- **Firms to buy are picked at random.** A real buyer chooses. The choice is an addition.
+- **Mergers and stagflation do not clearly take turns.** The book says they do. In the model they do not do so clearly.
+- **Firms to buy are picked at random.** A real buyer chooses. The rule for picking has no source.
 - **A merger can leave an odd record.** The part of the buyer's markup called the base can end up lower than the base of either firm before the merger. "How modules share a quantity" explains the base. No earnings are wrong; only the record is odd.
 - **Hype does not respond.** A merger leaves hype alone unless the hype module is on.
 
@@ -531,7 +533,7 @@ The book gives no size for the gains and no speed for their spread. Both come fr
 - "the average difference in logged total factor productivity (TFP) between an industry's 90th and 10th percentile plants is 0.651", within industries of United States manufacturing, measured from what plants sell.
 - "Regressing a producer's current TFP on its one-year-lagged TFP yields autoregressive coefficients on the order of 0.6 to 0.8".
 
-In terms of power: for the same people and plant, one firm obtains almost twice what a neighbour obtains, and about three tenths of that difference goes each year as methods spread, which is the book's "rapid spread".
+In terms of power: for the same people and equipment, one firm obtains almost twice what a neighbour obtains, and about three tenths of that difference goes each year as methods spread, which is the book's "rapid spread".
 
 The 0.651 does not mean in the model what it means in the study. The study measures a plant's sales for each unit of all its inputs: "these figures are for revenue-based productivity measures". The model applies the figure to a firm's earnings for each employee, which are about a tenth of its sales. In the quantity the study measures, a firm's price over its unit cost, the firms of an industry in the model lie only about 0.06 apart. So `gap`, `gain` and `spread` count as unsourced. No study found gives the spread of markups or margins inside one industry as a single number.
 
@@ -539,7 +541,7 @@ The book does say that the draws should exist and should not last. Large firms p
 
 ### What the module does each year
 
-1. **It works out the level of each industry.** This is the average markup of the industry's firms, counting only the parts of the markup that any firm can have. Premiums that rest on a hold on buyers, such as a patent, are left out.
+1. **It works out the level of each industry.** This is the average markup of the industry's firms, counting only the parts of the markup that any firm can have. Premiums that depend on a hold on buyers, such as a patent, are left out.
 2. **Every firm draws a random gain or loss.** A firm ten times the median size draws about two thirds as much as the median firm, a firm a thousand times the median size about three tenths as much, and a firm a hundredth of the median size about 2.3 times as much. The size of the draws is set each year from the sizes of all firms, so that, once the drift back in step 3 has acted, all the firms of an industry, large and small together, lie as far apart as the plants in Syverson's study: the firm at the 90th percentile has about 1.9 times the markup of the firm at the 10th. In a run of the basic set this gives the median firm a draw of 18 to 20 per cent of its markup: for 18 per cent, two thirds of its draws fall between a loss of 16 per cent and a gain of 20 per cent.
 3. **Every firm drifts back towards its industry.** Each year three tenths of the gap between the firm's markup and its industry's level disappears.
 4. **The draw changes the firm's cost and not its price.** A firm that gains has lower costs, earns more and charges what it charged before. A saving is taken out of the firm's cost of production, the wage and any saving or lag that still stands, as a part of it, by the same rule the core uses when a markup falls, so that cost is never cut below nothing. Other costs, such as an outlay on advertising, are not cut. A saving that is small against the cost comes to almost the whole gain. If the gain is larger than the firm's whole cost, most of it is a rise of the firm's price.
@@ -549,9 +551,9 @@ The book does say that the draws should exist and should not last. Large firms p
 
 Step 5 matters for a firm that stands above its industry for another reason. Top-100 firms gain from their own price rises during stagflation, and this module wears that gain away too. That wearing away is recorded as a fall of the firm's price against the wage and not as a rise in its costs.
 
-6. **A cut is paid for with plant.** A firm whose cost of production fell in the year, by its draw or by copying its industry's methods when it lagged, sells more units for each employee at the same price. Its plant for each employee rises by 0.83 times that rise, in logarithms (`deepening`). The module records that plant for each firm, in jobs of standard plant. The next year the capacity module adds it to the firm's plant, and the sales module has owners buy it from firms, with the plant for new jobs. A firm whose cost rose orders nothing.
+6. **A cut is paid for with equipment.** A firm whose cost of production fell in the year, by its draw or by copying its industry's methods when it lagged, sells more units for each employee at the same price. Its equipment for each employee rises by 0.83 times that rise, in logarithms (`deepening`). The module records that equipment for each firm, counted in jobs' worth of standard equipment. The next year the capacity module adds it to the firm's equipment, and the sales module has owners buy it from firms, with the equipment for new jobs. A firm whose cost rose orders nothing.
 
-**An example of step 6.** A firm of 1,000 employees cuts its cost of production from 1.00 to 0.98 of the wage. Its units per employee rise by ln(1.00 ÷ 0.98), about 2.0 per cent. Its plant for each employee rises by 0.83 × 2.0, about 1.7 per cent: plant for about 17 jobs. At 1.6 years of the wage for each job, owners buy plant worth about 27 wages.
+**An example of step 6.** A firm of 1,000 employees cuts its cost of production from 1.00 to 0.98 of the wage. Its units per employee rise by ln(1.00 ÷ 0.98), about 2.0 per cent. Its equipment for each employee rises by 0.83 × 2.0, about 1.7 per cent: equipment for about 17 jobs. At 1.6 years of the wage for each job, owners buy equipment worth about 27 wages.
 
 Chapter 16, "'Productivity' gains", writes "units per employee = sales per employee / unit price". A cut that leaves the price where it was therefore raises units per employee. The same chapter says firms must pursue cost cutting "with much zeal, lest it falls behind", which is why a firm that catches up with its industry pays too.
 
@@ -561,11 +563,11 @@ Chapter 16, "'Productivity' gains", writes "units per employee = sales per emplo
 |---|---|---|---|
 | `gap` | 0.651 | How far apart the firms of one industry lie: the difference, in logarithms of their markups, between the firm at the 90th percentile and the firm at the 10th | Unsourced. Taken from Syverson (2011), the gap between the 90th and 10th percentile plants of an industry, but that gap is in sales for each unit of all inputs, not in earnings for each employee. |
 | `size_scale` | 0.18 | How fast the draw shrinks with the size of a firm. A firm k times the median size draws the median firm's draw × k to the power −0.18. | Amaral and others, "Scaling behavior in economics: I. Empirical results for company growth" (1997), a study outside the tradition: among listed United States manufacturing firms, the spread of yearly growth in employees falls with size to the power 0.18, give or take 0.03. If the parts of a firm did well or badly independently of one another, the power would be 0.5. In terms of power, the parts of a large firm are held together, and mergers "stabilize earnings growth". |
-| `whole_spread` | on | When it is on, the draws are sized each year so that all firms together lie `gap` apart once the drift back has acted. A firm whose draws have a spread s settles at a spread of s ÷ √(1 − 0.7²); the module finds the draw of the median firm for which 90 per cent of all firms, so settled, lie within half of `gap` above the middle. When it is off, a switch kept for comparisons, the median firm draws `gain`. | Our own way of applying Syverson's figure to firms of different sizes. |
+| `whole_spread` | on | When it is on, the draws are sized each year so that all firms together lie `gap` apart once the drift back has acted. A firm whose draws have a spread s settles at a spread of s ÷ √(1 − 0.7²); the module finds the draw of the median firm for which 90 per cent of all firms, so settled, lie within half of `gap` above the middle. When it is off, a switch kept for comparisons, the median firm draws `gain`. | This model's own way of applying Syverson's figure to firms of different sizes. |
 | `gain` | 0.18 | With `whole_spread` off, the yearly gain or loss of a firm of median size, in logarithms of its markup | Unsourced, worked out from `gap`: a gap of 0.651 is a spread of 0.254, and with `spread` at 0.3 the draws that keep it are 0.254 × √(1 − 0.7²) = 0.18. |
 | `spread` | 0.3 | The part of any difference from the industry that disappears each year | Unsourced in the model's terms. Syverson (2011) gives a yearly persistence of 0.6 to 0.8 for sales for each unit of all inputs, so 0.2 to 0.4 |
-| `wears_holds` | off | A switch kept for comparisons. When it is on, the drift back also wears down premiums that rest on a hold on buyers. | Our own choice. The book supports leaving it off (see below). |
-| `deepening` | 0.83 | How far a firm's plant for each employee rises, in logarithms, for each unit of rise of its units per employee when its cost falls | US private business, 1950 to 2019: real plant for each employee rose 0.83 per cent for each per cent that real output for each employee rose (Bureau of Economic Analysis: the real net stock of private nonresidential fixed assets, and the real value added of business; Bureau of Labor Statistics: private employment). It was 0.89 in 1950 to 1979 and 0.78 in 1979 to 2019. It is a ratio of growth over decades: from one year to the next the two do not move together. That it holds for one firm's cut in one year is our own reading. With 0, no plant is bought for cuts. |
+| `wears_holds` | off | A switch kept for comparisons. When it is on, the drift back also wears down premiums that rest on a hold on buyers. | This model's own choice. The book supports leaving it off (see below). |
+| `deepening` | 0.83 | How far a firm's equipment for each employee rises, in logarithms, for each unit of rise of its units per employee when its cost falls | US private business, 1950 to 2019: real buildings and equipment for each employee rose 0.83 per cent for each per cent that real output for each employee rose (Bureau of Economic Analysis: the real net stock of private nonresidential fixed assets, and the real value added of business; Bureau of Labor Statistics: private employment). It was 0.89 in 1950 to 1979 and 0.78 in 1979 to 2019. It is a ratio of growth over decades: from one year to the next the two do not move together. That it holds for one firm's cut in one year is this model's own reading. With 0, no equipment is bought for cuts. |
 
 ### What it reads from other modules and what it gives them
 
@@ -573,12 +575,12 @@ It reads nothing that other modules publish, and it publishes nothing.
 
 It owns two parts of each firm's record: a part of the markup called the cost-cutting edge, and a cost called the cost difference. "How modules share a quantity" and "How the price is worked out" explain both.
 
-It also keeps one number for each firm, "plant for a cost cut": the plant, in jobs of standard plant, that goes with the firm's cut this year. The capacity and sales modules read it the next year.
+It also keeps one number for each firm, named "plant for a cost cut" in the code: the equipment, in jobs' worth of standard equipment, that goes with the firm's cut this year. The capacity and sales modules read it the next year.
 
 ### What is known to be wrong or untested
 
 - **It wears away gains that have nothing to do with cost.** The drift back in step 3 also removes what a firm gained from price rises or from war. The book says that the gains of inflation "last only as long as the underlying bout of inflation continues" (chapter 16, "Capitalization risk"). It does not say that the spread of methods is what ends them.
-- **The split between cost and price in steps 4 and 5 is an addition.** Chapter 16 lists "lowering unit cost faster than the average" and "increasing unit price faster than the average" as separate routes, and gives no rule.
+- **The split between cost and price in steps 4 and 5 has no source.** Chapter 16 lists "lowering unit cost faster than the average" and "increasing unit price faster than the average" as separate routes, and gives no rule.
 - **A firm that cuts costs keeps its price.** The book also allows it to sell more for each employee. The model has no count of goods, so it cannot show that.
 - **The rule has not been read against the book line by line.**
 - **The size of the draws has no source.** "What the theory says" explains why. In the default run from 30,000 firms, at the end of 60 years and over six seeds, the draws do this:
@@ -624,19 +626,19 @@ Crisis in the model is therefore the routine sabotage of module 1 made more inte
 
 ### What the module does each year
 
-The compass module publishes an intensity between 0 and 1. At 0 this module does nothing.
+Module 7, or the module that takes its place, publishes an intensity between 0 and 1. At 0 this module does nothing.
 
-1. **The top-100 firms raise their prices** by 10 per cent times the intensity. This file calls that figure the push.
-2. **Small firms raise their prices by part of the push.** The part is 60 per cent, plus 3 points for each year the bout has lasted, up to the whole push. A bout is an unbroken run of years with an intensity above 0.
-3. **Wages rise by part of the push.** The part starts at 50 per cent. Popular resistance raises it: at full resistance wages get the whole push. Unemployment lowers it, by 2 points for each point of unemployment above 5 per cent.
+1. **The top-100 firms raise their prices** by 10 per cent times the intensity.
+2. **Small firms raise their prices by part of the top 100's price rise.** The part is 60 per cent, plus 3 points for each year the period of stagflation has lasted, up to the whole rise. A period of stagflation is an unbroken run of years with an intensity above 0.
+3. **Wages rise by part of the top 100's price rise.** The part starts at 50 per cent. Popular resistance raises it: at full resistance wages rise as much as the top 100's prices. Unemployment lowers it, by 2 points for each point of unemployment above 5 per cent.
 4. **Each firm's markup changes** so that its wage cost and its markup together have risen by exactly its price rise. A firm whose price rose faster than the wage ends with a higher markup. Where the wage rose faster, the firm's margin bears the difference, and the fall is taken out of the margin as in the sabotage module's step 4, so no markup goes below nothing. The rule works on the markup that the firm's price asks: with the sales module on, a firm may have received less than that in a year, and the part it did not receive is no part of its price.
 5. **Every hiring rate is cut** by 6 points times the intensity. The green-field module applies the cut next year.
-6. **The risk of each top-100 firm rises** by half of the push.
+6. **The risk of each top-100 firm rises** by half of its price rise.
 
-**An example.** The intensity is 0.5, so the push is 5 per cent. It is the third year of the bout, unemployment is 7 per cent and popular resistance is 0.2.
+**An example.** The intensity is 0.5, so the top 100 raise their prices 5 per cent. It is the third year of the period, unemployment is 7 per cent and popular resistance is 0.2.
 
 - Small firms raise prices by 5 × (0.60 + 0.09) = 3.45 per cent.
-- Wages get 0.50 + 0.50 × 0.2 − 2 × 0.02 = 56 per cent of the push, so they rise 2.8 per cent.
+- Wages get 0.50 + 0.50 × 0.2 − 2 × 0.02 = 56 per cent of that rise, so they rise 2.8 per cent.
 - A top-100 firm with a markup of 0.20 ends with 1.20 × 1.05 ÷ 1.028 − 1 = 0.226. Its earnings for each employee rise 16 per cent.
 - A small firm with a markup of 0.10 ends with 1.10 × 1.0345 ÷ 1.028 − 1 = 0.107. Its earnings for each employee rise 10 per cent.
 - Every hiring rate is cut by 3 points, and the risk of each top-100 firm rises 2.5 per cent.
@@ -647,28 +649,28 @@ The price level that the model reports is the average of all firms' prices, weig
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `max_rise` | 0.10 | The yearly price rise of top-100 firms at full intensity | Our own choice |
-| `small_part` | 0.6 | The part of that rise that small firms obtain at the start of a bout | Our own choice |
-| `catch_up` | 0.03 | How much that part grows for each year a bout lasts | Our own choice |
-| `wage_part` | 0.5 | The part that wages obtain with no resistance and usual unemployment | Our own choice |
-| `slack` | 2.0 | The fall in the wage part for each point of unemployment above usual | Our own choice |
-| `usual_unemployment` | 0.05 | The usual level of unemployment | Our own choice |
-| `crisis` | 0.06 | The cut in every hiring rate at full intensity | Our own choice |
-| `risk_rise` | 0.5 | The rise in a top-100 firm's risk for each unit of its price rise | Our own choice |
+| `max_rise` | 0.10 | The yearly price rise of top-100 firms at full intensity | No source |
+| `small_part` | 0.6 | The part of that rise that small firms obtain at the start of a period of stagflation | No source |
+| `catch_up` | 0.03 | How much that part grows for each year a period of stagflation lasts | No source |
+| `wage_part` | 0.5 | The part that wages obtain with no resistance and usual unemployment | No source |
+| `slack` | 2.0 | The fall in the wage part for each point of unemployment above usual | No source |
+| `usual_unemployment` | 0.05 | The usual level of unemployment | No source |
+| `crisis` | 0.06 | The cut in every hiring rate at full intensity | No source |
+| `risk_rise` | 0.5 | The rise in a top-100 firm's risk for each unit of its price rise | No source |
 | `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
 
 ### What it reads from other modules and what it gives them
 
 It reads:
 
-- `stagflation_intensity`, from the compass module
+- `stagflation_intensity`, from module 7
 - `resistance`, from the resistance module
 - `unemployment`, from the core
 
 It publishes:
 
 - `crisis`, the cut in hiring, read by the green-field module
-- `inflation_push`, the push, read by the resistance module
+- `inflation_push`, the price rise of the top 100, read by the resistance module
 
 It sets the wage. It owns a part of each firm's markup called the stagflation lead (see "How modules share a quantity").
 
@@ -676,26 +678,28 @@ It also reads, from other modules, `conflict_spark`, `eruption_stops_price_rises
 
 ### What is known to be wrong or untested
 
-- **Stagflation raises capitalization, where the book says it threatens it.** In the model a bout raises earnings and capitalization across the whole economy. The book says inflation is a hazard because risk rises with it. Here the rise in risk does not outweigh the rise in earnings.
-- **The timing of bouts is touchy.** A small change early in a run can move a bout by several years. Two runs compared in a single year can differ widely for that reason alone.
+- **Stagflation raises capitalization, where the book says it threatens it.** In the model a period of stagflation raises earnings and capitalization across the whole economy. The book says inflation is a hazard because risk rises with it. Here the rise in risk does not outweigh the rise in earnings.
+- **The timing of periods of stagflation is sensitive.** A small change early in a run can move one by several years. Two runs compared in a single year can differ widely for that reason alone.
 - **Deflation is missing.** The book's postscript treats falling prices as the point where the rule of dominant capital could break down. The module can only raise prices or do nothing.
 - **A cost other than the wage is not allowed for.** Some modules give a firm such a cost. It rises with the wage and not with the firm's price, so that firm's price rises by slightly more or less than step 1 or 2 intended.
-- **Where wages outrun a firm's price, how the fall is taken out of its margin is our own rule** (see the sabotage module's step 4).
+- **Where wages outrun a firm's price, how the fall is taken out of its margin has no source** (see the sabotage module's step 4).
 - **The rule has not been read against the book line by line.**
 
-What should happen: while a bout lasts, the top 100 gain on small firms and owners gain on wage earners. When the intensity falls, the gain stops and is then worn away. Where wages keep pace with prices, only the gain on small firms remains.
+What should happen: while a period of stagflation lasts, the top 100 gain on small firms and owners gain on wage earners. When the intensity falls, the gain stops and is then worn away. Where wages keep pace with prices, only the gain on small firms remains.
 
 ---
 
-## 7. The differential compass
+## 7. Choosing between buying firms and raising prices
 
-Name in the model: `compass`
+Name in the model: `regime`
 
-This module runs in the basic set. In a full run the compass that needs a consensus (module 15) takes its place. To run this module in its place, add `--with compass` to the command.
+This module runs in the basic set. In a full run the version that waits for a consensus among the largest firms (module 15) takes its place. To run this module in its place, add `--with regime` to the command.
 
 ### What it is about
 
-This module decides when the top-100 firms turn to raising prices. The book says large firms would rather grow by buying other firms, and fall back on price rises when buying dries up. The compass watches the volume of mergers. When buying has fallen below what the large firms have become used to, it turns the intensity of stagflation up. When buying recovers, it turns the intensity down. It never switches mergers off.
+This module decides when the top-100 firms turn to raising prices. The book says large firms would rather grow by buying other firms, and fall back on price rises when buying dries up. The module watches the volume of mergers. When buying has fallen below what the large firms have become used to, it turns the intensity of stagflation up. When buying recovers, it turns the intensity down. It never switches mergers off.
+
+The book calls the two routes regimes. In a breadth regime the largest firms grow by buying other firms. In a depth regime they grow by raising prices, which comes with unemployment. The module is named `regime` because it decides which regime the largest firms lean towards.
 
 ### What the theory says
 
@@ -709,7 +713,7 @@ Chapter 12, "The differential underpinnings of universal sabotage". Chapter 14, 
 - This is not a law: "there is nothing automatic or equilibrating about them". If the grip of dominant capital loosens, "so will differential accumulation and its cycles of breadth and depth".
 - On acting together: "Consolidation makes it easier for firms to collude" (chapter 15), and crises "enable a consensus to emerge within dominant capital that inflation can be used with relative impunity" (chapter 16).
 
-The book describes this conduct and gives no rule. The whole rule below is an addition.
+The book describes this conduct and gives no rule. The whole rule below is this model's own.
 
 ### What the module does each year
 
@@ -726,15 +730,15 @@ For the first 20 years of a run the module has too little past to compare, and t
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `short` | 5 | The years over which recent mergers are judged | Our own choice |
-| `long` | 20 | The years that set what dominant capital has become used to | Our own choice |
-| `rise` | 0.15 | The yearly rise in intensity when recent mergers fall short | Our own choice |
-| `fall` | 0.10 | The yearly fall in intensity when they do not | Our own choice |
-| `slack` | 20.0 | The rise in cohesion for each unit of unemployment above usual | Our own choice |
-| `usual_unemployment` | 0.05 | The usual level of unemployment | Our own choice |
+| `short` | 5 | The years over which recent mergers are judged | No source |
+| `long` | 20 | The years that set what dominant capital has become used to | No source |
+| `rise` | 0.15 | The yearly rise in intensity when recent mergers fall short | No source |
+| `fall` | 0.10 | The yearly fall in intensity when they do not | No source |
+| `slack` | 20.0 | The rise in cohesion for each unit of unemployment above usual | No source |
+| `usual_unemployment` | 0.05 | The usual level of unemployment | No source |
 | `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
 
-The 4 in step 4 is written into the code without a name. It is a plain number with no source.
+The 4 in step 4 is written into the code without a name. It has no source.
 
 ### What it reads from other modules and what it gives them
 
@@ -751,17 +755,17 @@ It publishes:
 
 When the proletarianization module is on, it also reads `breadth_cohesion`.
 
-Any module that publishes these two numbers can take the compass's place. Three compasses in module 15 do so, and one of them runs by default.
+Any module that publishes these two numbers can take this module's place. Three versions in module 15 do so, and one of them runs by default.
 
 ### What is known to be wrong or untested
 
-- **Mergers and stagflation do not clearly move in opposite directions as the book reports.** This is the model's clearest disagreement with the theory. In tests with the three compasses of module 15, the two never moved in opposite directions, and no bout of stagflation ended because a boundary opened to new mergers.
-- **The rule looks back over fixed numbers of years.** A fixed window gives an echo when an old value drops out of it. Bouts of stagflation come about every 22 years in runs. A test with a compass that has no fixed memory still gave bouts every 22 to 24 years, so that rhythm does not come from the window.
+- **Mergers and stagflation do not clearly move in opposite directions as the book reports.** This is the model's clearest disagreement with the theory. In tests with the three versions in module 15, the two never moved in opposite directions, and no period of stagflation ended because a boundary opened to new mergers.
+- **The rule looks back over fixed numbers of years.** A fixed window gives an echo when an old value drops out of it. Periods of stagflation come about every 22 years in runs. A test with a version that has no fixed memory still gave them every 22 to 24 years, so that rhythm does not come from the window.
 - **One intensity for all of dominant capital** leaves out the rival groups inside it. The coalitions module adds them.
-- **That resistance lowers cohesion is an addition.** So is the 4 in step 4.
+- **The rule that resistance lowers cohesion has no source.** Nor does the 4 in step 4.
 - **The rule has not been read against the book line by line.**
 
-What should happen: mergers first, then a stall, then stagflation, then mergers again when a boundary opens. The pattern should be loose while the top 100 are small and tighter as they grow. If resistance takes cohesion low enough, the compass cannot raise the intensity, and dominant capital has no route left. The model must be able to show that outcome, and it does not correct it.
+What should happen: mergers first, then a stall, then stagflation, then mergers again when a boundary opens. The pattern should be loose while the top 100 are small and tighter as they grow. If resistance takes cohesion low enough, the module cannot raise the intensity, and dominant capital has no route left. The model must be able to show that outcome, and it does not correct it.
 
 ---
 
@@ -783,30 +787,30 @@ Chapter 11, "Risk and power" and "The degree of confidence". Chapter 14, "Creati
 - Merger meets resistance of another kind: "roadblocks, contradictions and counter-forces".
 - The patterns of accumulation hold only while the rulers stay convinced that "those whom they command cannot resist". That conviction "can crumble".
 
-The book treats resistance as something people do. It quotes Nicholas Georgescu-Roegen: "no analytical model can deal with the emergence of novelty". Two numbers for a whole society is the largest simplification in the model, and every rate below is our own.
+The book treats resistance as something people do. It quotes Nicholas Georgescu-Roegen: "no analytical model can deal with the emergence of novelty". Two numbers for a whole society is the largest simplification in the model, and every rate below is this model's own choice.
 
 ### What the module does each year
 
-1. **Popular resistance rises** with three things: the push of price rises that the stagflation module published (0.6 for each unit), unemployment above 5 per cent (0.5 for each unit), and the part of all employees who work for the top 100 (0.02 for each unit).
+1. **Popular resistance rises** with three things: the price rise of the top 100 that the stagflation module published (0.6 for each unit), unemployment above 5 per cent (0.5 for each unit), and the part of all employees who work for the top 100 (0.02 for each unit).
 2. **Popular resistance fades** by 8 per cent of its level each year.
 3. **Roadblocks rise** with the year's merger volume (3 for each unit) and fade by 8 per cent of their level each year.
 4. **Both numbers are kept between 0 and 1.**
 5. **If popular resistance rose, the risk of each top-100 firm rises** by half of the rise.
 
-**An example.** Popular resistance stands at 0.20. The push is 5 per cent, unemployment is 8 per cent and the top 100 employ a quarter of all employees. Resistance rises by 0.6 × 0.05 + 0.5 × 0.03 + 0.02 × 0.25 = 0.05 and fades by 0.08 × 0.20 = 0.016. It ends at 0.234, and the risk of each top-100 firm rises by 1.7 per cent. Roadblocks stand at 0.10 and the merger volume is 1 per cent. They rise by 0.03 and fade by 0.008, and end at 0.122.
+**An example.** Popular resistance stands at 0.20. The top 100 raise prices 5 per cent, unemployment is 8 per cent and the top 100 employ a quarter of all employees. Resistance rises by 0.6 × 0.05 + 0.5 × 0.03 + 0.02 × 0.25 = 0.05 and fades by 0.08 × 0.20 = 0.016. It ends at 0.234, and the risk of each top-100 firm rises by 1.7 per cent. Roadblocks stand at 0.10 and the merger volume is 1 per cent. They rise by 0.03 and fade by 0.008, and end at 0.122.
 
 ### Settings
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `from_inflation` | 0.6 | The rise in popular resistance for each unit of the top 100's yearly price rise | Our own choice |
-| `from_unemployment` | 0.5 | The rise for each unit of unemployment above usual | Our own choice |
-| `from_power` | 0.02 | The rise for each unit of the part of employees that the top 100 hold | Our own choice |
-| `from_mergers` | 3.0 | The rise in roadblocks for each unit of merger volume | Our own choice |
-| `usual_unemployment` | 0.05 | The usual level of unemployment | Our own choice |
-| `fade` | 0.08 | The part of each level that fades each year | Our own choice |
-| `risk` | 0.5 | The rise in a top-100 firm's risk for each unit rise in popular resistance | Our own choice |
-| `start` | 0.0 | Popular resistance in the first year | Our own choice |
+| `from_inflation` | 0.6 | The rise in popular resistance for each unit of the top 100's yearly price rise | No source |
+| `from_unemployment` | 0.5 | The rise for each unit of unemployment above usual | No source |
+| `from_power` | 0.02 | The rise for each unit of the part of employees that the top 100 hold | No source |
+| `from_mergers` | 3.0 | The rise in roadblocks for each unit of merger volume | No source |
+| `usual_unemployment` | 0.05 | The usual level of unemployment | No source |
+| `fade` | 0.08 | The part of each level that fades each year | No source |
+| `risk` | 0.5 | The rise in a top-100 firm's risk for each unit rise in popular resistance | No source |
+| `start` | 0.0 | Popular resistance in the first year | No source |
 | `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
 
 ### What it reads from other modules and what it gives them
@@ -823,11 +827,11 @@ It publishes two numbers.
 |---|---|---|
 | `resistance` (popular resistance) | Sabotage | Raises the unemployment at which wages keep pace with prices, and weakens dominant capital's hold on its target markup |
 | | Stagflation | Raises the part of each price rise that wages obtain |
-| | Compass | Lowers cohesion |
-| | Spending in a slump (module 43) | Presses government organs to buy from firms when unemployment is above 5 per cent |
+| | Choosing between buying firms and raising prices (module 7) | Lowers cohesion |
+| | Spending in a slump (module 43) | Presses government agencies to buy from firms when unemployment is above 5 per cent |
 | | Redistribution (module 44) | Wins a law that taxes firms' earnings and pays wage earners, and slows owners in weakening it |
 | `roadblocks` | Mergers | Cuts how much each buyer seeks |
-| | Envelope | Keeps boundaries shut, and can close them |
+| | Opening boundaries (module 9) | Keeps boundaries shut, and can close them |
 
 It also reads, from other modules, `protection_anger`, `energy_grievance` and `externalisation_grievance` (each adds to popular resistance), `repression`, `eruption_stays_force` and `household_debt_placation` (each wears it down) and `sovereign_relief` (wears roadblocks down).
 
@@ -835,17 +839,17 @@ Any module that publishes these two numbers can take this module's place.
 
 ### What is known to be wrong or untested
 
-- **Two numbers stand for everything people do.** The module cannot say who resists, how, or what new form the resistance takes.
+- **Two numbers describe everything people do.** The module cannot say who resists, how, or what new form the resistance takes.
 - **Wage earners' losses to tax and interest do not feed resistance.** Some modules make wage earners pay tax and interest. The core publishes what they lose, and this module does not read it.
 - **The rule has not been read against the book line by line.**
 
-Two levels are needed, and one is not enough. With a single level, anger at inflation keeps every boundary shut, which contradicts the book's statement that the population is "impartial to breadth".
+The module needs two levels. With a single level, anger at inflation keeps every boundary shut, which contradicts the book's statement that the population is "impartial to breadth".
 
-What should happen: resistance is what ends a bout of stagflation and what makes each wave of mergers run into obstacles. Where labour starts strong, stagflation gives dominant capital less, as the book says of Germany and France. If resistance stays high for long enough, cohesion falls, both routes fail and differential capitalization falls. The model reports this and does not correct it.
+What should happen: resistance is what ends a period of stagflation and what makes each wave of mergers run into obstacles. Where labour starts strong, stagflation gives dominant capital less, as the book says of Germany and France. If resistance stays high for long enough, cohesion falls, both routes fail and differential capitalization falls. The model reports this and does not correct it.
 
 ---
 
-## 9. Breaking the envelope
+## 9. Opening the boundaries around a sector or a country
 
 Name in the model: `envelope`
 
@@ -865,7 +869,7 @@ Chapter 14, Proposition 5 and "Historical paths". Chapter 15, "Differential adva
 - Barriers are also raised. The book's examples include the Glass-Steagall Act of 1933 and the break-up of the Japanese holding groups after the war.
 - Without the globalization of ownership, "dominant capital cannot break its national envelope; and if it cannot go global, its differential breadth is bound to collapse".
 
-The book says who opens the boundaries and why. It gives no rule for when. The whole rule below is an addition.
+The book says who opens the boundaries and why. It gives no rule for when. The whole rule below is this model's own.
 
 ### What the module does each year
 
@@ -881,9 +885,9 @@ The book says who opens the boundaries and why. It gives no rule for when. The w
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `threshold` | 0.5 | How much of its reach dominant capital must hold before a boundary starts to give | Our own choice |
-| `speed` | 0.2 | How far a boundary moves in a year for each unit of net pressure | Our own choice |
-| `close_margin` | 0.3 | How far roadblocks must exceed pressure before a boundary closes | Our own choice |
+| `threshold` | 0.5 | How much of its reach dominant capital must hold before a boundary starts to give | No source |
+| `speed` | 0.2 | How far a boundary moves in a year for each unit of net pressure | No source |
+| `close_margin` | 0.3 | How far roadblocks must exceed pressure before a boundary closes | No source |
 
 The order of the boundaries, sector first and then nation, is fixed in the code. It follows the book's account of the United States.
 
@@ -898,11 +902,11 @@ This module and the boundary contest module (module 14) do the same job. The bou
 ### What is known to be wrong or untested
 
 - **It cannot say what form an opening took.** The module can say that a boundary gave way and when. It cannot say whether the opening was a trust, a conglomerate or the sale of state assets.
-- **There is nothing beyond the nation.** The book's last envelope is the world. This module has one economy. The second country module (module 35), which runs by default, adds a second.
-- **Opening a boundary has not been seen to end a bout of stagflation,** as the book says it should. This was looked for in tests with the three compasses of module 15.
+- **There is nothing beyond the nation.** The book's widest "envelope" is the world. This module has one economy. The second country module (module 35), which runs by default, adds a second.
+- **Opening a boundary has not been seen to end a period of stagflation,** as the book says it should. This was looked for in tests with the three versions of module 7 in module 15.
 - **The rule has not been read against the book line by line.**
 
-What should happen: a wave of mergers ends as its envelope fills, stagflation follows while pressure builds, and a new wave starts when the boundary gives way. Where roadblocks are strong, a boundary should stay shut for a long time or close again, as the book describes for the 1930s.
+What should happen: a wave of mergers ends when the firms inside the open boundaries are bought up, stagflation follows while pressure builds, and a new wave starts when the boundary gives way. Where roadblocks are strong, a boundary should stay shut for a long time or close again, as the book describes for the 1930s.
 
 ---
 
@@ -925,20 +929,20 @@ Chapter 12, "Is free competition free of power?" and "The maturity of capitalism
 - Ryan Banerjee and Boris Hofmann, "The rise of zombie firms" (BIS Quarterly Review, 2018), a study from outside the theory's tradition that Baines and Hager cite. They count a listed firm outside finance as kept alive by its lenders if it is at least 10 years old and has earned less than its interest for at least three years in a row. In 14 rich countries such firms rose from about 2 per cent of these firms in the late 1980s to about 12 per cent in 2016. Of these, 60 per cent in the late 1980s and 85 per cent in 2016 were still in that state a year later. The authors give two causes: lower interest rates, which they measure, and banks in poor health, which "have incentives to roll over loans to non-viable firms rather than writing them off", which they take from earlier studies. In terms of power: whether a firm that cannot pay goes on is its lenders' choice.
 - Large organizations "are usually able to resurrect themselves through merger, restructuring and the securitization of debt".
 
-The literature gives no rule for when lenders stop lending. That rule is our own.
+The literature gives no rule for when lenders stop lending. That rule is this model's own.
 
 ### What the module does each year
 
 1. **In the first year it gives every firm a debt.** A firm owes interest in proportion to its sales: 5.92 for each 100 of sales if it is in the smaller half of firms, 1.90 if it is in the largest tenth and 3.48 in between. One number scales all firms so that together they owe the part of owners' income that the debt module gives for the first year. A firm's debt is its interest divided by its rate. A firm in between borrows at the normal rate of return. A small firm borrows at 7.8 for each 5.1 that it pays, and a large firm at 3.9. The size of a firm is its sales counted in wages, and the sizes that divide the three groups are kept from the first year.
 2. **Each year one part in 7.5 of every debt falls due** (`term`, 7.5 years). Half of a debt then falls due within about 5 years. Lenders lend again, at the rate of the year for a firm of that size, up to the debt for each unit of sales that a firm of that size had in the first year. A firm whose sales have grown borrows more. A firm whose sales have fallen has to repay part of what falls due. The rest of every debt keeps the rate at which it was lent.
-3. **A firm that cannot pay is lent what it is short.** If its earnings do not cover its interest and what it has to repay, lenders lend it the difference, and its debt grows. With the sales module on, lenders also lend a firm the part of a loss that its earnings cannot cover, in a year when buyers did not pay back even its wages. The sales module reports that amount, and this module adds it to the debt. It also adds what lenders lent a firm for plant it could not pay for from what it kept (sales module, step 4a), at the rate of the year.
+3. **A firm that cannot pay is lent what it is short.** If its earnings do not cover its interest and what it has to repay, lenders lend it the difference, and its debt grows. With the sales module on, lenders also lend a firm the part of a loss that its earnings cannot cover, in a year when buyers did not pay back even its wages. The sales module reports that amount, and this module adds it to the debt. It also adds what lenders lent a firm for equipment it could not pay for from what it kept (sales module, step 4a), at the rate of the year.
 4. **Lenders refuse a firm that has owed more than it is worth for three years in a row** (`patience`). What a firm is worth is its capitalization, the price owners put on its expected earnings. A firm outside the top 100 that lenders refuse is closed. It leaves the list, its employees are without work, and its lenders lose its debt.
 5. **A top-100 firm that lenders refuse is restructured.** It keeps all its employees, and its risk rises by half. Its lenders write its debt down to the debt that the average firm has for what it is worth.
 6. **It says how much of each industry closed.** The next year the green-field module has the firms left in the industry take on the closed firms' buyers and hire for them. The sabotage module counts the closure as capacity that left and that hiring as capacity that came back, so a closure whose buyers are all served again moves no markup.
 7. **It tells the debt module what firms owe:** the interest that the firms left owe this year, as a part of their earnings, and their debt.
 8. **It says what lenders lost:** the debt of the firms that closed and the part written off in restructurings, as a part of all the debt owed that year. This is not a payment. A claim on a firm's future earnings ends, and nobody pays or receives anything. The lenders are the owners of firms, who hold debt as they hold shares, and the module writes the debt off against them in the core's record (see "The record of transfers"). What their claim was worth is already in the firm's capitalization, so a closure loses them what the firm was worth.
 
-**Who holds firms' debt.** The book treats debt and shares as two claims of the same absentee owners (chapter 12, "Equity versus debt"), and finds that a financial fraction of owners apart from the rest "could still not be identified" (chapter 12, "Fractions of capital"). The record agrees:
+**Who holds firms' debt.** The book treats debt and shares as two claims of the same absentee owners (chapter 12, "Equity versus debt"), and finds that a financial fraction of owners apart from the rest "could still not be identified" (chapter 12, "Fractions of capital"). US data agree:
 
 - In mid-2026 United States firms outside finance owed $15.7 trillion: 53 per cent in bonds, 9 per cent in bank loans, 7 per cent in private credit, 9 per cent in mortgages and 16 per cent in other loans (Federal Reserve, Financial Accounts of the United States, September 2026).
 - Corporate and foreign bonds were held by foreign holders (29 per cent), insurers (27), investment funds (26), pension funds (9) and banks (6). Households held 1 per cent directly. All of these hold for owners.
@@ -950,18 +954,18 @@ The literature gives no rule for when lenders stop lending. That rule is our own
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `on` | on | Switches the module off. With it off no firm fails. | Our own choice |
+| `on` | on | Switches the module off. With it off no firm fails. | No source |
 | `small_burden` | 5.92 | Interest paid by a small firm for each 100 of its sales in the first year. Only the proportions among the three figures count. | Baines and Hager (2021), Figure 1, for 2019 |
 | `medium_burden` | 3.48 | The same for a firm that is neither small nor large | The same |
 | `large_burden` | 1.90 | The same for a large firm | The same |
 | `small_rate` | 7.8 | The rate a small firm borrows at, for each 5.1 that a firm in between pays | The same, Figure 1, panel C, for 2019 |
-| `medium_rate` | 5.1 | The rate of a firm in between. It pays the normal rate of return. | The same; that it pays the normal rate is our own choice |
+| `medium_rate` | 5.1 | The rate of a firm in between. It pays the normal rate of return. | The same; that it pays the normal rate is this model's own choice |
 | `large_rate` | 3.9 | The rate of a large firm, for each 5.1 that a firm in between pays | The same |
 | `small_part` | 0.5 | The part of all firms in the first year, counted from the smallest by sales, that are small | The same: their small firms are the smaller half |
 | `large_part` | 0.1 | The part of all firms in the first year, counted from the largest by sales, that are large | The same: their large firms are the largest tenth |
-| `term` | 7.5 | The years over which a debt falls due: one part in 7.5 of it each year | Our own choice within a range from a source. When one part in `term` falls due each year, half of a debt falls due within about 0.69 × `term` years. S&P Global Ratings give the median time left to run on a debt instrument of firms outside finance across the world as 5.9 years for the safest debt (1 January 2024) and 3.9 years for the rest (1 July 2023). These match a `term` of about 9 and about 6, and 7.5 lies halfway. The figures are for rated debt only, not bank loans or United States firms alone, and were read from the publisher's summaries, because the reports could not be downloaded |
-| `patience` | 3 | The years in a row that lenders carry a firm that owes more than it is worth | Our own choice. Banerjee and Hofmann count a firm as kept alive by its lenders after three years in a row of earning less than its interest. That is their definition, not a measure of how long lenders wait |
-| `restructuring_risk` | 0.5 | The rise in the risk of a top-100 firm when its lenders restructure it | Our own choice |
+| `term` | 7.5 | The years over which a debt falls due: one part in 7.5 of it each year | This model's own choice, within a range from a source. When one part in `term` falls due each year, half of a debt falls due within about 0.69 × `term` years. S&P Global Ratings give the median time left to run on a debt instrument of firms outside finance across the world as 5.9 years for the safest debt (1 January 2024) and 3.9 years for the rest (1 July 2023). These match a `term` of about 9 and about 6, and 7.5 lies halfway. The figures are for rated debt only, not bank loans or United States firms alone, and were read from the publisher's summaries, because the reports could not be downloaded |
+| `patience` | 3 | The years in a row that lenders carry a firm that owes more than it is worth | This model's own choice. Banerjee and Hofmann count a firm as kept alive by its lenders after three years in a row of earning less than its interest. That is their definition, not a measure of how long lenders wait |
+| `restructuring_risk` | 0.5 | The rise in the risk of a top-100 firm when its lenders restructure it | No source |
 | `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
 | `zombie_age` | 10 | For the count only: the years a firm must have been in the list to be counted as kept alive by its lenders | Banerjee and Hofmann (2018): firms at least 10 years old |
 | `zombie_years` | 3 | For the count only: the years in a row a firm must have earned less than its interest | Banerjee and Hofmann (2018): at least three years in a row |
@@ -987,22 +991,22 @@ It owns no part of a firm's markup and moves no money.
 
 ### What is known to be wrong or untested
 
-- **Far too few firms fail.** Firms of one industry now lie as far apart as plants do in the record (see the cost cutting module), and some fall behind their debts. In runs of 60 years from 30,000 firms with the basic set, 441 and 680 firms closed (two seeds), about 3 in every 100,000 employees a year, and unemployment over the last 20 years was 2.1 per cent in both. From 300,000 firms 6,030 closed and unemployment was 3.4 per cent. Firms that earned less than their interest held about 0.02 per cent of employees outside the top 100. In the record about one listed firm in eight is kept alive by its lenders. Interest is a small part of what nearly every firm earns, so a firm has to fall a long way behind its neighbours before it owes more than it is worth.
+- **Far too few firms fail.** Firms of one industry lie as far apart as plants do in US data (see the cost cutting module), and some fall behind their debts. In runs of 60 years from 30,000 firms with the basic set, 441 and 680 firms closed (two seeds), about 3 in every 100,000 employees a year, and unemployment over the last 20 years was 2.1 per cent in both. From 300,000 firms 6,030 closed and unemployment was 3.4 per cent. Firms that earned less than their interest held about 0.02 per cent of employees outside the top 100. In Banerjee and Hofmann's count about one listed firm in eight is kept alive by its lenders. Interest is a small part of what nearly every firm earns, so a firm has to fall a long way behind its neighbours before it owes more than it is worth.
 - **Almost every new firm lasts five years.** In the default run from 30,000 firms, 96.6 and 96.0 per cent of new firms were still in the list five years later (seeds 0 and 1, last 20 of 60 years). In the US 47 per cent of new employer firms founded from 1978 to 2018 were still there after five years (Census Bureau, Business Dynamics Statistics). In the same runs 0.1 per cent of firms closed in a year, against 8.9 per cent of US employer firms from 1979 to 2023.
-- **Almost no firm is kept alive by its lenders.** Counted as Banerjee and Hofmann count listed firms (`zombie_share`), the part is almost nil in the full run: never above 1 firm in 10,000 in any year from 30,000 firms (six seeds), and never above 7 in 10,000 from 300,000 (two seeds). In the record it was about 12 per cent in 14 rich countries in 2016 and about 2 per cent in the late 1980s. Of the few firms counted, none was still counted the next year (`zombie_stay`), against 60 to 85 per cent in the record. The main reason is that almost no firm earns less than its interest at all.
+- **Almost no firm is kept alive by its lenders.** Counted as Banerjee and Hofmann count listed firms (`zombie_share`), the part is almost nil in the full run: never above 1 firm in 10,000 in any year from 30,000 firms (six seeds), and never above 7 in 10,000 from 300,000 (two seeds). In their count it was about 12 per cent in 14 rich countries in 2016 and about 2 per cent in the late 1980s. Of the few firms counted, none was still counted the next year (`zombie_stay`), against 60 to 85 per cent in theirs. The main reason is that almost no firm earns less than its interest at all.
   - In the default run (seed 0, 30,000 firms) about 4 firms in 10,000 earn less than their interest in a year, and at most 3 in 1,000 in a slump. All of them are in the smaller half of firms, and the typical one earns about 0.37 of its industry's earnings for each employee.
   - No firm earns less than nothing, because no markup falls below zero. The lowest 1 per cent of firms earn about 5 per cent of their sales. Interest takes about 3 per cent of sales in the smaller half of firms.
   - Lenders closing firms is only a small part of it. In a test run in which lenders never refuse a firm, the firms short of their interest for 3 years in a row were never more than 2 in 1,000. Only 20 per cent of firms short of their interest were still short a year later.
-  - Most firms that the record counts make losses: the median one has earnings below minus 7 times its interest. Owners value them above other firms (Banerjee and Hofmann 2018, Graph 1). They raise new shares worth about 18 per cent of their assets in a year, against about 4 per cent for other firms (Banerjee and Hofmann 2020, Table A1). So owners carry most of them, not lenders. The model has no firm that makes a loss and no owner who pays in to cover one. A narrower count leaves out firms whose market value, against the cost of replacing their assets, is above the median of their industry. It gives about 6 per cent in 2016, against 1 per cent in the late 1980s.
-- **Firms owe about half the interest of listed firms in the record.** Over the last 20 years of the full run (six seeds), interest was 2.7, 1.6 and 0.9 per cent of sales for the smaller half of firms, the next four tenths and the largest tenth, against 5.92, 3.48 and 1.90 in Baines and Hager. Debt was 0.38, 0.35 and 0.25 of a year's sales, against about 0.76, 0.68 and 0.48 from the same figures. The proportions between the groups are kept, but the level is set so that all interest is the debt module's first part of owners' income, 20 per cent. The median firm in each group owed 31, 17 and 8 per cent of its earnings as interest.
-- **The link between interest and unemployment that the record shows does not come out of the model.** The book's Figure 12.4 sets the ratio of interest to profit against unemployment, both averaged over five years. In the United States from 1952 to 2019 the ratio was 7.95 times unemployment, fitted through zero. Measured the same way from year 11 of runs of 60 years from 30,000 firms, it was 2.4 and 2.5 with the basic set, 2.9 from 300,000 firms, about 0.8 with the sales module and 1.8 to 2.0 with every module on. Within most runs the ratio falls when unemployment rises, because markups rise in a bout of stagflation while interest does not.
+  - Most firms that Banerjee and Hofmann count make losses: the median one has earnings below minus 7 times its interest. Owners value them above other firms (Banerjee and Hofmann 2018, Graph 1). They raise new shares worth about 18 per cent of their assets in a year, against about 4 per cent for other firms (Banerjee and Hofmann 2020, Table A1). So owners carry most of them, not lenders. The model has no firm that makes a loss and no owner who pays in to cover one. A narrower count leaves out firms whose market value, against the cost of replacing their assets, is above the median of their industry. It gives about 6 per cent in 2016, against 1 per cent in the late 1980s.
+- **Firms owe about half the interest of listed firms in US data.** Over the last 20 years of the full run (six seeds), interest was 2.7, 1.6 and 0.9 per cent of sales for the smaller half of firms, the next four tenths and the largest tenth, against 5.92, 3.48 and 1.90 in Baines and Hager. Debt was 0.38, 0.35 and 0.25 of a year's sales, against about 0.76, 0.68 and 0.48 from the same figures. The proportions between the groups are kept, but the level is set so that all interest is the debt module's first part of owners' income, 20 per cent. The median firm in each group owed 31, 17 and 8 per cent of its earnings as interest.
+- **The link between interest and unemployment that US data show does not come out of the model.** The book's Figure 12.4 sets the ratio of interest to profit against unemployment, both averaged over five years. In the United States from 1952 to 2019 the ratio was 7.95 times unemployment, fitted through zero. Measured the same way from year 11 of runs of 60 years from 30,000 firms, it was 2.4 and 2.5 with the basic set, 2.9 from 300,000 firms, about 0.8 with the sales module and 1.8 to 2.0 with every module on. Within most runs the ratio falls when unemployment rises, because markups rise in a period of stagflation while interest does not.
 - **Firms that earn almost nothing are carried as well.** A firm whose markup the sales module has cut to the core's allowance for rounding is carried for three years like any other. In a run of every module from 3,000 firms, other modules then raised such a firm's markup by a factor of about a hundred thousand million in a year, and the run broke down in its 55th year.
 
 - **Borrowing buys nothing.** A firm's debt follows its sales. Its sales do not follow its debt.
 - **Lenders lose less than banks write off, except in a slump.** In the default run from 30,000 firms (six seeds), lenders lost 0.08 to 0.14 per cent of all debt a year, averaged over 60 years, and 0.02 to 0.07 per cent over the last 20. In the worst year of each run they lost 0.8 to 3.5 per cent. From 300,000 firms (two seeds) they lost 0.11 and 0.12 per cent a year over 60 years, and at most 1.0 and 1.2 per cent. United States commercial banks wrote off 0.75 per cent of their business loans a year from 1985 to 2025, and 2.3 per cent at most, in 2009 (Federal Reserve, "Charge-Off and Delinquency Rates on Loans and Leases at Commercial Banks", net of what they recovered). Lenders in the model recover nothing, so in years without a slump the model closes still fewer indebted firms than the comparison suggests. Bank loans are only 9 per cent of what firms owe.
 - **A closure loses lenders less than the debt.** Over the last 20 years of the same runs, firms that closed were worth 0.82 to 0.84 of what they owed at the start of their last year. That part left total capitalization when they closed. The rest was never counted as anybody's worth.
 - **Losses change nothing that lenders do.** After a year of large losses, lenders lend on the same terms. A rule in which they lend less after losses needs evidence of how much less, and none has been gathered.
-- **Nobody receives a closed firm's plant.** With the capacity module on, the plant goes with the firm.
+- **Nobody receives a closed firm's equipment.** With the capacity module on, the equipment goes with the firm.
 - **The buyers of a closed firm go to every firm left in its industry, in proportion to size.** No study was found of where they go.
 - **The figures are those of one country in one year.** Baines and Hager find that United States firms of all sizes paid alike in the 1950s and drew apart after 1980.
 - **The sizes that divide the groups are those of the first year.** As firms grow, more of them count as large.
@@ -1023,14 +1027,14 @@ The basic set leaves several things fixed that the theory treats as moving. Anot
 | The normal rate of return stays at 5 per cent. | The 2016 paper reports that from the early 1960s employment growth was "a nearly perfect five-year leading predictor for interest rates". It says that the earlier period needs "more research than we can offer here". | `policy_rate` |
 | The working population grows at a fixed 1.7 per cent. | The limit on green-field growth is "the extent of proletarianization" (chapter 14), which is itself a process of power. | `proletarianization` |
 | Dominant capital acts as one group. | Chapter 17 sets oil and arms firms against technology and merger firms, and says their analysis is "beyond the scope of this volume". | `coalitions` |
-| There is no war and no organised force. | Chapter 12 lists "the use of force, including military, for differential business ends" among the means of sabotage. Chapter 17 says the 1930s were "marked by the massive use of military force". | `force` |
+| There is no war and there are no armed forces. | Chapter 12 lists "the use of force, including military, for differential business ends" among the means of sabotage. Chapter 17 says the 1930s were "marked by the massive use of military force". | `force` |
 | Energy is not counted. | The paper "Growing Through Sabotage" (2020) divides the energy a society captures between livelihood and hierarchy. Its authors call the framework "too rudimentary" for further analysis. | `energy` |
 
 Other modules add what can be sold, organised labour, household debt, the public debt, patents and other protections, the shaping of wants, a second country and currencies. Their sections follow the rules that all modules share.
 
 ## Two rules the whole model keeps
 
-**Every rule can be replaced.** Each module is a separate part with a stated job. It says which numbers it reads and which it publishes. A replacement has to publish the same numbers and may work them out in any way. The compass, resistance and envelope modules are almost wholly our own additions to the book, so they are the first that a better idea should replace.
+**Every rule can be replaced.** Each module is a separate part with a stated job. It says which numbers it reads and which it publishes. A replacement has to publish the same numbers and may work them out in any way. Modules 7, 8 and 9 (`regime`, `resistance` and `envelope`) have almost no source in the book, so they are the first that a better idea should replace.
 
 **Nothing comes from outside.** The model treats nothing as a shock from outside. A crisis is sabotage made more intense (module 6). Boundaries are opened and closed by the pressure of dominant capital against roadblocks (module 9). Government is part of the same order of power as the firms and is never set against them. The only things the model is given are the starting position and the settings. These too are the results of earlier power, and they are given only because a run has to start somewhere.
 
@@ -1040,7 +1044,7 @@ Other modules add what can be sold, organised labour, household debt, the public
 
 Several modules act on the same number: a firm's markup. This section describes how the core keeps their work apart, so that each module changes only its own part and the model can say afterwards who did what. It also covers three related things: what the record of a markup means, how a price is worked out, and how payments such as taxes are recorded.
 
-The book gives no rule for any of this. The whole section describes additions of ours. The last part lists them.
+The book gives no rule for any of this. Everything in this section is this model's own. The last part lists it.
 
 ### Earnings are worked out from named parts
 
@@ -1090,12 +1094,12 @@ The base, the stagflation lead, the cost-cutting edge and the cost difference be
 
 ### How markup components combine
 
-**Most multiply together.** The code says these components "stack". A base of 0.10, a stagflation lead of 1.2 and a cost-cutting edge of 1.05 give a markup of 0.10 × 1.2 × 1.05 = 0.126. This is right for pushes that do not depend on each other. This file calls the product of these components "the stacking part of the markup". It is the part that any firm can have.
+**Most multiply together.** The code calls these components "stacking". A base of 0.10, a stagflation lead of 1.2 and a cost-cutting edge of 1.05 give a markup of 0.10 × 1.2 × 1.05 = 0.126. This is right for gains that do not depend on each other. Together these components make the part of the markup that any firm can have.
 
-**Three do not, because they are holds on the same buyers.** A dominant position, a patent and a hold on what buyers want are three ways of holding the same customers. Two holds on the same customers do not strengthen each other without limit. The code puts the size premium, the protection premium and the wants premium in what it calls an overlap group, named "hold on buyers". The rule of the group is:
+**Three do not, because they are holds on the same buyers.** A dominant position, a patent and a hold on what buyers want are three ways of holding the same customers. Two holds on the same customers do not strengthen each other without limit. The code puts the size premium, the protection premium and the wants premium in one group, named "hold on buyers". This file calls them the three premiums that hold the same buyers. The rule for them is:
 
 1. The largest premium counts in full.
-2. Each smaller premium counts for a set part of the amount by which it stands above 1. The part is a setting of the group. Its default is 0, so by default only the largest premium counts.
+2. Each smaller premium counts for a set part of the amount by which it stands above 1. The part is a setting. Its default is 0, so by default only the largest premium counts.
 3. A value below 1 is a discount and not a hold. Every discount counts in full.
 
 **An example.** A firm has premiums of 1.5 and 1.2 and a discount of 0.9.
@@ -1104,17 +1108,17 @@ The base, the stagflation lead, the cost-cutting edge and the cost difference be
 - With the part at one half, the smaller premium counts for half of its 0.2, and the group gives 1.5 × 1.1 × 0.9 = 1.485.
 - With the part at 1, all three multiply, and the group gives 1.62. A part of 1 is the same as plain multiplying.
 
-The result of the group then multiplies with the stacking part of the markup. To set the part for a run, add `--overlap 0.5` or `--overlap 1` to the command.
+The result of the group then multiplies with the part of the markup that any firm can have. To set the part for a run, add `--overlap 0.5` or `--overlap 1` to the command.
 
-Each of the three modules works out its premium against the stacking part of the firm's markup. A premium therefore does not depend on the other two, and no module chases a level that another module sets.
+Each of the three modules works out its premium against the part of the firm's markup that any firm can have. A premium therefore does not depend on the other two, and no module chases a level that another module sets.
 
 The book lists such forms of power side by side and gives no sum for them. Goodwill is "a catch-all term for the unsanctioned power to strategically limit industry for differential business gains" (chapter 12, "Immaterial assets"). "The relative effectiveness of these multiple forms of indirect power gets crystallized in the magnitude of differential profit per employee" (chapter 14, "Regimes of differential accumulation"). "Monopoly power, like every other form of power, can be known only by its consequences" (chapter 12, "The markup and the target rate of return"). The book also says that merger serves "to kill three birds with one stone", which suggests that sources of power overlap as much as they add up. It says neither that two holds multiply nor that the larger covers the smaller.
 
-### What a stacking component holds
+### What each component that multiplies the markup holds
 
-A markup is a small number, so a change of a few points is a large proportion of it. If each module simply piled up its own changes, one module's record could grow without limit while another's shrank, and the markup itself stayed ordinary. No reader could say what a stagflation lead of 100 million meant. The core therefore keeps the record tidy.
+A markup is a small number, so a change of a few points is a large proportion of it. If each module piled up its own changes, one module's record could grow without limit while another's shrank, and the markup itself stayed ordinary. No reader could say what a stagflation lead of 100 million meant. The core therefore keeps the record tidy.
 
-**The rule.** The base is a level. Every other stacking component holds only the part of its owner's changes that still stands. A value above 1 is a gain, and a value below 1 is a loss.
+**The rule.** The base is a level. Every other component that multiplies with the base holds only the part of its owner's changes that still stands. A value above 1 is a gain, and a value below 1 is a loss.
 
 1. A gain stands until a later fall of the firm's markup takes it away.
 2. A loss stands until a later rise of the firm's markup restores it.
@@ -1126,17 +1130,17 @@ A markup is a small number, so a change of a few points is a large proportion of
 
 **What it does not change.** It changes no firm's markup, earnings, price or capitalization. It credits no gain to any module. The division of each year's gain among the modules is worked out first and is not affected. So the gain credited to a module over a run still records everything that module did, and its component records only what is left.
 
-**What the record looks like.** In a run of the basic set over 119 years from 300,000 firms, the base of every firm stayed between 0.032 and 0.59, the stagflation lead between 1 and 2.3, and the cost-cutting edge between 0.23 and 4.7. The lead of the middle firm rose to at most 1.5 in a bout of stagflation. This is what the book says of the gains from inflation: "they last only as long as the underlying bout of inflation continues" (chapter 16, "Capitalization risk").
+**What the record looks like.** In a run of the basic set over 119 years from 300,000 firms, the base of every firm stayed between 0.032 and 0.59, the stagflation lead between 1 and 2.3, and the cost-cutting edge between 0.23 and 4.7. The lead of the middle firm rose to at most 1.5 in a period of stagflation. This is what the book says of the gains from inflation: "they last only as long as the underlying bout of inflation continues" (chapter 16, "Capitalization risk").
 
-**What is our own here.** The book supports the direction, since it calls the gains of inflation "short-lived". It gives no rule. Three choices are ours. A fall of the markup is taken out of standing gains before it lowers the base, and a rise restores standing losses before it raises the base. When several gains or several losses stand in one firm, each gives up the same proportion. Every stacking component takes part, including those of optional modules. None of the three affects any figure of the model except the values of the components themselves.
+**What has no source here.** The book supports the direction, since it calls the gains of inflation "short-lived". It gives no rule. This model makes three choices. A fall of the markup is taken out of standing gains before it lowers the base, and a rise restores standing losses before it raises the base. When several gains or several losses stand in one firm, each gives up the same proportion. Every component that multiplies with the base takes part, including those of optional modules. None of the three affects any figure of the model except the values of the components themselves.
 
 The core has a switch, `netting`, which is on by default. With it off, the core keeps the full piled-up record. The switch is kept only for comparisons.
 
 **What is doubtful.** Nobody has tested the order in which gains are worn away when a markup falls. And the tidy record hides a doubt about the rules themselves: two rules that push one markup in opposite directions for decades should be questioned, however readable the record.
 
-### The choices of the overlap group, tested
+### Tests of the rules for the three premiums that hold the same buyers
 
-Seven choices were made for the holds on buyers. Each was tried against an alternative in runs of 60 years from 300,000 firms. Two runs that differ only in their random numbers differ by about 2 per cent, so smaller differences show nothing. Each alternative is a switch that is off by default. None has a source, and none is meant for use outside comparisons.
+The rules for the three premiums make seven choices. Each was tried against an alternative in runs of 60 years from 300,000 firms. Two runs that differ only in their random numbers differ by about 2 per cent, so smaller differences show nothing. Each alternative is a switch that is off by default. None has a source, and none is meant for use outside comparisons.
 
 | Choice | The rule as it stands | The alternative and its switch | What the comparison showed |
 |---|---|---|---|
@@ -1144,7 +1148,7 @@ Seven choices were made for the holds on buyers. Each was tried against an alter
 | Discounts | Every discount counts in full | The deepest discount counts in full and the others in part: `--discounts-overlap` | No measurable difference in differential capitalization |
 | Cost cutting and a hold on buyers | Cost cutting does not wear a premium down | It does: `wears_holds` in the cost cutting module | The largest effect: 9 to 17 per cent less differential capitalization after 30 years. The book supports the rule as it stands (see module 5). |
 | Differences that other modules left | The price leaders module sets its own difference by size and leaves others alone | Its premium also cancels differences by size left by other modules: `levels_others` in the price leaders module | No measurable difference |
-| What a protection premium multiplies | The firm's own markup | The premium is set so that the protected firm stands at one and a half times its unprotected neighbours: `against="neighbours"` in the protections module | No difference before the first bout of stagflation. About 3 to 5 per cent more after it, from one run only. |
+| What a protection premium multiplies | The firm's own markup | The premium is set so that the protected firm stands at one and a half times its unprotected neighbours: `against="neighbours"` in the protections module | No difference before the first period of stagflation. About 3 to 5 per cent more after it, from one run only. |
 | The end of a wants premium | It ends in the year the hold is lost | It fades over years: `fade` in the wants module | 2 to 3 per cent less after 30 years and no difference later |
 | The three premiums form one group | Yes | Each multiplies separately, which is the same as `--overlap 1` | See the first row |
 
@@ -1155,7 +1159,7 @@ Four things are still doubtful.
 - **The group takes more from an industry's firms than it gives.** The price leaders rule and the wants rule each take from some firms of an industry exactly what they give to others. Inside the group, a firm's gains overlap and its losses do not. With both modules on, the group lowered the markup of the average employee's firm by up to 1.6 per cent.
 - **The part of a smaller premium that counts has no source.** The book gives no ground for 0, for 1 or for anything between. It is a choice for whoever uses the model.
 - **A protected firm pays for a hold on wants that adds nothing to its markup.** The wants module does not know whether its premium counts.
-- **Most comparisons used one set of random numbers.** The differences found after the first bout of stagflation need several before they can be relied on.
+- **Most comparisons used one set of random numbers.** The differences found after the first period of stagflation need several before they can be relied on.
 
 ### Mergers, new firms and dissolved firms
 
@@ -1165,15 +1169,15 @@ Four things are still doubtful.
 - Each markup component other than the base becomes the average of the two firms' values, weighted by what each firm earns from its markup. A buyer that earns 300 from its markup with a lead of 1.5, and a bought firm that earns 100 with a lead of 1.0, give a lead of (300 × 1.5 + 100 × 1.0) ÷ 400 = 1.375.
 - The base is then set so that the new firm's earnings from its markup are exactly the sum of the two.
 
-**A new firm** takes the average base of its industry and the no-change value of every other component, unless the module that founds it says otherwise. The green-field module does say otherwise: it gives a new firm the average stacking part of its industry's markup, and that goes into the new firm's base. A new firm has no cost component unless the module that founds it gives one.
+**A new firm** takes the average base of its industry and the no-change value of every other component, unless the module that founds it says otherwise. The green-field module does say otherwise: it gives a new firm the average of the part of its industry's markup that any firm can have, and that goes into the new firm's base. A new firm has no cost component unless the module that founds it gives one.
 
 **A dissolved firm** takes its components with it. A holding that the barriers module forces a firm to sell keeps every component of the seller, and so it keeps the seller's price. The exception is the components that record transfers: the seller received and paid the year's transfers, so the holding starts with none.
 
-### How the gain of the overlap group is divided
+### How the gain from the three premiums is divided among modules
 
-"What happens in one year" says that the model divides each year's gain among the modules exactly. For most changes this involves no choice. The change in a firm's earnings is split between its markup and each income component in proportion to the money each added. The change in the markup is split among the wage, each stacking component and the overlap group in proportion to how far each moved. The module that changed the wage is credited with the wage's part.
+"What happens in one year" says that the model divides each year's gain among the modules exactly. For most changes this involves no choice. The change in a firm's earnings is split between its markup and each income component in proportion to the money each added. The change in the markup is split among the wage, each component that multiplies with the base, and the group of three premiums, in proportion to how far each moved. The module that changed the wage is credited with the wage's part.
 
-A choice is needed only inside the overlap group, because its result depends on which premium is the largest. Each module is credited with the average of what its own change adds, taken over every order in which the year's changes to the group could have been applied. With two modules this is the average of two cases: the module's change applied first, and applied second. This way of sharing is known as the Shapley value. It treats every module alike, so the order in which modules are listed cannot matter.
+A choice is needed only inside the group of three premiums, because its result depends on which premium is the largest. Each module is credited with the average of what its own change adds, taken over every order in which the year's changes to the group could have been applied. With two modules this is the average of two cases: the module's change applied first, and applied second. This way of sharing is known as the Shapley value. It treats every module alike, so the order in which modules are listed cannot matter.
 
 ### How the capitalist share counts income
 
@@ -1202,7 +1206,7 @@ The model holds the book's "units per employee" at one for every firm, because i
 **The rules that follow.**
 
 1. A module that raises a markup raises the price by exactly what the rise adds to earnings. It proposes no price.
-2. A premium that the overlap group does not count is not in the markup, and so it is not in the price.
+2. A premium that does not count in the group of three premiums is not in the markup, and so it is not in the price.
 3. A module that wants to move a markup without moving the price must say what happened to cost. It does so by moving a cost component of its own the other way.
 4. A cost component is counted in wages, so the cost rises when the wage rises.
 4a. A firm's own pay is part of its cost. The markup is tacked onto it, as the book's passage says, so higher pay raises the price and leaves earnings as they were.
@@ -1217,9 +1221,9 @@ The model holds the book's "units per employee" at one for every firm, because i
 | stagflation | The wage, and the markup of each firm | Price. The new markup is the one at which the wage and the markup together have risen by the firm's price rise. |
 | cost cutting | The edge of each firm | Cost for the yearly draw. Cost for the part of the drift back that removes a saving or a lag that stands. Price for the rest of the drift back. |
 | sales | The markup of every firm | Price for the cut that a firm outside the top 100 makes. Cost, named "unsold goods carried", for the earnings that a firm priced for and did not receive. |
-| leaders, protections | A premium of the overlap group | Price, and only as far as the markup counts the premium |
-| wants | A premium of the overlap group, and the outlay | Price for the premium. Cost, named "outlay on wants", for the outlay. |
-| coalitions, nature, boundary contest | A stacking premium or loss | Price |
+| leaders, protections | One of the three premiums that hold the same buyers | Price, and only as far as the markup counts the premium |
+| wants | One of the three premiums that hold the same buyers, and the outlay | Price for the premium. Cost, named "outlay on wants", for the outlay. |
+| coalitions, nature, boundary contest | A premium or loss that multiplies with the base | Price |
 | public debt, household debt, externalisation | An income | Neither |
 
 **The three cost components.**
@@ -1230,7 +1234,7 @@ The model holds the book's "units per employee" at one for every firm, because i
 
 **What the price level shows.** With the basic set, the average price stays within 0.1 per cent of the wage times one plus the average markup. With the wants module on, it stands up to 11.6 per cent above, which is the outlay on wants.
 
-**What is our own here.** The price is worked out for what one employee makes in a year, with no count of goods. A cost component is counted in wages. Each module decides whether its change to a markup is a change of price or of cost. The cost cutting module's drift back is split between cost and price. A merger adds the costs of the two firms. Nothing keeps a cost inside a range.
+**What has no source here.** The price is worked out for what one employee makes in a year, with no count of goods. A cost component is counted in wages. Each module decides whether its change to a markup is a change of price or of cost. The cost cutting module's drift back is split between cost and price. A merger adds the costs of the two firms. Nothing keeps a cost inside a range.
 
 **What is doubtful.**
 
@@ -1267,7 +1271,7 @@ The literature gives no rule for keeping such a record and no figure for any of 
 **The rule.**
 
 1. A module proposes a transfer with a label, a payer, a receiver and an amount. The core refuses a transfer with a side it does not know.
-2. A side is either firms or a party that is not a firm. The core knows two such parties from the start: wage earners and the government. A module may name more when the run starts. The public debt module names two: the richest one per cent of households, and holders of public debt that the module does not follow. The force module names the armed forces.
+2. A side is either firms or a party that is not a firm. The core knows two such parties from the start: wage earners and the government. A module may name more when the run starts. The public debt module names two: the richest one per cent of households, and holders of public debt that the module does not follow. Module 17 (war and the armed forces) names the armed forces.
 3. No payer pays more than it has in the year. A firm has its earnings of the year before any transfer. Wage earners have the year's wages. The government has what it received in earlier years and did not pay out, plus what it receives this year. A party that a module names can only receive, unless the module says that it holds money as the government does. A module can also say that a party spends all it receives, in the same year, on what firms sell. Such a party holds nothing. The armed forces are one: they spend what the government pays them on military orders.
 4. A payer asked for more than it has pays each of its transfers in the same proportion. What a payer does not pay, the receiver does not get. So a government that collects less tax than it expected pays less interest.
 5. The core settles transfers after the year's hiring, markups and wage are known, and before the year's mergers. No firm can be charged more than it earned. A firm that closes in the year employs nobody in it and sells nothing, so it pays nothing, receives nothing and lends nothing. A firm with no employees receives nothing. What a transfer gives to firms goes to the other firms in the same proportions.
@@ -1278,7 +1282,7 @@ The literature gives no rule for keeping such a record and no figure for any of 
 
 **Examples.** A firm that is asked for 100 and has 40 pays 40. A government that is asked for 90 and has received 50 pays five ninths of each payment. Wage earners who are asked for more than the year's wages pay the year's wages.
 
-The wage itself is not changed by a transfer. The government in this record is the body that taxes and pays. It is set against nobody, which follows the book's view that governments and corporations are parts of one order of power.
+The wage itself is not changed by a transfer. The government in this record is the party that taxes and pays. It is set against nobody, which follows the book's view that governments and corporations are parts of one order of power.
 
 **Which modules use the record.**
 
@@ -1290,7 +1294,7 @@ The wage itself is not changed by a transfer. The government in this record is t
 | sales | Up to four transfers: the tax for pay to people out of work, that pay, and what owners lend for it or are repaid. It reads the record to work out what wage earners, the government and owners had to spend. |
 | force | Up to four transfers. Firms and wage earners pay a tax for military orders to the government, owners lend it what the tax does not cover or are repaid, and the government pays the armed forces, which spend it on the orders. |
 | privatisation | Up to four transfers. Firms and wage earners pay a tax to the government, owners lend it what the tax does not cover or are repaid, and the government pays wage earners as the pay of public employees. |
-| slump spending | One transfer: the government pays organs that spend it on what firms sell in a slump. No tax is raised for it, so owners lend the government the money. |
+| slump spending | One transfer: the government pays government agencies that spend it on what firms sell in a slump. No tax is raised for it, so owners lend the government the money. |
 | externalisation | One transfer: wage earners pay firms for the burdens that firms have shifted onto employees and communities. |
 | risk shaping | No transfer of its own. It publishes what a bailout is worth, which is the capitalization that the bailout adds. Module 2 adds that amount to the government's debt. |
 | privatisation | No transfer for a takeover. Dominant capital pays a part of what the takeover is worth, and module 2 takes that amount off the government's debt. |
@@ -1299,7 +1303,7 @@ Bailouts and takeovers do not appear as transfers of their own. In the literatur
 
 **Money that is spent on goods is not a transfer.** A cost in a price is paid by the buyer and received by whoever sells what the cost buys. A module can mark a cost as laid out on what other firms sell. The wants module does: chapter 9 reckons "a 15 per cent markup on these advertising expenditures", so the outlay on advertising is the sales of firms that sell advertising. The sales module counts such a cost as goods that firms buy from firms.
 
-**What is our own here.** The taxes for military orders and for public employment are one rate on wages and on every firm's earnings; no source says who pays either. Each rate is set in law in the module's first year with anything to pay, and then moves with the government's account: owners have it cut after a surplus, it rises after a deficit, and the rate on earnings wears down each year (the debt module). Owners lend in proportion to what their firms have left after the year's taxes and are repaid in proportion to their firms' worth. The tax a firm cannot pay is borrowed in the same year. Wage earners pay in money for burdens that firms shift onto employees and communities. A firm can pay out of its earnings of the year and not out of what it received the same year. A payer who cannot pay in full pays every transfer in the same proportion. The households outside the richest one per cent are counted as wage earners. A bailout is taken to be worth the rise in capitalization it brings. The bailout debt has no term, where the Israeli bonds ran for five years; it falls only as the holders of the debt press for repayment (the debt module). The part of its worth that dominant capital pays for a takeover is a plain setting with no source (`price_part` in the privatisation module, one half).
+**What has no source here.** The taxes for military orders and for public employment are one rate on wages and on every firm's earnings; no source says who pays either. Each rate is set in law in the module's first year with anything to pay, and then moves with the government's account: owners have it cut after a surplus, it rises after a deficit, and the rate on earnings wears down each year (the debt module). Owners lend in proportion to what their firms have left after the year's taxes and are repaid in proportion to their firms' worth. The tax a firm cannot pay is borrowed in the same year. Wage earners pay in money for burdens that firms shift onto employees and communities. A firm can pay out of its earnings of the year and not out of what it received the same year. A payer who cannot pay in full pays every transfer in the same proportion. The households outside the richest one per cent are counted as wage earners. A bailout is taken to be worth the rise in capitalization it brings. The bailout debt has no term, where the Israeli bonds ran for five years; it falls only as the holders of the debt press for repayment (the debt module). The part of its worth that dominant capital pays for a takeover is a plain setting with no source (`price_part` in the privatisation module, one half).
 
 One number in the core is an allowance for rounding and not a rule. A firm that pays out all it has keeps one part in a million million of its earnings, because the sum that divides the year's gain among the modules cannot handle earnings of exactly nothing.
 
@@ -1316,20 +1320,20 @@ One number in the core is an allowance for rounding and not a rule. A firm that 
 
 ### What is added to the literature in this section
 
-Nitzan and Bichler give no rule for how several sources of power over the same buyers combine. All of the following are our additions:
+Nitzan and Bichler give no rule for how several sources of power over the same buyers combine. The following rules are this model's own, with no source:
 
 - dividing the markup into named components
 - the choice of which components multiply and which overlap
-- the rule of the overlap group, its treatment of discounts, and the setting for the part of a smaller premium that counts
+- the rule for the three premiums that hold the same buyers, its treatment of discounts, and the setting for the part of a smaller premium that counts
 - putting the three premiums in one group
 - the weights used in a merger
 - the way the gain of the group is divided among its members
 - the rule that cost cutting does not wear down a hold on buyers, which the book supports in direction only
-- keeping in each stacking component only what still stands
+- keeping in each component that multiplies with the base only what still stands
 - working out the price from the wage, the markup and named costs
 - the record of transfers and its rule for a payer who cannot pay in full
 
-A different choice in any of these would give different results. None has been tested against the historical record.
+A different choice in any of these would give different results. None has been tested against historical data.
 
 ## Checks the model makes on itself
 
@@ -1353,21 +1357,21 @@ The message gives the year, how many firms are affected, and which modules chang
 | 4. Averages | Founding 1,000 small firms raises the differential capitalization of a top group that has not changed. |
 | 5. Formula | With fifteen modules on, earnings per employee equal wage × markup + other income for every firm. |
 | 6. Ownership | The core refuses a change to a component by a module that does not own it, and a direct change to earnings. |
-| 7. Overlap | The worked example of the overlap group above comes out at 1.35, 1.485 and 1.62. |
-| 8. Attribution with overlap | With two modules in the overlap group, the gain still divides with nothing left over, in either order of listing. |
+| 7. Overlap | The worked example of the three premiums above comes out at 1.35, 1.485 and 1.62. |
+| 8. Attribution with overlap | With two modules in the group of three premiums, the gain still divides with nothing left over, in either order of listing. |
 | 9. Guard | A change that makes employee counts negative stops the run. A merger that names one firm as the target of two mergers, a firm as both buyer and target, or a firm that another merger of the year has bought is refused before any change of the year, with a message that names the module. |
 | 10. Founding | The green-field module takes no employee from an existing firm, and a new firm starts without a premium it does not hold. |
 | 11. Levels | With the basic set and every other module that does not do the job of one in it, for 60 years, no firm ends a year with a gain standing beside a loss, and no base lies above the highest markup seen in the run. A stop by the core's guard, or a markup that is not a number, fails the check. If fewer than 1 in 20 people still have work, the years before that one are tested. With the netting of the record switched off, a component stands at least 10 times further from 1 than any does with it on. |
-| 12. Price | A firm with a wage of 2, a base of 0.1, premiums of 1.5 and 1.2 in the overlap group and a cost component of 0.03 has a price of 2.36. The core refuses a direct change to a price. Every price equals the formula in every year. |
+| 12. Price | A firm with a wage of 2, a base of 0.1, premiums of 1.5 and 1.2 in the group of three premiums and a cost component of 0.03 has a price of 2.36. The core refuses a direct change to a price. Every price equals the formula in every year. |
 | 13. Transfers | The worked examples of transfers above come out as stated. Owners who lend the government keep their earnings, and so do owners who are repaid. Once owners have lent the government 1,000, the debt module has it tax and repay 50 the next year and 47.5 the year after; with nothing lent it proposes nothing. No transfer is paid above what was asked or above what its payer had. Runs with modules listed in opposite orders give identical figures. |
-| 14. Sales account | The worked example of the sales module comes out as stated. In every year of long runs, what firms offered equals what wage earners, the government, owners and firms bought plus what was unsold, and no buyer spent more than the record of transfers shows it had. Every transfer is paid in full, except a tax a firm cannot pay from its earnings of the year, which the government borrows; in a year when all firms together have less left than the government needs, every firm pays all it has. A stop by the core's guard fails the check, and if fewer than 1 in 20 people still have work, the years before that one are tested. The money balances: wage earners and the government buy with what they have and carry the rest, and owners buy with what they have after lending and save the rest, never below nothing. What firms received in transfers is the same in the record and in the firms' own components. The long runs include the barriers module, whose sold holdings are new firms. The second worked example, for the tax, comes out as stated, and the government's borrowing in the account equals what the record of transfers shows owners lent. Opposite listing orders give identical figures. |
+| 14. Sales account | The worked example of the sales module comes out as stated. In every year of long runs, what firms offered equals what wage earners, the government, owners and firms bought plus what was unsold, and no buyer spent more than the record of transfers shows it had. Every transfer is paid in full, except a tax a firm cannot pay from its earnings of the year, which the government borrows; in a year when all firms together have less left than the government needs, every firm pays all it has. A stop by the core's guard fails the check, and if fewer than 1 in 20 people still have work, the years before that one are tested. The money balances: wage earners and the government buy with what they have and carry the rest, and owners buy with what they have after lending and save the rest, never below zero. What firms received in transfers is the same in the record and in the firms' own components. The long runs include the barriers module, whose sold holdings are new firms. The second worked example, for the tax, comes out as stated, and the government's borrowing in the account equals what the record of transfers shows owners lent. Opposite listing orders give identical figures. |
 | 15. Failure | The interest that firms owe adds up to the total that lenders take. A firm that closes leaves the list and its employees are without work. A top-100 firm that fails stays. With the module switched off nothing fails. When some firms are bought and others close in one year, the year's gain still divides with nothing left over. |
 | 16. Payers | The armed forces receive exactly the military orders that the government pays and hold nothing. The government pays out everything it collects and borrows and keeps nothing. The government and owners who lend to it pay every transfer in full. Firms pay every tax in full unless their earnings of the year fall short, and the government borrows what it does not collect. In a year when all firms together have less left than the government needs, every firm pays all it has. Wage earners pay in full for the burdens on employees and communities. The outlay on advertising is on both sides of the sales account. |
 | 17. Unemployment and the share | In the sabotage module, with unemployment held at 5 per cent the capitalist share does not move. Held at 15 per cent, it rises by 1 point in the first year and stands 3 points higher after 40 years, where it has stopped rising. Held at 4 per cent, it stands 2.6 points lower. |
 | 18. Second country | With the border open and 26 firms of the second country tied for fifth place in capitalization, the second country module's purchases never name a firm bought in the same year, and never buy a firm that bought. |
 | 19. Public debt tax | Firms whose earnings, after what they paid other modules the year before, are below nothing are asked for no tax for interest on the public debt. With 60 firms, all of them in the top 100, every readout of the module stays a number. |
 | 20. No earnings | When wage earners pay 500 of a wage bill of 1,000 to owners who do not spend it, 500 is unsold against priced earnings of 150. Each firm keeps the allowance for rounding of its markup, and the run goes on. Owners lend the firms the other 350, 210 and 140 in proportion to their priced earnings, and the failure module adds it to their debts. The next year owners, who earned next to nothing, buy next to no goods. A top-100 firm whose rate is −0.5 and that holds back 0.9 for want of sales keeps 0.05 of its employees. |
-| 24. Idle plant | A firm with plant for 100 jobs that dismisses 50 people and takes 30 back on builds nothing, and its 50 idle jobs' plant wears to 45 in a year. A buyer takes over its target's plant. When another firm hires 20 people beyond its plant, the sales module counts equipment of 60 wages. |
+| 24. Idle equipment | A firm with equipment for 100 jobs that dismisses 50 people and takes 30 back on builds nothing, and the equipment of its 50 idle jobs wears to 45 in a year. A buyer takes over its target's equipment. When another firm hires 20 people beyond its equipment, the sales module counts equipment of 60 wages. |
 
 ---
 
@@ -1389,38 +1393,38 @@ Think of a town where a few families own all the shops. The shop workers spend t
 - **Holding back can go too far.** Strategic sabotage is the book's name for the way owners earn by limiting what industry makes. Figure 12.1 shows the capitalist share rising as industry is held back, and then falling: "When business sabotage becomes excessive, pushing output toward the zero mark, the result is recession and low capitalist earnings" (chapter 12). In the module, goods that nobody buys are earnings that owners do not receive.
 - **Large and small sellers respond differently.** The book reports Gardiner Means's finding on the 1930s. Competitive industries "saw massive declines in their market prices, but only moderate drops in their output and employment". In concentrated industries "prices declined slightly, while production and payroll collapsed" (chapter 12). In the module, firms outside the top 100 cut prices, and top-100 firms keep prices and hold back production. The book says nothing about how a shortfall is shared among the firms of one industry; the split in step 6 comes from evidence (see "Settings").
 - **Buying in place of building.** When too much capacity threatens, "Mergers and acquisitions alleviate the problem whereas greenfield aggravates it" (chapter 14, Proposition 3). In the module, a top-100 firm seeks by purchase the employees it does not hire.
-- **The account is kept in money.** The book says there is no count of goods that does not rest on prices: "in order to compute the quantity we first need to know the price" (chapter 8). So the module never counts goods. What firms offer is the wages they pay, plus the earnings they price for, plus the costs in their prices that they spend on what other firms sell.
+- **The account is kept in money.** The book says there is no count of goods that is not based on prices: "in order to compute the quantity we first need to know the price" (chapter 8). So the module never counts goods. What firms offer is the wages they pay, plus the earnings they price for, plus the costs in their prices that they spend on what other firms sell.
 - **Whose argument the account is.** The argument that goods stay unsold because owners do not spend their income belongs to Michal Kalecki and to Paul Baran and Paul Sweezy. The paper reports it: workers spend nearly all their income, while capitalists "save most of it", so a higher capitalist share means less spending. The authors say their evidence "certainly seems consistent" with it. They do not adopt it. They ask instead what a crisis is, and answer with the two conditions above.
 
 - **The government borrows from owners.** The 2014 paper reports that after 2008 governments let their deficits rise steeply, mostly through tax cuts and payments that rise without any decision when people lose work, and that they reversed course because of the public debt. Sandy Brian Hager writes that "the government comes to finance its expenditures, on interest and everything else, by borrowing from the rich, instead of taxing them" ("Corporate Ownership of the Public Debt", 2015). His book on the public debt (2016, chapter 4, "Fiscal Conflict") adds that rises in government spending are hard to reverse. In the module the government's spending is what the modules make it pay: the pay of public employees, military orders, the interest on its debt, and pay to people out of work. Each tax is a rate on income set in law, so the government borrows from owners when that spending rises against income and repays them when it falls. A surplus is then taken off the rates (the debt module).
 
-The book and the papers give no account of how much can be sold. The whole account below is our own. So is every rule for how owners respond, beyond the direction that the passages above give.
+The book and the papers give no account of how much can be sold. The whole account below is this model's own. So is every rule for how owners respond, beyond the direction that the passages above give.
 
-The account needs five figures that the book and the papers do not give: how much of their income firms pay out, how fast what they pay out follows what they earn, what a new job costs to equip, how much of their plant firms replace in a year, and how much a person out of work is paid. All five are measured from the national accounts of the United States (Bureau of Economic Analysis, yearly figures for 1947 to 2019). "Settings" says what each figure measures. With the first three figures alone, the account is the one that the paper reports from Kalecki and from Baran and Sweezy: money that firms do not pay out and do not build with buys nothing.
+The account needs five figures that the book and the papers do not give: how much of their income firms pay out, how fast what they pay out follows what they earn, what a new job costs to equip, how much of their equipment firms replace in a year, and how much a person out of work is paid. All five are measured from the national accounts of the United States (Bureau of Economic Analysis, yearly figures for 1947 to 2019). "Settings" says what each figure measures. With the first three figures alone, the account is the one that the paper reports from Kalecki and from Baran and Sweezy: money that firms do not pay out and do not build with buys nothing.
 
 ### What the module does each year
 
 At the start of each year the module works out the account of the year just ended. Published numbers reach other modules a year late, so the responses follow a year after the goods were left unsold.
 
 1. **It adds up what firms offered.** This is all wages plus the earnings that firms priced for, which is each firm's wage bill times its markup. If a module has marked a cost in prices as spent on what other firms sell, such as the outlay on advertising, that cost is offered too, and firms as a whole buy exactly that much from each other. So it is never unsold in all, though one firm can sell less of it than it offered (step 6).
-1a. **Firms replace worn plant.** Every firm's price carries a cost for the plant that wears out in the year: 8 per cent of the plant behind each job (`replaced`), at 1.6 years of the wage (`job_cost`), so 0.13 of the wage for each employee. Firms spend it in the same year on what other firms sell, as in step 1. Firms price for their plant at standard use, so the cost is the same for every firm, whatever plant stands idle. Idle plant is not replaced (capacity module). Owners' income does not include this cost, as in the national accounts, so neither the payout nor what firms keep pays for it. For example, with wages of 1,000 firms offer 128 more and buy 128 from each other. Nothing more is unsold and nobody's income changes, but every price is 0.128 of the wage higher.
+1a. **Firms replace worn equipment.** Every firm's price carries a cost for the equipment that wears out in the year: 8 per cent of the equipment behind each job (`replaced`), at 1.6 years of the wage (`job_cost`), so 0.13 of the wage for each employee. Firms spend it in the same year on what other firms sell, as in step 1. Firms price for their equipment at standard use, so the cost is the same for every firm, whatever equipment stands idle. Idle equipment is not replaced (capacity module). Owners' income does not include this cost, as in the national accounts, so neither the payout nor what firms keep pays for it. For example, with wages of 1,000 firms offer 128 more and buy 128 from each other. Nothing more is unsold and nobody's income changes, but every price is 0.128 of the wage higher.
 2. **It works out what wage earners bought.** Wage earners spend all the money they have. That is their wages, plus payments they received, less the taxes and interest they paid, plus what households borrowed, less what they paid back. The payments come from the core's record of transfers. The household debt module publishes the money lent and repaid.
-3. **It works out what the government bought.** The government buys through a body that a module names as spending all it receives, such as the armed forces, which spends all of it. Money that the government holds buys nothing. Each module that taxes (public debt, privatisation, organised force, and this module for people out of work) sets its rate in law once, in its first year with anything to pay, to cover that year. After that the rate changes only when the taxes in law together bring in more than they pay for: then owners have the rates cut, the rate on earnings faster than the rate on wages (the debt module, step 8). At first one rate is charged on the wage bill and on every firm's earnings. When what the government pays out grows faster than income, as in a slump, the tax falls short. The core adds up what every module leaves the government short of or with to spare. The government first uses the money it holds, and owners lend it the rest, each firm in proportion to what it has left after the year's taxes. What they lend, they do not spend. When the taxes bring in more than is paid out, the government repays owners, who do not spend what is repaid either. It repays no more than the debt it owes; anything beyond that it holds, and uses before it borrows again. These loans are in the core's record of transfers, and the debt module adds them to the government's debt.
+3. **It works out what the government bought.** The government buys through an agency that a module names as spending all it receives, such as the armed forces, which spends all of it. Money that the government holds buys nothing. Each module that taxes (public debt, privatisation, organised force, and this module for people out of work) sets its rate in law once, in its first year with anything to pay, to cover that year. After that the rate changes only when the taxes in law together bring in more than they pay for: then owners have the rates cut, the rate on earnings faster than the rate on wages (the debt module, step 8). At first one rate is charged on the wage bill and on every firm's earnings. When what the government pays out grows faster than income, as in a slump, the tax falls short. The core adds up what every module leaves the government short of or with to spare. The government first uses the money it holds, and owners lend it the rest, each firm in proportion to what it has left after the year's taxes. What they lend, they do not spend. When the taxes bring in more than is paid out, the government repays owners, who do not spend what is repaid either. It repays no more than the debt it owes; anything beyond that it holds, and uses before it borrows again. These loans are in the core's record of transfers, and the debt module adds them to the government's debt.
 3a. **It pays people out of work.** Each year the government pays each person without paid work 13 per cent of the wage (`benefit`). The tax for it is set in law in the first year, in the same way. What people out of work receive is counted with what wage earners have.
-4. **It works out what owners bought.** Firms decide what they pay out to owners and what they build. The payout does not follow earnings at once: each year it moves half of the way from last year's payout to three quarters of last year's income (`paid_out`). Owners lay out all that they are paid. The amount is kept level against the wage: if the wage has risen by 5 per cent, so has the outlay. On top of this, firms pay for the equipment of the year's new jobs, at 1.6 years of the wage for each job, whatever they have kept. With the capacity module on, a firm pays only for the jobs that its plant did not already hold: people taken back on into idle plant need no equipment. Firms also order the plant that goes with last year's cost cuts (cost cutting module, step 6). Owners are paid first. Firms buy plant only with what is left after the payout (`plant_waits`). The jobs whose plant they could not buy stay on order, and the capacity module counts them again the next year. So plant is counted only when it is paid for. With the capacity module on, each firm does this for itself (step 4a). What firms keep is worked out at the end of the year: what owners earned less what was paid out to them. The module publishes it as `kept_part`. Owners cannot buy more than is left after wage earners and the government have bought. What owners had is what they bought plus what they saved (`owners_saved`). Owners save nothing unless wage earners and the government bought every good offered. The reason is that owners' income is the priced earnings less what was unsold, plus the transfers they received. In a year when something is unsold, that income equals what owners laid out. In a year when nothing is unsold, it equals the goods left after wage earners and the government bought. So owners never hold money that found no goods, and nothing is carried for them into the next year. When owners and firms plan to lay out more than is left, the account shows the part of the plan they could not carry out (`owners_short`). It is a plan they had no money for, not money. In the default run from 30,000 firms it happens in almost every year. The causes are under "What is known to be wrong or untested".
-4a. **Each firm pays out, keeps and buys plant for itself** (`by_firm`, with the capacity module on). The totals of step 4 stay the same. What changes is which firms pay out and whose plant is bought.
+4. **It works out what owners bought.** Firms decide what they pay out to owners and what they build. The payout does not follow earnings at once: each year it moves half of the way from last year's payout to three quarters of last year's income (`paid_out`). Owners lay out all that they are paid. The amount is kept level against the wage: if the wage has risen by 5 per cent, so has the outlay. On top of this, firms pay for the equipment of the year's new jobs, at 1.6 years of the wage for each job, whatever they have kept. With the capacity module on, a firm pays only for the jobs that its equipment did not already hold: people taken back on into idle equipment need no new equipment. Firms also order the equipment that goes with last year's cost cuts (cost cutting module, step 6). Owners are paid first. Firms buy equipment only with what is left after the payout (`plant_waits`). The jobs whose equipment they could not buy stay on order, and the capacity module counts them again the next year. So equipment is counted only when it is paid for. With the capacity module on, each firm does this for itself (step 4a). What firms keep is worked out at the end of the year: what owners earned less what was paid out to them. The module publishes it as `kept_part`. Owners cannot buy more than is left after wage earners and the government have bought. What owners had is what they bought plus what they saved (`owners_saved`). Owners save nothing unless wage earners and the government bought every good offered. The reason is that owners' income is the priced earnings less what was unsold, plus the transfers they received. In a year when something is unsold, that income equals what owners laid out. In a year when nothing is unsold, it equals the goods left after wage earners and the government bought. So owners never hold money that found no goods, and nothing is carried for them into the next year. When owners and firms plan to lay out more than is left, the account shows the part of the plan they could not carry out (`owners_short`). It is a plan they had no money for, not money. In the default run from 30,000 firms it happens in almost every year. The causes are under "What is known to be wrong or untested".
+4a. **Each firm pays out, keeps and buys equipment for itself** (`by_firm`, with the capacity module on). The totals of step 4 stay the same. What changes is which firms pay out and whose equipment is bought.
    - Each firm's payout moves each year half of the way toward three quarters of its own income. A new firm starts with none. Holders of debt pay out of the interest they receive in the same way.
-   - A firm whose order of plant is larger than its income of last year pays only 0.74 of its usual payout (`pays_below`, `growing_pays`).
-   - A firm buys its plant first with what it kept of its own income, less its part of what owners lent the government.
-   - Lenders lend what other firms and holders kept and did not build with to the firms whose plant is still unpaid, in proportion to what each lacks. Of this money, 0.54 is a loan (`debt_part`), which the failure module adds to the firm's debt. The rest is owners' money put in.
+   - A firm whose order of equipment is larger than its income of last year pays only 0.74 of its usual payout (`pays_below`, `growing_pays`).
+   - A firm buys its equipment first with what it kept of its own income, less its part of what owners lent the government.
+   - Lenders lend what other firms and holders kept and did not build with to the firms whose equipment is still unpaid, in proportion to what each lacks. Of this money, 0.54 is a loan (`debt_part`), which the failure module adds to the firm's debt. The rest is owners' money put in.
    - What is left unpaid of each firm's order stays on order for that firm.
 
-   For example, a firm of 200 employees has added 100 jobs and orders plant for 160. Its income is 30, so it pays 0.74 of its usual payout of 13.1, which is 9.7, and buys 20.3 of plant with the rest. Two other firms kept 20.6 between them, and lenders put it into the first firm's plant: 11.1 as a loan and 9.5 as owners' money. The other 119.1 stays on order. With all firms as one (`by_firm` off), every firm pays out in full, the plant of all firms shares what is left, and no loan is recorded.
+   For example, a firm of 200 employees has added 100 jobs and orders equipment for 160. Its income is 30, so it pays 0.74 of its usual payout of 13.1, which is 9.7, and buys 20.3 of equipment with the rest. Two other firms kept 20.6 between them, and lenders put it into the first firm's equipment: 11.1 as a loan and 9.5 as owners' money. The other 119.1 stays on order. With all firms as one (`by_firm` off), every firm pays out in full, the equipment of all firms shares what is left, and no loan is recorded.
 5. **What is left is unsold.** The unsold part is the unsold amount divided by all that was offered. The wages were paid in full, so the whole loss falls on owners. Their money income for the year is the priced earnings less the unsold amount, plus the interest and other payments that firms and holders of debt received. These payments come from the core's record of transfers. Next year's payout follows that income.
-6. **Each firm loses what its own buyers did not buy.** A firm's loss is what it offered less what buyers spent with it. Four buyers spend: consumers (wage earners, and owners out of what they are paid), buyers of plant (new plant and the plant replaced), the government, and firms for their other outlays.
-   - **Each industry sells to these buyers in its own mix**, taken from the US input-output tables (see "Who buys from whom" below). Each buyer spends on each industry in proportion to what the industry offers, weighted by the industry's part of that buyer's purchases. So when firms build less, the industries that sell plant lose most.
+6. **Each firm loses what its own buyers did not buy.** A firm's loss is what it offered less what buyers spent with it. Four buyers spend: consumers (wage earners, and owners out of what they are paid), buyers of equipment (new equipment and the equipment replaced), the government, and firms for their other outlays.
+   - **Each industry sells to these buyers in its own mix**, taken from the US input-output tables (see "Who buys from whom" below). Each buyer spends on each industry in proportion to what the industry offers, weighted by the industry's part of that buyer's purchases. So when firms build less, the industries that sell equipment lose most.
    - **Within an industry, buyers move away from a firm whose price rose against the others'.** A firm's part of its industry's buyers is what it offers times its price against the industry's, to the power minus 3.9 (`switching`). Prices are compared as changes over the year. A firm whose price did not move against its industry keeps its part.
-   - **Some organs of government buy from the firms they name** (`named`). The armed forces buy from the firms that hold military orders (force module, step 7). The organs that buy services taken over buy from the firms that took them over, in proportion to the employees each took (privatisation module, step 9). The rest of what the government buys goes by its mix of industries.
+   - **Some government agencies buy from the firms they name** (`named`). The armed forces buy from the firms that hold military orders (force module, step 7). The agencies that buy services taken over buy from the firms that took them over, in proportion to the employees each took (privatisation module, step 9). The rest of what the government buys goes by its mix of industries.
    - **No firm sells more than it offers.** Buyers who find a firm sold out buy from the other firms of its industry, in proportion to what each still has, and then from other industries in the same way. So the losses of all firms add up to the unsold amount.
 
    - A top-100 firm keeps its price. It books the whole loss once, on this year's earnings.
@@ -1458,41 +1462,41 @@ The example has no tax, so the government borrows nothing.
 
 ### Who buys from whom
 
-Each of the model's 400 industries sells to consumers, buyers of plant and the government in a fixed mix. The mix comes from the input-output use tables of the United States, 1997 to 2019 (Bureau of Economic Analysis, summary tables before redefinitions, at producers' prices). `data/final_uses_by_industry.csv` holds what each buyer bought of each of 66 private commodities, summed over those years.
+Each of the model's 400 industries sells to consumers, buyers of equipment and the government in a fixed mix. The mix comes from the input-output use tables of the United States, 1997 to 2019 (Bureau of Economic Analysis, summary tables before redefinitions, at producers' prices). `data/final_uses_by_industry.csv` holds what each buyer bought of each of 66 private commodities, summed over those years.
 
 - **Consumers** are personal consumption and housebuilding.
-- **Buyers of plant** are nonresidential private fixed investment: structures, equipment and intellectual property.
-- **The government** is what general government buys from firms, other than for defence: the intermediate inputs of federal nondefense and state and local government, plus their investment. Government consumption is left out, because most of it is the government's own output: its employees' pay and the wear of its plant.
+- **Buyers of equipment** are nonresidential private fixed investment: structures, equipment and intellectual property.
+- **The government** is what general government buys from firms, other than for defence: the intermediate inputs of federal nondefense and state and local government, plus their investment. Government consumption is left out, because most of it is the government's own output: its employees' pay and the wear of its equipment.
 - **Defence purchases are left out.** The armed forces buy through military orders (force module), so the government's mix does not count them a second time. They were 23 per cent of what general government bought from firms. Without them, other transportation equipment, such as aircraft and ships, sells 8 per cent of its output to the government, not 48 per cent. Professional and technical services sell 24 per cent, not 35.
 - Exports, imports, inventories, government enterprises and the government's own rows are left out.
 
-Of these purchases, consumers made 0.77, buyers of plant 0.15 and the government 0.08. The model's industries are given the commodities in proportion to what was bought of each, in the order of the file, so the mix is the same in every run. 10 per cent of the industries sell mostly plant, such as machinery and computer services. 30 per cent, such as housing, hospitals and food, sell only or almost only to consumers.
+Of these purchases, consumers made 0.77, buyers of equipment 0.15 and the government 0.08. The model's industries are given the commodities in proportion to what was bought of each, in the order of the file, so the mix is the same in every run. 10 per cent of the industries sell mostly equipment, such as machinery and computer services. 30 per cent, such as housing, hospitals and food, sell only or almost only to consumers.
 
-Firms' other outlays, such as advertising, are spread over industries by what each offers. The plant that firms replace is bought as plant. Wage earners and owners buy by the same mix (see "What is known to be wrong or untested").
+Firms' other outlays, such as advertising, are spread over industries by what each offers. The equipment that firms replace is bought as equipment. Wage earners and owners buy by the same mix (see "What is known to be wrong or untested").
 
-In terms of power: a firm's hold on its buyers is its place among their purchases. When owners build less, the firms that sell plant bear the loss. A small firm that cuts its price takes buyers from a large firm that keeps its own. Chapter 12, "From price taking to price making", reports that in the Depression "competitive industries saw massive declines in their market prices, but only moderate drops in their output and employment", while in concentrated industries "prices declined slightly, while production and payroll collapsed".
+In terms of power: a firm's hold on its buyers is its place among their purchases. When owners build less, the firms that sell equipment bear the loss. A small firm that cuts its price takes buyers from a large firm that keeps its own. Chapter 12, "From price taking to price making", reports that in the Depression "competitive industries saw massive declines in their market prices, but only moderate drops in their output and employment", while in concentrated industries "prices declined slightly, while production and payroll collapsed".
 
 ### Settings
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `job_cost` | 1.6 | The cost of equipping one new job, in years of the wage | Bureau of Economic Analysis, 1951 to 2019: the net stock of private nonresidential fixed assets at current cost, divided by national income less corporate profit and net interest. The median year is 1.62, and half of the years lie between 1.46 and 1.74. The model has two incomes, owners' earnings and the wage bill, and its capitalist share is set beside profit and interest as a part of national income. So its wage bill stands for all the rest of national income, and plant is measured against the same income. Against the wages and salaries of private industries alone, which were 0.45 of national income, the same stock was 3.0 years. |
-| `replaced` | 0.08 | The part of the plant in use that wears out in a year and that firms replace, paid for in their prices | Bureau of Economic Analysis, fixed assets of the United States, 1951 to 2019: the depreciation of private nonresidential fixed assets at current cost, divided by the net stock at the end of the year before. The median year is 0.081. With `job_cost` it gives 0.13 of the wage bill. In the same accounts depreciation was 0.13 of national income less profit and interest (half of the years between 0.10 and 0.14). Firms price "toward earning a target rate of return at some standard capacity utilization" (chapter 12, "In sum"), so the cost is priced at standard use. That firms spend all of it in the same year is our own reading: in the record, investment was above depreciation in every year, including all 13 years in which private employment fell. With 0, nothing is replaced and the run is the run without this step. |
-| `price_give` | 0.5 | The part of its loss that a firm outside the top 100 takes out of its price | Our own choice |
-| `held_back` | 1.0 | The fall in the hiring rate of a top-100 firm for each unit of the unsold part | Our own choice |
-| `buy_instead` | 1.0 | The employees a top-100 firm seeks by purchase for each job it holds back | Our own choice. The book gives the direction only. |
+| `job_cost` | 1.6 | The cost of equipping one new job, in years of the wage | Bureau of Economic Analysis, 1951 to 2019: the net stock of private nonresidential fixed assets at current cost, divided by national income less corporate profit and net interest. The median year is 1.62, and half of the years lie between 1.46 and 1.74. The model has two incomes, owners' earnings and the wage bill, and its capitalist share is set beside profit and interest as a part of national income. So its wage bill stands for all the rest of national income, and equipment is measured against the same income. Against the wages and salaries of private industries alone, which were 0.45 of national income, the same stock was 3.0 years. |
+| `replaced` | 0.08 | The part of the equipment in use that wears out in a year and that firms replace, paid for in their prices | Bureau of Economic Analysis, fixed assets of the United States, 1951 to 2019: the depreciation of private nonresidential fixed assets at current cost, divided by the net stock at the end of the year before. The median year is 0.081. With `job_cost` it gives 0.13 of the wage bill. In the same accounts depreciation was 0.13 of national income less profit and interest (half of the years between 0.10 and 0.14). Firms price "toward earning a target rate of return at some standard capacity utilization" (chapter 12, "In sum"), so the cost is priced at standard use. That firms spend all of it in the same year is this model's own reading: in US data, investment was above depreciation in every year, including all 13 years in which private employment fell. With 0, nothing is replaced and the run is the run without this step. |
+| `price_give` | 0.5 | The part of its loss that a firm outside the top 100 takes out of its price | This model's own choice |
+| `held_back` | 1.0 | The fall in the hiring rate of a top-100 firm for each unit of the unsold part | This model's own choice |
+| `buy_instead` | 1.0 | The employees a top-100 firm seeks by purchase for each job it holds back | This model's own choice. The book gives the direction only. |
 | `paid_out` | 0.75 | The part of owners' money income that firms pay out to them in the long run | United States national accounts, 1948 to 2019: what firms paid out (corporate profit before tax plus net interest, which is the capitalist income of the book's Figure 12.2, less the net saving of domestic business), as a part of private wages, set against its own value and the income of the year before. In the long run it paid out 0.75 of the income: 0.73 in 1948 to 1979 and 0.77 in 1980 to 2019. With firms' net investment of the year before added, 1961 to 2019, the payout moves by 0.02 for each unit built, so firms do not pay out less in order to build. What they kept, 0.25 of the income (half of the years between 0.20 and 0.29), is a result of the account and is not a setting. With 1, owners as a class lay out all they receive. |
 | `payout_follows` | 0.5 | The part of the gap between last year's payout and the paid-out part of last year's income that closes in a year | The same accounts, 1948 to 2019. What was paid out (the same income less the saving of business), as a part of private wages, set against its own value a year before and the income of a year before: it kept 0.49 of its earlier value, give or take 0.12. With 1, owners lay out the paid-out part of what they received the year before. |
-| `plant_waits` | on | When owners and firms plan to lay out more than owners have, the plant waits and the payout does not | From outside the tradition: Brav, Graham, Harvey and Michaely, "Payout policy in the 21st century" (NBER working paper 9657, 2003; Journal of Financial Economics, 2005), a survey of 384 financial executives. "With dividends, managers would consider raising external capital or delaying investment so that they can maintain their (inflexible) level of dividends per share." Their summary: "First maintain historic dividend level, then make incremental investment decisions." The survey finds repurchases of shares flexible; the payout here is dividends and interest, from the national accounts. The fit for `paid_out` agrees: the payout moves by 0.02 for each unit built. Owners in the model cannot raise money from outside, because what they lack was spent on goods that others bought, so the plant waits. In terms of power: owners take their income first, and building for industry waits. Off, all that owners and firms buy counts as building, and plant is counted for every new job, paid for or not. |
-| `by_firm` | on | Each firm pays out, keeps and buys plant for itself (step 4a). It needs the capacity module | The issue it answers: the survey behind `plant_waits` asked only firms that pay dividends, all in the top fifth of listed firms by sales, and the national accounts' 0.94 to 0.99 of capital spending paid from firms' own saving is a total that large firms dominate. Fama and French ("Disappearing dividends", Journal of Financial Economics, 2001): "Larger firms and more profitable firms are more likely to pay dividends. Dividends are less likely for firms with more investments." The book says nothing on how firms pay for plant. Off, all firms are one, as in step 4. |
-| `pays_below` | 1 | A firm pays its usual payout in full while its order of plant is at most this many times its income of last year | Fama and French (2001, figure 6) split listed US firms the same way: by whether investment (the growth of book assets) is larger than earnings before interest. The model compares plant on order with income after interest. |
-| `growing_pays` | 0.74 | The part of its usual payout that a firm pays when its order of plant is larger than its income | Fama and French (2001, figure 6). Of listed firms whose investment was larger than their earnings, 68.6 per cent paid a dividend in 1978 and 15.6 per cent in 1998. Of the others, 68.4 and 32.4 per cent. Such a firm was as likely to pay in 1978 and 0.48 times as likely in 1998. 0.74 is the mean of the two years, the only two the text gives. The source counts firms that pay at all. The model reads the ratio as the part of the usual payout paid, which is the same thing added up over many firms. Listed firms only. |
-| `debt_part` | 0.54 | The part of the money that others put into a firm's plant that is lent to it. The rest is owners' money put in | Kauffman Firm Survey, 3,972 US firms founded in 2004 (Robb and Robinson, "The capital structure decisions of new firms", NBER working paper 16272, 2010, table 4; Review of Financial Studies, 2014). Debt of every kind was $59,247 of the average first-year capital of $109,016: outside debt 43.9 per cent, inside debt 5.8 and owners' personal debt 4.6. In later years outside debt was 49 to 60 per cent of new money. The source counts loans that owners took on themselves; the model puts all the debt on the firm. With 0, nothing is lent and nobody's debt grows. |
+| `plant_waits` | on | When owners and firms plan to lay out more than owners have, the equipment waits and the payout does not | From outside the tradition: Brav, Graham, Harvey and Michaely, "Payout policy in the 21st century" (NBER working paper 9657, 2003; Journal of Financial Economics, 2005), a survey of 384 financial executives. "With dividends, managers would consider raising external capital or delaying investment so that they can maintain their (inflexible) level of dividends per share." Their summary: "First maintain historic dividend level, then make incremental investment decisions." The survey finds repurchases of shares flexible; the payout here is dividends and interest, from the national accounts. The fit for `paid_out` agrees: the payout moves by 0.02 for each unit built. Owners in the model cannot raise money from outside, because what they lack was spent on goods that others bought, so the equipment waits. In terms of power: owners take their income first, and building for industry waits. Off, all that owners and firms buy counts as building, and equipment is counted for every new job, paid for or not. |
+| `by_firm` | on | Each firm pays out, keeps and buys equipment for itself (step 4a). It needs the capacity module | The issue it answers: the survey behind `plant_waits` asked only firms that pay dividends, all in the top fifth of listed firms by sales, and the national accounts' 0.94 to 0.99 of capital spending paid from firms' own saving is a total that large firms dominate. Fama and French ("Disappearing dividends", Journal of Financial Economics, 2001): "Larger firms and more profitable firms are more likely to pay dividends. Dividends are less likely for firms with more investments." The book says nothing on how firms pay for equipment. Off, all firms are one, as in step 4. |
+| `pays_below` | 1 | A firm pays its usual payout in full while its order of equipment is at most this many times its income of last year | Fama and French (2001, figure 6) split listed US firms the same way: by whether investment (the growth of book assets) is larger than earnings before interest. The model compares equipment ordered and not yet paid for with income after interest. |
+| `growing_pays` | 0.74 | The part of its usual payout that a firm pays when its order of equipment is larger than its income | Fama and French (2001, figure 6). Of listed firms whose investment was larger than their earnings, 68.6 per cent paid a dividend in 1978 and 15.6 per cent in 1998. Of the others, 68.4 and 32.4 per cent. Such a firm was as likely to pay in 1978 and 0.48 times as likely in 1998. 0.74 is the mean of the two years, the only two the text gives. The source counts firms that pay at all. The model reads the ratio as the part of the usual payout paid, which is the same thing added up over many firms. Listed firms only. |
+| `debt_part` | 0.54 | The part of the money that others put into a firm's equipment that is lent to it. The rest is owners' money put in | Kauffman Firm Survey, 3,972 US firms founded in 2004 (Robb and Robinson, "The capital structure decisions of new firms", NBER working paper 16272, 2010, table 4; Review of Financial Studies, 2014). Debt of every kind was $59,247 of the average first-year capital of $109,016: outside debt 43.9 per cent, inside debt 5.8 and owners' personal debt 4.6. In later years outside debt was 49 to 60 per cent of new money. The source counts loans that owners took on themselves; the model puts all the debt on the firm. With 0, nothing is lent and nobody's debt grows. |
 | `benefit` | 0.13 | What the government pays each person out of work in a year, as a part of the wage | United States national accounts, 1960 to 2019: unemployment insurance paid to persons, divided by the number out of work (from the unemployment rate), as a part of wages and salaries for each employee. The median year is 0.127, half of the years lie between 0.10 and 0.15, and it was 0.16 before 1984 and 0.11 after. The 2014 paper calls such payments "automatic stabilizers". In terms of power: what wage earners have won as a claim on the government for those whom firms do not employ. With 0 the module pays nothing and taxes nothing for it. |
-| `judged_over` | 5 | The number of years over which each condition of accumulation is judged | The 2014 paper shows its series as averages of five years. Using that span here is our own choice. |
-| `significant` | 0.01 | A fall smaller than this part of the level counts as steady | Our own choice. The paper speaks of "a significant violation" and gives no figure. |
+| `judged_over` | 5 | The number of years over which each condition of accumulation is judged | The 2014 paper shows its series as averages of five years. Using that span here is this model's own choice. |
+| `significant` | 0.01 | A fall smaller than this part of the level counts as steady | This model's own choice. The paper speaks of "a significant violation" and gives no figure. |
 | `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
-| `named` | on | An organ of government that names the firms it buys from spends with them (step 6). Off, it buys by the government's mix of industries | The force module (the 1995 paper's prime contracts) and the privatisation module (the book, chapter 17, note: services are given or sold "to dominant capital") |
+| `named` | on | A government agency that names the firms it buys from spends with them (step 6). Off, it buys by the government's mix of industries | The force module (the 1995 paper's prime contracts) and the privatisation module (the book, chapter 17, note: services are given or sold "to dominant capital") |
 | `switching` | 3.9 | How buyers move between the firms of an industry: a firm's part of its industry's buyers is what it offers times its price against the industry's, to the power minus this number | From outside the tradition: Hottman, Redding and Weinstein, "Quantifying the sources of firm heterogeneity" (NBER working paper 20436, 2014; Quarterly Journal of Economics, 2016), from US scanner data on consumer goods: "We estimate substantially higher elasticities of substitution between varieties within firms than between firms (median elasticities of 6.9 and 3.9 respectively)." It is estimated from changes in prices and sales over time, as the rule uses it. A 1 per cent rise in a firm's price against its rivals takes 2.9 per cent off its sales in money. Consumer goods only; the model uses it in every industry. With 0, every firm of an industry loses the same part of what it offers. |
 
 ### What it reads from other modules and what it gives them
@@ -1500,7 +1504,7 @@ In terms of power: a firm's hold on its buyers is its place among their purchase
 It reads:
 
 - `jobs_created`, from the green-field module: the employees added last year by the firms that grew
-- "plant in place" and "plant ordered", from the capacity module when it is on: each firm's plant and last year's order of plant, in jobs. The module takes the unpaid part of the order off the plant, and counts the equipment of the jobs beyond what is left in place of `jobs_created`
+- "plant in place" and "plant ordered", from the capacity module when it is on: each firm's equipment and last year's order of equipment, in jobs. The module takes the unpaid part of the order off the equipment, and counts the equipment of the jobs beyond what is left in place of `jobs_created`
 - `party_flows`, from the core: what wage earners, the government and every other party received and paid last year
 - `transfers`, from the core: the record of last year's transfers, which shows what owners lent the government and what it repaid
 - `capital_share` and `unemployment`, from the core
@@ -1516,16 +1520,16 @@ It publishes:
 | `benefit_paid` | What the government pays people out of work this year, as a part of the wage bill | Nobody |
 | `unsold` | The unsold part of all that was offered | Nobody |
 | `sold_part` | The part of priced earnings that owners received | Nobody |
-| `kept_part` | What owners earned less what firms paid out to them, as a part of priced earnings | Nobody. In the record it is 0.25. |
+| `kept_part` | What owners earned less what firms paid out to them, as a part of priced earnings | Nobody. In US data it is 0.25. |
 | `sales_account` | The whole account in money: what was offered, what each buyer had and bought, and what was unsold | Nobody. Checks 14 and 16 test it. |
-| `plant_unpaid` | The part of the plant that firms ordered last year that owners had no money for | The capacity module, which takes that part of each order off the firm's plant when `by_firm` is off |
+| `plant_unpaid` | The part of the equipment that firms ordered last year that owners had no money for | The capacity module, which takes that part of each order off the firm's equipment when `by_firm` is off |
 | `payers_part` | The part of all firms that paid their usual payout in full last year (step 4a) | Nobody |
-| `plant_lent_part` | The part of the plant bought last year with money that lenders lent or owners put in, beyond what each firm kept (step 4a) | Nobody |
+| `plant_lent_part` | The part of the equipment bought last year with money that lenders lent or owners put in, beyond what each firm kept (step 4a) | Nobody |
 | `sales_growth_top_percent` | The growth of what the largest 1 per cent of firms by last year's sales sold, from the year before to last year | Nobody. Compared with Crouzet and Mehrotra (2020) under "What is known to be wrong or untested". |
 | `sales_growth_rest` | The same for the other 99 per cent. Firms founded in the year are left out | Nobody |
 | `sales_growth_spread` | The standard deviation, across firms, of the logarithm of each firm's sales against its sales the year before | Nobody. Compared with Amaral and others (1997) in the same place. |
 
-The module sets two records on each firm: its price of last year and what it sold last year. With `by_firm` on, it also sets four records on each firm: its usual payout; what lenders lent it for plant, which the failure module adds to its debt; and the jobs, and the plant for cuts, of its order that nobody paid for, which the capacity module takes off its plant.
+The module sets two records on each firm: its price of last year and what it sold last year. With `by_firm` on, it also sets four records on each firm: its usual payout; what lenders lent it for equipment, which the failure module adds to its debt; and the jobs, and the equipment for cuts, of its order that nobody paid for, which the capacity module takes off its equipment.
 | `accumulation_differential` | 1 if the first condition holds, 0 if not | Nobody |
 | `accumulation_share` | 1 if the second condition holds, 0 if not | Nobody |
 | `crisis_of_capital` | 1 if either condition fails | Nobody |
@@ -1535,35 +1539,35 @@ With this module off, the green-field and merger modules take the two rates as z
 ### What is known to be wrong or untested
 
 - **The module alone leaves many people out of work after its first slump.** From 30,000 firms over 60 years, unemployment over the last 20 years was 20 per cent with each of two seeds, and nothing was unsold in those years. In the slump, around the 30th year, owners are paid three quarters of what they earned, firms build little and the government borrows little, so goods stay unsold, firms outside the top 100 close and the top 100 hold back hiring. With `paid_out` at 1, so that owners lay out all they earned, the slump is short and unemployment over the last 20 years was 4 per cent with both seeds. With the proletarianization module as well it was 32 and 31 per cent with `paid_out` at 0.75, and 7 per cent with 1.
-- **What firms keep comes out near the record only when others spend more than they receive.** From 30,000 firms over 60 years, with the public debt, privatisation, force and household debt modules on, firms kept between 0.24 and 0.27 of what owners earned over the last 20 years in six seeds (0.25 in the record), built 0.21 to 0.23 (0.29) and the government borrowed 0.19 to 0.25 (0.26), each added up over the 20 years. Unemployment in the same runs was between 2 and 6 per cent: the run in which firms kept most and the government borrowed most was the one with most people out of work. With the module alone the government borrowed 0.10 and firms still kept 0.22. That is because in most years owners and the equipment of new jobs asked for more than was left after wage earners and the government had bought, and the part they could not buy was not spent. Money that owners do not spend for want of goods is not carried to the next year, as the money of wage earners and the government is.
+- **What firms keep comes out near US data only when others spend more than they receive.** From 30,000 firms over 60 years, with the public debt, privatisation, force and household debt modules on, firms kept between 0.24 and 0.27 of what owners earned over the last 20 years in six seeds (0.25 in US data), built 0.21 to 0.23 (0.29) and the government borrowed 0.19 to 0.25 (0.26), each added up over the 20 years. Unemployment in the same runs was between 2 and 6 per cent: the run in which firms kept most and the government borrowed most was the one with most people out of work. With the module alone the government borrowed 0.10 and firms still kept 0.22. That is because in most years owners and the equipment of new jobs asked for more than was left after wage earners and the government had bought, and the part they could not buy was not spent. Money that owners do not spend for want of goods is not carried to the next year, as the money of wage earners and the government is.
 - **The government's debt can grow far beyond income in a collapse.** With the module alone the debt ended at 6 years of all income; with the public debt, privatisation and force modules as well, at 7 and 11 years. The holders' pressure in the debt module lowers it but cannot hold it while income falls.
-- **A rate set in law rises slowly.** It is set in the module's first year with anything to pay. After that it moves as the debt module orders: after a deficit it rises to bring in 4.5 per cent of the deficit a year, so a module whose spending starts small, such as the force module when force first rises, has a low rate for years, and the government borrows most of what it pays. In the record, rates of tax also rose in wars, which the model does not have.
+- **A rate set in law rises slowly.** It is set in the module's first year with anything to pay. After that it moves as the debt module orders: after a deficit it rises to bring in 4.5 per cent of the deficit a year, so a module whose spending starts small, such as the force module when force first rises, has a low rate for years, and the government borrows most of what it pays. In US data, rates of tax also rose in wars, which the model does not have.
 - **A surplus takes money out of spending for a year.** When the top 100 take over public services, the pay of public employees falls and the tax for it does not, so the government repays owners, and once it owes nothing it holds the money until a later year in which it is short. Neither is spent. The next year owners have the rates cut by a part of that surplus (the debt module), so a surplus wears away over a few years and does not build up over decades.
 - **In a year when everything would be sold anyway, what the government buys with borrowed money is taken from what owners could buy.** Wage earners and the government buy first, and owners buy what is left.
-- **Plant waits in most years, and the default run swings in a cycle of about six years.** Each firm pays out, keeps and buys plant for itself (step 4a). In the default run from 30,000 firms (seeds 0 to 5), over the last 20 years, firms bought 0.031 to 0.034 of the wage bill in plant for new jobs and cuts, and 28 to 40 per cent of each year's order. Plant on order was 0.38 to 0.56 years of what firms spend on plant, against 0.24 years of unfilled orders of nondefense capital goods other than aircraft in US data, 1992 to 2019 (the scorecard's test "Plant on order"). With all firms as one (`by_firm` off), it was 2.8 to 3.2 years. Lenders and owners outside each firm paid for 22 to 25 per cent of the plant bought. Only 38 to 51 per cent of firms paid their usual payout in full. Unemployment swings between about 3 and 6.5 per cent, and closures come in bursts, from a handful of firms in a year to several thousand. Firms under five years old owe 0.4 to 0.6 of a year's sales, older firms 0.27 (seeds 0 and 3, year 60). With nothing lent for plant (`debt_part` 0), unemployment over the last 20 years is 5.2 per cent (seed 0), 0.14 per cent of firms close in a year, and the worst year is 8.4 per cent. The government borrows 0.05 to 0.07 of owners' income, against 0.26 in US data. Nothing cancels an order.
+- **Equipment waits to be paid for in most years, and the default run swings in a cycle of about six years.** Each firm pays out, keeps and buys equipment for itself (step 4a). In the default run from 30,000 firms (seeds 0 to 5), over the last 20 years, firms bought 0.031 to 0.034 of the wage bill in equipment for new jobs and cuts, and 28 to 40 per cent of each year's order. Equipment ordered and not yet paid for was 0.38 to 0.56 years of what firms spend on equipment, against 0.24 years of unfilled orders of nondefense capital goods other than aircraft in US data, 1992 to 2019 (the scorecard's test "Equipment ordered and not yet paid for"). With all firms as one (`by_firm` off), it was 2.8 to 3.2 years. Lenders and owners outside each firm paid for 22 to 25 per cent of the equipment bought. Only 38 to 51 per cent of firms paid their usual payout in full. Unemployment swings between about 3 and 6.5 per cent, and closures come in bursts, from a handful of firms in a year to several thousand. Firms under five years old owe 0.4 to 0.6 of a year's sales, older firms 0.27 (seeds 0 and 3, year 60). With nothing lent for equipment (`debt_part` 0), unemployment over the last 20 years is 5.2 per cent (seed 0), 0.14 per cent of firms close in a year, and the worst year is 8.4 per cent. The government borrows 0.05 to 0.07 of owners' income, against 0.26 in US data. Nothing cancels an order.
 
-  How US firms pay for plant: from 1952 to 2019 the gross saving of nonfinancial corporations was 0.99 of their capital spending in the median year. New shares added nothing (median -0.005 of capital spending), and new debt 0.26, much of which bought financial assets (Federal Reserve, Financial Accounts, table F.103). So firms in the record pay for plant mostly with what they keep, as here. No lender in the model lends for plant.
+  How US firms pay for equipment: from 1952 to 2019 the gross saving of nonfinancial corporations was 0.99 of their capital spending in the median year. New shares added nothing (median -0.005 of capital spending), and new debt 0.26, much of which bought financial assets (Federal Reserve, Financial Accounts, table F.103). So US firms pay for equipment mostly with what they keep, as here. No lender in the model lends for equipment.
 
-  With public hiring and the redistribution law both off, unemployment over the last 20 years is 12.1 and 11.7 per cent (seeds 0 and 1), and the worst year 19.5 and 14.9. Orders then wait 0.16 and 0.32 years, close to the US figure, because the government borrows less. Plant for a job cost 3 years of the wage before it was measured against the income that the model's wage bill stands for. At that cost the orders were bought in the slump, and unemployment over the last 20 years was 3.5 to 4.0 per cent in the default run, and 3.8 and 4.2 with public hiring and the law off.
+  With public hiring and the redistribution law both off, unemployment over the last 20 years is 12.1 and 11.7 per cent (seeds 0 and 1), and the worst year 19.5 and 14.9. Orders then wait 0.16 and 0.32 years, close to the US figure, because the government borrows less. Equipment for a job cost 3 years of the wage before it was measured against the income that the model's wage bill stands for. At that cost the orders were bought in the slump, and unemployment over the last 20 years was 3.5 to 4.0 per cent in the default run, and 3.8 and 4.2 with public hiring and the law off.
 - **Owners as a class cannot raise their income, measured against the wage, in a year with no new jobs and no new lending.** What they price for beyond what they are paid stays unsold. In such years the capitalist share can rise only because wages fall.
-- **The measured figures are for one country and one period.** They are averages for the United States from 1947 to 2019. `paid_out` counts as kept only what firms keep. If owners also save out of what they are paid, more is kept: with all private saving counted as theirs, owners as a class would lay out only 0.30 of their income. The book's own figure for plant and equipment is a ratio to capitalization (chapter 10: Tobin's Q has averaged 1.24) and gives no cost for each job without a figure for capitalization for each employee, so it was not used.
+- **The measured figures are for one country and one period.** They are averages for the United States from 1947 to 2019. `paid_out` counts as kept only what firms keep. If owners also save out of what they are paid, more is kept: with all private saving counted as theirs, owners as a class would lay out only 0.30 of their income. The book's own figure for buildings and equipment is a ratio to capitalization (chapter 10: Tobin's Q has averaged 1.24) and gives no cost for each job without a figure for capitalization for each employee, so it was not used.
 - **In a collapse, firms can be left with almost no earnings for decades.** With the proletarianization module as well, from 30,000 firms, the tax that the holders of the public debt press for came to 21 to 29 per cent of the wage bill in the 40th to 42nd years, and the government used it to repay them. They do not spend what is repaid, so wage earners could not buy back the wage bill, and more was unsold than firms priced as earnings. From then on the top 100 are the only firms left, each keeps only the allowance for rounding of its markup, and unemployment over the last 20 years was 92 per cent with two seeds. Nothing in the model lets the government default or the holders take less.
 - **Sales firm by firm leave out three things.**
-  - The government buys from industries by its mix in the use tables, except for military orders and services taken over from it, which it buys from the firms that hold them. Spending in a slump goes by the mix: the slump spending module does not say from whom the organs buy.
+  - The government buys from industries by its mix in the use tables, except for military orders and services taken over from it, which it buys from the firms that hold them. Spending in a slump goes by the mix: the slump spending module does not say from whom the agencies buy.
   - The mix of each industry is fixed. A firm that buys a firm of another industry keeps its own industry's mix.
-  - Firms buy no materials or parts from each other. Only their other outlays, such as advertising, and the plant they replace are bought from firms. So the use tables' purchases between industries are not used.
+  - Firms buy no materials or parts from each other. Only their other outlays, such as advertising, and the equipment they replace are bought from firms. So the use tables' purchases between industries are not used.
 - **Wage earners and owners buy by one mix of industries.** Better-paid households spend in a different mix, but not by enough to change which industries sell. In the Consumer Expenditure Survey for 2023 (Bureau of Labor Statistics, table 2, quintiles of income before taxes), 9 per cent of the spending of the highest fifth of households would have to move between 13 kinds of goods to match the mix of the other four fifths. The highest fifth spends more on vehicles (10 against 7 per cent), education and entertainment, and less on food at home, utilities and health care. Owners' payout buys about 12 per cent of what consumers buy in the model, so a mix of their own would move about 1 per cent of consumers' spending between industries. The highest fifth is not the same as owners, so this gives only the size of the effect.
-- **Goods, not money, limit plant in most years.** In the default run from 30,000 firms (seed 0), every good offered was sold in 56 of 60 years. Plant then gets only what is left after wage earners, the government and owners' payout have bought. Firms had kept more money than that: in year 34 they had 0.015 of all that was offered, after their payout, and could buy 0.001 in plant. When firms' own money is more than the goods left, each firm spends the same part of its own money on plant, up to its order (step 4a). Owners cannot spend more than they have, so plant cannot take goods that wage earners and the government would buy.
+- **Goods, not money, limit equipment in most years.** In the default run from 30,000 firms (seed 0), every good offered was sold in 56 of 60 years. Equipment then gets only what is left after wage earners, the government and owners' payout have bought. Firms had kept more money than that: in year 34 they had 0.015 of all that was offered, after their payout, and could buy 0.001 in equipment. When firms' own money is more than the goods left, each firm spends the same part of its own money on equipment, up to its order (step 4a). Owners cannot spend more than they have, so equipment cannot take goods that wage earners and the government would buy.
 - **Firms' sales move much less than in the data.** In the default run from 30,000 firms (seeds 0 to 5, last 20 years), the standard deviation of a firm's yearly sales growth is 0.02 to 0.04 at every size. Amaral and others (1997) find that it falls with size, as size to the power minus 0.20, in all publicly traded US manufacturing firms from 1974 to 1993. In the model nothing moves one firm's buyers but its price.
 - **The top 1 per cent's sales move less than the rest's from 30,000 firms, as in the data, but not always from 300,000.** In the same runs the growth of the top 1 per cent's sales moves by 0.81 to 0.86 times as much as the rest's with the growth of all sales, and 0.87 and 1.10 from 300,000 firms. Crouzet and Mehrotra (2020) find 2.5 against 3.1, a ratio of 0.81, for the fall of sales with a fall of GDP in US manufacturing. This is a result, not a setting. The model's slumps are mild: all sales grew by between -1.5 and +6.6 per cent a year in these years.
-- **Replacing worn plant does not lift spending.** Firms collect the cost in their prices and spend it the same year, so it is on both sides of the account. It raises every price by 0.13 of the wage, and so changes what other modules read from prices: for example, the unsold part is now a part of a larger total, and price rises from markups are a smaller part of the price. From 30,000 firms over 60 years, unemployment over the last 20 years with every module went from 3.3 to 4.0 per cent to 3.4 to 4.0 over six seeds (average 3.7 both times), and from 4.2 and 4.0 to 4.2 and 4.0 from 300,000 firms. With public hiring and the redistribution law both off it went from 9.2 and 10.6 to 8.2 and 10.3. With the sales module and the basic set alone it went from 17.8 to 20.3 (seed 0), through a second slump in year 46. In a screen of 100 random mixes (seed 0), 39 were identical, the median did not move, and the changes ran from 5.1 points lower to 1.9 points higher. No run stopped.
+- **Replacing worn equipment does not lift spending.** Firms collect the cost in their prices and spend it the same year, so it is on both sides of the account. It raises every price by 0.13 of the wage, and so changes what other modules read from prices: for example, the unsold part is now a part of a larger total, and price rises from markups are a smaller part of the price. From 30,000 firms over 60 years, unemployment over the last 20 years with every module went from 3.3 to 4.0 per cent to 3.4 to 4.0 over six seeds (average 3.7 both times), and from 4.2 and 4.0 to 4.2 and 4.0 from 300,000 firms. With public hiring and the redistribution law both off it went from 9.2 and 10.6 to 8.2 and 10.3. With the sales module and the basic set alone it went from 17.8 to 20.3 (seed 0), through a second slump in year 46. In a screen of 100 random mixes (seed 0), 39 were identical, the median did not move, and the changes ran from 5.1 points lower to 1.9 points higher. No run stopped.
 - **Money paid for firms buys nothing and takes nothing away.** It passes from owners to owners. The same holds for what top-100 firms pay for public services, which the government uses to retire debt.
 - **Two costs in prices and one income are left out.** The cost difference of the cost cutting module is a saving or a lag against the wage and is paid to nobody. The module's own cost for unsold goods is not a payment. The gain from burdens that firms shift onto later years (externalisation module) is an entry in a firm's accounts and not money, so owners cannot spend it.
 - **Public services are not goods on offer.** Public employees (privatisation module) are paid from a tax and spend their pay on what firms sell. What they make is not sold.
 - **Part of the government's debt is a price and not a loan.** The debt module puts a price on a fixed part of all income, which it takes to be the government's interest. A rise in that price is not counted as borrowing and nobody spends it. Only the borrowing and repayment of this module and the borrowing of the risk shaping module are added to it as money.
 - **Stagflation and the cost of unsold goods.** The stagflation module works out its price rise on a firm's markup and not on its costs, so a firm that carries unsold goods has its price raised by slightly less than intended.
 - **A second country.** The second country's five largest firms add `bought_not_built` to what they seek, although they hold back no hiring unless they are also among the top 100 of both countries together.
-- **Hiring stops through a whole bout of stagflation.** At full intensity the stagflation module takes 6 points off every hiring rate, and an ordinary hiring rate is 2 to 4 per cent a year. So for several years no firm adds a job, and firms build nothing. In the United States accounts firms built less than nothing in one year only of the 60 from 1960 to 2019. The 6 points are a setting of the stagflation module with no source.
+- **Hiring stops through a whole period of stagflation.** At full intensity the stagflation module takes 6 points off every hiring rate, and an ordinary hiring rate is 2 to 4 per cent a year. So for several years no firm adds a job, and firms build nothing. In the United States accounts firms built less than nothing in one year only of the 60 from 1960 to 2019. The 6 points are a setting of the stagflation module with no source.
 - **Many people can be out of work while both conditions hold.** Differential capitalization falls in most years of a slump, because top-100 firms book their whole loss.
 - **Tested in 112 runs of mixes from 30,000 firms with one seed, eight of them with two, and in three runs from 300,000 firms.** In the 60 runs with this module, mean unemployment over the last 20 years was 20.8 per cent (median 6.3), and 19 runs ended with fewer than 1,000 firms. With every module on, it was 1.3 and 1.8 per cent from 30,000 firms with two seeds, and 2.3 per cent from 300,000. There the government borrowed in 42 to 46 years of 60, at most 7 per cent of all income, and repaid in 12 to 16. With the sales, public debt, privatisation and force modules, the government repaid in each of the first 25 years while unemployment fell from 7 to 4 per cent, and borrowed from the slump onward.
 
@@ -1571,7 +1575,7 @@ What should happen: while firms hire, everything is sold and the module does not
 
 ---
 
-## 12. Plant that stands idle
+## 12. Equipment that stands idle
 
 Name in the model: `capacity`
 
@@ -1579,63 +1583,84 @@ It matters only together with the sales module (module 11). Without that module 
 
 ### What it is about
 
-A firm that dismissed people in a slump still has their machines and buildings. When it takes people back on, it needs no new equipment. Only a firm that grows beyond the plant it already has must build. This module keeps, for each firm, the number of jobs its plant can hold, so that the sales module counts as building only the jobs that plant did not already hold.
+A firm that dismissed people in a slump still has their machines and buildings. When it takes people back on, it needs no new equipment. A firm must buy equipment only when it grows beyond the equipment it already has. This module keeps, for each firm, the number of jobs its equipment can hold. The sales module then counts as new buying only the jobs that the firm's equipment did not already hold.
 
-For example, a firm with plant for 100 jobs dismisses 50 people. The next year it takes 30 back on: it builds nothing. A firm next to it with plant for 100 jobs hires 20 more people: it equips 20 jobs, at 1.6 years of the wage each, which is 32 wages of spending on what other firms sell.
+For example, a firm with equipment for 100 jobs dismisses 50 people. The next year it takes 30 back on and buys nothing. A firm next to it with equipment for 100 jobs hires 20 more people. It equips 20 jobs, at 1.6 years of the wage each. That is 32 wages of spending on what other firms sell.
 
 ### What the theory says
 
 Chapter 12, "The pace of industry", "In sum" and an endnote. Chapter 14, on mergers, and Proposition 3.
 
-- **Business does not run its plant to the full.** The book says that "business can tolerate neither full-capacity utilization nor maximum growth" (chapter 12). Owners limit industry "by pricing products toward earning a target rate of return at some standard capacity utilization". An endnote adds that conventional measures "usually estimate normal utilization to be in the 70–90 per cent range". In the module a firm's plant is counted at that standard use, so "idle" means idle beyond the standard.
-- **Buying adds no plant, and building adds to the threat of too much.** In a merger "no new capacity is created", and "Mergers and acquisitions alleviate the problem whereas greenfield aggravates it" (chapter 14). In the module a buyer takes over its target's plant and builds nothing for it.
+- **Business does not run its equipment to the full.** The book says that "business can tolerate neither full-capacity utilization nor maximum growth" (chapter 12). Owners limit industry "by pricing products toward earning a target rate of return at some standard capacity utilization". An endnote adds that conventional measures "usually estimate normal utilization to be in the 70–90 per cent range". The module counts a firm's equipment at that standard use, so "idle" means idle beyond the standard.
+- **Buying a firm adds no equipment, and building new equipment adds to the risk of too much.** In a merger "no new capacity is created", and "Mergers and acquisitions alleviate the problem whereas greenfield aggravates it" (chapter 14). In the module a buyer takes over its target's equipment and buys nothing for it.
 
-The book gives no rule for how much plant a firm holds, how fast idle plant wears or what happens to the plant of a firm that closes. Those are below, with their sources.
+The book gives no rule for how much equipment a firm holds, how fast idle equipment wears out, or what happens to the equipment of a firm that closes. The rules below are this model's, with their sources.
 
 ### What the module does each year
 
-1. **At the start of a run** every firm holds plant for the people it employs. Nothing is idle.
-2. **It counts what was ordered.** A firm that employs more people than its plant holds ordered plant for the difference in the year just ended. The module publishes those jobs as a part of all employees. It counts the plant as built and keeps the order.
-3. **Idle plant wears out.** A firm that employs fewer people than its plant holds has idle plant. Each year 8 per cent of it wears out and is not replaced (`wear`). Plant in use is kept up: firms pay for it in their prices and buy the replacement from other firms (the sales module, step 1a).
-4. **Plant moves with firms.** A buyer takes over its target's plant, idle or not. A firm that closes takes its plant with it, as the sabotage module counts a closed firm's capacity as capacity that left its industry. A new firm builds all of its plant. When the top 100 take over public services (privatisation module), the public employees arrive with their plant.
-5. **The sales module reads the plant.** It counts the equipment of the jobs that plant did not hold, at 1.6 years of the wage each (its `job_cost`), in place of the equipment of every job added by firms that grew.
-6. **Plant is counted only when it is paid for.** The sales module records, firm by firm, how much of each order nobody paid for (its step 4a). The next year this module and the sales module take that much off the firm's plant. Those jobs are then ordered again. With the sales module's `by_firm` off, every order loses the same part, the part of all orders that owners had no money for (`plant_unpaid`). For example, a firm orders plant for 20 jobs and owners pay for half. The next year its plant holds 10 jobs fewer than it employs, and it orders them again.
-7. **Plant for cost cuts.** A firm that cut its costs last year orders the plant that goes with the cut (cost cutting module, step 6). This module keeps that plant apart from the plant for jobs, in jobs of standard plant, and keeps the order. Owners buy it together with the plant for jobs, and the part they had no money for stays on order in the same way. It wears out at `wear` and is not replaced, because prices carry the replacement of standard plant only. It holds no jobs. The module publishes it as a part of all plant (`cuts_part`).
+1. **At the start of a run** every firm has equipment for the people it employs. Nothing is idle.
+2. **It counts what was ordered.** A firm that employs more people than its equipment holds ordered equipment for the difference in the year just ended. The module publishes those jobs as a part of all employees. It counts the equipment as in place and keeps the order.
+3. **Idle equipment wears out.** A firm that employs fewer people than its equipment holds has idle equipment. Each year 8 per cent of it wears out and is not replaced (`wear`). Firms keep up the equipment in use. They pay for its upkeep in their prices and buy the replacement from other firms (the sales module, step 1a).
+4. **Equipment moves with firms.**
+   - A buyer takes over its target's equipment, idle or not.
+   - A firm that closes takes its equipment with it. The sabotage module counts a closed firm's capacity as capacity that left its industry.
+   - A new firm buys all of its equipment.
+   - When the top 100 take over public services (privatisation module), the public employees arrive with their equipment.
+5. **The sales module reads the equipment.** It counts the cost of equipping only the jobs that the firm's equipment did not hold, at 1.6 years of the wage each (its `job_cost`). Without this module it counts the cost of every job added by firms that grew.
+6. **Equipment counts only when it is paid for.** The sales module records, firm by firm, how much of each order nobody paid for (its step 4a). The next year this module and the sales module take that much off the firm's equipment. The firm then orders those jobs again. With the sales module's `by_firm` off, every order loses the same part: the part of all orders that owners had no money for (`plant_unpaid`). For example, a firm orders equipment for 20 jobs and owners pay for half. The next year its equipment holds 10 jobs fewer than it employs, and it orders them again.
+7. **Equipment for cost cuts.** A firm that cut its costs last year orders the equipment that goes with the cut (cost cutting module, step 6). This module keeps that equipment apart from the equipment for jobs. It counts it in jobs' worth of standard equipment and keeps the order.
+   - Owners buy it together with the equipment for jobs. The part they had no money for stays on order in the same way.
+   - It wears out at `wear` and is not replaced, because prices pay for the replacement of standard equipment only.
+   - It holds no jobs.
+   - The module publishes it as a part of all equipment (`cuts_part`).
 
 ### Settings
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `wear` | 0.08 | The part of idle plant, and of plant bought for cost cuts, that wears out in a year | Bureau of Economic Analysis, fixed assets of the United States, 1951 to 2019: the depreciation of private nonresidential fixed assets at current cost, divided by the net stock at the end of the year before. The median year is 0.081, and every year lies between 0.064 and 0.092 (0.072 before 1980 and 0.086 after). That idle plant wears at the rate of all plant is our own reading. |
+| `wear` | 0.08 | The part of idle equipment, and of equipment bought for cost cuts, that wears out in a year | Bureau of Economic Analysis, fixed assets of the United States, 1951 to 2019: the depreciation of private nonresidential fixed assets at current cost, divided by the net stock at the end of the year before. The median year is 0.081, and every year lies between 0.064 and 0.092 (0.072 before 1980 and 0.086 after). That idle equipment wears out at the rate of all equipment is this model's own choice. |
 
-The cost of equipping a job stays the sales module's `job_cost`: 1.6 years of the wage, the plant behind each job in the record, measured against the income that the model's wage bill stands for.
+The cost of equipping a job is the sales module's `job_cost`: 1.6 years of the wage. This is the equipment behind each job in US data, measured against the income that the model's wage bill represents.
 
 ### What it reads from other modules and what it gives them
 
-It reads `privatisation_jobs`, from the privatisation module when it is on: the public employees the top 100 take over this year.
+It reads:
 
-It reads, from the sales module when it is on, each firm's unpaid order, or `plant_unpaid` when the sales module's `by_firm` is off.
+- `privatisation_jobs`, from the privatisation module when it is on: the public employees the top 100 take over this year
+- each firm's unpaid order from the sales module when it is on, or `plant_unpaid` when the sales module's `by_firm` is off
+- the cost cutting module's "plant for a cost cut" for each firm: the equipment that goes with its cut
 
-It reads the cost cutting module's "plant for a cost cut" for each firm.
+It keeps four numbers for each firm. The sales module reads all four.
 
-It keeps four numbers for each firm: "plant in place", the jobs its plant holds at standard use; "plant ordered", the jobs it ordered plant for last year; "plant for cuts", the plant it bought for cost cuts; and "plant for cuts ordered", its order of that plant last year. The sales module reads all four.
+- "plant in place": the jobs its equipment holds at standard use
+- "plant ordered": the jobs it ordered equipment for last year
+- "plant for cuts": the equipment it bought for cost cuts
+- "plant for cuts ordered": its order of that equipment last year
 
 | Name in the code | What it is | Who reads it |
 |---|---|---|
-| `idle_part` | The part of all plant that stands idle beyond the standard use | Nobody |
-| `places_built` | The jobs that plant did not hold, for which firms order plant this year, as a part of all employees | Nobody |
-| `cuts_part` | The part of all plant that firms bought for cost cuts | Nobody |
+| `idle_part` | The part of all equipment that stands idle beyond the standard use | Nobody |
+| `places_built` | The jobs that firms order equipment for this year because their equipment did not hold them, as a part of all employees | Nobody |
+| `cuts_part` | The part of all equipment that firms bought for cost cuts | Nobody |
 
 ### What is known to be wrong or untested
 
-- **The module makes the slump of the sales module alone a little longer.** In a slump firms dismiss people and their plant stands idle: up to 12 per cent of all plant beyond the standard use, from 30,000 firms. In the recovery they take people back on into it, and in years when more than 1 per cent of plant stood idle firms built a tenth to a fifth less than the equipment of every new job would have cost. Before the slump nothing is idle, and the module changes nothing. From 30,000 firms over 60 years, unemployment over the last 20 years rose from 22.2 and 21.1 per cent to 24.8 and 22.8 per cent with two seeds, and from 19.2 to 20.3 per cent from 300,000 firms (one seed).
-- **With other modules it moves results little.** With the public debt, privatisation, force and household debt modules as well, unemployment over the last 20 years went from 12.3 and 15.4 per cent to 13.4 and 14.8, and from 10.3 to 10.4 per cent from 300,000 firms. With the proletarianization module as well it stayed at about 31 per cent: there 36 per cent of plant stands idle for decades and nobody builds. With every module on it went from 5.4 and 5.3 to 5.4 and 5.1 per cent, and firms closed in 60 years rose from about 28,000 to about 34,000. In 50 random mixes with the sales module, one seed, the median did not move (6.9 and 6.8 per cent), nine moved by more than 2 points (four up, five down) and no run stopped.
-- **In the record most net building is not tied to hiring, and in the model almost all of it is.** In the United States, 1951 to 2019, net building by business came to 0.077 of the private wage bill in a year plus 0.59 years of the wage for each person newly hired (Bureau of Economic Analysis and Bureau of Labor Statistics). In the sales module alone, the same measure gives 0.026 plus 1.5. The replacement of worn plant (sales module, step 1a) goes on whatever the hiring, as gross investment does in the record, but it is paid for in prices and adds nothing to what owners spend. In the record the net building not tied to hiring comes with a rising stock of plant for each employee. In the model firms also order plant for their cost cuts (cost cutting module, step 6), 0.012 of the wage bill a year over the last 20 of 60 years of the default run from 30,000 firms. In the record the part of net building that came from more plant for each employee was 0.040. Owners have no money for most of it. Over those 20 years firms buy plant for 0.27 of the wage bill (0.32 in the record, 1951 to 2019) and add 0.02 net (0.09). Plant bought for cuts is 2.9 per cent of all plant, so each employee has plant worth about 3.1 years of the wage, against 2.7 to 3.3 in the record.
-- **Plant waits in most years.** Each firm's unpaid order stays on order for that firm (sales module, step 4a). In the default run from 30,000 firms, plant for 3 to 4 per cent of all jobs is on order at the end of 60 years (6 per cent from 300,000 firms), and plant on order is 0.39 to 0.50 years of what firms spend on plant, against 0.24 years of unfilled orders of capital goods in US data. Nothing cancels an order, and a firm employs people whose plant is on order. Nothing yet says whether an order should lapse, or whether a firm should hire only into plant it has.
-- **Plant hardly stands idle in the default run.** Over the last 20 years of the default run from 30,000 firms, 0.1 to 0.2 per cent of plant stands idle beyond the standard, and at most 1.7 per cent in any year (six seeds). Capacity use in United States manufacturing, divided by its mean of 79.8 per cent, lay between 0.96 and 1.04 in half of the years from 1948 to 2025, and fell to 0.82 in 2009 (the scorecard's test "Plant in use").
-- **The plant of a closed firm is lost.** In the record a failed firm's plant is often sold. Here the firms that take on its buyers build anew.
-- **People hired for military orders need new plant.** Only the public employees whom the top 100 take over arrive with their plant. A holding that a firm is forced to sell (barriers module) takes its part of the seller's plant.
-- **The idle part has not been set beside the record.** The book's endnote gives a normal use of 70 to 90 per cent. No measure of capacity use is on disk.
+- **With the sales module alone, the module makes the slump a little longer.** In a slump firms dismiss people and their equipment stands idle: up to 12 per cent of all equipment beyond the standard use, from 30,000 firms. In the recovery firms take people back on to that equipment. In years when more than 1 per cent of equipment stood idle, firms spent a tenth to a fifth less than equipping every new job would have cost. Before the slump nothing is idle, and the module changes nothing. From 30,000 firms over 60 years, unemployment over the last 20 years was 22.2 and 21.1 per cent without the module and 24.8 and 22.8 per cent with it (two seeds). From 300,000 firms (one seed) it was 19.2 per cent without and 20.3 per cent with.
+- **With other modules it moves results little.**
+  - With the public debt, privatisation, armed forces and household debt modules as well, unemployment over the last 20 years was 12.3 and 15.4 per cent without this module and 13.4 and 14.8 with it. From 300,000 firms it was 10.3 without and 10.4 with.
+  - With the proletarianization module as well it stayed at about 31 per cent. In that run 36 per cent of equipment stands idle for decades and nobody buys more.
+  - With every module on it was 5.4 and 5.3 per cent without this module and 5.4 and 5.1 with it. Firms closed in 60 years rose from about 28,000 to about 34,000.
+  - In 50 random mixes with the sales module (one seed), the median did not move (6.9 and 6.8 per cent). Nine moved by more than 2 points (four up, five down) and no run stopped.
+- **In US data most net buying of equipment is not tied to hiring. In the model almost all of it is.** In the United States, 1951 to 2019, net investment by business came to 0.077 of the private wage bill in a year plus 0.59 years of the wage for each person newly hired (Bureau of Economic Analysis and Bureau of Labor Statistics). In the sales module alone, the same measure gives 0.026 plus 1.5.
+  - The replacement of worn equipment (sales module, step 1a) goes on whatever the hiring, as gross investment does in US data. But prices pay for it, so it adds nothing to what owners spend.
+  - In US data the net investment not tied to hiring comes with more equipment for each employee. In the model firms also order equipment for their cost cuts (cost cutting module, step 6). Over the last 20 of 60 years of the default run from 30,000 firms, this is 0.012 of the wage bill a year. In US data the part of net investment that came from more equipment for each employee was 0.040. Owners have no money for most of it.
+  - Over those 20 years firms buy equipment for 0.27 of the wage bill (0.32 in US data, 1951 to 2019) and add 0.02 net (0.09).
+  - Equipment bought for cost cuts is 2.9 per cent of all equipment. Each employee has equipment worth about 3.1 years of the wage, against 2.7 to 3.3 in US data.
+- **Equipment waits to be paid for in most years.** Each firm's unpaid order stays on order for that firm (sales module, step 4a). In the default run from 30,000 firms, equipment for 3 to 4 per cent of all jobs is on order at the end of 60 years (6 per cent from 300,000 firms). Equipment ordered and not yet paid for is 0.39 to 0.50 years of what firms spend on equipment. US data shows 0.24 years of unfilled orders of capital goods. Nothing cancels an order, and a firm employs people whose equipment is still on order. The model has no rule yet on whether an order should lapse, or whether a firm should hire only up to the equipment it has.
+- **Equipment hardly stands idle in the default run.** Over the last 20 years of the default run from 30,000 firms, 0.1 to 0.2 per cent of equipment stands idle beyond the standard, and at most 1.7 per cent in any year (six seeds). Capacity use in United States manufacturing, divided by its mean of 79.8 per cent, lay between 0.96 and 1.04 in half of the years from 1948 to 2025. It fell to 0.82 in 2009 (the scorecard's test "Equipment in use").
+- **The equipment of a closed firm is lost.** In US data a failed firm's equipment is often sold. In the model the firms that take on its buyers buy new equipment.
+- **People hired for military orders need new equipment.** Only the public employees whom the top 100 take over arrive with their equipment. A holding that a firm is forced to sell (barriers module) takes its part of the seller's equipment.
+- **The idle part has not been checked against US data.** The book's endnote gives a normal use of 70 to 90 per cent. The project has no measure of capacity use in its data files.
 
 ---
 
@@ -1647,7 +1672,7 @@ Name in the model: `leaders`
 
 This module lets large and small firms of the same industry have different markups. When an industry's prices are rising, it treats the large firms as the ones who raised them first, and gives them a higher markup than their small neighbours. When prices are falling, the large firms keep their prices and lose some sales, and the small firms cut theirs.
 
-Think of three big cement makers and fifty small ones. When the price of cement goes up, the big three announced the rise and the small makers followed later and only in part. When the price goes down, the big three hold their price lists and sell less.
+Think of three big cement makers and fifty small ones. When the price of cement goes up, the big three announce the rise. The small makers follow later and only in part. When the price goes down, the big three hold their price lists and sell less.
 
 The module only moves earnings between the firms of one industry. What it gives the large firms it takes from the small ones.
 
@@ -1684,7 +1709,7 @@ In the first year of a run the module does nothing, because it has no earlier pr
 
 **An example of a fall.** The same industry's price, 1.20, fell 2 per cent. The difference in price between top and bottom is set at 2 per cent of 1.20, which is 0.024, or 0.12 of the markup: a top-group firm's markup is 1.12 times a bottom-group firm's. The top-group firm's markup becomes about 0.20 × 1.12^0.6 = 0.214, so it keeps its price about 0.014 above the industry's, which is 1.2 per cent of the price. It loses about 0.6 per cent of its employees.
 
-**How the module records its changes.** A firm's markup is kept as a product of named parts, each owned by one module. "How modules share a quantity" explains this. The module owns one part, named "size premium". A size premium of 1.12 raises the firm's markup by 12 per cent, and one of 0.92 lowers it by 8 per cent. The size premium is one of three parts that the model treats as holds on the same buyers. The other two belong to the protections and wants modules. When a firm has more than one of them, only the largest counts in full.
+**How the module records its changes.** A firm's markup is kept as a product of named parts, each owned by one module. "How modules share a quantity" explains this. The module owns one part, named "size premium". A size premium of 1.12 raises the firm's markup by 12 per cent, and one of 0.92 lowers it by 8 per cent. The size premium is one of the three parts of the markup that hold the same buyers (size, protection and wants). The protections and wants modules own the other two. When a firm has more than one of them, only the largest counts in full.
 
 The module leaves alone any difference between large and small firms that another module made. For example, the lead that the stagflation module gives the top 100 stays in place beside the size premium.
 
@@ -1692,13 +1717,13 @@ The module leaves alone any difference between large and small firms that anothe
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `lead` | 4.0 | How much higher a top-group firm's markup is than a bottom-group firm's, for each unit of yearly price rise. A rise of 10 per cent makes the top-group markup 1.4 times the bottom-group markup. | Our own choice |
-| `hold` | 1.0 | The part of a fall in the industry's price that a top-group firm does not follow | Our own choice |
-| `volume_cost` | 0.5 | The employees lost for each unit of price kept above the industry's falling price. The sabotage module uses the same figure for a price rise. | Our own choice |
+| `lead` | 4.0 | How much higher a top-group firm's markup is than a bottom-group firm's, for each unit of yearly price rise. A rise of 10 per cent makes the top-group markup 1.4 times the bottom-group markup. | This model's own choice |
+| `hold` | 1.0 | The part of a fall in the industry's price that a top-group firm does not follow | This model's own choice |
+| `volume_cost` | 0.5 | The employees lost for each unit of price kept above the industry's falling price. The sabotage module uses the same figure for a price rise. | This model's own choice |
 | `top` | 100 | How many firms are in the top group | The book, chapter 14 |
-| `levels_others` | off | A switch kept for comparisons. When on, the size premium also cancels differences by size that other modules left. | Our own choice |
+| `levels_others` | off | A switch kept for comparisons. When on, the size premium also cancels differences by size that other modules left. | This model's own choice |
 
-The seven cut-offs between the groups are fixed in the code as `CUTOFFS`. Their proportions come from the thesis, but the thesis does not use them this way. It reports them as classes of assets, in dollars, in one statistical report on manufacturing firms from 1973 to 1988. Using them as fractions of the size of the hundredth largest firm is our own choice.
+The seven cut-offs between the groups are fixed in the code as `CUTOFFS`. Their proportions come from the thesis, but the thesis does not use them this way. It reports them as classes of assets, in dollars, in one statistical report on manufacturing firms from 1973 to 1988. Using them as fractions of the size of the hundredth largest firm is this model's own choice.
 
 ### What it reads from other modules and what it gives them
 
@@ -1708,15 +1733,15 @@ It publishes `leader_premium`, the average difference it set across all industri
 
 ### What is known to be wrong or untested
 
-- **Every number in the rule is our own.** So are the even steps of standing between the groups, each multiplying the markup by the same factor.
+- **Every number in the rule is this model's own choice.** So are the even steps of standing between the groups, each multiplying the markup by the same factor.
 - **The rule measures things differently from its sources.** The thesis measured size by assets, and the rule uses capitalization. The thesis compared markups with inflation in manufacturing as a whole, and the rule uses the price of each industry. Means compared concentrated industries with competitive ones, and the rule applies his finding to large and small firms inside one industry.
 - **Large firms get no advantage when prices are still.** No passage supports a figure for one.
-- **The module takes slightly more from an industry than it gives when another hold on buyers is present.** A firm's gains from several holds overlap, and its losses do not. "The choices of the overlap group, tested" gives the size of this.
-- **The module does not change the larger result.** In a run of 60 years from 300,000 firms, differential capitalization ended at 8,230 with the module and 8,121 without. Different random numbers alone move it by about 2 per cent. At the start of the first bout of stagflation the top 100 earned 1.50 times the average for each employee, against 1.45 without the module. Differential capitalization still fell at the start of the bout, because the rise in the risk of the top 100 outweighed their gain in earnings. Unemployment and the capitalist share of income were the same in both runs.
-- **A higher `lead` brings the markup of the top 100 near the book's figure and changes little else.** In a trial run that started with 60,000 firms, `lead` was set to 8. At the height of a bout of stagflation, the markup of the top 100 was 1.64 times that of their neighbours in the same industries. The book's average for the 500 largest firms against all business is 1.6. Differential capitalization still fell during the bout.
+- **The module takes slightly more from an industry than it gives when the protections or wants module also raises a firm's markup.** A firm's gains from several of these parts overlap, and its losses do not. The section that tests how the size, protection and wants parts of the markup combine gives the size of this.
+- **The module does not change the larger result.** In a run of 60 years from 300,000 firms, differential capitalization ended at 8,230 with the module and 8,121 without. Different random numbers alone move it by about 2 per cent. At the start of the first period of stagflation the top 100 earned 1.50 times the average for each employee, against 1.45 without the module. Differential capitalization still fell at the start of the period, because the rise in the risk of the top 100 outweighed their gain in earnings. Unemployment and the capitalist share of income were the same in both runs.
+- **A higher `lead` brings the markup of the top 100 near the book's figure and changes little else.** In a trial run from 60,000 firms with `lead` set to 8, at the height of a period of stagflation the markup of the top 100 was 1.64 times that of their neighbours in the same industries. The book's average for the 500 largest firms against all business is 1.6. Differential capitalization still fell during the period.
 - **The `levels_others` switch makes no measurable difference.** In runs of 60 years from 300,000 firms it moved differential capitalization by 2 per cent or less in every year, which is no more than different random numbers do.
 
-What should happen: while prices are still, the module does nothing. During a wave of mergers, prices in the industries that top-100 firms hold rise slowly, and the large firms there should earn slightly more than their neighbours. During a bout of stagflation, which is a period of rising prices together with unemployment, markups inside each industry should spread out by size. The spread should shrink as soon as inflation slows. The capitalist share of income should change little, because the module only moves earnings between firms. When prices fall, large firms should keep a markup above their neighbours and lose employees.
+What should happen: while prices are still, the module does nothing. During a wave of mergers, prices in the industries that top-100 firms hold rise slowly, and the large firms there should earn slightly more than their neighbours. Stagflation is a period of rising prices together with unemployment. During stagflation, markups inside each industry should spread out by size. The spread should shrink as soon as inflation slows. The capitalist share of income should change little, because the module only moves earnings between firms. When prices fall, large firms should keep a markup above their neighbours and lose employees.
 
 ---
 
@@ -1724,11 +1749,16 @@ What should happen: while prices are still, the module does nothing. During a wa
 
 Name in the model: `boundary_contest`
 
-It runs by default. Module 9, "Breaking the envelope", can run in its place with `--with envelope`. The two cannot run together, because both move the same two boundaries.
+It runs by default. Module 9, which opens the boundaries around a sector or a country by a simpler rule, can run in its place with `--with envelope`. The two cannot run together, because both move the boundaries around sectors and around the country.
 
 ### What it is about
 
-Two boundaries limit which firms a top-100 firm can buy: one around its sector and one around the rest of the economy. Module 9 opens a boundary when the large firms have bought most of what they can reach. This module treats the opening as a contest with two sides. On one side the large firms push, together with the parts of government they are tied to. On the other side roadblocks hold the boundary shut. Whichever is stronger moves the boundary.
+Two boundaries limit which firms a top-100 firm can buy: one around its sector and one around its country. Module 9 opens a boundary when the large firms have bought most of what they can reach. This module treats the opening as a contest with two sides:
+
+- the large firms, with the parts of government they are tied to, push to open the boundary
+- roadblocks, such as laws against mergers, hold it shut
+
+Whichever side is stronger moves the boundary.
 
 Think of large banks pressing for a law that would let them buy insurers. How hard they press depends on how few banks are left to buy, on how much sway they have over government, and on whether they are busy making money another way. Whether the law passes depends on how much opposition earlier mergers have stirred up.
 
@@ -1736,7 +1766,7 @@ Think of large banks pressing for a law that would let them buy insurers. How ha
 
 Chapter 14, "Dominant capital" and Propositions 2, 4 and 5. Chapter 15, "Differential advantage", "Three transformations", "Breaking the envelope" and "Globalization", with footnotes. Chapter 17, "Amalgamation versus stagflation" and "Coalitions". Jonathan Nitzan, "Regimes of differential accumulation: mergers, stagflation and the logic of globalization" (2001), the concluding section and notes 20 and 21. Sandy Brian Hager, "What Happened to the Bondholding Class?" (2013).
 
-Dominant capital is the book's name for the largest firms and the government bodies allied with them. The book calls a boundary an "envelope" and calls merger "amalgamation".
+Dominant capital is the book's name for the largest firms and the government agencies allied with them. The book's "envelope" is a boundary around an industry, sector or country. The book calls merger "amalgamation".
 
 Why the large firms push:
 
@@ -1766,22 +1796,22 @@ Why the push is not constant, and what an opening costs:
 - Mergers "create a strong drive toward 'jurisdictional integration', to use Olson's terminology (1982). Yet this very integration pits dominant capital against new rivals under new circumstances" (chapter 15).
 - A footnote criticises studies that treat deregulation "as external societal 'shocks' to which business 'responds' with amalgamation".
 
-The book says who opens a boundary, why, and what holds it. It gives no rule for who wins and no rates. It says that "this merger-driven creordering of power is yet to be theorized and empirically investigated". The whole form of the contest below is an addition of ours.
+The book says who opens a boundary, why, and what holds it. It gives no rule for who wins and no rates. It says that "this merger-driven creordering of power is yet to be theorized and empirically investigated". Creorder is the book's word for an order that is always being remade. The form of the contest below is a rule made for this model.
 
 ### What the module does each year
 
-1. **It works out the push.** The push is three numbers multiplied together. Each lies between 0 and 1.
+1. **It works out the push to open a boundary.** The push is three numbers multiplied together. Each lies between 0 and 1.
    - The need: the part of what top-100 firms can reach that they already hold.
    - The sway: how far the top 100 and the government act as one. It is the part of the government's debt that the top 100 hold, divided by 0.25, and never more than 1.
    - The commitment: one minus the intensity of stagflation. While the top 100 are gaining by raising prices, they do not press for openings.
-2. **It works out the hold.** The hold is the level of roadblocks, a number between 0 and 1 that the resistance module raises with the volume of mergers. Popular resistance plays no part.
+2. **It works out what holds the boundary shut.** This hold is the level of roadblocks, a number between 0 and 1 that the resistance module raises with the volume of mergers. Popular resistance plays no part.
 3. **If the push is larger than the hold, a boundary opens.** Its openness rises by 0.3 times the difference. The sector boundary opens first. The national boundary opens only when the sector boundary is fully open.
 4. **If the hold is larger than the push by more than 0.3, a boundary closes.** Its openness falls by 0.3 times the excess over 0.3. The national boundary closes first, then the sector boundary.
 5. **An opening costs the top 100 some markup.** In a year in which a boundary opens, every top-100 firm loses a part of its markup, because the wider field brings new rivals. A full opening of one boundary, from 0 to 1, costs 10 per cent of the markup. A smaller opening costs in proportion.
 
 **An example.** The top 100 hold 60 per cent of what they can reach, so the need is 0.6. They hold 30 per cent of the government's debt, so the sway is 1. The intensity of stagflation is 0.2, so the commitment is 0.8. The push is 0.6 × 1 × 0.8 = 0.48. Roadblocks stand at 0.2. The push is larger by 0.28, so the sector boundary's openness rises by 0.3 × 0.28 = 0.084, say from 0.30 to 0.384. Each top-100 firm loses 0.84 per cent of its markup: a markup of 0.200 becomes 0.198.
 
-Now a bout of stagflation reaches full intensity. The commitment is 0, so the push is 0. Roadblocks stand at 0.5. The hold is larger by 0.5, which is 0.2 more than the margin of 0.3. The boundary closes by 0.3 × 0.2 = 0.06 in that year.
+Now stagflation reaches full intensity. The commitment is 0, so the push is 0. Roadblocks stand at 0.5. The hold is larger by 0.5, which is 0.2 more than the margin of 0.3. The boundary closes by 0.3 × 0.2 = 0.06 in that year.
 
 **How the module records the lost markup.** A firm's markup is kept as a product of named parts, each owned by one module. "How modules share a quantity" explains this. This module owns the part named "rival cost". A rival cost of 0.97 says that the firm still stands 3 per cent below where it would be, because of rivals let in by an opening.
 
@@ -1789,11 +1819,11 @@ Now a bout of stagflation reaches full intensity. The commitment is 0, so the pu
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `full_sway` | 0.25 | The part of the government's debt that the top 100 must hold for their sway to be complete | Our own choice |
-| `hold` | 1.0 | How much push one unit of roadblocks holds back | Our own choice |
-| `speed` | 0.3 | How far a boundary moves in a year for each unit of difference between push and hold | Our own choice |
-| `close_margin` | 0.3 | How far the hold must exceed the push before a boundary closes | Our own choice |
-| `rival_cost` | 0.10 | The part of a top-100 firm's markup that is lost when a boundary opens fully | Our own choice |
+| `full_sway` | 0.25 | The part of the government's debt that the top 100 must hold for their sway to be complete | This model's own choice |
+| `hold` | 1.0 | How much push one unit of roadblocks holds back | This model's own choice |
+| `speed` | 0.3 | How far a boundary moves in a year for each unit of difference between push and hold | This model's own choice |
+| `close_margin` | 0.3 | How far the hold must exceed the push before a boundary closes | This model's own choice |
+| `rival_cost` | 0.10 | The part of a top-100 firm's markup that is lost when a boundary opens fully | This model's own choice |
 | `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
 
 ### What it reads from other modules and what it gives them
@@ -1802,7 +1832,7 @@ It reads:
 
 - `pool_open`, from the mergers module: the part of their reach that the top 100 do not yet hold
 - `government_debt` and `government_debt_dominant`, from the debt module. If no debt is reported, the sway is worked out from `concentration`, the part of all employees who work for the top 100.
-- `stagflation_intensity`, from the compass
+- `stagflation_intensity`, from the module that chooses between buying firms and raising prices (module 15 by default, or module 7)
 - `roadblocks`, from the resistance module
 - `barrier_bargain`, from the barriers module, which lowers the hold. It is zero when that module is off.
 
@@ -1810,36 +1840,36 @@ It sets the openness of the sector boundary and the national boundary, which the
 
 ### What is known to be wrong or untested
 
-- **Measuring sway by ownership of the government's debt rests on one reported argument.** It follows Hager's report of Adams. In the model the debt module simply sets the top 100's part of the debt equal to their part of all capitalization, so the sway is really a measure of size.
+- **Measuring sway by ownership of the government's debt is based on one reported argument.** It follows Hager's report of Adams. In the model the debt module sets the top 100's part of the debt equal to their part of all capitalization, so the sway measures size.
 - **The sway stops mattering early in a run.** In trial runs that started with 60,000 firms it reached 1 after about 20 years and played no part after that.
 - **The lost markup makes almost no difference.** A trial without step 5 gave almost the same figures. The contest is decided by the need, the roadblocks and stagflation.
-- **The loss of markup does not rest on Mancur Olson's argument.** The book borrows only his term. His own book is not among the texts this model was built from, so step 5 rests on the book's two sentences about new rivals and about margins.
+- **The loss of markup is not based on Mancur Olson's argument.** The book borrows only his term. His own book is not among the sources of this model, so step 5 is based on the book's two sentences about new rivals and about margins.
 - **A closing only stops further buying.** The break-up of the Japanese holding groups and of the South African groups were forced sales. The model does not record which of a firm's employees were acquired across which boundary, so it cannot make a firm sell what a closed boundary forbids.
-- **Dominant capital is treated as one body.** The book describes two groups inside it with opposite interests in an opening.
+- **Dominant capital is treated as one group.** The book describes two groups inside it with opposite interests in an opening.
 - **The rule cannot say what form an opening or a closing takes,** such as a law, a trust or a sale of state assets.
-- **The top 100 grow far larger than with module 9.** In a run of 60 years from 300,000 firms, the sector boundary began to open after 25 to 30 years and stood at 0.32 after 55. Mergers ran at about twice the pace of the run with module 9. The top 100 came to employ 42 per cent of all employees, against 19 per cent. The first bout of stagflation came more than ten years later than with module 9. During it the push fell to zero and the boundary closed from 0.32 to 0.22 in five years. This is the pattern of the Glass-Steagall footnote, and nobody entered it by hand. Differential capitalization ended at 4,714, against 8,121, in a run that ended in the middle of the bout.
-- **Alone, from 30,000 firms, a long bout of stagflation falls in the last 20 years.** Unemployment over the last 20 of 60 years is 10.8 to 11.7 per cent (seeds 0 to 3), against 2.1 to 3.3 with module 9. The cause is the timing and length of one bout, not the lost markup: with `rival_cost` at 0 it is 11.4. The sector boundary opens to about 0.4, against 0.03 with module 9, and the top 100 come to employ 53 to 57 per cent of all employees, against about 25. The first bout comes in year 46 to 49, against year 27 to 30. During the bout the push is zero, the boundary closes again, and the part of their reach that the top 100 do not yet hold falls to 0.07 to 0.2. With so few targets left mergers cannot resume, so the bout runs at an intensity above one half for 11 or 12 of the last 20 years, against 2 with module 9. Unemployment averages 14.5 per cent in those years. Over the whole 60 years unemployment is 6.7 per cent (seed 0). From 300,000 firms (seed 0) the first bout comes only in year 56, and unemployment over the last 20 years is 5.5 per cent.
+- **The top 100 grow far larger than with module 9.** In a run of 60 years from 300,000 firms, the sector boundary began to open after 25 to 30 years and stood at 0.32 after 55. Mergers ran at about twice the pace of the run with module 9. The top 100 came to employ 42 per cent of all employees, against 19 per cent. The first period of stagflation came more than ten years later than with module 9. During it the push fell to zero and the boundary closed from 0.32 to 0.22 in five years. This is the pattern of the Glass-Steagall footnote, and nobody entered it by hand. Differential capitalization ended at 4,714, against 8,121, in a run that ended in the middle of the period.
+- **Alone, from 30,000 firms, a long period of stagflation falls in the last 20 years.** Unemployment over the last 20 of 60 years is 10.8 to 11.7 per cent (seeds 0 to 3), against 2.1 to 3.3 with module 9. The cause is the timing and length of one period, not the lost markup: with `rival_cost` at 0 it is 11.4. The sector boundary opens to about 0.4, against 0.03 with module 9, and the top 100 come to employ 53 to 57 per cent of all employees, against about 25. The first period comes in year 46 to 49, against year 27 to 30. During the period the push is zero, the boundary closes again, and the part of their reach that the top 100 do not yet hold falls to 0.07 to 0.2. With so few targets left mergers cannot resume, so the period runs at an intensity above one half for 11 or 12 of the last 20 years, against 2 with module 9. Unemployment averages 14.5 per cent in those years. Over the whole 60 years unemployment is 6.7 per cent (seed 0). From 300,000 firms (seed 0) the first period comes only in year 56, and unemployment over the last 20 years is 5.5 per cent.
 - **Over a longer run the result is not believable.** In a trial run of 119 years that started with 60,000 firms, the national boundary also opened, and the top 100 came to employ 82 per cent of all employees. From about the fortieth year mergers lowered differential capitalization, because, in the book's words, dominant capital "has grown so big it is the average".
 
-What should happen: early in a run the boundary stays shut, because the top 100 are small and have little sway. The sector boundary should begin to give way during the first wave of mergers. Each opening enlarges the pool of targets, raises the volume of mergers and so raises the roadblocks, which should slow the next opening. A bout of stagflation removes the push and leaves the roadblocks standing, so a boundary should close during a bout, as the book describes for the Glass-Steagall Act. When the bout ends, the push should return and mergers should resume.
+What should happen: early in a run the boundary stays shut, because the top 100 are small and have little sway. The sector boundary should begin to give way during the first wave of mergers. Each opening adds firms that the top 100 can buy. That raises the volume of mergers and so raises the roadblocks, which should slow the next opening. Stagflation removes the push and leaves the roadblocks standing. So a boundary should close during a period of stagflation, as the book describes for the Glass-Steagall Act. When the period ends, the push should return and mergers should resume.
 
 ---
 
-## 15. Three compasses
+## 15. Three other ways to choose between buying firms and raising prices
 
-Name in the model: `compass_consensus`, `compass_targets` and `compass_ahead`, all in `modules/compasses.py`
+Name in the model: `regime_consensus`, `regime_targets` and `regime_ahead`, all in `modules/regimes.py`
 
-The file `modules/compasses.py` holds three compasses. The compass that needs a consensus, `compass_consensus`, runs by default. The other two can run in its place: add `--with compass_targets` or `--with compass_ahead` to the command. So can module 7, "The differential compass", with `--with compass`. Only one compass runs at a time. "Which modules run", near the top of this file, says why this one is the default.
+The file `modules/regimes.py` holds three versions of one module. Each decides when the largest firms turn from buying firms to raising prices. The version that waits for a consensus, `regime_consensus`, runs by default. The other two can run in its place: add `--with regime_targets` or `--with regime_ahead` to the command. So can module 7, which makes the same choice by another rule, with `--with regime`. Only one of these modules runs at a time. "Which modules run", near the top of this file, says why this one is the default.
 
 ### What it is about
 
-A compass decides when the top-100 firms turn from buying other firms to raising prices together. The book says they prefer buying, and fall back on price rises when buying dries up. A period of such price rises, which comes with unemployment, is called a bout of stagflation. The compass sets one number between 0 and 1, the intensity of stagflation, and the stagflation module acts on it.
+Each version decides when the top-100 firms turn from buying other firms to raising prices together. The book says they prefer buying, and fall back on price rises when buying dries up. A period of such price rises, which comes with unemployment, is called stagflation. Each version sets one number between 0 and 1, the intensity of stagflation, and the stagflation module acts on it.
 
-Module 7 decides by comparing the mergers of the last 5 years with those of the last 20. A rule with a 20-year memory can produce a rhythm of about 20 years by itself. The three compasses here use no such memory, so that the two kinds of rule can be compared. They differ in what makes the large firms turn:
+Module 7 decides by comparing the mergers of the last 5 years with those of the last 20. A rule with a 20-year memory can produce a rhythm of about 20 years by itself. The three versions here use no such memory, so that the two kinds of rule can be compared. They differ in what makes the large firms turn:
 
-- **The compass that reads the pool of targets** turns when the top 100 already hold more than half of what they can reach.
-- **The compass that reads this year's buying** turns in any year in which buying does not make the top 100 grow faster than employment as a whole.
-- **The compass that needs a consensus** has the same motive as the first one. But the large owners hesitate, and prices rise fast only when people are too weak to resist.
+- **`regime_targets`** looks at how many firms are left to buy. It turns when the top 100 already hold more than half of what they can reach.
+- **`regime_ahead`** compares this year's buying with the growth of employment. It turns in any year in which buying does not make the top 100 grow faster than employment as a whole.
+- **`regime_consensus`** waits for a consensus. It has the same motive as `regime_targets`. But the large owners hesitate, and prices rise fast only when people are too weak to resist.
 
 ### What the theory says
 
@@ -1855,7 +1885,7 @@ The motive for the turn:
 - What dries up the gains: dominant capital "is bound to reach its 'envelope', namely the boundaries of its own corporate universe with few or no takeover targets to speak of" (chapter 15).
 - The measure of success: "For amalgamation to run ahead of overall growth, dominant capital must successively break its 'envelopes'" (Proposition 5).
 
-What ends a bout:
+What ends a period:
 
 - "When amalgamation resumed, with dominant capital breaking through its existing envelope and into a broader universe, stagflation promptly abated" (chapter 17).
 - The 2001 paper asks what happens otherwise: "if, after this merger wave ends, there is indeed no new universe to conquer, what will bring stagflation to an end?"
@@ -1876,21 +1906,21 @@ The book and the paper give no rule, no threshold and no rate for any of this. N
 
 ### What the module does each year
 
-All three compasses share two steps.
+All three versions share two steps.
 
 - **Cohesion.** Each works out cohesion exactly as module 7 does. Cohesion is a number between 0 and 1 that says how far the top 100 can act together. It starts from the part of all employees who work for the top 100. Unemployment above 5 per cent raises it, and popular resistance lowers it.
 - **The limit.** The intensity of stagflation cannot be above 4 times cohesion, or above 1, or below 0.
 
-Between those two steps, each compass moves the intensity in its own way.
+Between those two steps, each version moves the intensity in its own way.
 
-**The compass that reads the pool of targets** (`compass_targets`)
+**The version that looks at how many firms are left to buy** (`regime_targets`)
 
 1. It reads the part of their reach that the top 100 already hold.
 2. If that part is above one half, the intensity rises by 0.15. If not, it falls by 0.10.
 
 For example, the top 100 hold 62 per cent of what they can reach. The intensity rises from 0.30 to 0.45. If a boundary opens next year and they hold only 40 per cent of the wider field, it falls to 0.35.
 
-**The compass that reads this year's buying** (`compass_ahead`)
+**The version that compares this year's buying with the growth of employment** (`regime_ahead`)
 
 1. It divides the employees that the top 100 acquired last year by the employees they already had.
 2. It works out how fast total employment grew over the same year.
@@ -1898,13 +1928,13 @@ For example, the top 100 hold 62 per cent of what they can reach. The intensity 
 
 For example, the top 100 employ 20 per cent of all employees and bought firms with 0.5 per cent of all employees. Buying enlarged them by 2.5 per cent. Total employment grew 1.7 per cent. Buying is ahead, so the intensity falls.
 
-**The compass that needs a consensus** (`compass_consensus`)
+**The version that waits for a consensus** (`regime_consensus`)
 
 1. It checks the motive: do the top 100 hold more than half of what they can reach?
 2. It works out how unable people are to resist. This is a number between 0 and 1. It is unemployment above 5 per cent, counted as complete at 5 points above, times one minus popular resistance.
 3. With the motive, the intensity rises by 0.02 when people can resist fully, and by up to 0.15 when they cannot resist at all. Without the motive, it falls by 0.10.
-4. If employment grew faster than the working population, the intensity falls by 5 times the excess. This stands for coordination breaking into a price war.
-5. Popular resistance lowers the intensity by 0.2 times its level. This stands for the rulers bickering over whether to stop.
+4. If employment grew faster than the working population, the intensity falls by 5 times the excess. It represents coordination breaking into a price war.
+5. Popular resistance lowers the intensity by 0.2 times its level. It represents the rulers bickering over whether to stop.
 
 The slow rise of step 3 itself cuts hiring, through the stagflation module. So the top 100 make the unemployment that lets their own consensus form.
 
@@ -1912,58 +1942,62 @@ For example, the motive is present. Unemployment is 8 per cent and popular resis
 
 ### Settings
 
-Settings of all three compasses:
+Settings of all three versions:
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `rise` | 0.15 | The yearly rise in intensity. Module 7 uses the same figure. | Our own choice |
-| `fall` | 0.10 | The yearly fall in intensity. Module 7 uses the same figure. | Our own choice |
-| `concert` | 4.0 | The intensity cannot be more than this many times cohesion. Module 7 uses the same figure. | Our own choice |
-| `slack` | 20.0 | The rise in cohesion for each unit of unemployment above usual, as in module 7 | Our own choice |
-| `usual_unemployment` | 0.05 | The usual level of unemployment | Our own choice |
+| `rise` | 0.15 | The yearly rise in intensity. Module 7 uses the same figure. | This model's own choice |
+| `fall` | 0.10 | The yearly fall in intensity. Module 7 uses the same figure. | This model's own choice |
+| `concert` | 4.0 | The intensity cannot be more than this many times cohesion. Module 7 uses the same figure. | This model's own choice |
+| `slack` | 20.0 | The rise in cohesion for each unit of unemployment above usual, as in module 7 | This model's own choice |
+| `usual_unemployment` | 0.05 | The usual level of unemployment | This model's own choice |
 
-Further settings of `compass_targets` and `compass_consensus`:
-
-| Name in the code | Default | What it means | Where the figure comes from |
-|---|---|---|---|
-| `dry` | 0.5 | The part of their reach that the top 100 must hold before buying counts as dried up. Module 9 uses the same figure for the point at which a boundary starts to give. | Our own choice |
-
-Further settings of `compass_consensus`:
+Further settings of `regime_targets` and `regime_consensus`:
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `hesitant` | 0.02 | The yearly rise in intensity when there is a motive and people can resist fully | Our own choice |
-| `full_slack` | 0.05 | How far unemployment must stand above usual for people to be counted as wholly unable to resist | Our own choice |
-| `price_war` | 5.0 | The fall in intensity for each unit by which the growth of employment exceeds the growth of the working population | Our own choice |
-| `bicker` | 0.2 | The yearly fall in intensity at full popular resistance | Our own choice |
+| `dry` | 0.5 | The part of their reach that the top 100 must hold before buying counts as dried up. Module 9 uses the same figure for the point at which a boundary starts to give. | This model's own choice |
+
+Further settings of `regime_consensus`:
+
+| Name in the code | Default | What it means | Where the figure comes from |
+|---|---|---|---|
+| `hesitant` | 0.02 | The yearly rise in intensity when there is a motive and people can resist fully | This model's own choice |
+| `full_slack` | 0.05 | How far unemployment must stand above usual for people to be counted as wholly unable to resist | This model's own choice |
+| `price_war` | 5.0 | The fall in intensity for each unit by which the growth of employment exceeds the growth of the working population | This model's own choice |
+| `bicker` | 0.2 | The yearly fall in intensity at full popular resistance | This model's own choice |
 
 ### What it reads from other modules and what it gives them
 
-All three read `concentration` and `unemployment` from the core, and `resistance` from the resistance module. `compass_targets` and `compass_consensus` read `pool_open` from the mergers module. `compass_ahead` reads `merger_volume` from the mergers module.
+All three read `concentration` and `unemployment` from the core (the part of the code in `core.py` that keeps the list of firms and does the bookkeeping), and `resistance` from the resistance module. `regime_targets` and `regime_consensus` read `pool_open` from the mergers module. `regime_ahead` reads `merger_volume` from the mergers module.
 
-Each publishes `stagflation_intensity` and `cohesion`, as module 7 does. Each also publishes one number for reporting that no module reads:
+Each publishes `stagflation_intensity` and `cohesion`, as module 7 does. Each also publishes one number for reporting, which no module reads:
 
-- `compass_targets` publishes `breadth_dried`, the part of their reach that the top 100 hold.
-- `compass_ahead` publishes `breadth_lead`, the amount by which buying runs ahead of the growth of employment.
-- `compass_consensus` publishes `impunity`, people's inability to resist.
+- `regime_targets` publishes `breadth_dried`, the part of their reach that the top 100 hold.
+- `regime_ahead` publishes `breadth_lead`, the amount by which buying runs ahead of the growth of employment.
+- `regime_consensus` publishes `impunity`, people's inability to resist.
 
 ### What is known to be wrong or untested
 
-- **Mergers and stagflation do not move in opposite directions under any compass.** The book reports that in the United States the two came to mirror each other, with a correlation near minus 0.95. In trial runs that started with 60,000 firms, the correlation between the volume of mergers and the intensity of stagflation, over five-year averages, was between plus 0.16 and plus 0.55. The book says the two "tend to 'negate' one other", and no compass here makes stagflation hold mergers back.
-- **No bout was ended by a return of mergers.** In those trial runs the sector boundary never opened by more than 0.16.
-- **The rhythm of about 22 years does not come from the memory of module 7.** With the compass that reads the pool of targets, bouts came every 22 to 24 years in a trial run of 119 years, although that compass asked for stagflation in every year. The rhythm is made elsewhere. Each bout raises popular resistance. The boom that follows takes unemployment very low. Cohesion falls close to zero, and the next bout waits until unemployment and resistance have returned towards their usual levels.
-- **The compass that reads the pool of targets never ends a bout while the boundaries stay shut.** The 2001 paper asks the same question of the real world and leaves it open.
-- **The compass that reads this year's buying puts off stagflation until the top 100 are very large.** In a trial run no bout came for almost 80 years. By then the top 100 employed more than half of all employees.
-- **The compasses can see only one kind of crisis.** The book's crises include war, reparations, default and oil embargoes. These rules see only unemployment.
-- **Dominant capital is one body with one intensity.** The book's consensus forms among particular groups of firms and governments.
-- **The measures are ours.** Reading "the gains from breadth dry up" from the pool of targets is our own choice. So is reading it from one year of buying against one year of growth, for which Proposition 5 supplies only the phrase "run ahead of overall growth". So are the measure of people's inability to resist and the three separate amounts that lower the intensity.
+- **Mergers and stagflation do not move in opposite directions under any version.** The book reports that in the United States the two came to mirror each other, with a correlation near minus 0.95. In trial runs that started with 60,000 firms, the correlation between the volume of mergers and the intensity of stagflation, over five-year averages, was between plus 0.16 and plus 0.55. The book says the two "tend to 'negate' one other", and no version here makes stagflation hold mergers back.
+- **No period of stagflation ended because mergers returned.** In those trial runs the sector boundary never opened by more than 0.16.
+- **The rhythm of about 22 years does not come from the memory of module 7.** With `regime_targets`, periods of stagflation came every 22 to 24 years in a trial run of 119 years, although that version asked for stagflation in every year. The rhythm is made elsewhere. Each period raises popular resistance. The boom that follows takes unemployment very low. Cohesion falls close to zero, and the next period waits until unemployment and resistance have returned towards their usual levels.
+- **`regime_targets` never ends a period of stagflation while the boundaries stay shut.** The 2001 paper asks the same question of the real world and leaves it open.
+- **`regime_ahead` puts off stagflation until the top 100 are very large.** In a trial run no period of stagflation came for almost 80 years. By then the top 100 employed more than half of all employees.
+- **The three versions can see only one kind of crisis.** The book's crises include war, reparations, default and oil embargoes. These rules see only unemployment.
+- **Dominant capital is one group with one intensity.** The book's consensus forms among particular groups of firms and governments.
+- **The measures are this model's own choice.** These are:
+  - reading "the gains from breadth dry up" from how many firms are left to buy
+  - reading it from one year of buying against one year of growth, for which Proposition 5 supplies only the phrase "run ahead of overall growth"
+  - the measure of people's inability to resist
+  - the three separate amounts that lower the intensity
 - **What full-size runs show.** These are runs of 60 years from 300,000 firms, read from figures printed every five years.
-  - Module 7 gave a first bout of stagflation after about 40 years. Differential capitalization ended at 8,121.
-  - The compass that reads the pool of targets gave a first bout about 8 years earlier and a second before the run ended. Differential capitalization ended at 5,516.
-  - The compass that reads this year's buying gave no stagflation at all. The top 100 came to employ 31 per cent of all employees, against 19 per cent with module 7. Differential capitalization ended at 8,836.
-  - The compass that needs a consensus gave one long mild swell. The intensity did not pass 0.2, inflation stayed under 2 per cent a year, and unemployment stayed between 2.5 and 5.4 per cent. The capitalist share peaked near 16 per cent, against 28 per cent with module 7. Differential capitalization rose throughout and ended at 8,697. With module 7 and with the compass that reads the pool of targets, it fell at the start of every bout.
+  - Module 7 gave a first period of stagflation after about 40 years. Differential capitalization ended at 8,121.
+  - `regime_targets` gave a first period about 8 years earlier and a second before the run ended. Differential capitalization ended at 5,516.
+  - `regime_ahead` gave no stagflation at all. The top 100 came to employ 31 per cent of all employees, against 19 per cent with module 7. Differential capitalization ended at 8,836.
+  - `regime_consensus` gave one long mild swell. The intensity did not pass 0.2, inflation stayed under 2 per cent a year, and unemployment stayed between 2.5 and 5.4 per cent. The capitalist share peaked near 16 per cent, against 28 per cent with module 7. Differential capitalization rose throughout and ended at 8,697. With module 7 and with `regime_targets`, it fell at the start of every period.
 
-What should happen: with the compass that reads the pool of targets, stagflation should begin as soon as the top 100 hold half of their reach. With the compass that reads this year's buying, there should be no stagflation while buying outruns the growth of employment, and a bout should check itself, because the cut in hiring slows the growth of employment. With the compass that needs a consensus, bouts should begin slowly, be milder, and be ended by resistance before they reach full intensity.
+What should happen: with `regime_targets`, stagflation should begin as soon as the top 100 hold half of their reach. With `regime_ahead`, there should be no stagflation while buying outruns the growth of employment, and a period should check itself, because the cut in hiring slows the growth of employment. With `regime_consensus`, periods of stagflation should begin slowly, be milder, and be ended by resistance before they reach full intensity.
 
 ---
 
@@ -1973,15 +2007,19 @@ Name in the model: `coalitions`
 
 ### What it is about
 
-Without this module the model treats the 100 largest firms as one group with one interest. The book says they are not. It describes two rival groups among the largest firms. One, built around oil and arms, does well out of conflict and rising prices. The other, built around civilian technology and takeovers, does well out of calm and open markets.
+Without this module the model treats the 100 largest firms as one group with one interest. The book says they are not. It describes two rival groups among the largest firms. One, built around oil and arms, does well out of conflict and rising prices. The other, built around civilian technology and takeovers, does well out of calm and open markets. Chapter 17 calls the first the "Weapondollar–Petrodollar Coalition" and the second the "Technodollar–Mergerdollar Alliance".
 
-This module marks out two such groups and lets them pull in different directions. This file calls them the conflict coalition and the takeover coalition. When the conflict coalition earns less than the other large firms, a level of conflict rises. Conflict raises that coalition's prices and can help to start a bout of stagflation, which is a period of rising prices together with unemployment. In quiet years the takeover coalition buys more firms than other buyers do.
+This module marks out the two groups and lets them pull in different directions.
+
+- When the oil and arms firms earn less than the other large firms, a level of conflict rises.
+- Conflict raises the prices of the oil and arms firms. It can help to start stagflation, which is a period of rising prices together with unemployment.
+- In quiet years the technology and takeover firms buy more firms than other buyers do.
 
 ### What the theory says
 
 Chapter 17, "The role of the Middle East", "Coalitions" with Figure 17.3, and the postscript. Jonathan Nitzan and Shimshon Bichler, "Bringing Capital Accumulation Back In: The Weapondollar-Petrodollar Coalition" (1995), sections 4 and 5. Shimshon Bichler and Jonathan Nitzan, "Putting the State in its Place" (1996). Jonathan Nitzan and Shimshon Bichler, *The Global Political Economy of Israel* (2002), chapters 5 and 6.
 
-Dominant capital is the book's name for the largest firms and the government bodies allied with them. Differential accumulation is its name for growing faster than the average. Depth is growing by earning more for each employee, mainly through price rises. Breadth is growing by having more employees, mainly through mergers.
+Dominant capital is the book's name for the largest firms and the government agencies allied with them. Differential accumulation is its name for growing faster than the average. Depth is growing by earning more for each employee, mainly through price rises. Breadth is growing by having more employees, mainly through mergers.
 
 The two groups:
 
@@ -2009,22 +2047,24 @@ These sources give a hypothesis and the direction of each effect. They give no r
 
 ### What the module does each year
 
-At the start of a run every firm is given a label. Firms in sectors 0 and 1 are labelled for the conflict coalition. These two sectors stand for oil and arms. Firms in sectors 2 and 3 are labelled for the takeover coalition. These stand for civilian technology and takeovers. Firms in the other 16 sectors have no label. A firm keeps its label for good, a new firm takes the label of its sector, and a merged firm has the label of the buyer. In the steps below, a coalition means the top-100 firms that carry its label.
+At the start of a run every firm is given a label. Firms in sectors 0 and 1 are labelled as oil and arms firms. These two sectors represent oil and arms. Firms in sectors 2 and 3 are labelled as technology and takeover firms. These represent civilian technology and takeovers. Firms in the other 16 sectors have no label. A firm keeps its label for good, a new firm takes the label of its sector, and a merged firm has the label of the buyer. In the steps below, each group means only the top-100 firms that carry its label.
 
-1. **It checks whether the conflict coalition is in the danger zone.** It compares the coalition's earnings for each employee with those of the top 100 as a whole. If the coalition earns less, it is in the danger zone.
-2. **It moves the level of conflict,** a number between 0 and 1. In the danger zone the level rises. The rise is 0.5 times the conflict coalition's weight, which is its capitalization divided by the capitalization of both coalitions together. Outside the danger zone the level falls by 0.15.
+1. **It checks whether the oil and arms firms are in the danger zone.** It compares their earnings for each employee with those of the top 100 as a whole. If they earn less, they are in the danger zone.
+2. **It moves the level of conflict,** a number between 0 and 1. In the danger zone the level rises. The rise is 0.5 times the weight of the oil and arms firms: their capitalization divided by the capitalization of both groups together. Outside the danger zone the level falls by 0.15.
 3. **It works out the year's violence.** This is the level of conflict or the intensity of stagflation, whichever is higher.
-4. **Violence raises the conflict coalition's prices.** At full violence its firms raise their prices by an extra 6 per cent in the year, while wages stay as they are. At lower violence the rise is in proportion. They give up half a per cent of their employees for each per cent of this rise. No other firm gets the rise.
-5. **Quiet wears the gain away.** The module looks at how far each conflict firm's markup stands above the average markup of the other top-100 firms. In a year with no violence the firm loses 20 per cent of that excess. With some violence it loses less, in proportion.
+4. **Violence raises the prices of the oil and arms firms.** At full violence its firms raise their prices by an extra 6 per cent in the year, while wages stay as they are. At lower violence the rise is in proportion. They give up half a per cent of their employees for each per cent of this rise. No other firm gets the rise.
+5. **Quiet wears the gain away.** The module looks at how far each oil and arms firm's markup stands above the average markup of the other top-100 firms. In a year with no violence the firm loses 20 per cent of that excess. With some violence it loses less, in proportion.
 6. **It passes a spark to the stagflation module.** The spark is half the level of conflict. It is smaller while the top 100 employ less than a quarter of all employees. The stagflation module acts as if the intensity of stagflation were at least as high as the spark.
-7. **Quiet lets the takeover coalition buy more.** In a year with no violence, top-100 firms in the takeover sectors seek to buy half as much again as other buyers. The advantage shrinks in proportion to the violence and is gone at full violence.
-8. **It reports the size of each coalition:** the part of all capitalization held by firms with each label, which is the measure of Figure 17.3, and the part of the top 100's capitalization held by each coalition.
+7. **Quiet lets the technology and takeover firms buy more.** In a year with no violence, top-100 firms in the takeover sectors seek to buy half as much again as other buyers. The advantage shrinks in proportion to the violence and is gone at full violence.
+8. **It reports the size of each group:**
+   - the part of all capitalization held by firms with each label, which is the measure of Figure 17.3
+   - the part of the top 100's capitalization held by each group
 
-The module never moves earnings from one coalition to the other. One gains on the other in the book's differential sense: its part of the total rises and the other's part falls.
+The module never moves earnings from one group to the other. One gains on the other in the book's differential sense: its part of the total rises and the other's part falls.
 
-**An example.** The conflict coalition holds 15 per cent of the top 100's capitalization and the takeover coalition 10 per cent. The conflict coalition's weight is 15 ÷ 25 = 0.6. It earns less for each employee than the top 100 as a whole, so the level of conflict rises from 0 to 0.5 × 0.6 = 0.30. The intensity of stagflation is 0.1, so the year's violence is 0.30.
+**An example.** The oil and arms firms hold 15 per cent of the top 100's capitalization and the technology and takeover firms 10 per cent. The weight of the oil and arms firms is 15 ÷ 25 = 0.6. They earn less for each employee than the top 100 as a whole, so the level of conflict rises from 0 to 0.5 × 0.6 = 0.30. The intensity of stagflation is 0.1, so the year's violence is 0.30.
 
-- A conflict firm has a markup of 0.20. The other top-100 firms average 0.18. Its excess is 0.02, and it loses 0.2 × (1 − 0.30) × 0.02 = 0.0028 of it.
+- An oil and arms firm has a markup of 0.20. The other top-100 firms average 0.18. Its excess is 0.02, and it loses 0.2 × (1 − 0.30) × 0.02 = 0.0028 of it.
 - Its price then rises by 6 × 0.30 = 1.8 per cent. Its price for each unit of wage goes from 1.1972 to 1.2187, so its new markup is 0.2187.
 - It gives up 0.9 per cent of its employees.
 - The top 100 employ 20 per cent of all employees. The spark is 0.5 × 0.30 × (4 × 0.20) = 0.12.
@@ -2036,59 +2076,68 @@ The module never moves earnings from one coalition to the other. One gains on th
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `conflict_sectors` | 0 and 1 | The sectors whose firms are labelled for the conflict coalition | Our own choice |
-| `takeover_sectors` | 2 and 3 | The sectors whose firms are labelled for the takeover coalition | Our own choice |
-| `rise` | 0.5 | The yearly rise in the level of conflict in the danger zone, when the conflict coalition is the only coalition | Our own choice |
-| `fall` | 0.15 | The yearly fall in the level of conflict outside the danger zone | Our own choice |
-| `price_rise` | 0.06 | The extra yearly price rise of the conflict coalition's firms at full violence | Our own choice |
-| `volume_cost` | 0.5 | The employees given up for each unit of that price rise. The sabotage module uses the same figure. | Our own choice |
-| `fade` | 0.2 | The part of a firm's excess markup that is lost in a year with no violence | Our own choice |
-| `spark` | 0.5 | The part of the level of conflict that reaches the stagflation module | Our own choice |
-| `concert` | 4.0 | The spark is complete when the top 100 employ one part in this many of all employees. The compass uses the same figure. | Our own choice |
-| `takeover_edge` | 0.5 | The extra buying that the takeover coalition seeks in a year with no violence. 0.5 means half as much again. | Our own choice |
+| `conflict_sectors` | 0 and 1 | The sectors whose firms are labelled as oil and arms firms | This model's own choice |
+| `takeover_sectors` | 2 and 3 | The sectors whose firms are labelled as technology and takeover firms | This model's own choice |
+| `rise` | 0.5 | The yearly rise in the level of conflict in the danger zone, when the top 100 include no technology and takeover firms | This model's own choice |
+| `fall` | 0.15 | The yearly fall in the level of conflict outside the danger zone | This model's own choice |
+| `price_rise` | 0.06 | The extra yearly price rise of the oil and arms firms at full violence | This model's own choice |
+| `volume_cost` | 0.5 | The employees given up for each unit of that price rise. The sabotage module uses the same figure. | This model's own choice |
+| `fade` | 0.2 | The part of a firm's excess markup that is lost in a year with no violence | This model's own choice |
+| `spark` | 0.5 | The part of the level of conflict that reaches the stagflation module | This model's own choice |
+| `concert` | 4.0 | The spark is complete when the top 100 employ one part in this many of all employees. Module 7 uses the same figure. | This model's own choice |
+| `takeover_edge` | 0.5 | The extra buying that the technology and takeover firms seek in a year with no violence. 0.5 means half as much again. | This model's own choice |
 | `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
 
 ### What it reads from other modules and what it gives them
 
-It reads `concentration` from the core, which is the part of all employees who work for the top 100, and `stagflation_intensity` from the compass.
+It reads:
+
+- `concentration` from the core (the part of the code in `core.py` that keeps the list of firms and does the bookkeeping): the part of all employees who work for the top 100
+- `stagflation_intensity` from the module that chooses between buying firms and raising prices (module 15 by default, or module 7)
 
 It publishes:
 
 - `conflict_spark`, which the stagflation module reads. It counts as zero when this module is off.
 - `merger_appetite`, one number for each sector, which the mergers module and the barriers module read. It counts as 1 when this module is off.
-- `conflict`, the level of conflict, which the organised force and ownership of nature modules read
-- `danger_zone`, the amount by which the conflict coalition falls short of the top 100, for reporting
+- `conflict`, the level of conflict, which module 17 (war and the armed forces) and the ownership of nature module read
+- `danger_zone`, the amount by which the oil and arms firms fall short of the top 100, for reporting
 - `coalition_conflict_share`, `coalition_takeover_share`, `coalition_conflict_top` and `coalition_takeover_top`, the four sizes of step 8
 
-The organised force module also reads the labels.
+Module 17 (war and the armed forces) also reads the labels.
 
 ### What is known to be wrong or untested
 
-- **The sectors are numbers, not industries.** The sources name oil, arms and civilian technology. The model's sectors have no names, so the choice of two sectors for each coalition is ours. Each coalition starts with the same number of sectors so that neither starts ahead.
+- **The sectors are numbers, not industries.** The sources name oil, arms and civilian technology. The model's sectors have no names, so the choice of two sectors for each group is this model's own. Each group starts with the same number of sectors so that neither starts ahead.
 - **The comparison is of earnings for each employee.** The papers compare rates of return on owners' equity. The model does not record equity.
 - **Any advantage of a conflict firm counts as a gain from violence that fades.** Step 5 does not ask where the advantage came from.
-- **The measure of the coalitions' weight is ours.** So is making the spark smaller while the top 100 are small.
-- **The takeover coalition's extra buying is ours in its form.** The sources say only that this coalition was "based on" takeovers.
-- **Much of what the sources describe is missing.** OPEC, the governments that imported arms and the governments that backed each coalition are not in the model. The cycle in which oil income pays for arms imports is not modelled. The takeover coalition does not press for the opening of boundaries, although the 2002 book names the lifting of capital controls as the first of its three poles.
-- **Hype plays no part.** The book says that high technology was "firing up both investor's hype and the stock market". Unless the hype module is on, hype stays at 1, so the takeover coalition gains only by buying.
-- **It is not known whether a spark can start a bout.** In trial runs that started with 60,000 firms the largest spark was 0.15. It raised inflation by well under one point a year, and the first bout of stagflation began in the same year with and without the module. In a run of 60 years from 300,000 firms the first bout began about three years earlier with the module. The timing of bouts is very sensitive to small changes, so this does not show that the spark caused it.
-- **The danger zone has never stayed open.** In a trial run of 119 years the conflict coalition fell into the danger zone ten times, each time for one year, and two or three years of conflict lifted it back. This is the pattern the 1995 paper reports. The run did not show what the 2002 book describes for the 1990s, when a danger zone opened and no conflict closed it.
-- **The takeover coalition gains only in the first wave of mergers.** In the same trial run its part of the top 100's capitalization rose from 8 to 14 per cent in the first 25 years. After the year labelled 1950 it rose only from 8.6 to 10.4 per cent in 40 years.
+- **The measure of each group's weight is this model's own choice.** So is making the spark smaller while the top 100 are small.
+- **The form of the extra buying by the technology and takeover firms is this model's own choice.** The sources say only that this group was "based on" takeovers.
+- **Much of what the sources describe is missing.** OPEC, the governments that imported arms and the governments that backed each coalition are not in the model. The cycle in which oil income pays for arms imports is not modelled. The technology and takeover firms do not press for the opening of boundaries, although the 2002 book names the lifting of capital controls as the first of its three poles.
+- **Hype plays no part.** The book says that high technology was "firing up both investor's hype and the stock market". Unless the hype module is on, hype stays at 1, so the technology and takeover firms gain only by buying.
+- **It is not known whether a spark can start stagflation.** In trial runs that started with 60,000 firms the largest spark was 0.15. It raised inflation by well under one point a year, and the first period of stagflation began in the same year with and without the module. In a run of 60 years from 300,000 firms the first period began about three years earlier with the module. The timing of periods is very sensitive to small changes, so this does not show that the spark caused it.
+- **The danger zone has never stayed open.** In a trial run of 119 years the oil and arms firms fell into the danger zone ten times, each time for one year, and two or three years of conflict lifted them back. This is the pattern the 1995 paper reports. The run did not show what the 2002 book describes for the 1990s, when a danger zone opened and no conflict closed it.
+- **The technology and takeover firms gain only in the first wave of mergers.** In the same trial run their part of the top 100's capitalization rose from 8 to 14 per cent in the first 25 years. After the year labelled 1950 it rose only from 8.6 to 10.4 per cent in 40 years.
 - **The module changes the larger result little.** In the run of 60 years from 300,000 firms, differential capitalization ended at 8,412 with the module and 8,121 without. Different random numbers alone move it by about 2 per cent.
 
-What should happen: during a wave of mergers the takeover coalition should gain a larger part of the top 100's capitalization. Whenever the conflict coalition earns less than the top 100, a short spell of conflict should follow and lift it back to the average or above. During a bout of stagflation the conflict coalition should gain on the takeover coalition. In quiet years after a bout it should drift back towards the average and fall into the danger zone again.
+What should happen: during a wave of mergers the technology and takeover firms should gain a larger part of the top 100's capitalization. Whenever the oil and arms firms earn less than the top 100, a short spell of conflict should follow and lift them back to the average or above. During a period of stagflation the oil and arms firms should gain on the technology and takeover firms. In quiet years after that period they should drift back towards the average and fall into the danger zone again.
 
 ---
 
-## 17. Organised force
+## 17. War and the armed forces
 
 Name in the model: `force`
 
 ### What it is about
 
-Without this module the model cannot tell a war from an ordinary bout of stagflation, which is a period of rising prices together with unemployment. This module adds the difference. It keeps one number, the level of organised force, between 0 and 1. Nothing sets that number from outside. It follows the stagflation that the largest firms themselves produce.
+Stagflation is a period of rising prices together with unemployment. Without this module the model cannot tell a war from ordinary stagflation. This module keeps one number between 0 and 1, the level of military force. Nothing sets that number from outside. It follows the stagflation that the largest firms themselves produce.
 
-Force does three things that an ordinary bout does not. It gives orders to arms makers, who grow at the expense of every other firm. It puts people to work while prices rise. And it holds down the popular resistance that rising prices provoke. This is how the years of a war differ from the years of a depression: in both, prices can be pushed up, but in a war there are jobs and little open protest.
+Military force does three things that ordinary stagflation does not:
+
+- it gives orders to arms makers, who grow at the expense of every other firm
+- it puts people to work while prices rise
+- it holds down the popular resistance that rising prices provoke
+
+In both a war and a depression, firms can push prices up. In a war there are also jobs and little open protest.
 
 ### What the theory says
 
@@ -2139,68 +2188,68 @@ These sources give no rule for when force is used or how much, and no rate for a
 
 ### What the module does each year
 
-The arms contractors are the top-100 firms in sectors 0 and 1, which stand for arms and oil. If the coalitions module is on, they are the top-100 firms that carry its conflict label. The other firms that make arms receive the rest of the orders (step 8), but they hire no military jobs for them.
+The arms contractors are the top-100 firms in sectors 0 and 1, which represent arms and oil. If the coalitions module is on, they are the top-100 firms that it labels as oil and arms firms. The other firms that make arms receive the rest of the orders (step 8), but they hire no military jobs for them.
 
 1. **The contractors carry out last year's plan.** They hire or dismiss the number of people that the module planned a year ago, each in proportion to its size. In a year of dismissals a contractor keeps at least 10 per cent of its employees. The military jobs are jobs of the contractors, so there are never more of them than the contractors employ. When other modules cut the contractors, or a contractor leaves the top 100, the jobs beyond what the contractors employ are gone. Otherwise the module would dismiss nine in ten of a contractor's employees every year, for jobs that no longer exist, until the contractor employed almost nobody.
-2. **The module works out the call for force.** This is the intensity of stagflation. If the coalitions module is on, it is the intensity of stagflation or that module's level of conflict, whichever is higher.
-3. **The level of force moves towards the call.** If the call is above the level, the level closes one third of the gap. If the call is below, the level closes 15 per cent of the gap. So force builds up over about three years and fades over ten to fifteen.
+2. **The module works out the call for military force.** This is the intensity of stagflation. If the coalitions module is on, it is the intensity of stagflation or that module's level of conflict, whichever is higher.
+3. **The level of military force moves towards the call.** If the call is above the level, the level closes one third of the gap. If the call is below, the level closes 15 per cent of the gap. So force builds up over about three years and fades over ten to fifteen.
 4. **The module plans military jobs for next year.** At full force, military spending is 15 per cent of all income, and the contractors receive 67 per cent of it. The module counts that spending as jobs with the contractors, equal to the same part of the working population. At a lower level of force the number is in proportion. The plan is the difference between that number and the military jobs that exist. One year's hiring may take at most half of the people who are out of work.
 5. **Other modules make room.** The green-field module sets the planned military hiring aside before it lets other firms hire, so employment cannot pass the working population. The contractors keep their markup while they grow.
 6. **The module publishes a rate of repression.** It is 15 per cent at full force, and less in proportion. The resistance module removes that part of the level of popular resistance each year.
-7. **A tax and loans pay for the year's orders.** The orders are what the military jobs make, at the contractors' prices. The government pays the armed forces for them, and they spend all of it on the orders. The module charges one rate on all wages and on every firm's earnings, contractors included. The rate is set in law in the first year with orders, to cover them. After that it moves with the government's whole account (the debt module, step 8): owners have the rates cut after a surplus, the rates rise after a deficit, and the rate on earnings wears down each year. With military jobs at 4 per cent of the people employed in that year, and the contractors' prices at the average, the rate is 4 per cent. When the orders later cost more than the tax brings in, owners lend the government the difference; when they cost less, the tax repays owners. A firm cannot pay more than it earns. The module records what it ordered from each firm in money, and the sales module has the armed forces spend with those firms.
-8. **The other firms that make arms receive the rest of the orders.** The contractors receive 67 per cent of all military orders (`top_part`). The armed forces order the other 33 per cent from the firms that make arms outside the top 100: those in the arms sectors, or, with the coalitions module on, those that carry its conflict label. Each firm's part is what it makes in money. So these firms receive 0.33 ÷ 0.67, about half of what the contractors receive. The same tax pays for it. They fill the orders from what they make and hire nobody for them. With `smaller_orders` off, the contractors' part is all that the armed forces order.
+7. **A tax and loans pay for the year's orders.** The orders are what the military jobs make, at the contractors' prices. The government pays the armed forces for them, and they spend all of it on the orders. The module charges one rate on all wages and on every firm's earnings, contractors included. The rate is set in law in the first year with orders, to cover them. After that it moves with the government's whole account (the debt module, step 8). Owners have the rates cut after a surplus. The rates rise after a deficit. The rate on earnings wears down each year. With military jobs at 4 per cent of the people employed in that year, and the contractors' prices at the average, the rate is 4 per cent. When the orders later cost more than the tax brings in, owners lend the government the difference. When they cost less, the tax repays owners. A firm cannot pay more than it earns. The module records what it ordered from each firm in money, and the sales module has the armed forces spend with those firms.
+8. **The other firms that make arms receive the rest of the orders.** The contractors receive 67 per cent of all military orders (`top_part`). The armed forces order the other 33 per cent from the firms that make arms outside the top 100: those in the arms sectors, or those that the coalitions module labels as oil and arms firms when it is on. Each firm's part is what it makes in money. So these firms receive 0.33 ÷ 0.67, about half of what the contractors receive. The same tax pays for it. They fill the orders from what they make and hire nobody for them. With `smaller_orders` off, the contractors' part is all that the armed forces order.
 
 The module raises no price. The contractors gain in the book's differential sense: their part of the total rises, and every firm pays for the orders that only they receive.
 
-**An example.** The intensity of stagflation is 0.6 and the level of force is 0.3. The level rises by a third of the gap, to 0.4. Military jobs should now be 0.15 × 0.67 × 0.4 = 4.0 per cent of the working population. They are 2.0 per cent, so the module plans to hire another 2.0 per cent next year. Unemployment is 7 per cent. Half of the people out of work is more than 3 per cent of the working population, so the limit on hiring does not bind. The rate of repression is 0.15 × 0.4 = 6 per cent. If popular resistance stands at 0.30, the resistance module takes 0.018 off it. If this is the first year with orders, the rate set in law for the 2.0 per cent of the working population already in military jobs is a little over 2 per cent of wages and of earnings, because it is worked out on the people employed and at the contractors' prices. Next year, with 4.0 per cent in military jobs, the tax at that rate covers about half of the orders and owners lend the government the rest.
+**An example.** The intensity of stagflation is 0.6 and the level of military force is 0.3. The level rises by a third of the gap, to 0.4. Military jobs should now be 0.15 × 0.67 × 0.4 = 4.0 per cent of the working population. They are 2.0 per cent, so the module plans to hire another 2.0 per cent next year. Unemployment is 7 per cent. Half of the people out of work is more than 3 per cent of the working population, so the limit on hiring does not bind. The rate of repression is 0.15 × 0.4 = 6 per cent. If popular resistance stands at 0.30, the resistance module takes 0.018 off it. If this is the first year with orders, the rate set in law for the 2.0 per cent of the working population already in military jobs is a little over 2 per cent of wages and of earnings, because it is worked out on the people employed and at the contractors' prices. Next year, with 4.0 per cent in military jobs, the tax at that rate covers about half of the orders and owners lend the government the rest.
 
 ### Settings
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `arms_sectors` | 0 and 1 | The sectors whose top-100 firms are arms contractors. They are the sectors that the coalitions module gives to its conflict coalition. | Our own choice |
-| `lag` | 3.0 | The years from a military contract to its delivery. The level of force closes one part in this many of the gap each year. | The book, chapter 17, footnote. The way the rule uses it is our own. |
-| `fade` | 0.15 | The part of the gap closed each year while the call is below the level | Our own choice |
-| `military_part` | 0.15 | Military spending as a part of all income at full force | Our own choice. 15 per cent is the reading for the First World War and for the Korean war in the 2004 paper's chart, where the Second World War reads 43 per cent. The paper does not give it as the level that full force brings. |
-| `top_part` | 0.67 | The part of military orders that goes to the contractors | Our own choice. It is the middle of the 62 to 72 per cent that the 1995 paper reports for the 100 largest military contractors. That is a different group from the arms makers among the 100 largest firms. |
-| `take` | 0.5 | The most that one year's military hiring may take of the people out of work | Our own choice |
-| `repress` | 0.15 | The part of popular resistance removed in a year at full force | Our own choice |
+| `arms_sectors` | 0 and 1 | The sectors whose top-100 firms are arms contractors. They are the sectors whose firms the coalitions module labels as oil and arms firms. | This model's own choice |
+| `lag` | 3.0 | The years from a military contract to its delivery. The level of military force closes one part in this many of the gap each year. | The book, chapter 17, footnote. The way the rule uses it is this model's own choice. |
+| `fade` | 0.15 | The part of the gap closed each year while the call is below the level | This model's own choice |
+| `military_part` | 0.15 | Military spending as a part of all income at full force | This model's own choice. 15 per cent is the reading for the First World War and for the Korean war in the 2004 paper's chart, where the Second World War reads 43 per cent. The paper does not give it as the level that full force brings. |
+| `top_part` | 0.67 | The part of military orders that goes to the contractors | This model's own choice. It is the middle of the 62 to 72 per cent that the 1995 paper reports for the 100 largest military contractors. That is a different group from the arms makers among the 100 largest firms. |
+| `take` | 0.5 | The most that one year's military hiring may take of the people out of work | This model's own choice |
+| `repress` | 0.15 | The part of popular resistance removed in a year at full force | This model's own choice |
 | `hold` | 0.1 | The smallest part of its employees that a contractor keeps in a year of dismissals | A plain limit with no source |
 | `floor` | 0.005 | The lowest level of unemployment. The green-field module uses the same figure. | A plain limit with no source |
 | `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
-| `smaller_orders` | on | The armed forces order the rest beyond `top_part` from the firms that make arms outside the top 100 (step 8) | The 1995 paper and the 2002 book, chapter 5, "The weapondollar-petrodollar coalition", which gives the same 62 to 72 per cent and adds that some firms "relied more heavily on defence sales, but were probably not big enough to exercise political leverage". Sharing the rest by what each firm makes, and the firms hiring nobody for it, are additions. In the source the rest went to every contractor outside the 100 largest, which may include firms that do not make arms. |
+| `smaller_orders` | on | The armed forces order the rest beyond `top_part` from the firms that make arms outside the top 100 (step 8) | The 1995 paper and the 2002 book, chapter 5, "The weapondollar-petrodollar coalition", which gives the same 62 to 72 per cent and adds that some firms "relied more heavily on defence sales, but were probably not big enough to exercise political leverage". Sharing the rest by what each firm makes, and the firms hiring nobody for it, are rules made for this model. In the source the rest went to every contractor outside the 100 largest, which may include firms that do not make arms. |
 
 ### What it reads from other modules and what it gives them
 
-It reads `stagflation_intensity` from the compass. When the coalitions module is on, it also reads `conflict` and the coalition labels.
+It reads `stagflation_intensity` from the module that chooses between buying firms and raising prices (module 15 by default, or module 7). When the coalitions module is on, it also reads `conflict` and the coalition labels.
 
 It publishes:
 
 - `force_hires`, the military hiring planned for the year. The green-field module and the privatisation module read it. It counts as zero when this module is off.
 - `repression`, the yearly rate of repression. The resistance module and the organised labour module read it. It counts as zero when this module is off.
-- `force`, the level of force, which the ownership of nature module reads
+- `force`, the level of military force, which the ownership of nature module reads
 - `force_jobs`, military jobs as a part of the working population, which the energy module reads
 - `force_contractors_top`, the contractors' part of the top 100's capitalization, for reporting
 - `force_tax`, the rate of the tax for military orders, for reporting
 
-It owns the income named "tax for military orders", which the core fills in with what each firm paid. It sets a record on each firm, "military orders": what the armed forces ordered from it in the year, in money. The sales module reads it the next year.
+It owns the income named "tax for military orders", which the core fills in with what each firm paid. The core is the part of the code in `core.py` that keeps the list of firms and does the bookkeeping. It sets a record on each firm, "military orders": what the armed forces ordered from it in the year, in money. The sales module reads it the next year.
 
 ### What is known to be wrong or untested
 
-- **Every bout of stagflation becomes a war.** The rule makes force follow stagflation in proportion. The book says that depth "requires" more force. It does not say that force follows in proportion. Any likeness between a run and Figure 17.2 is therefore built in and is not a finding.
-- **The rule for the tax is our own.** Chapter 13 says that the government bond capitalizes "the power of government to tax", and that capitalists "financed 'national' wars to multiply their capitalization many times over". No source says how the tax for arms is divided, so the module uses one rate on all income, as the public debt module does, and the top 100 pay the same rate as everybody else. The rate is set when force first rises and orders are still small, so most of a later build-up is paid for by borrowing.
+- **Every period of stagflation becomes a war.** The rule makes force follow stagflation in proportion. The book says that depth "requires" more force. It does not say that force follows in proportion. Any likeness between a run and Figure 17.2 is therefore built in and is not a finding.
+- **The rule for the tax is this model's own choice.** Chapter 13 says that the government bond capitalizes "the power of government to tax", and that capitalists "financed 'national' wars to multiply their capitalization many times over". No source says how the tax for arms is divided, so the module uses one rate on all income, as the public debt module does, and the top 100 pay the same rate as everybody else. The rate is set when force first rises and orders are still small, so most of a later build-up is paid for by borrowing.
 - **The tax can be twice what the settings describe.** At full force the settings give the contractors orders worth 10 per cent of all income, and the module counts them as 10 per cent of the working population in military jobs. The tax pays for what those jobs make at the contractors' prices. When the contractors' markup stands far above the average, the tax is larger. In runs of 60 years from 30,000 firms with every module on, the rate reached 20 and 21 per cent, and wage earners lost up to 27 per cent of their wages to taxes and interest in one year. Nothing in the model responds to that loss.
-- **Military spending is counted as jobs.** This is our own device. The model counts employees and has no record of sales.
-- **Besides the tax, force has two costs, and both arise in other modules.** Lower unemployment lets wages gain on prices in the sabotage module. Lower unemployment also loosens the cohesion of the top 100 in the compass, which limits the intensity of stagflation.
+- **Military spending is counted as jobs.** This is this model's own choice. The model counts employees and has no record of sales.
+- **Besides the tax, force has two costs, and both arise in other modules.** Lower unemployment lets wages gain on prices in the sabotage module. Lower unemployment also loosens the cohesion of the top 100 in the module that chooses between buying firms and raising prices. That limits the intensity of stagflation.
 - **Force does not add to price rises.** In trial runs that started with 60,000 firms, inflation was almost the same with and without the module. The book says that conflict contributes to inflation.
 - **Much of what the sources describe is missing.** Soldiers are not counted, so the armed forces take nobody out of the working population. Arms exports and buyers of arms abroad are not in the model, although Figure 17.2 measures exports. The destruction of war is not modelled. The module closes no boundary and slows no merger, although the 2006 paper says war harms the movement of capital. There is no popular resistance to war itself.
 - **Military spending does not absorb unsold goods here.** The module "What can be sold" counts the armed forces as a buyer that spends the tax. The tax takes from wage earners and owners what the armed forces spend, so the orders add no spending of their own. Only borrowing for arms could. With the sales module on, a rise in the orders is at first mostly borrowed, because the rate of tax held there follows the rate charged slowly.
-- **The figures below are from runs without the tax.** No run at the full count has been made with it for this module alone.
+- **The figures below are from runs without the tax.** No run from 300,000 firms has been made with it for this module alone.
 - **With the coalitions module also on, the contractors grow beyond reason.** In a trial run their part of the top 100's capitalization reached 54 per cent, against 20 per cent with the coalitions module alone.
-- **Dismissals after one war may prepare the next bout.** In trial runs the contractors dismissed their extra employees over about 15 years after a bout. That kept unemployment up, which tightened the cohesion of the top 100 again and brought a second bout. A trial with repression alone gave no early second bout, and a trial with military hiring alone did. The full-size run described next ended ten years after its first bout, too soon to show this.
-- **What a full-size run shows.** In a run of 60 years from 300,000 firms, the first bout of stagflation looked like a war and not like a depression. In the figures printed every five years, unemployment peaked at 7.5 per cent, against 10.7 per cent without the module. It stood at 2.3 per cent while prices rose 7 per cent a year. Popular resistance peaked at 0.27, against 0.46. The top 100's part of all employees rose to 24 per cent during the bout, where without the module it fell to 17 per cent. Differential capitalization rose through the bout and ended at 9,859, against 8,121. After the bout unemployment stayed near 1.5 per cent, where the run without the module fell to 0.5 per cent, the lowest the model allows. With the coalitions module also on, differential capitalization ended at 7,917.
+- **Dismissals after one war may prepare the next period.** In trial runs the contractors dismissed their extra employees over about 15 years after a period. That kept unemployment up, which tightened the cohesion of the top 100 again and brought a second period. A trial with repression alone gave no early second period, and a trial with military hiring alone did. The full-size run described next ended ten years after its first period, too soon to show this.
+- **What a full-size run shows.** In a run of 60 years from 300,000 firms, the first period of stagflation looked like a war and not like a depression. In the figures printed every five years, unemployment peaked at 7.5 per cent, against 10.7 per cent without the module. It stood at 2.3 per cent while prices rose 7 per cent a year. Popular resistance peaked at 0.27, against 0.46. The top 100's part of all employees rose to 24 per cent during the period, where without the module it fell to 17 per cent. Differential capitalization rose through the period and ended at 9,859, against 8,121. After the period unemployment stayed near 1.5 per cent, where the run without the module fell to 0.5 per cent, the lowest the model allows. With the coalitions module also on, differential capitalization ended at 7,917.
 
-What should happen: with no stagflation, the level of force is zero and the module does nothing. When a bout begins, force should rise behind it with a delay of two or three years. The contractors should grow much faster than the rest of the top 100. Unemployment and popular resistance should rise less than in an ordinary bout. The bout might last longer, because resistance is what ends a bout in this model. When the bout ends, force should fade over ten to fifteen years, and the contractors should dismiss the people they hired.
+What should happen: with no stagflation, the level of military force is zero and the module does nothing. When stagflation begins, military force should rise behind it with a delay of two or three years. The contractors should grow much faster than the rest of the top 100. Unemployment and popular resistance should rise less than in ordinary stagflation. The period of stagflation might last longer, because resistance is what ends it in this model. When it ends, military force should fade over ten to fifteen years, and the contractors should dismiss the people they hired.
 
 ---
 
@@ -2255,7 +2304,7 @@ At the start of a run every firm is held wholly and directly by its own owners. 
 
 1. **It picks the listed firms.** These are the firms that funds can buy. One firm in every 500 is listed, taking the largest by capitalization first. The top 100 are always listed.
 2. **Direct owners offer shares.** The direct owners of a listed firm never sell a controlling block of 10 per cent. Each year they offer 5 per cent of what they hold above that block.
-3. **Two kinds of fund bring money.** Funds of the first kind are fed from wages and stand for pension funds. They bring 3 per cent of all wages. Funds of the second kind are fed from owners' earnings and stand for mutual funds and hedge funds. They bring 20 per cent of the earnings of all firms.
+3. **Two kinds of fund bring money.** Funds of the first kind are fed from wages and represent pension funds. They bring 3 per cent of all wages. Funds of the second kind are fed from owners' earnings and represent mutual funds and hedge funds. They bring 20 per cent of the earnings of all firms.
 4. **The funds buy.** The two kinds buy the shares on offer in proportion to the money each brings. If the money is less than the value of the shares on offer, only that much is sold.
 5. **It traces everything back to households.** There are two groups of households: the richest one per cent, and everybody else. The richest one per cent hold 51.3 per cent of directly held shares, 15.3 per cent of the funds fed from wages and 47 per cent of the funds fed from earnings.
 6. **It reports ten numbers,** which are listed below.
@@ -2270,17 +2319,17 @@ If the funds' holdings are half in each kind, the richest one per cent of househ
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `listed_one_in` | 500 | One firm in this many is listed and can be bought by funds | Our own choice |
-| `sell_rate` | 0.05 | The part of their holding above the controlling block that direct owners offer each year | Our own choice |
+| `listed_one_in` | 500 | One firm in this many is listed and can be bought by funds | This model's own choice |
+| `sell_rate` | 0.05 | The part of their holding above the controlling block that direct owners offer each year | This model's own choice |
 | `control_block` | 0.10 | The block that direct owners never sell | The upper end of the "five to 10 percent" that Baines and Hager report from Zeitlin |
-| `save_wages` | 0.03 | The part of all wages that funds fed from wages bring each year | Our own choice |
-| `save_earnings` | 0.20 | The part of all earnings that funds fed from owners' earnings bring each year | Our own choice |
+| `save_wages` | 0.03 | The part of all wages that funds fed from wages bring each year | This model's own choice |
+| `save_earnings` | 0.20 | The part of all earnings that funds fed from owners' earnings bring each year | This model's own choice |
 | `rich_direct` | 0.513 | The part of directly held shares that belongs to the richest one per cent of households | Hager 2013, Table 2, corporate stocks in 2010 |
 | `rich_wage_funds` | 0.153 | The part of funds fed from wages that belongs to the richest one per cent | Hager 2013, Table 2, pension assets in 2010 |
 | `rich_profit_funds` | 0.47 | The part of funds fed from earnings that belongs to the richest one per cent | Hager 2015, mutual funds in 2010 |
 | `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
 
-The three figures from Hager are readings for the single year 2010. The module holds them fixed for a whole run, which is our own choice. Hager shows that they moved: the same table gives the richest one per cent 76 per cent of corporate stocks in 1953.
+The three figures from Hager are readings for the single year 2010. The module holds them fixed for a whole run, which is this model's own choice. Hager shows that they moved: the same table gives the richest one per cent 76 per cent of corporate stocks in 1953.
 
 ### What it reads from other modules and what it gives them
 
@@ -2307,8 +2356,8 @@ The hype module changes the number this module keeps for each firm. With both on
 
 - **The funds' money never limits anything.** In trial runs that started with 60,000 firms, at most 9 per cent of the money found shares to buy. The two rates of saving decide only the mix of the two kinds of fund, and that mix moved only from 60 to 55 per cent in funds fed from wages.
 - **Money that finds no shares disappears.** In the sources, money chasing shares would raise their prices. That rise is hype, which stays at 1 unless the hype module is on.
-- **The rule for the passage of ownership is wholly ours.** Steps 1 to 4 have no source.
-- **The funds are two pools, not separate bodies.** The module cannot show three managers holding a fifth of every large firm.
+- **The rule for how ownership passes to funds is this model's own choice.** Steps 1 to 4 have no source.
+- **Each kind of fund is one total, with no separate funds inside it.** The module cannot show three managers holding a fifth of every large firm.
 - **Funds never sell, and pension funds pay nothing out.**
 - **A merger is always a purchase for money.** The model has no mergers by exchange of shares, so the owners of a bought firm never become owners of the buyer.
 - **The richest one per cent's part of capitalization falls too far.** In a trial run of 119 years it fell from 51 to 36 per cent in a hundred years. This is more than the fall Hager reports for corporate stocks. It follows from holding his three figures fixed.
@@ -2317,7 +2366,7 @@ The hype module changes the number this module keeps for each firm. With both on
 - **The salaries of the richest one per cent are counted as wages.**
 - **Ownership has no effect on what firms do.** This follows the sentence from chapter 13 quoted above, and it is still a choice.
 - **One paper was looked at and not used.** Jongchul Kim's "Propertization" (2018) concerns money market funds and gives nothing that this model could hold.
-- **What trial runs show.** In trial runs that started with 60,000 firms, the part of all capitalization held through funds rose from zero to 22 per cent after 30 years. It fell to 18 per cent during the first bout of stagflation, when the top 100's part of all capitalization fell. It then rose to 30 per cent after 60 years, 56 per cent after 80 and 71 per cent after 100. It passed the book's "roughly half" after about 75 years. The top 100 were 70 per cent held through funds after 30 years and 86 per cent after 60. The part of all income reaching the richest one per cent as owners moved with the capitalist share of income, from 4.7 per cent at the start to 13.8 per cent at the height of the first bout.
+- **What trial runs show.** In trial runs that started with 60,000 firms, the part of all capitalization held through funds rose from zero to 22 per cent after 30 years. It fell to 18 per cent during the first period of stagflation, when the top 100's part of all capitalization fell. It then rose to 30 per cent after 60 years, 56 per cent after 80 and 71 per cent after 100. It passed the book's "roughly half" after about 75 years. The top 100 were 70 per cent held through funds after 30 years and 86 per cent after 60. The part of all income reaching the richest one per cent as owners moved with the capitalist share of income, from 4.7 per cent at the start to 13.8 per cent at the height of the first period.
 - **The module changes nothing else, as intended.** In a run of 60 years from 300,000 firms, every figure the model prints was identical with the module on and off.
 
 What should happen: the part of capitalization held through funds should start at zero and rise as the top 100's part of all capitalization rises, because only large firms are listed and because a buyer's pattern of ownership spreads over every firm it buys. The top 100 should come to be held almost wholly through funds, down to the controlling block. Funds fed from earnings should gain on funds fed from wages whenever the capitalist share of income rises.
@@ -2330,11 +2379,11 @@ Name in the model: `hype`
 
 ### What it is about
 
-Hype is how far owners' expectations run ahead of what a firm will really earn. Without this module it stays at 1 for every firm: owners expect exactly what comes. This module lets it move, and lets a group of well-placed owners profit from the movement.
+Hype is how far owners' expectations run ahead of what a firm will earn. Without this module it stays at 1 for every firm: owners expect exactly what comes. This module lets it move, and lets a group of well-placed owners profit from the movement.
 
 Think of a company about to announce a takeover. A few people know. They buy shares quietly. The announcement comes, commentators talk the company up, and the share price rises faster than its earnings. The few who knew sell near the top to people who did not. A year later the earnings come in below what was hoped, and the price falls back. The book calls the few "insiders" and the others "outsiders", and it says that this is why hype matters: it is a way for some owners to gain at the expense of others.
 
-The module needs three more words.
+The module uses three more terms.
 
 - **The multiple** of a firm is the earnings that owners expect for the coming year, divided by the earnings that have already arrived. It is the hype number that the model keeps for the firm. A multiple of 1.1 says that owners expect a tenth more than the firm last earned.
 - **Revealed hype** is what the multiple turns out to have been worth. A year later the module divides what was expected by what did arrive. If owners expected 2.2 and 2.1 arrived, revealed hype is 1.048: they expected about 5 per cent too much. This is the book's own definition of hype.
@@ -2363,7 +2412,7 @@ Insiders (chapter 11):
 - The book's example is the scheme of risky home loans in the United States in the 2000s: "the active insiders in the scheme leveraged their positions — and then stirred the capitalist imagination and frothed the hype to amplify their gains many times over".
 - "By definition, a rise in hype inflates the fortunes of outsiders who unknowingly happened to ride the bandwagon."
 - The whole round: "Since hype is a cyclical process, its reversion works both ways. And so, as the upswing builds momentum and hype becomes excessive, those 'in the know' start selling the market short to those who are not in the know. Eventually — and if need be with a little inside push — the market tips. And as prices reverse direction, the short-positioned insiders see their fortunes swell as fast as the market sinks. Finally, when the market bottoms, the insider starts accumulating under-hyped assets so that the process can start anew."
-- Nothing in the herd stops this: "there is no built-in 'mechanism' to stop the insiders", and "it is enough to influence or co-opt those who lead (the mean estimate) in order to shift the entire pack".
+- Nothing among the forecasters stops this: "there is no built-in 'mechanism' to stop the insiders", and "it is enough to influence or co-opt those who lead (the mean estimate) in order to shift the entire pack".
 - "A dollar invested in changing earning expectations could yield a return far greater than a dollar spent on increasing the earnings themselves."
 
 Hype and mergers:
@@ -2381,18 +2430,18 @@ Observations that are not rules:
 - For one index of 500 firms from 1988 to 2006, the appendix reports hype readings between 1.43 and 0.74, a mean of 1.02, and a cycle of "four to five years" in forecasters' errors. The module uses none of these as a setting. They are outcomes to compare a run with.
 - The 2016 paper says that when "the level of hype" is "already high", "increasing it further … becomes harder and harder".
 
-These sources define hype and give the direction of every effect and the order of the insiders' moves. They give no rule and no rate. Chapter 14 says the book refers "to hype and risk only in passing". The whole rule below is an addition of ours.
+These sources define hype and give the direction of every effect and the order of the insiders' moves. They give no rule and no rate. Chapter 14 says the book refers "to hype and risk only in passing". The book gives no rule for this. The whole rule below was made for this model.
 
 ### What the module does each year
 
 In this module, insiders are owners who know what is about to happen to the multiple of a top-100 firm and who can shape it. Outsiders are all other owners.
 
 1. **It works out revealed hype.** For each firm it takes last year's multiple, times the earnings for each employee a year ago, divided by the earnings for each employee now. It works out the same number for all firms together.
-2. **The herd corrects part of the common error.** All multiples are revised by one common amount. It removes half of the error that the arrived earnings revealed for all firms together.
+2. **Forecasters as a group correct part of the common error.** All multiples are revised by one common amount. It removes half of the error that the arrived earnings revealed for all firms together.
 3. **Each firm's own error is corrected more slowly.** A firm's multiple is also corrected for 20 per cent of the amount by which its own error differs from the common one.
 4. **Acquisitions push the multiples of the top 100 up.** The push is half of the employees that the top 100 acquired in the year before, as a part of their own employees.
 5. **Insiders trade ahead of the change.** They know the change that steps 2, 3 and 4 are about to bring to each top-100 firm. They buy 1 per cent of a firm for each per cent of rise that is coming and sell 1 per cent for each per cent of fall. Their position in a firm cannot be more than 10 per cent of the firm in either direction. They close their position in a firm that has dropped out of the top 100.
-6. **Insiders push the multiple their way.** They talk up firms they hold and talk down firms they have sold short. The push is the cohesion of the top 100 times the insiders' position as a part of the largest position allowed. Cohesion is a number between 0 and 1, published by the compass, that says how far the top 100 can act together.
+6. **Insiders push the multiple their way.** They talk up firms they hold and talk down firms they have sold short. The push is the cohesion of the top 100 times the insiders' position as a part of the largest position allowed. Cohesion is a number between 0 and 1 that says how far the top 100 can act together. The module that chooses between buying firms and raising prices publishes it.
 7. **Hype feeds mergers.** The module publishes the hype of the top 100 divided by the hype of all firms. The mergers module multiplies the amount each buyer seeks by this number.
 8. **It counts what insiders gain.** The insiders' gain on a firm is their position times the change in the firm's capitalization that the year's change in hype brings. Outsiders are on the other side of every trade, so the insiders' gain is the outsiders' loss. The module adds up the year's gains and reports them as a part of all capitalization, with a running total.
 9. **With the owners module also on, the trades show in who owns the firms.** The direct owners of top-100 firms are the insiders and the funds are the outsiders. Each trade of step 5 moves the same part of the firm between the two. Insiders take each year's gain in shares bought from the funds at the new price, and sell shares to cover a loss. Direct holdings cannot go above the whole firm and are not pushed below a controlling block of 10 per cent.
@@ -2412,14 +2461,14 @@ No step tells hype when to turn. A rise in the multiples of the top 100 is follo
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `herd` | 0.5 | The part of the common error that all forecasters remove from every multiple each year | Our own choice |
-| `own` | 0.2 | The part of a firm's own further error that is removed each year | Our own choice |
-| `goodwill` | 0.5 | The push on the multiples of the top 100 for each unit of employees they acquired last year, as a part of their own | Our own choice |
-| `trade` | 1.0 | The part of a firm that insiders buy or sell for each unit of change that is coming | Our own choice |
-| `bound` | 0.10 | The largest position insiders can hold in a firm, in either direction. It limits positions and not hype. | Our own choice |
-| `lever` | 1.0 | The yearly push on a multiple when insiders hold their largest position and cohesion is 1 | Our own choice |
-| `takeover` | 1.0 | The per cent rise in what buyers seek for each per cent by which the hype of the top 100 exceeds the hype of all firms | Our own choice |
-| `block` | 0.10 | With the owners module on, the part of a firm that direct owners are not pushed below. It is the controlling block of that module. | Our own choice |
+| `herd` | 0.5 | The part of the common error that all forecasters remove from every multiple each year | This model's own choice |
+| `own` | 0.2 | The part of a firm's own further error that is removed each year | This model's own choice |
+| `goodwill` | 0.5 | The push on the multiples of the top 100 for each unit of employees they acquired last year, as a part of their own | This model's own choice |
+| `trade` | 1.0 | The part of a firm that insiders buy or sell for each unit of change that is coming | This model's own choice |
+| `bound` | 0.10 | The largest position insiders can hold in a firm, in either direction. It limits positions and not hype. | This model's own choice |
+| `lever` | 1.0 | The yearly push on a multiple when insiders hold their largest position and cohesion is 1 | This model's own choice |
+| `takeover` | 1.0 | The per cent rise in what buyers seek for each per cent by which the hype of the top 100 exceeds the hype of all firms | This model's own choice |
+| `block` | 0.10 | With the owners module on, the part of a firm that direct owners are not pushed below. It is the controlling block of that module. | This model's own choice |
 | `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
 
 ### What it reads from other modules and what it gives them
@@ -2427,7 +2476,7 @@ No step tells hype when to turn. A rise in the multiples of the top 100 is follo
 It reads:
 
 - `merger_volume`, from the mergers module
-- `cohesion`, from the compass
+- `cohesion`, from the module that chooses between buying firms and raising prices
 - `systemic_fear`, from the module on eruptions. Every upward push of steps 4 and 6 is multiplied by one minus this number. It counts as zero when that module is off.
 - `power_fear`, from the module on the power index and systemic fear. Every change of the year to a multiple, up or down, is multiplied by one minus this number. It counts as zero when that module is off.
 - the number that the owners module keeps for each firm, when that module is on
@@ -2450,18 +2499,18 @@ It also publishes eight numbers for reporting:
 ### What is known to be wrong or untested
 
 - **Insiders almost never lose.** The rule lets them know the coming change exactly. The book says only that they know more than others. In trial runs that started with 60,000 firms they lost in a few years, and never more than 0.02 per cent of all capitalization.
-- **The size of every gain depends on the limit on positions.** The limit of 10 per cent is our own choice, and gains scale with it.
-- **The insiders' push is tied to cohesion.** This is our own choice.
+- **The size of every gain depends on the limit on positions.** The limit of 10 per cent is this model's own choice, and gains scale with it.
+- **The insiders' push is tied to cohesion.** This is this model's own choice.
 - **Insiders trade only top-100 firms.** They are one group, and the module does not say which owners belong to it. Outsiders are not divided either, so the module cannot say which of them lose.
 - **Forecasters are taken to foresee mergers.** They forecast earnings for each employee, so they are taken to know how many employees a firm will gain by buying.
 - **The correction arrives a year late.** A module sees only the list of firms as it stood at the start of a year.
 - **Only gains from changes in hype are counted.** With the owners module on, gains are taken in shares, and the module keeps no account of money.
 - **The owners module does not learn of the trades of step 9** when it works out the mix of the two kinds of fund.
 - **The average level of hype affects nothing else.** Only the hype of the top 100 against the average, and the insiders' gains, have consequences.
-- **The form of the two links to fear is ours.** The link to `systemic_fear` rests on the one sentence of the 2016 paper quoted above.
-- **The swings show no regular beat.** In trial runs they followed the wave of mergers and the bouts of stagflation. The appendix to chapter 11 reports a cycle of four to five years.
-- **What trial runs show.** In trial runs of 60 years that started with 60,000 firms, the hype of the top 100 against the average rose from 1.00 to 1.36 in the first 14 years, during the first wave of mergers, with insiders holding their largest position. The yearly volume of mergers reached 0.99 per cent of all employees, against a peak of 0.76 without the module. Insiders then sold and were short four years later. Revealed hype for all firms was 0.93 while earnings were rising and 1.13 after they stopped, which is the direction the appendix reports. The running total that passed from outsiders to insiders was 6.1 per cent of all capitalization after 60 years. With the insiders' push switched off it was 1.4 per cent. With the push from acquisitions switched off it was 4.6 per cent, nearly all of it in the bouts of stagflation.
-- **What a full-size run shows.** In a run of 60 years from 300,000 firms, the wave of mergers was faster with the module. After 25 years the top 100 employed 12.0 per cent of all employees, against 8.3 per cent without it. Differential capitalization, which includes hype, was then 1,458 against 765. The first bout of stagflation came five to seven years earlier, and a second bout had begun when the run ended. Differential capitalization ended at 6,314, against 8,121. With the owners module also on, every figure the model prints was the same as with the hype module alone.
+- **The form of the two links to fear is this model's own choice.** The link to `systemic_fear` is based on the one sentence of the 2016 paper quoted above.
+- **The swings show no regular beat.** In trial runs they followed the wave of mergers and the periods of stagflation. The appendix to chapter 11 reports a cycle of four to five years.
+- **What trial runs show.** In trial runs of 60 years that started with 60,000 firms, the hype of the top 100 against the average rose from 1.00 to 1.36 in the first 14 years, during the first wave of mergers, with insiders holding their largest position. The yearly volume of mergers reached 0.99 per cent of all employees, against a peak of 0.76 without the module. Insiders then sold and were short four years later. Revealed hype for all firms was 0.93 while earnings were rising and 1.13 after they stopped, which is the direction the appendix reports. The running total that passed from outsiders to insiders was 6.1 per cent of all capitalization after 60 years. With the insiders' push switched off it was 1.4 per cent. With the push from acquisitions switched off it was 4.6 per cent, nearly all of it in the periods of stagflation.
+- **What a full-size run shows.** In a run of 60 years from 300,000 firms, the wave of mergers was faster with the module. After 25 years the top 100 employed 12.0 per cent of all employees, against 8.3 per cent without it. Differential capitalization, which includes hype, was then 1,458 against 765. The first period of stagflation came five to seven years earlier, and a second period had begun when the run ended. Differential capitalization ended at 6,314, against 8,121. With the owners module also on, every figure the model prints was the same as with the hype module alone.
 
 What should happen: revealed hype for all firms together should stay near 1 over a long period. It should be below 1 while earnings rise and above 1 after they stop rising. During a wave of mergers the hype of the top 100 should rise against the average, insiders should be buyers, and mergers should be larger than without the module. When the wave slows, insiders should sell and then sell short, and the hype of the top 100 should fall back. Insiders should gain in nearly every year, and more with their push than without it.
 
@@ -2517,9 +2566,9 @@ These sources give no rule and no rate. The 2016 paper found "no discernable dec
 ### What the module does each year
 
 1. **It measures the tie between the top 100 firms and government.** The tie is the part of all capitalization that the top 100 hold. It is 0 when they hold nothing and 1 when they hold everything.
-2. **It measures how deep the crisis is.** The level of crisis is the largest of three numbers, each between 0 and 1. The first is unemployment above its usual 5 per cent, where 10 per cent or more counts as 1. The second is the intensity of stagflation, which is the compass module's number for how hard the top 100 are raising prices together. The third is the level of systemic fear, which the eruptions module publishes.
+2. **It measures how deep the crisis is.** The level of crisis is the largest of three numbers, each between 0 and 1. The first is unemployment above its usual 5 per cent, where 10 per cent or more counts as 1. The second is the intensity of stagflation: how hard the top 100 are raising prices together. The module that chooses between buying firms and raising prices publishes it. The third is the level of systemic fear, which the eruptions module publishes.
 3. **It allows for popular resistance.** Popular resistance is the resistance module's number, between 0 and 1, for how strongly the population pushes back. Every protection in steps 4 and 5 is multiplied by one minus that number. At a resistance of 1 the government can protect nobody.
-4. **Routine protection.** Every top-100 firm loses a part of the amount by which its risk stands above 1. The part is 5 per cent, times the tie, times the number of step 3. This stands for the regulation and policy that large firms and government set together.
+4. **Routine protection.** Every top-100 firm loses a part of the amount by which its risk stands above 1. The part is 5 per cent, times the tie, times the number of step 3. It represents the regulation and policy that large firms and government set together.
 5. **Bailouts.** In a crisis every top-100 firm loses a further part of the amount by which its risk stands above 1. The part is 50 per cent, times the level of crisis, times the tie, times the number of step 3. No other firm receives this. The two protections together cannot remove more than the whole amount above 1.
 6. **A guarantee is worth what the taxes behind it are worth.** The bailout of step 5 is also multiplied by the part of last year's interest on its debt that the government was able to pay. The public debt module publishes that part. It is 1 when every taxpayer could pay, and it is taken as 1 when that module is off.
 7. **The government borrows to pay for the bailout.** The module works out what the bailout is worth: the amount by which it raises the capitalization of the top 100 in the year. It publishes that amount as the government's borrowing. The debt module (module 2) adds it to the government's debt in the following year. The debt is never repaid.
@@ -2538,19 +2587,19 @@ These sources give no rule and no rate. The 2016 paper found "no discernable dec
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `routine` | 0.05 | The part of a top-100 firm's risk above 1 that routine protection removes in a year, when the tie is 1 and there is no resistance | Our own choice |
-| `bailout` | 0.5 | The further part removed in a complete crisis, when the tie is 1 and there is no resistance | Our own choice |
-| `anger` | 1.0 | The rise in popular resistance for each unit fall in the logarithm of the top 100's risk that bailouts bring. A fall of 5 per cent is a fall of about 0.05 in the logarithm. | Our own choice |
-| `usual_unemployment` | 0.05 | The unemployment that counts as no crisis | Our own choice, the same figure as in the resistance module |
-| `crisis_span` | 0.05 | The points of unemployment above the usual level that count as a complete crisis | Our own choice |
+| `routine` | 0.05 | The part of a top-100 firm's risk above 1 that routine protection removes in a year, when the tie is 1 and there is no resistance | This model's own choice |
+| `bailout` | 0.5 | The further part removed in a complete crisis, when the tie is 1 and there is no resistance | This model's own choice |
+| `anger` | 1.0 | The rise in popular resistance for each unit fall in the logarithm of the top 100's risk that bailouts bring. A fall of 5 per cent is a fall of about 0.05 in the logarithm. | This model's own choice |
+| `usual_unemployment` | 0.05 | The unemployment that counts as no crisis | This model's own choice, the same figure as in the resistance module |
+| `crisis_span` | 0.05 | The points of unemployment above the usual level that count as a complete crisis | This model's own choice |
 | `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
 
 ### What it reads from other modules and what it gives them
 
 It reads:
 
-- `unemployment`, which the core publishes
-- `stagflation_intensity` from the compass module (module 7)
+- `unemployment`, which the core (the part of the code in `core.py` that keeps the list of firms and does the bookkeeping) publishes
+- `stagflation_intensity` from the module that chooses between buying firms and raising prices (module 15 by default, or module 7)
 - `resistance` from the resistance module (module 8)
 - `systemic_fear` from the eruptions module, taken as 0 when that module is off
 - `public_debt_service` from the public debt module, taken as 1 when that module is off
@@ -2571,22 +2620,28 @@ When the public debt module is on, the interest on the bailout debt is paid from
 
 ### What is known to be wrong or untested
 
-- **The whole rule is ours.** The sources say that large owners shape their risk, that they do it through size and government, that bailouts go to dominant capital, and that power meets resistance. The form of every step and every number is our own.
+- **The whole rule is this model's own choice.** The sources say that:
+  - large owners shape their risk
+  - they do it through size and government
+  - bailouts go to dominant capital
+  - power meets resistance
+
+  The form of every step and every number is this model's own.
 - **Step 8 is the least supported.** No source says that bailouts raise popular resistance. The step applies general statements about power and resistance to bailouts.
-- **The tie falls in a crisis.** It is measured by capitalization, and the capitalization of the top 100 falls in a bout of stagflation. In a trial run the tie fell from 0.38 to 0.27 in the first bout.
-- **Measuring crisis by unemployment, stagflation and fear is ours.**
-- **The worth of a bailout is ours.** Taking it as the rise in capitalization that the bailout brings uses no number, but no source says so.
+- **The tie falls in a crisis.** It is measured by capitalization, and the capitalization of the top 100 falls in a period of stagflation. In a trial run the tie fell from 0.38 to 0.27 in the first period.
+- **Measuring crisis by unemployment, stagflation and fear is this model's own choice.**
+- **The worth of a bailout is this model's own choice.** It is taken as the rise in capitalization that the bailout brings. This needs no number, but no source says so.
 - **The bailout debt is never repaid.** The Israeli bonds ran for five years.
 - **Step 6 has no passage of its own.** It took effect only in a trial with 28 of the other modules on, where it took one twentieth of one per cent off a bailout.
 - **Smaller owners are not made to carry the risk,** although the Israeli case suggests that they were left with the losses.
 - **All hundred firms are protected alike.** No firm is closer to government than another.
 - **The module lowers the risk number directly.** It does not lower the year-to-year variation of earnings, which is what Figure 13.1 measures.
-- **In long runs the bailouts never stop.** In a trial of 119 years unemployment rested near 8 per cent, which the rule counts as more than half a crisis. Bailouts and anger went on, and popular resistance stayed near 0.5 through thirty quiet years, against 0.17 without the module.
-- **What trial runs show.** These trials started with 60,000 firms, a fifth of the full count, so they show direction and not size. In the first bout of stagflation the risk of the top 100 against the risk of all firms rose from 0.87 to 1.03. Without the module it rose from 0.91 to 1.27. Differential capitalization fell from 535 to 450, against a fall from 508 to 378. At the height of the bout the bailouts lowered the top 100's risk by 5 per cent a year, and popular resistance rose to 0.73 against 0.50. By the end of the bout that resistance let through less than a third of the protection. The higher resistance ended the bout sooner and lowered the capitalist share of income afterwards: six years after the bout it was 12 per cent against 17 per cent. A second full bout followed in the 1940s, where the run without the module had only a brief one. With `anger` set to 0, the relative risk of the top 100 stayed at or below 0.93 through the whole bout and resistance was as it is without the module. With routine protection alone, the relative risk rose to 1.19.
-- **At the full count.** In one run of 60 years from 300,000 firms, differential capitalization was 1,379 in the year labelled 1920 against 1,351 without the module, 3,465 in 1935 against 3,077, and 8,206 in 1950 against 8,121. In 1935, during the first bout of stagflation, the risk of the top 100 against the risk of all firms was 0.88 against 0.99. In 1940 it was 1.01 against 1.24, and popular resistance was 0.71 against 0.46. A second bout had begun by 1950, when unemployment was 5.9 per cent against 0.5 per cent.
+- **In long runs the bailouts never stop.** In a trial of 119 years unemployment stayed near 8 per cent, which the rule counts as more than half a crisis. Bailouts and anger went on, and popular resistance stayed near 0.5 through thirty quiet years, against 0.17 without the module.
+- **What trial runs show.** These trials started with 60,000 firms, a fifth of 300,000, so they show direction and not size. In the first period of stagflation the risk of the top 100 against the risk of all firms rose from 0.87 to 1.03. Without the module it rose from 0.91 to 1.27. Differential capitalization fell from 535 to 450, against a fall from 508 to 378. At the height of the period the bailouts lowered the top 100's risk by 5 per cent a year, and popular resistance rose to 0.73 against 0.50. By the end of the period that resistance let through less than a third of the protection. The higher resistance ended the period sooner and lowered the capitalist share of income afterwards: six years after the period it was 12 per cent against 17 per cent. A second full period followed in the 1940s, where the run without the module had only a brief one. With `anger` set to 0, the relative risk of the top 100 stayed at or below 0.93 through the whole period and resistance was as it is without the module. With routine protection alone, the relative risk rose to 1.19.
+- **From 300,000 firms.** In one run of 60 years from 300,000 firms, differential capitalization was 1,379 in the year labelled 1920 against 1,351 without the module, 3,465 in 1935 against 3,077, and 8,206 in 1950 against 8,121. In 1935, during the first period of stagflation, the risk of the top 100 against the risk of all firms was 0.88 against 0.99. In 1940 it was 1.01 against 1.24, and popular resistance was 0.71 against 0.46. A second period had begun by 1950, when unemployment was 5.9 per cent against 0.5 per cent.
 - **The order in which modules are listed makes no difference.** Two trial runs with the modules listed in opposite orders gave the same figures to within rounding error.
 
-What should happen: during a merger wave the tie should grow, and routine protection should lower the risk of the top 100 a little faster than mergers alone do. During a bout of stagflation the bailouts should offset part of the rise in risk that price rises bring, so differential capitalization should fall less than it does without the module. The bailouts should raise popular resistance above the level that price rises alone produce. Higher resistance should shrink the protection and end the bout sooner.
+What should happen: during a merger wave the tie should grow, and routine protection should lower the risk of the top 100 a little faster than mergers alone do. During a period of stagflation the bailouts should offset part of the rise in risk that price rises bring, so differential capitalization should fall less than it does without the module. The bailouts should raise popular resistance above the level that price rises alone produce. Higher resistance should shrink the protection and end the period sooner.
 
 ---
 
@@ -2600,7 +2655,7 @@ The government owes a debt, and it pays interest on that debt every year. The de
 
 Think of a government that pays 20 in interest in a year. Large firms hold many government bonds and receive a large part of the 20. The same 20 is raised by a tax on all income, most of which is wages. So wage earners pay in more than they get back, and the holders of bonds get back more than they pay in.
 
-The book calls the largest firms and their allies in government dominant capital, and the model takes the 100 largest firms to stand for it. The module gives these firms more of the interest as they grow, and a lower rate of tax.
+The book calls the largest firms and their allies in government dominant capital. The model uses the 100 largest firms to represent it. The module gives these firms more of the interest as they grow, and a lower rate of tax.
 
 ### What the theory says
 
@@ -2643,12 +2698,12 @@ These sources give measurements at certain dates. They give no rule and no rate 
 ### What the module does each year
 
 1. **It works out the year's interest.** The interest is the government's debt, which the debt module publishes, times the normal rate of return.
-2. **It divides the debt among three groups of holders.** Firms hold 52 per cent. Households hold 31 per cent directly, and the richest one per cent of households hold 42 per cent of that. Government bodies and holders abroad hold the remaining 17 per cent.
+2. **It divides the debt among three groups of holders.** Firms hold 52 per cent. Households hold 31 per cent directly, and the richest one per cent of households hold 42 per cent of that. Government agencies and holders abroad hold the remaining 17 per cent.
 3. **It divides the firms' holdings among the firms.** Each firm holds public debt in proportion to its capitalization. So the top 100's part of the firms' holdings is their part of all capitalization.
 4. **In a crisis the top 100 hold more.** The book's sources call this the flight to safety. When unemployment is above 5 per cent, each unit of a top-100 firm's capitalization counts for more. At 10 per cent unemployment or above it counts 1.83 times, and between 5 and 10 per cent it rises in proportion.
-5. **It sets a tax for the interest.** The tax is one rate on all income: on all wages, and on each firm's earnings before any income from the public debt. The rate is set in law in the first year to cover that year's interest. After that it moves with the government's whole account (the debt module, step 8): owners have the rates cut after a surplus, the rates rise after a deficit, and the rate on earnings wears down each year. When the interest costs more than the tax brings in, owners lend the government the difference; when it costs less, the tax repays them. A tax on income takes a part of income, so a firm that has no income pays none. For example, a firm that earns 3 from its markup but paid 5 to other modules' taxes last year has earnings of minus 2 and pays no tax for interest. A firm whose capitalization is below nothing holds no public debt.
+5. **It sets a tax for the interest.** The tax is one rate on all income: on all wages, and on each firm's earnings before any income from the public debt. The rate is set in law in the first year to cover that year's interest. After that it moves with the government's whole account (the debt module, step 8). Owners have the rates cut after a surplus. The rates rise after a deficit. The rate on earnings wears down each year. When the interest costs more than the tax brings in, owners lend the government the difference. When it costs less, the tax repays them. A tax on income takes a part of income, so a firm that has no income pays none. For example, a firm that earns 3 from its markup but paid 5 to other modules' taxes last year has earnings of minus 2 and pays no tax for interest. A firm whose capitalization is below nothing holds no public debt.
 6. **The top 100 pay a lower rate.** Their rate, as a part of the rate of everybody else, is one minus their part of all capitalization. The reduction is multiplied by one minus the level of popular resistance, which is the resistance module's number, between 0 and 1, for how strongly the population pushes back. Wage earners and the other firms make up what the top 100 do not pay. When 100 firms or fewer are left, they are all in the top 100 and hold all capitalization, so with no resistance they pay no tax and wage earners pay all of it.
-7. **It asks the core to make six payments.** Two are the tax: each firm pays its tax to the government, and wage earners pay theirs. Four are the interest, which the government pays out of the tax it has received: 52 per cent to firms in proportion to their holdings, 18 per cent to wage earners for the households outside the richest one per cent, 13 per cent to the richest one per cent of households, and 17 per cent to the holders that the module does not follow. No payer pays more than it has. A firm cannot pay more tax than it earns in the year, wage earners cannot pay more than all wages, and the government cannot pay out more than it collected. "The record of transfers" above describes how the core settles payments.
+7. **It asks the core to make six payments.** The core is the part of the code in `core.py` that keeps the list of firms and does the bookkeeping. Two are the tax: each firm pays its tax to the government, and wage earners pay theirs. Four are the interest, which the government pays out of the tax it has received: 52 per cent to firms in proportion to their holdings, 18 per cent to wage earners for the households outside the richest one per cent, 13 per cent to the richest one per cent of households, and 17 per cent to the holders that the module does not follow. No payer pays more than it has. A firm cannot pay more tax than it earns in the year, wage earners cannot pay more than all wages, and the government cannot pay out more than it collected. The section on how the core settles payments between firms, wage earners and the government describes this.
 8. **The core adds the result to each firm's earnings.** For each firm it enters the interest received less the tax paid, for each employee, as an income called "public debt income". The amount is replaced every year, so it is never counted twice. It is not a markup, and the core keeps it apart from the markup. A newly founded firm starts with none.
 9. **It reports** the numbers listed below. A number that is a part of something that is nothing, such as the gain of the firms outside the top 100 when there are none, is reported as 0.
 
@@ -2668,14 +2723,14 @@ The wage itself is not changed. The core records what wage earners pay and recei
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `firms_part` | 0.52 | The part of the public debt that firms hold | Hager 2015, note 1: United States businesses in the 1950s. Holding it fixed is our own choice. The same note gives 23 per cent for 2009 to 2014. |
-| `household_part` | 0.31 | The part that households hold directly | The same note, for the 1950s. Holding it fixed is our own choice. The note gives 9 per cent for 2009 to 2014. |
-| `rich_households` | 0.42 | The part of household holdings that belongs to the richest one per cent | Hager 2013, Table 2, for 2010. Holding it fixed is our own choice. The table gives 24.6 per cent for 1962. |
-| `flight_weight` | 1.83 | How many times more debt a unit of a top-100 firm's capitalization holds in a complete crisis | Our own working. Hager prints no such weight. It is the number that turns a part of 77 per cent into a part of 86 per cent, his readings for the 2,500 largest corporations in 2006 and 2010. That is one crisis and a different group of firms. |
-| `usual_unemployment` | 0.05 | The unemployment at which there is no flight to safety | Our own choice |
-| `crisis_span` | 0.05 | The points of unemployment above the usual level that count as a complete crisis | Our own choice |
-| `tax_advantage` | 1.0 | How far the top 100's tax rate falls, as a part of the rate of others, for each unit of their part of all capitalization | Our own choice. At 1.0 a top 100 that holds a third of all capitalization pays about two thirds of the rate of others. That is near the 28 against 41 per cent that Hager and Baines report. |
-| `wage_tax` | 1.0 | The rate on wages as a part of the rate on earnings. 1 means one rate on all income. | Our own choice. It rests on Hager's remark that no tax is set aside for interest. |
+| `firms_part` | 0.52 | The part of the public debt that firms hold | Hager 2015, note 1: United States businesses in the 1950s. Holding it fixed is this model's own choice. The same note gives 23 per cent for 2009 to 2014. |
+| `household_part` | 0.31 | The part that households hold directly | The same note, for the 1950s. Holding it fixed is this model's own choice. The note gives 9 per cent for 2009 to 2014. |
+| `rich_households` | 0.42 | The part of household holdings that belongs to the richest one per cent | Hager 2013, Table 2, for 2010. Holding it fixed is this model's own choice. The table gives 24.6 per cent for 1962. |
+| `flight_weight` | 1.83 | How many times more debt a unit of a top-100 firm's capitalization holds in a complete crisis | This model's own working. Hager prints no such weight. It is the number that turns a part of 77 per cent into a part of 86 per cent, his readings for the 2,500 largest corporations in 2006 and 2010. That is one crisis and a different group of firms. |
+| `usual_unemployment` | 0.05 | The unemployment at which there is no flight to safety | This model's own choice |
+| `crisis_span` | 0.05 | The points of unemployment above the usual level that count as a complete crisis | This model's own choice |
+| `tax_advantage` | 1.0 | How far the top 100's tax rate falls, as a part of the rate of others, for each unit of their part of all capitalization | This model's own choice. At 1.0 a top 100 that holds a third of all capitalization pays about two thirds of the rate of others. That is near the 28 against 41 per cent that Hager and Baines report. |
+| `wage_tax` | 1.0 | The rate on wages as a part of the rate on earnings. 1 means one rate on all income. | This model's own choice. It is based on Hager's remark that no tax is set aside for interest. |
 | `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
 
 ### What it reads from other modules and what it gives them
@@ -2710,9 +2765,9 @@ It publishes thirteen numbers. Only the last one is read by another module.
 
 - **The debt does not grow when large owners pay less tax.** This is Hager's main argument about the present. The debt module fixes the government's ordinary interest at 2 per cent of all income, and this module does not change that.
 - **Three of Hager's figures are held fixed for a whole run.** He shows that they moved.
-- **The flight to safety of one crisis is applied to every crisis.** Measuring crisis by unemployment is also ours.
-- **The form of the tax advantage is ours.** The sources say that the tax rate of large corporations falls as their power rises. They give no formula. Letting popular resistance shrink the advantage is ours too.
-- **The rate of tax for interest is set once and kept.** This is our own choice. So is taxing earnings before income from the public debt and not after. A firm that made a loss is not taxed and is not paid back; a refund for losses would be a payment from the government that the module does not make. Because the interest on what owners lend is itself borrowed, the debt would grow at the normal rate of return if nothing pressed for repayment; the debt module's holders' pressure does.
+- **The flight to safety of one crisis is applied to every crisis.** Measuring crisis by unemployment is also this model's own choice.
+- **The form of the tax advantage is this model's own choice.** The sources say that the tax rate of large corporations falls as their power rises. They give no formula. Letting popular resistance shrink the advantage is also this model's own choice.
+- **The rate of tax for interest is set once and kept.** This is this model's own choice. So is taxing earnings before income from the public debt and not after. A firm that made a loss is not taxed and is not paid back. A refund for losses would be a payment from the government, and the module makes none. The interest on what owners lend is itself borrowed. So the debt would grow at the normal rate of return if nothing pressed for repayment. In the debt module, the holders of the debt press for repayment.
 - **The tax is worked out on the figures at the start of the year and collected at the end.**
 - **The model uses the 100 largest firms where Hager uses the 2,500 largest corporations.**
 - **Households outside the richest one per cent are counted as wage earners.**
@@ -2722,8 +2777,8 @@ It publishes thirteen numbers. Only the last one is read by another module.
 - **Hager's finding that government papers came to speak the language of bondholders has no place in the rule.**
 - **The whole net amount arrives in the first year of a run.** The capitalist share of income steps up at once.
 - **Nothing answers the loss of wage earners.** They pay most of the tax, and no rule in the model responds.
-- **What trial runs show.** These trials started with 60,000 firms, a fifth of the full count, so they show direction and not size. During the merger wave the top 100's part of the firms' holdings rose from 2 to 31 per cent in thirty years, and their tax rate fell to 0.70 of the rate of others. Their net gain was then 9.3 per cent of their other earnings, against 7.1 per cent for other firms. In the first bout of stagflation the flight to safety raised their part of the firms' holdings to 45 per cent, where a trial without the flight gave 33 per cent. Their net gain was 7.5 per cent against 2.8 per cent for other firms. After the bout the top 100 gained less from the debt than other firms for about twenty years, for each unit of their other earnings. Price rises and resistance had raised their risk, and holdings follow capitalization. Over 119 years their part of the firms' holdings reached 62 per cent after 75 years and 83 per cent after 100, which is the range Hager reports for the 2,500 largest corporations. Their tax rate fell to 0.36 of the rate of others. The gain in differential capitalization credited to the module never exceeded 0.03 in either direction over five years. After the first bout the runs with and without the module differ in the timing of the next bout. That difference comes from small changes in which firms are among the top 100, and not from any stated effect of the public debt.
-- **At the full count.** In one run of 60 years from 300,000 firms, differential capitalization was 1,392 in the year labelled 1920 against 1,351 without the module, 3,184 in 1935 against 3,077, and 8,174 in 1950 against 8,121. The capitalist share of income was 10.7 per cent in 1920 against 9.8 per cent, and 12.9 per cent in 1950 against 12.0 per cent. In 1950 wage earners paid tax of 1.73 per cent of all income and received interest of 0.35 per cent. Firms paid 0.24 per cent and received 1.02 per cent. Every payment was made in full.
+- **What trial runs show.** These trials started with 60,000 firms, a fifth of 300,000, so they show direction and not size. During the merger wave the top 100's part of the firms' holdings rose from 2 to 31 per cent in thirty years, and their tax rate fell to 0.70 of the rate of others. Their net gain was then 9.3 per cent of their other earnings, against 7.1 per cent for other firms. In the first period of stagflation the flight to safety raised their part of the firms' holdings to 45 per cent, where a trial without the flight gave 33 per cent. Their net gain was 7.5 per cent against 2.8 per cent for other firms. After the period the top 100 gained less from the debt than other firms for about twenty years, for each unit of their other earnings. Price rises and resistance had raised their risk, and holdings follow capitalization. Over 119 years their part of the firms' holdings reached 62 per cent after 75 years and 83 per cent after 100, which is the range Hager reports for the 2,500 largest corporations. Their tax rate fell to 0.36 of the rate of others. The gain in differential capitalization credited to the module never exceeded 0.03 in either direction over five years. After the first period the runs with and without the module differ in the timing of the next period. That difference comes from small changes in which firms are among the top 100, and not from any stated effect of the public debt.
+- **From 300,000 firms.** In one run of 60 years from 300,000 firms, differential capitalization was 1,392 in the year labelled 1920 against 1,351 without the module, 3,184 in 1935 against 3,077, and 8,174 in 1950 against 8,121. The capitalist share of income was 10.7 per cent in 1920 against 9.8 per cent, and 12.9 per cent in 1950 against 12.0 per cent. In 1950 wage earners paid tax of 1.73 per cent of all income and received interest of 0.35 per cent. Firms paid 0.24 per cent and received 1.02 per cent. Every payment was made in full.
 - **The order in which modules are listed makes no difference.** Two trial runs with the modules listed in opposite orders gave identical figures.
 
 What should happen: the capitalist share of income should be higher with the module than without it, because firms receive 52 per cent of the interest and pay a part of the tax only as large as their part of all income. Wage earners should pay most of the tax and lose on balance. During a merger wave the top 100's part of the debt should rise with their part of all capitalization, and their tax rate should fall. In a crisis the flight to safety should widen their advantage. The effect on differential capitalization should be small, because the interest is small beside the markup. When the risk of the top 100 is high, their capitalization is low for their earnings, and their holdings of debt should then be low for their earnings as well.
@@ -2738,7 +2793,7 @@ Name in the model: `policy_rate`
 
 The normal rate of return is the rate that owners feel sure they can get. Every firm's capitalization is its expected earnings divided by this rate, so a lower rate makes every firm worth more. Without this module the rate is fixed at 5 per cent. This module moves it.
 
-Think of a central bank. When firms hire fast, it raises the rate of interest. When hiring is slow, it lowers the rate, and every share and bond is then worth more. The paper this module rests on argues that owners gain from slow hiring in this way.
+Think of a central bank. When firms hire fast, it raises the rate of interest. When hiring is slow, it lowers the rate, and every share and bond is then worth more. The paper this module is based on argues that owners gain from slow hiring in this way.
 
 The module treats this as the conduct of government, which the book counts as part of the same order of power as business. Nothing is entered from outside: the growth of employment comes from the hiring that other modules produce, and the population's resistance brings the conduct about.
 
@@ -2756,7 +2811,7 @@ The rate is tied to the government bond:
 
 - The government bond market "reflects, through its benchmark yield, the universal normal rate of return" (chapter 13).
 - "Government deliberations and decisions are constantly under the long shadow of the bond market, and even central bankers, who ostensibly 'determine' the short-term 'risk-free' rate of interest, in fact take their cue from the 'market'" (chapter 12).
-- "The normal rate of return is common to dominant capital and the average and therefore drops from the ratio" (chapter 14). So the rate has no place in the differential measures.
+- "The normal rate of return is common to dominant capital and the average and therefore drops from the ratio" (chapter 14). So the rate has no place in differential capitalization, breadth or depth.
 
 What the 2016 paper found for the United States:
 
@@ -2774,19 +2829,19 @@ These sources give a correlation, a lead of five years and averages of ten years
 
 ### What the module does each year
 
-1. **It takes the starting rate as the customary rate.** This is the 5 per cent that the model starts with. The module leaves the rate alone until step 2 has happened.
-2. **Resistance brings a change of conduct.** Popular resistance is the resistance module's number, between 0 and 1, for how strongly the population pushes back. In the first year in which it stands above 0.3, the government takes up the practice of leaning against the growth of employment. The practice is never given up. Its force grows by one twentieth each year and is complete after twenty years.
-3. **The rate follows the growth of employment of five years earlier.** The module takes the yearly growth of employment, averaged over ten years, as that average stood five years ago. It subtracts the growth of the working population. The normal rate of return is the customary rate, plus that difference, times a setting called the slope, times the force of the practice. The slope is 1: one point of employment growth moves the rate by one point. The rate cannot go below 1 per cent or above 20 per cent.
-4. **The rate bears on hiring.** The sabotage module (module 1) has a markup at which small firms hire neither more nor less than the working population grows, 0.10 by default. The module publishes a number that multiplies that markup. The number is 1 at the customary rate. It moves away from 1 by a quarter of the proportion by which the rate differs from the customary rate. A higher rate therefore makes small firms hire less, and a lower rate makes them hire more.
+1. **It holds the rate at 5 per cent at first.** This is the starting rate of the model. The module leaves the rate alone until step 2 has happened.
+2. **Resistance brings a change of policy.** Popular resistance is the resistance module's number, between 0 and 1, for how strongly the population pushes back. In the first year in which it stands above 0.3, the government adopts a policy of leaning against the growth of employment. The policy is never given up. Its strength grows by one twentieth each year and is complete after twenty years.
+3. **The rate follows the growth of employment of five years earlier.** The module takes the yearly growth of employment, averaged over ten years, as that average stood five years ago. It subtracts the growth of the working population. The normal rate of return is the starting rate, plus that difference, times a setting called the slope, times the strength of the policy. The slope is 1: one point of employment growth moves the rate by one point. The rate cannot go below 1 per cent or above 20 per cent.
+4. **The rate bears on hiring.** The sabotage module (module 1) has a markup at which small firms hire neither more nor less than the working population grows, 0.10 by default. The module publishes a number that multiplies that markup. The number is 1 at the starting rate. It moves away from 1 by a quarter of the proportion by which the rate differs from the starting rate. A higher rate therefore makes small firms hire less, and a lower rate makes them hire more.
 5. **It reports** the numbers listed below.
 
 Every firm's capitalization is divided by the same rate. Step 3 therefore raises or lowers all capitalization in one proportion and leaves differential capitalization as it was. Differential capitalization is the average capitalization of the top 100 firms divided by the average of all firms. Only step 4 can reach it.
 
-**An example.** The change of conduct happened ten years ago, so the force of the practice is one half. Over the ten years that ended five years ago, employment grew by 0.7 per cent a year on average. The working population grows by 1.7 per cent a year, so employment fell short by 1 point.
+**An example.** The change of policy happened ten years ago, so the strength of the policy is one half. Over the ten years that ended five years ago, employment grew by 0.7 per cent a year on average. The working population grows by 1.7 per cent a year, so employment fell short by 1 point.
 
 - The rate is 5 − 1 × 1 × 0.5 = 4.5 per cent.
-- Every firm's capitalization is then 5 ÷ 4.5 = 1.11 times what it would be at the customary rate.
-- The rate is one tenth below the customary rate. The number of step 4 is 1 − 0.25 × 0.1 = 0.975. Small firms now hire faster than the working population grows when the markup of their industry is above 0.0975. At the customary rate it has to be above 0.10.
+- Every firm's capitalization is then 5 ÷ 4.5 = 1.11 times what it would be at the starting rate.
+- The rate is one tenth below the starting rate. The number of step 4 is 1 − 0.25 × 0.1 = 0.975. Small firms now hire faster than the working population grows when the markup of their industry is above 0.0975. At the starting rate it has to be above 0.10.
 
 ### Settings
 
@@ -2795,9 +2850,9 @@ Every firm's capitalization is divided by the same rate. Step 3 therefore raises
 | `slope` | 1.0 | How many points the rate moves for each point of employment growth | A plain setting with no source. The 2016 paper gives the direction and no size. The value 1 was chosen only because it is the simplest. It makes no claim about any country or period. |
 | `lag` | 5 | The years by which the rate follows the growth of employment | The 2016 paper, Figure 12 |
 | `window` | 10 | The years over which the growth of employment is averaged | The 2016 paper, Figure 12 |
-| `established_at` | 0.3 | The level of popular resistance at which the government takes up the practice | Our own choice |
-| `materialize` | 20 | The years from the change of conduct until the practice has its full force | Our own choice. Twenty years is the distance from 1939 to "the early 1960s" in the paper's account of the United States. That is one episode, and the paper gives no general length. |
-| `hiring` | 0.25 | How far the markup of step 4 moves, in proportion, for each unit of proportional change in the rate | Our own choice |
+| `established_at` | 0.3 | The level of popular resistance at which the government adopts the policy | This model's own choice |
+| `materialize` | 20 | The years from the change of policy until the policy has its full strength | This model's own choice. Twenty years is the distance from 1939 to "the early 1960s" in the paper's account of the United States. That is one episode, and the paper gives no general length. |
+| `hiring` | 0.25 | How far the markup of step 4 moves, in proportion, for each unit of proportional change in the rate | This model's own choice |
 | `lowest` | 0.01 | The rate cannot fall below this | A plain limit with no source. It exists because capitalization is divided by the rate, so the rate must stay above zero. |
 | `highest` | 0.20 | The rate cannot rise above this | A plain limit with no source |
 | `top` | 100 | How many firms are counted in the power index | The book, chapter 14 |
@@ -2814,35 +2869,35 @@ It publishes six numbers.
 |---|---|---|
 | `policy_rate_markup` | The number of step 4 | The sabotage module multiplies it into the markup at which small firms hire neither more nor less than the working population grows |
 | `policy_rate` | The normal rate of return it has set | Nobody |
-| `policy_rate_force` | The force of the practice, from 0 to 1 | Nobody |
+| `policy_rate_force` | The strength of the policy, from 0 to 1 | Nobody |
 | `policy_rate_employment_growth` | The lagged growth of employment that the rate follows | Nobody |
 | `policy_rate_power_index` | The average capitalization of the top 100 firms divided by the wage, at the start of the year. The 2016 paper calls this the power index. | Nobody |
-| `policy_rate_power_index_customary` | The same index worked out at the customary rate | Nobody |
+| `policy_rate_power_index_customary` | The same index worked out at the starting rate | Nobody |
 
 ### What is known to be wrong or untested
 
-- **The size of every movement rests on a setting with no source.** Only the direction and the timing of the movements can be read as results.
+- **The size of every movement depends on a setting with no source.** Only the direction and the timing of the movements can be read as results.
 - **The two limits on the rate have no source.** With the slope at 1 neither was reached in any run. With a slope of 4 the rate reached the lowest limit, and that limit then decided how far capitalization rose. A relation of power inside the model should take the place of both limits.
-- **What triggers the change of conduct is ours.** The paper says only that a crisis was resolved by re-ordering the mode of power. Tying the change to popular resistance, the level of 0.3, the twenty equal steps, and the rule that the practice is never given up are all our own.
+- **What triggers the change of policy is this model's own choice.** The paper says only that a crisis was resolved by re-ordering the mode of power. Tying the change to popular resistance, the level of 0.3, the twenty equal steps, and the rule that the policy is never given up are all this model's own choice.
 - **The lag, the average and the twenty years come from the paper's account of one country.**
-- **What the growth of employment is measured against is ours.** The paper does not say. The module measures it against the growth of the working population.
-- **The rate is fixed before the change of conduct.** The book calls the rate "ever-fluctuating".
-- **The form of step 4 and its strength of a quarter are ours.** The book says that activity is conditional on the normal rate of return. It gives no rule.
+- **What the growth of employment is measured against is this model's own choice.** The paper does not say. The module measures it against the growth of the working population.
+- **The rate is fixed before the change of policy.** The book calls the rate "ever-fluctuating".
+- **The form of step 4 and its strength of a quarter are this model's own choice.** The book says that activity is conditional on the normal rate of return. It gives no rule.
 - **Price rises do not move the rate,** although chapter 16 lists the normal rate of return among the things "affected by inflation".
 - **There is one rate.** Chapter 13 says that each type of instrument had its own.
 - **Holders of bonds do not appear as a group that presses on government.** The rule states the outcome and not the contest.
 - **The paper's link from sabotage to systemic fear is not in this module.**
 - **A lower rate enlarges the government's debt.** The debt module works out that debt as a fixed interest payment divided by the normal rate of return, so the debt grows and the interest stays the same.
-- **The first rise of the rate depends on a fault elsewhere.** After a bout of stagflation unemployment falls to its lowest possible level, and the rush of hiring that takes it there is what first raises the rate.
-- **The timing of bouts is very sensitive.** A bout of stagflation is a run of years in which the top 100 raise prices together while hiring is cut. A change of one point in the rate moved the later bouts by about five years. A comparison of two runs in a single year can therefore mislead.
-- **The paper's reversal of 1939 did not appear.** In trial runs the power index moved against the lagged growth of employment both before the change of conduct and after it. The correlations on ten-year averages were −0.60 and −0.32. The paper reports that the two moved together before 1939.
-- **What full runs show.** These runs started with 300,000 firms and covered 119 years. Popular resistance passed 0.3 in the year labelled 1939, and every printed figure up to 1940 was the same as without the module. After that the rate followed the bouts of stagflation and the booms between them. It peaked at 5.9, 5.9 and 6.0 per cent in the years labelled 1953, 1974 and 1991, and fell to 4.1, 4.0 and 4.2 per cent in 1964, 1981 and 2005. Neither limit was reached. At readings taken every ten years, the power index stood between 0.87 and 1.18 of its value at the customary rate. Differential capitalization was 8,122 in 1950 against 8,121 without the module, 15,563 against 14,374 in 1970, 19,941 against 16,481 in 1990 and 21,983 against 17,131 in 2005. These differences do not show a steady gain for the top 100. They arise because the later bouts came about five years earlier with the module on. For the same reason unemployment in 2005 was 0.5 per cent with the module and 6.0 per cent without it.
-- **What depends on the slope.** The same run with a slope of 4 had its turning points in the same years, within two years. The swings grew in proportion: the rate peaked at 8.6, 9.0 and 9.2 per cent, fell to 1.1, 1.0 and 2.4 per cent, and touched the lowest limit in 1982. The power index then stood between 0.65 and 2.07 of its value at the customary rate. In trials that started with 60,000 firms, the rate moved between 4.2 and 5.5 per cent at a slope of 0.5, between 3.4 and 5.9 at 1, between 2.3 and 6.8 at 2, and between 1.0 and 8.7 at 4. With a slope of 0 every figure was the same as without the module.
-- **A swing of its own is weak at the default.** A rule that answers its own effect after a delay can swing by itself. With a slope of 4, trial runs showed the rate and unemployment swinging together every thirteen to nineteen years with no bout of stagflation between. With a slope of 1 the rate peaked once at 5.9 per cent, fell to 4.3 per cent nine years later, and then stayed between 4.5 and 5.1 per cent until the last crisis.
-- **With step 4 switched off, the differential measures do not move.** In a trial with `hiring` set to 0, differential capitalization, unemployment and the capitalist share of income equalled those of the run without the module in every year, to within rounding error.
+- **The first rise of the rate depends on a fault elsewhere.** After a period of stagflation unemployment falls to its lowest possible level, and the rush of hiring that takes it there is what first raises the rate.
+- **The timing of periods is very sensitive.** A period of stagflation is a run of years in which the top 100 raise prices together while hiring is cut. A change of one point in the rate moved the later periods by about five years. A comparison of two runs in a single year can therefore mislead.
+- **The paper's reversal of 1939 did not appear.** In trial runs the power index moved against the lagged growth of employment both before the change of policy and after it. The correlations on ten-year averages were −0.60 and −0.32. The paper reports that the two moved together before 1939.
+- **What full runs show.** These runs started with 300,000 firms and covered 119 years. Popular resistance passed 0.3 in the year labelled 1939, and every printed figure up to 1940 was the same as without the module. After that the rate followed the periods of stagflation and the booms between them. It peaked at 5.9, 5.9 and 6.0 per cent in the years labelled 1953, 1974 and 1991, and fell to 4.1, 4.0 and 4.2 per cent in 1964, 1981 and 2005. Neither limit was reached. At readings taken every ten years, the power index stood between 0.87 and 1.18 of its value at the starting rate. Differential capitalization was 8,122 in 1950 against 8,121 without the module, 15,563 against 14,374 in 1970, 19,941 against 16,481 in 1990 and 21,983 against 17,131 in 2005. These differences do not show a steady gain for the top 100. They arise because the later periods came about five years earlier with the module on. For the same reason unemployment in 2005 was 0.5 per cent with the module and 6.0 per cent without it.
+- **What depends on the slope.** The same run with a slope of 4 had its turning points in the same years, within two years. The swings grew in proportion: the rate peaked at 8.6, 9.0 and 9.2 per cent, fell to 1.1, 1.0 and 2.4 per cent, and touched the lowest limit in 1982. The power index then stood between 0.65 and 2.07 of its value at the starting rate. In trials that started with 60,000 firms, the rate moved between 4.2 and 5.5 per cent at a slope of 0.5, between 3.4 and 5.9 at 1, between 2.3 and 6.8 at 2, and between 1.0 and 8.7 at 4. With a slope of 0 every figure was the same as without the module.
+- **A swing of its own is weak at the default.** A rule that answers its own effect after a delay can swing by itself. With a slope of 4, trial runs showed the rate and unemployment swinging together every thirteen to nineteen years with no period of stagflation between. With a slope of 1 the rate peaked once at 5.9 per cent, fell to 4.3 per cent nine years later, and then stayed between 4.5 and 5.1 per cent until the last crisis.
+- **With step 4 switched off, differential capitalization does not move.** In a trial with `hiring` set to 0, differential capitalization, unemployment and the capitalist share of income equalled those of the run without the module in every year, to within rounding error.
 - **The order in which modules are listed makes no difference.** Two trial runs with the modules listed in opposite orders gave identical figures.
 
-What should happen: before the change of conduct nothing should differ from a run without the module. After it, the rate should fall some years after every period of slow hiring and rise some years after every boom. All capitalization and the power index should move in the opposite direction to the rate. A high rate should slow hiring, and slow hiring should lower the rate five years later. A long crisis should be followed by a lower rate and a higher power index, which is the direction of the paper's reading of the United States after the 1980s.
+What should happen: before the change of policy nothing should differ from a run without the module. After it, the rate should fall some years after every period of slow hiring and rise some years after every boom. All capitalization and the power index should move in the opposite direction to the rate. A high rate should slow hiring, and slow hiring should lower the rate five years later. A long crisis should be followed by a lower rate and a higher power index, which is the direction of the paper's reading of the United States after the 1980s.
 
 ---
 
@@ -2909,7 +2964,7 @@ These sources give no rule and no rate for who obtains a protection, how much it
 
 When one firm buys another, the merged firm keeps the buyer's protection and its remaining years. A protected buyer therefore extends its protection over what it buys, and the protection of a bought firm ends.
 
-The protection premium is one of three premiums that the model treats as holds on the same buyers. The other two belong to the price leaders and wants modules. "How markup components combine" above explains what happens when a firm has more than one.
+The protection premium is one of the three parts of the markup that hold the same buyers (size, protection and wants). The price leaders and wants modules own the other two. "How markup components combine" above explains what happens when a firm has more than one.
 
 **An example.** A firm is worth 100 times the average firm, so its tie is 100 ÷ (100 + 100) = 0.5.
 
@@ -2923,15 +2978,15 @@ The protection premium is one of three premiums that the model treats as holds o
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `premium` | 0.5 | How far a protection raises a firm's markup under full enforcement. 0.5 means one and a half times. | Our own choice |
-| `term` | 15 | The years a protection lasts | Our own choice. Fifteen years is the renewal that the Israeli cable companies sought for one licence. That is one case, and the sources give no general term. |
-| `grant_any` | 0.002 | The yearly chance that a firm without a protection obtains one, whatever its tie | Our own choice |
-| `grant_tied` | 0.10 | The further yearly chance at a tie of 1 | Our own choice |
-| `renew` | 1.0 | The chance that an ending protection is renewed, at a tie of 1 | Our own choice |
-| `tie_size` | 100.0 | The capitalization, in multiples of the average firm's, at which a firm's tie is one half | Our own choice |
-| `bar` | 1.0 | The part of entry that is barred in an industry wholly under protection, under full enforcement | Our own choice |
-| `volume_cost` | 0.5 | The employees given up for each unit of price rise in the year of the grant | Our own choice, the same figure as in the sabotage module |
-| `against` | "own" | What the premium multiplies. "own" is the rule: the firm's own markup. "neighbours" is kept for comparisons only: the premium is then set so that the firm stands at one and a half times the average of the unprotected firms of its industry. | Our own choice |
+| `premium` | 0.5 | How far a protection raises a firm's markup under full enforcement. 0.5 means one and a half times. | This model's own choice |
+| `term` | 15 | The years a protection lasts | This model's own choice. Fifteen years is the renewal that the Israeli cable companies sought for one licence. That is one case, and the sources give no general term. |
+| `grant_any` | 0.002 | The yearly chance that a firm without a protection obtains one, whatever its tie | This model's own choice |
+| `grant_tied` | 0.10 | The further yearly chance at a tie of 1 | This model's own choice |
+| `renew` | 1.0 | The chance that an ending protection is renewed, at a tie of 1 | This model's own choice |
+| `tie_size` | 100.0 | The capitalization, in multiples of the average firm's, at which a firm's tie is one half | This model's own choice |
+| `bar` | 1.0 | The part of entry that is barred in an industry wholly under protection, under full enforcement | This model's own choice |
+| `volume_cost` | 0.5 | The employees given up for each unit of price rise in the year of the grant | This model's own choice, the same figure as in the sabotage module |
+| `against` | "own" | What the premium multiplies. "own" is the rule: the firm's own markup. "neighbours" is kept for comparisons only: the premium is then set so that the firm stands at one and a half times the average of the unprotected firms of its industry. | This model's own choice |
 | `top` | 100 | How many firms count as dominant capital in the reports | The book, chapter 14 |
 
 ### What it reads from other modules and what it gives them
@@ -2951,25 +3006,31 @@ It publishes eight numbers.
 | `protection_renewals` | The number renewed | Nobody |
 | `protection_lapses` | The number that ended | Nobody |
 
-It owns the markup component "protection premium". The cost cutting module (module 5) does not wear this premium down, which follows the sentence from chapter 16 quoted above.
+It owns the part of the markup named "protection premium". The cost cutting module (module 5) does not wear this premium down, which follows the sentence from chapter 16 quoted above.
 
 ### What is known to be wrong or untested
 
-- **The whole rule is ours.** The sources say that a protection is what owners capitalize, that it works by exclusion, that it depends on enforcement, and that earnings collapse when it is withdrawn. The form of every step and every number is our own.
-- **Measuring a firm's tie by its size is ours.** So is letting popular resistance weaken enforcement, and so is measuring the bar on entry by the protected firms' part of the industry's employees.
-- **Nearly all of the top 100 end up protected.** In a trial run 72 per cent of them held a protection after thirty years and 94 per cent after sixty. The module then acts as a standing addition to the markup of the largest firms.
+- **The whole rule is this model's own choice.** The sources say that a protection:
+  - is what owners capitalize
+  - works by exclusion
+  - depends on enforcement
+  - leaves earnings to collapse when it is withdrawn
+
+  The form of every step and every number is this model's own.
+- **Measuring a firm's tie to government by its size is this model's own choice.** So is letting popular resistance weaken enforcement, and so is measuring the bar on entry by the protected firms' part of the industry's employees.
+- **Nearly all of the top 100 end up protected.** In a trial run 72 per cent of them held a protection after thirty years and 94 per cent after sixty. The module then acts as a lasting rise in the markup of the largest firms.
 - **A protection does not lower the risk of its holder,** although chapter 13 says that government power bears on "earnings and risk".
 - **Rival firms do not contest a grant or a renewal,** although the cable case is such a contest.
 - **A large firm cannot buy a small firm to take over its protection,** although the 2002 book describes large firms buying new technology "through corporate takeover". In a merger the buyer keeps only its own protection.
 - **All protections have the same strength and the same term.**
 - **Protections do not differ between countries,** because the model has one country.
-- **What a premium multiplies has been tried both ways.** In runs of 60 years from 300,000 firms, the two values of `against` gave the same figures before the first bout of stagflation. After it, "neighbours" gave more: differential capitalization in the year labelled 1950 was 8,182 against 7,755. Only one set of random numbers was run, and a difference of that size after a bout is not safe from chance. The book gives no guidance on the point.
+- **What a premium multiplies has been tried both ways.** In runs of 60 years from 300,000 firms, the two values of `against` gave the same figures before the first period of stagflation. After it, "neighbours" gave more: differential capitalization in the year labelled 1950 was 8,182 against 7,755. Only one set of random numbers was run, and a difference of that size after a period is not safe from chance. The book gives no guidance on the point.
 - **Letting cost cutting wear the premium down has been tried.** It lowered differential capitalization in the year labelled 1920 from 1,546 to 1,401. It also recorded protected firms as having fallen behind in their methods, which chapter 16 contradicts.
-- **What trial runs show.** These trials started with 60,000 firms, a fifth of the full count, so they show direction and not size. Protections sorted themselves by size. In each five years between 900 and 3,800 protections were granted. Once the first terms had run out, between 800 and 2,500 ended in each five years and only 20 to 60 were renewed. After thirty years the average tie of the top 100 was 0.82. In that year the capitalist share of income was 11.4 per cent, and the top 100 earned 1.78 times the average for each employee. After sixty years differential capitalization was 1,165 and the capitalist share was 15.5 per cent.
-- **At the full count.** In one run of 60 years from 300,000 firms, differential capitalization was 1,546 in the year labelled 1920 against 1,351 without the module, 3,084 in 1935 against 3,077, and 7,755 in 1950 against 8,121. In 1920 the top 100 earned 1.59 times the average for each employee, against 1.32 times, and the capitalist share of income was 10.1 per cent against 9.8 per cent.
+- **What trial runs show.** These trials started with 60,000 firms, a fifth of 300,000, so they show direction and not size. Protections sorted themselves by size. In each five years between 900 and 3,800 protections were granted. Once the first terms had run out, between 800 and 2,500 ended in each five years and only 20 to 60 were renewed. After thirty years the average tie of the top 100 was 0.82. In that year the capitalist share of income was 11.4 per cent, and the top 100 earned 1.78 times the average for each employee. After sixty years differential capitalization was 1,165 and the capitalist share was 15.5 per cent.
+- **From 300,000 firms.** In one run of 60 years from 300,000 firms, differential capitalization was 1,546 in the year labelled 1920 against 1,351 without the module, 3,084 in 1935 against 3,077, and 7,755 in 1950 against 8,121. In 1920 the top 100 earned 1.59 times the average for each employee, against 1.32 times, and the capitalist share of income was 10.1 per cent against 9.8 per cent.
 - **The order in which modules are listed makes no difference.** Two trial runs with the modules listed in opposite orders gave identical figures.
 
-What should happen: early in a run all firms are of similar size, every tie is near zero, and a few small firms should obtain protections and lose them fifteen years later. As mergers make some firms very large, their ties should approach 1, and they should obtain protections and keep them. The top 100's earnings for each employee should then rise against the average, and differential capitalization should be higher than without the module. The capitalist share of income should rise, because protected prices rise and the wage does not. The bar on entry should limit hiring and raise unemployment a little. In a bout of stagflation popular resistance should weaken enforcement and narrow the premium.
+What should happen: early in a run all firms are of similar size, every tie is near zero, and a few small firms should obtain protections and lose them fifteen years later. As mergers make some firms very large, their ties should approach 1, and they should obtain protections and keep them. The top 100's earnings for each employee should then rise against the average, and differential capitalization should be higher than without the module. The capitalist share of income should rise, because protected prices rise and the wage does not. The bar on entry should limit hiring and raise unemployment a little. In a period of stagflation popular resistance should weaken enforcement and narrow the premium.
 
 ---
 
@@ -2979,11 +3040,11 @@ Name in the model: `privatisation`
 
 ### What it is about
 
-Without this module the largest firms add employees in two ways: they hire, and they buy other firms. This module adds a third way. It keeps a pool of people who work for the government and for no firm. The largest firms take over parts of that pool when they are able to act together and the population does not stop them.
+This module lets the largest firms take over public services. Without it, the largest firms add employees in two ways: they hire, and they buy other firms. This module adds a third way. It keeps a count of public employees, who work for the government and for no firm. The largest firms take over some of these employees when they are able to act together and the population does not stop them.
 
-Think of a city that runs its own water works. The city hands the water works to a large company for half of what it is worth. The same people do the same work, but now a company earns a markup on it.
+For example, a city runs its own water works. The city hands the water works to a large company for half of what it is worth. The same people do the same work, but a company earns a markup on it.
 
-The book calls the largest firms and their allies in government dominant capital, and the model takes the 100 largest firms to stand for it. The book calls growth by adding employees breadth.
+The book calls the largest firms and their allies in government dominant capital. The model uses the 100 largest firms in its place. The book calls growth by adding employees breadth.
 
 ### What the theory says
 
@@ -3007,7 +3068,7 @@ The terms of the handover (the 2002 book):
 - The group of state-owned firms in Israel "functioned more as a storage facility for privatisation targets, than as an accumulation-driven organisation".
 - In privatisation, the thing that let money make money "was often having the right political friends".
 
-What holds the door shut:
+What stops the largest firms from taking over public services:
 
 - With opposition neutralised "there has been little to prevent the wholesale spread of capitalism", and "large chunks of the public domain have been privatized and handed over to the capitalists" (chapter 4).
 - "Once communism collapsed in the late 1980s, government officials and politicians around the world seemed all too eager to dismantle their own welfare states" (chapter 5).
@@ -3017,52 +3078,61 @@ These sources give no rule and no rate for how fast public services are taken ov
 
 ### What the module does each year
 
-1. **It keeps a pool of public employment.** The people in the pool work for the government and for no firm. They are not in the model's list of firms, and they are not counted in the working population that firms hire from. At the start the pool is 5 per cent of that working population. Each year it grows at the rate at which the working population grows.
-2. **It works out how far the door to the pool is open.** The door is cohesion, times one minus the defence. Cohesion is the compass module's number, between 0 and 1, for how far the top 100 firms are able to act together. The defence is twice the level of popular resistance, and never more than 1. Popular resistance is the resistance module's number, between 0 and 1, for how strongly the population pushes back. The door is shut when cohesion is 0, and it is shut when popular resistance is one half or more.
-3. **The top 100 plan a takeover for next year.** The plan is 30 per cent of the pool, times the door. It cannot be more than a quarter of the employees that the top 100 already have.
-4. **Next year the takeover is carried out.** The planned number of employees leaves the pool and joins the top 100. Each top-100 firm receives a part in proportion to the employees it already has. Each keeps its earnings for each employee and its price, so the services earn a markup once a firm holds them. The green-field module (module 3) adds the same number of people to the working population, and it sets the same number of jobs aside before it lets other firms hire.
+1. **It keeps a count of public employees.** Public employees work for the government and for no firm. They are not in the model's list of firms, and they are not counted in the working population that firms hire from. At the start they are 5 per cent of that working population. Each year their number grows at the rate at which the working population grows.
+2. **It works out how far the largest firms can take over public services.** This number is cohesion, times one minus the defence:
+   - Cohesion is a number between 0 and 1 for how far the top 100 firms are able to act together. Module 7, which chooses between buying firms and raising prices, publishes it.
+   - The defence is twice the level of popular resistance, and never more than 1. Popular resistance is a number between 0 and 1 for how strongly the population pushes back. The resistance module publishes it.
+
+   No takeover can happen when cohesion is 0, or when popular resistance is one half or more.
+3. **The top 100 plan a takeover for next year.** The plan is 30 per cent of the public employees, times the number of step 2. It cannot be more than a quarter of the employees that the top 100 already have.
+4. **Next year the top 100 carry out the takeover.** The planned number of employees stop being public employees and join the top 100. Each top-100 firm receives a part in proportion to the employees it already has. Each keeps its earnings for each employee and its price, so the services earn a markup once a firm holds them. The green-field module (module 3) adds the same number of people to the working population. It sets the same number of jobs aside before it lets other firms hire.
 5. **The top 100 pay a price.** The worth of a takeover is the capitalization it adds to the top 100. The price is one half of the worth. The module publishes the price, and the debt module (module 2) reduces the government's debt by that amount in the following year. No firm's earnings change.
-6. **The takeover is not counted as new capacity.** The sabotage module (module 1) lowers markups in an industry where capacity grows faster than the working population. It does not see the takeover.
-7. **The government hires when the population resists.** While popular resistance is above 0, the government plans to hire some of the people who are out of work. The number is 16 per cent of those people, times the level of popular resistance. In the following year they leave the working population and join the pool. The module counts these public jobs apart from the rest of the pool, and they do not grow with the working population.
-7a. **These public jobs end as firms hire again.** The people without work at firms are those out of work and those in the public jobs of step 7. When their number falls from one year to the next, the public jobs fall by the same proportion raised to the power 1.14. For example, a fall of 10 per cent ends 11 per cent of the jobs. In the following year those people leave the pool and join the working population, where they look for work at firms. When the number does not fall, no job ends. A takeover takes from these jobs and from the rest of the pool in proportion.
-8. **A tax and loans pay the public employees.** Each person in the pool is paid the wage, by the government. The module charges one rate on all wages that firms pay and on every firm's earnings, set in law in the first year to cover that year's pay. After that it moves with the government's whole account (the debt module, step 8): owners have the rates cut after a surplus, the rates rise after a deficit, and the rate on earnings wears down each year. When the pay costs more than the tax brings in, as when the pool grows or firms' wages fall, owners lend the government the difference. When it costs less, the tax repays owners. A firm cannot pay more than it earns.
-9. **The government goes on paying for the services taken over.** Government organs buy them from the firms, at the wage of the employees who came from the pool. That number of employees grows each year with the working population. The same tax pays for it. So a takeover moves spending from public pay to purchases from firms, and it does not leave the tax bringing in more than the government pays out. In the sales module's account the organs are buyers: they spend all they receive in the same year. They buy from the firms that took the services over, each in proportion to the employees it took. A firm that buys such a firm takes over its part. The book's note on privatisation in chapter 17 says that government expenditures "haven't fallen. They have risen from 14 per cent of GDP in the 1960s to 17 per cent in the 1980s, and remained more or less at that level since then". Paying the wage and not the price is our own choice. With `go_on_buying` off, the government stops paying for a service once it is taken over.
+6. **The takeover does not count as new capacity.** The sabotage module (module 1) lowers markups in an industry where capacity grows faster than the working population. It does not see the takeover.
+7. **The government hires when the population resists.** While popular resistance is above 0, the government plans to hire some of the people who are out of work. The number is 16 per cent of those people, times the level of popular resistance. In the following year they leave the working population and become public employees. The module counts these public jobs apart from the other public employees, and they do not grow with the working population.
+7a. **These public jobs end as firms hire again.** The people without work at firms are those out of work and those in the public jobs of step 7. When their number falls from one year to the next, the public jobs fall by the same proportion raised to the power 1.14. For example, a fall of 10 per cent ends 11 per cent of the jobs. In the following year those people join the working population again and look for work at firms. When the number does not fall, no job ends. A takeover takes from these jobs and from the other public employees in proportion.
+8. **A tax and loans pay the public employees.** The government pays each public employee the wage. The module charges one rate on all wages that firms pay and on every firm's earnings. The rate is set in law in the first year to cover that year's pay. After that it moves with the government's whole account (the debt module, step 8):
+   - Owners have the rates cut after a surplus.
+   - The rates rise after a deficit.
+   - The rate on earnings falls a little each year.
+
+   When the pay costs more than the tax brings in, owners lend the government the difference. This happens when the number of public employees grows or firms' wages fall. When the pay costs less, the tax repays owners. A firm cannot pay more than it earns.
+9. **The government goes on paying for the services taken over.** Government agencies buy them from the firms, at the wage of the employees who were public employees. That number of employees grows each year with the working population. The same tax pays for it. So a takeover moves spending from public pay to purchases from firms. It does not leave the tax bringing in more than the government pays out. In the sales module's account the government agencies are buyers that spend all they receive in the same year. They buy from the firms that took the services over, each in proportion to the employees it took. A firm that buys such a firm takes over its part. The book's note on privatisation in chapter 17 says that government expenditures "haven't fallen. They have risen from 14 per cent of GDP in the 1960s to 17 per cent in the 1980s, and remained more or less at that level since then". Paying the wage and not the price is this model's own choice. With `go_on_buying` off, the government stops paying for a service once it is taken over.
 10. **It reports** the numbers listed below.
 
-**An example.** The working population is 30 million, so the pool starts at 1.5 million. The top 100 firms employ 2 million and are worth 100 million together. Cohesion is 0.4 and popular resistance is 0.1.
+**An example.** The working population is 30 million, so there are 1.5 million public employees at the start. The top 100 firms employ 2 million and are worth 100 million together. Cohesion is 0.4 and popular resistance is 0.1.
 
-- The defence is 2 × 0.1 = 0.2, so the door is 0.4 × 0.8 = 0.32.
+- The defence is 2 × 0.1 = 0.2, so the number of step 2 is 0.4 × 0.8 = 0.32.
 - The plan is 0.3 × 0.32 × 1.5 million = 144,000 employees. That is below the limit of a quarter of 2 million.
 - Next year a top-100 firm with 20,000 employees receives 1,440 more.
 - The takeover adds 7.2 per cent to the employees of the top 100, so it is worth 7.2 million. The top 100 pay 3.6 million, and the government's debt falls by that much.
 - If 1.5 million people are out of work, the government plans to hire 0.16 × 0.1 × 1.5 million = 24,000 of them.
-- Say 200,000 people hold the public jobs of step 7. If the people without work at firms fall from 1.7 million to 1.5 million, a fall of 11.8 per cent, then 1 − (1.5 ÷ 1.7)^1.14 = 13.3 per cent of those jobs end: 26,600 people go back to looking for work at firms the next year.
-- The 1.5 million public employees are paid 1.5 million wages. If firms pay 28 million wages and earn 4 million, the rate is 1.5 ÷ 32 = 4.7 per cent.
+- Say 200,000 people hold the public jobs of step 7. The people without work at firms fall from 1.7 million to 1.5 million, a fall of 11.8 per cent. Then 1 − (1.5 ÷ 1.7)^1.14 = 13.3 per cent of those jobs end. So 26,600 people go back to looking for work at firms the next year.
+- The government pays the 1.5 million public employees 1.5 million wages. If firms pay 28 million wages and earn 4 million, the rate is 1.5 ÷ 32 = 4.7 per cent.
 
 ### Settings
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `start_part` | 0.05 | The pool at the start, as a part of the working population | Our own choice. The book's 14 to 17 per cent of gross domestic product is for the world from the 1960s. It is a record to compare with and not a setting. |
-| `absorb` | 0.3 | The part of the pool that the top 100 take over in a year when the door is fully open | Our own choice |
-| `defend` | 2.0 | The part of the door that is shut for each unit of popular resistance | Our own choice |
+| `start_part` | 0.05 | Public employees at the start, as a part of the working population | This model's own choice. The book's 14 to 17 per cent of gross domestic product is for the world from the 1960s. It is a figure to compare with, and not a setting. |
+| `absorb` | 0.3 | The part of public employees that the top 100 take over in a year when nothing holds them back | This model's own choice |
+| `defend` | 2.0 | How much each unit of popular resistance lowers the number of step 2 | This model's own choice |
 | `max_growth` | 0.25 | The most that one year's takeover may add to the employees of the top 100, as a part of those employees | A plain limit with no source |
-| `build` | 0.16 | The part of the people out of work whom the government hires in a year at full popular resistance. 0 switches public hiring off. | US emergency work programmes (Darby 1976, tables 1 and 2). Emergency workers rose from 0.47 million in 1933 to 2.48 million in 1934, the fastest rise in the record. The rise of 2.0 million is 0.16 of the 12.4 million out of work in 1933. Applying it at full resistance, and less at lower resistance, is our own choice. |
-| `release` | 1.14 | How fast the public jobs of step 7 end as the people without work at firms fall (step 7a). The jobs fall by the proportion of that fall raised to this power. 0 switches it off, and the jobs then grow with the working population as the rest of the pool does. | Darby 1976, table 2. From 1936 to 1942 the people without regular work fell from 9.03 to 2.66 million, and emergency workers from 3.65 to 0.91 million. The logarithm of the second fall is 1.14 times the logarithm of the first. Single years in which the number fell give 0.64 to 2.6. |
+| `build` | 0.16 | The part of the people out of work whom the government hires in a year at full popular resistance. 0 switches public hiring off. | US emergency work programmes (Darby 1976, tables 1 and 2). Emergency workers rose from 0.47 million in 1933 to 2.48 million in 1934, the fastest rise in US data. The rise of 2.0 million is 0.16 of the 12.4 million out of work in 1933. Applying it at full resistance, and less at lower resistance, is this model's own choice. |
+| `release` | 1.14 | How fast the public jobs of step 7 end as the people without work at firms fall (step 7a). The jobs fall by the proportion of that fall raised to this power. 0 switches it off, and the jobs then grow with the working population as other public employees do. | Darby 1976, table 2. From 1936 to 1942 the people without regular work fell from 9.03 to 2.66 million, and emergency workers from 3.65 to 0.91 million. The logarithm of the second fall is 1.14 times the logarithm of the first. Single years in which the number fell give 0.64 to 2.6. |
 | `floor` | 0.005 | The part of the working population that is always out of work. The government hires only from the people out of work beyond it. | A plain limit with no source, the same figure as in the green-field module |
 | `price_part` | 0.5 | The part of the worth of a takeover that the top 100 pay. 0 gives the services away, and 1 sells them at their full worth. | A plain setting with no source. One half is the middle between giving and selling at full worth. |
-| `go_on_buying` | on | Whether government organs go on buying the services taken over (step 9). Off, the government stops paying for them. | The book, chapter 17, the note on privatisation: government expenditures "haven't fallen" |
+| `go_on_buying` | on | Whether government agencies go on buying the services taken over (step 9). Off, the government stops paying for them. | The book, chapter 17, the note on privatisation: government expenditures "haven't fallen" |
 | `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
 
 ### What it reads from other modules and what it gives them
 
 It reads:
 
-- `cohesion` from the compass module (module 7)
+- `cohesion` from module 7, which chooses between buying firms and raising prices
 - `resistance` from the resistance module (module 8)
-- `force_hires` from the organised force module, taken as 0 when that module is off. These are people the military plans to hire, and the government does not count them as out of work.
+- `force_hires` from module 17 (war and the armed forces), taken as 0 when that module is off. These are people the armed forces plan to hire, and the government does not count them as out of work.
 
-It owns the income named "tax for public employment", which the core fills in with what each firm paid. It names one party, "organs buying services taken over", that spends all it receives on what firms sell. It sets a record on each firm, "services taken over": the employees the firm took over from the pool in all years. The sales module reads it the next year.
+It owns the income named "tax for public employment". The core, the part of the code in `core.py` that keeps the list of firms and does the bookkeeping, fills it in with what each firm paid. It names one party, "organs buying services taken over": the government agencies that buy the services taken over and spend all they receive on what firms sell. It sets a record on each firm, "services taken over": the public employees the firm took over in all years. The sales module reads it the next year.
 
 It publishes twelve numbers.
 
@@ -3073,29 +3143,29 @@ It publishes twelve numbers.
 | `public_release_rate` | The people planned to leave the jobs of step 7, as a part of the working population | Nobody |
 | `public_relief_part` | The people in the jobs of step 7, as a part of everyone without work at firms. In the US it was 0.34 to 0.40 in each year from 1936 to 1942 (Darby 1976, table 2). | Nobody |
 | `privatisation_proceeds` | What the top 100 paid for the year's takeover, in money | The debt module reduces the government's debt by it |
-| `public_pool` | The pool as a part of all working people | Nobody |
-| `privatisation_door` | The door of step 2 | Nobody |
+| `public_pool` | Public employees as a part of all working people | Nobody |
+| `privatisation_door` | How far the largest firms can take over public services (step 2) | Nobody |
 | `privatisation_rate` | The planned takeover as a part of the working population | Nobody |
 | `public_hiring_rate` | The planned public hiring as a part of the working population | Nobody |
-| `privatised_part_of_top` | The part of the top 100's employees that came from the pool | Nobody |
+| `privatised_part_of_top` | The part of the top 100's employees who were public employees | Nobody |
 | `public_pay_tax` | The rate of the tax of step 8 | Nobody |
-| `services_bought` | What government organs pay for the services taken over (step 9), as a part of the wage bill | Nobody |
+| `services_bought` | What government agencies pay for the services taken over (step 9), as a part of the wage bill | Nobody |
 
 When the public debt module is on, a smaller government debt means less interest, less tax and less interest paid to the holders of the debt.
 
 ### What is known to be wrong or untested
 
-- **The sources supply three things.** The receivers are dominant capital, the gain works like green-field growth, and the door opened when opposition to it collapsed. Every number, the form of the door, and the sharing of the takeover among the top 100 in proportion to their employees are our own.
+- **The sources supply three things.** The receivers are dominant capital. The gain works like green-field growth. The takeovers began when opposition to them collapsed. Every number is this model's own choice. So are the form of the rule in step 2 and the sharing of the takeover among the top 100 in proportion to their employees.
 - **Step 6 is an interpretation.** The book says that green-field growth threatens prices because it adds capacity. Privatisation hires without building. The book does not draw that conclusion itself.
-- **Steps 7 and 7a take their sizes from one episode.** The book does not say what moves people into or out of public employment. Chapter 5, "Public management", says only that "public-sector salaries were kept low" and that in periods of "belt tightening" the maxim was "if in doubt, minimize". Both sizes come from the US emergency work programmes of 1933 to 1943. Since 1945 US public employment has not been used in this way: government payrolls were 13 to 19 per cent of nonfarm employment from 1939 to 2019 (Bureau of Labor Statistics), and they fell by about 0.7 million from 2010 to 2013 while unemployment was still high. Tying the hiring to popular resistance is our own. Setting `build` to 0 switches step 7 off. Letting the rest of the pool grow with the working population is also ours.
+- **Steps 7 and 7a take their sizes from one episode.** The book does not say what moves people into or out of public employment. Chapter 5, "Public management", says only that "public-sector salaries were kept low" and that in periods of "belt tightening" the maxim was "if in doubt, minimize". Both sizes come from the US emergency work programmes of 1933 to 1943. Since 1945 the US has not used public employment in this way. Government payrolls were 13 to 19 per cent of nonfarm employment from 1939 to 2019 (Bureau of Labor Statistics). They fell by about 0.7 million from 2010 to 2013 while unemployment was still high. Tying the hiring to popular resistance is this model's own choice. So is letting the other public employees grow with the working population. Setting `build` to 0 switches step 7 off.
 - **Public jobs won in a slump pay the full wage.** In the 1930s they paid 38 to 50 per cent of average earnings (Darby 1976, table 1).
-- **The price has no source.** The sources say "giving/selling" and "bargain prices" and give no figure. Using the proceeds to reduce the government's debt is ours.
-- **The rule for the tax is our own.** The book says that a government bond capitalizes "the power of government to tax" (chapter 13) and gives no rule for who pays for public services. One rate on all income is the rule of the public debt module. Public employees are paid the wage that firms pay, and pay no tax on it.
-- **After a takeover the government pays the wage, not the price.** Government organs pay the wage of the employees taken over. The markup on them is paid by other buyers.
-- **The figures below are from runs without the tax.** No run at the full count has been made with it for this module alone.
-- **The sale of a state-owned firm as a whole firm is not modelled.** Only the takeover of employment is.
-- **The pool has no industries.** Privatised employees take the industry of the firm that receives them.
-- **The door opens widest at the wrong time.** The book places privatisation in a phase of breadth, beside mergers. In trial runs the door opened widest in the first year or two of a bout of stagflation, which is a run of years in which the top 100 raise prices together while hiring is cut. Unemployment had then raised cohesion, and resistance had not yet risen.
+- **The price has no source.** The sources say "giving/selling" and "bargain prices" and give no figure. Using the proceeds to reduce the government's debt is this model's own choice.
+- **The rule for the tax has no source.** The book says that a government bond capitalizes "the power of government to tax" (chapter 13). It gives no rule for who pays for public services. One rate on all income is the rule of the public debt module. Public employees are paid the wage that firms pay, and pay no tax on it.
+- **After a takeover the government pays the wage and not the price.** Government agencies pay the wage of the employees taken over. Other buyers pay the markup on them.
+- **The figures below are from runs without the tax.** No run from 300,000 firms has been made with the tax for this module alone.
+- **The model does not sell a state-owned firm as a whole firm.** It models only the takeover of employment.
+- **Public employees have no industries.** Privatised employees take the industry of the firm that receives them.
+- **Takeovers are fastest at the wrong time.** The book places privatisation in a phase of breadth, beside mergers. In trial runs the number of step 2 was highest in the first year or two of a period of stagflation. Stagflation is a run of years in which the top 100 raise prices together while hiring is cut. Unemployment had then raised cohesion, and resistance had not yet risen.
 - **Privatisation provokes no resistance of its own.** This follows the book's remark that the population is "impartial to breadth". It may be too kind.
 - **A takeover without step 9 starts a slump.** With `go_on_buying` off, the government stops paying for a service once the top 100 take it over, but the tax for it stays in law. The tax then brings in about 1 per cent of the wage bill more than the government pays out (year 22, every module, public hiring off, 30,000 firms, seed 0). The surplus repays owners, who do not spend it, and goods first go unsold in year 16. That run had a slump of about 19 per cent unemployment over the last 20 years, which public hiring hid. With every module on, from 30,000 firms:
 
@@ -3106,9 +3176,9 @@ When the public debt module is on, a smaller government debt means less interest
   | The same, with public hiring off (`build` 0), seeds 0 and 1 | 9.0 and 11.1 per cent | 18.4 and 20.0 per cent |
   | What the government borrows, as a part of owners' income | 0.04 to 0.06 | 0.33 to 0.40 |
 
-  The government now borrows far less than in US data, where it borrowed 0.26 of owners' income from 1960 to 2019.
-- **A slump still comes as the working population grows more slowly.** With step 9 on and public hiring off, goods go unsold in more of each year from year 42, and unemployment reaches 17 per cent by year 59 (30,000 firms, seed 0). With public hiring on, that slump does not show within 60 years. The cause is a chain of three rules:
-  - Firms pay for plant only for new jobs (sales module). Building that does not depend on hiring is not in the model.
+  With step 9 on, the government borrows far less than in US data, where it borrowed 0.26 of owners' income from 1960 to 2019.
+- **A slump still comes as the working population grows more slowly.** With step 9 on and public hiring off, goods go unsold in more of each year from year 42. Unemployment reaches 17 per cent by year 59 (30,000 firms, seed 0). With public hiring on, that slump does not show within 60 years. Three rules cause it:
+  - Firms pay for equipment only for new jobs (sales module). The model has no building that does not depend on hiring.
   - Firms hire about as fast as the working population grows, and the top 100 never faster (sabotage module).
   - That growth slows as fewer people are left outside wage employment (proletarianization module): from 1.6 per cent a year in year 20 to 1.4 per cent in year 45.
 
@@ -3123,14 +3193,26 @@ When the public debt module is on, a smaller government debt means less interest
   | A trial in which people leaving the working population do not lower firms' hiring | 8.7 and 10.2 |
   | A trial in which the top 100 hire as fast as other firms | 9.7 and 9.8 |
 
-  The figures in both tables are from runs without the redistribution module (module 44), and from runs in which plant was counted for every new job, paid for or not. With the law as well, every module and public hiring off give 4.0 and 4.3 per cent: the law pays wage earners what owners would have kept, so goods sell. With the law off as well, the default run gives 8.5 and 8.3 per cent over the last 20 years (seeds 0 and 1).
-- **Public hiring goes on while resistance lasts.** Step 7 hires whenever popular resistance is above 0, even when unemployment is back near 5 per cent. In the default run resistance stays between 0.14 and 0.48 for the last 30 of 60 years (30,000 firms, seed 0), so the government still hires about 0.1 per cent of the working population a year at the end. Step 7a ends jobs in the years when the people without work at firms fall, 23 of 60 years in that run. Over the last 20 years the jobs of step 7 hold 0.42 to 0.51 of everyone without work at firms (seeds 0 to 5), against 0.34 to 0.40 in the US from 1936 to 1942.
-- **Public hiring and military hiring are counted apart.** The government hires only from people out of work whom the organised force module does not plan to hire.
-- **What trial runs show.** These trials started with 60,000 firms, a fifth of the full count, so they show direction and not size. The pool fell from 5.0 to 2.6 per cent of all working people in thirty years as the door opened from 0.02 to 0.17. By then one eighth of the top 100's employees had come from the pool, the top 100 employed 21.1 per cent of all employees against 18.4 per cent without the module, and differential capitalization was 501 against 445. The gain credited to privatisation was about 0.05 in each five years at first and 0.02 after thirty years, beside 0.63 falling to 0.14 for mergers. The first bout of stagflation was stronger: at its height the capitalist share of income was 24.1 per cent against 20.2 per cent. It also ended sooner: unemployment five years later was 1.1 per cent against 5.2 per cent. During and after it, popular resistance near one half shut the door, and public hiring raised the pool again to 3.1 per cent. With public hiring switched off the pool fell to 1.4 per cent, and the figures before the bout were nearly the same. After the bout the two runs differ in the timing of later bouts, and that difference cannot be traced to privatisation alone.
-- **At the full count.** In one run of 60 years from 300,000 firms, differential capitalization was 1,631 in the year labelled 1920 against 1,351 without the module, 2,843 in 1935 against 3,077, and 8,522 in 1950 against 8,121. The top 100 employed 13.9 per cent of all employees in 1920 against 11.7 per cent, and 23.7 per cent in 1950 against 19.3 per cent. In 1935, during the first bout of stagflation, the capitalist share of income was 27.1 per cent against 20.2 per cent. The bout ended sooner: unemployment in 1940 was 0.5 per cent against 4.5 per cent.
+  The figures in both tables are from runs without the redistribution module (module 44). In those runs the model counted equipment for every new job, paid for or not. With that law as well, every module and public hiring off give 4.0 and 4.3 per cent: the law pays wage earners what owners would have kept, so goods sell. With the law off as well, the default run gives 8.5 and 8.3 per cent over the last 20 years (seeds 0 and 1).
+- **Public hiring goes on while resistance lasts.** Step 7 hires whenever popular resistance is above 0, even when unemployment is back near 5 per cent. In the default run resistance stays between 0.14 and 0.48 for the last 30 of 60 years (30,000 firms, seed 0). So the government still hires about 0.1 per cent of the working population a year at the end. Step 7a ends jobs in the years when the people without work at firms fall, 23 of 60 years in that run. Over the last 20 years the jobs of step 7 hold 0.42 to 0.51 of everyone without work at firms (seeds 0 to 5). In the US from 1936 to 1942 they held 0.34 to 0.40.
+- **The module counts public hiring and military hiring apart.** The government hires only from people out of work whom module 17 (war and the armed forces) does not plan to hire.
+- **What trial runs show.** These trials started with 60,000 firms, a fifth of 300,000, so they show direction and not size.
+  - Public employees fell from 5.0 to 2.6 per cent of all working people in 30 years, as the number of step 2 rose from 0.02 to 0.17.
+  - By then one eighth of the top 100's employees had been public employees. The top 100 employed 21.1 per cent of all employees, against 18.4 per cent without the module. Differential capitalization was 501 against 445.
+  - The gain credited to privatisation was about 0.05 in each five years at first and 0.02 after 30 years. For mergers it was 0.63 falling to 0.14.
+  - The first period of stagflation was stronger: at its height the capitalist share of income was 24.1 per cent against 20.2 per cent. It also ended sooner: unemployment five years later was 1.1 per cent against 5.2 per cent.
+  - During and after that period, popular resistance near one half stopped takeovers, and public hiring raised public employees again to 3.1 per cent. With public hiring switched off they fell to 1.4 per cent, and the figures before the period were nearly the same.
+  - After that period the two runs differ in the timing of later periods of stagflation. That difference cannot be traced to privatisation alone.
+- **In a run from 300,000 firms.** In one run of 60 years, differential capitalization was 1,631 in the year labelled 1920 against 1,351 without the module, 2,843 in 1935 against 3,077, and 8,522 in 1950 against 8,121. The top 100 employed 13.9 per cent of all employees in 1920 against 11.7 per cent, and 23.7 per cent in 1950 against 19.3 per cent. In 1935, during the first period of stagflation, the capitalist share of income was 27.1 per cent against 20.2 per cent. That period ended sooner: unemployment in 1940 was 0.5 per cent against 4.5 per cent.
 - **The order in which modules are listed makes no difference.** Two trial runs with the modules listed in opposite orders gave the same figures to within rounding error.
 
-What should happen: early in a run the top 100 hold little and cohesion is near zero, so the takeover should be slow. As mergers raise concentration, cohesion should rise and the door should open further, so privatisation should add to a merger wave and not replace it. The top 100's part of all employees and differential capitalization should both be higher than without the module. During a bout of stagflation, popular resistance should shut the door and public hiring should refill the pool. Public hiring should lower unemployment during the bout. After the bout the door should stay nearly shut while resistance fades.
+What should happen:
+
+- Early in a run the top 100 hold little and cohesion is near zero, so takeovers should be slow.
+- As mergers raise concentration, cohesion should rise and takeovers should speed up. Privatisation should add to a merger wave and not replace it.
+- The top 100's part of all employees and differential capitalization should both be higher than without the module.
+- During a period of stagflation, popular resistance should stop takeovers, and public hiring should add public employees and lower unemployment.
+- After that period takeovers should stay nearly stopped while resistance fades.
 
 ---
 
@@ -3138,19 +3220,19 @@ What should happen: early in a run the top 100 hold little and cohesion is near 
 
 Name in the model: `barriers`
 
-It can run together with the boundary contest module.
+It can run together with module 14, the contest over a boundary.
 
 ### What it is about
 
-Without this module the model keeps one number, called roadblocks, for everything that slows mergers down. This module turns that number into barriers against particular groups of firms. A barrier here is a prohibition that keeps the largest firms of one sector inside their own line of business. The line of business of a firm is its industry.
+This module lets resistance put up barriers that keep the largest firms of one sector inside their own industry. Without it, the model keeps one number, called roadblocks, for everything that slows mergers down. This module turns that number into a barrier for each sector. A barrier here is a prohibition. The firm's own industry is its line of business.
 
-Think of a law that bars banks from owning factories. While the law stands, banks cannot buy outside banking. If the law is strict enough, they must also sell the factories they already own. Years later the banks press to have the law relaxed, and in time it is.
+For example, a law bars banks from owning factories. While the law stands, banks cannot buy outside banking. If the law is strict enough, they must also sell the factories they already own. Years later the banks press to have the law relaxed, and in time it is.
 
-The module keeps one barrier for each of the 20 sectors, as a number between 0 and 1. It applies to the top 100 firms whose own industry lies in that sector. The book calls the top 100 and their allies in government dominant capital.
+The module keeps one barrier for each of the 20 sectors, as a number between 0 and 1. It applies to the top 100 firms whose own industry is in that sector. The book calls the top 100 and their allies in government dominant capital.
 
 ### What the theory says
 
-Chapter 15, "Three transformations" with its footnote on the Glass-Steagall Act, and "Breaking the envelope". Chapter 13, on corporations and government organs as bodies of one mode of power. Bichler and Nitzan, "Regimes of Differential Accumulation" (2001), the conclusion. Bichler and Nitzan, *The Global Political Economy of Israel* (2002), chapter 2, footnote 24, and chapter 6, "The Brodet Report" and "Releasing Value". Nitzan and Bichler, "Going Global: Differential Accumulation and the Great U-turn in South Africa and Israel" (2001).
+Chapter 15, "Three transformations" with its footnote on the Glass-Steagall Act, and "Breaking the envelope". The book's envelope is a boundary around an industry, sector or country. Chapter 13, on corporations and government agencies as parts of one mode of power. Bichler and Nitzan, "Regimes of Differential Accumulation" (2001), the conclusion. Bichler and Nitzan, *The Global Political Economy of Israel* (2002), chapter 2, footnote 24, and chapter 6, "The Brodet Report" and "Releasing Value". Nitzan and Bichler, "Going Global: Differential Accumulation and the Great U-turn in South Africa and Israel" (2001).
 
 Mergers produce their own obstacles (chapter 15). The book's word for merger is amalgamation.
 
@@ -3181,33 +3263,42 @@ These sources give no rule for which group a barrier falls on, how fast it rises
 
 ### What the module does each year
 
-1. **It estimates what each top-100 firm has bought outside its own industry.** The model's list of firms does not record who bought whom. The module numbers every firm, so it can see which firms disappeared during the last year. Every firm that disappeared was bought, because nothing else removes a firm. The module divides the employees of the firms that disappeared from each industry among last year's top 100, in proportion to the chance that each was the buyer under the rule of the merger module (module 4). The employees a firm bought in industries other than its own are its outside holdings.
-2. **It works out what raises each barrier.** The counter-force is the level of roadblocks plus half the level of popular resistance, and never more than 1. Both numbers come from the resistance module (module 8): roadblocks rise with the volume of mergers, and popular resistance says how strongly the population pushes back. The exposure of a sector is the outside holdings of its top-100 firms as a part of all employees in the economy, divided by 1 per cent, and never more than 1. Each year the barrier of a sector rises by 0.3, times the counter-force, times the exposure.
-3. **A barrier limits buying.** A top-100 firm can always buy in its own industry. What it can reach beyond depends on how open two boundaries are: one around its sector and one around the rest of the economy. The merger module multiplies both by one minus the barrier of the buyer's sector.
-4. **A high barrier forces sales.** While the barrier of a sector stands above 0.5, each top-100 firm in that sector sells a quarter of each of its outside holdings every year. If a quarter would be smaller than the average small firm, the whole holding is sold. A holding that is itself smaller than the average small firm is not sold. A firm never sells more than nine tenths of itself. Each sold holding becomes a new firm in the industry where it was bought. The new firm takes the seller's markup, other income, costs, price, hype and risk, so the sale changes who holds the employees and leaves total capitalization unchanged. Any top-100 firm that no barrier holds back can buy the new firm again.
-5. **The top 100 wear barriers down.** Each year a barrier falls by 5 per cent of its own height, times the push of the top 100 on their boundaries. The push is the number that the boundary contest module publishes. Without that module it is the part of the firms within their reach that the top 100 already hold, which the envelope module (module 9) publishes. A barrier does not fade by itself.
-6. **Forced sales are traded for openings.** The module keeps a running level of forced sales, measured as a part of the top 100's employees. Each year it keeps four fifths of last year's level and adds this year's sales. It publishes the level as the bargain. The boundary contest module weakens the hold that keeps the next boundary shut in that proportion.
+1. **It estimates what each top-100 firm has bought outside its own industry.** The model's list of firms does not record who bought whom. The module numbers every firm, so it can see which firms disappeared during the last year. Every firm that disappeared was bought, because nothing else removes a firm. The module divides the employees of the firms that disappeared from each industry among last year's top 100. Each gets a part in proportion to the chance that it was the buyer under the rule of the merger module (module 4). The employees a firm bought in industries other than its own are its outside holdings.
+2. **It works out what raises each barrier.** Two numbers do:
+   - The counter-force is the level of roadblocks plus half the level of popular resistance, and never more than 1. Both come from the resistance module (module 8). Roadblocks rise with the volume of mergers. Popular resistance says how strongly the population pushes back.
+   - The exposure of a sector is the outside holdings of its top-100 firms as a part of all employees in the economy, divided by 1 per cent, and never more than 1.
+
+   Each year the barrier of a sector rises by 0.3, times the counter-force, times the exposure.
+3. **A barrier limits buying.** A top-100 firm can always buy in its own industry. What it can buy beyond depends on how open two boundaries are: one around its sector and one around the rest of the economy. The merger module multiplies both by one minus the barrier of the buyer's sector.
+4. **A high barrier forces sales.** While the barrier of a sector is above 0.5, each top-100 firm in that sector sells a quarter of each of its outside holdings every year.
+   - If a quarter would be smaller than the average small firm, the firm sells the whole holding.
+   - A firm does not sell a holding that is itself smaller than the average small firm.
+   - A firm never sells more than nine tenths of itself.
+
+   Each sold holding becomes a new firm in the industry where it was bought. The new firm takes the seller's markup, other income, costs, price, hype and risk. So the sale changes who holds the employees and leaves total capitalization unchanged. Any top-100 firm that no barrier holds back can buy the new firm again.
+5. **The top 100 wear barriers down.** Each year a barrier falls by 5 per cent of its own height, times how hard the top 100 press on their boundaries. Module 14 (the contest over a boundary) publishes that number. Without module 14 it is the part of the firms within their reach that the top 100 already hold, which module 9 (the boundaries between industries, sectors and countries) publishes. A barrier does not fade by itself.
+6. **Forced sales are traded for openings.** The module keeps a running level of forced sales, measured as a part of the top 100's employees. Each year it keeps four fifths of last year's level and adds this year's sales. It publishes the level as the bargain. Module 14 weakens, in that proportion, what keeps the next boundary shut.
 7. **It reports** the numbers listed below.
 
-**An example.** Roadblocks stand at 0.4 and popular resistance at 0.2, so the counter-force is 0.4 + 0.5 × 0.2 = 0.5. The top-100 firms of one sector hold employees outside their own industries equal to 0.5 per cent of all employees, so the exposure of that sector is 0.5.
+**An example.** Roadblocks are 0.4 and popular resistance is 0.2, so the counter-force is 0.4 + 0.5 × 0.2 = 0.5. The top-100 firms of one sector hold employees outside their own industries equal to 0.5 per cent of all employees, so the exposure of that sector is 0.5.
 
 - The barrier of the sector rises by 0.3 × 0.5 × 0.5 = 0.075 in the year.
-- Suppose the barrier has reached 0.6 and the push is 0.4. The top 100 wear it down by 0.05 × 0.6 × 0.4 = 0.012 a year.
+- Suppose the barrier has reached 0.6 and the top 100 press on their boundaries at 0.4. The top 100 wear it down by 0.05 × 0.6 × 0.4 = 0.012 a year.
 - With the sector boundary open by 0.3, a top-100 firm in this sector can reach only 0.3 × (1 − 0.6) = 0.12 of the firms beyond its industry.
-- The barrier is above 0.5, so a firm with 40,000 employees, of whom 4,000 were bought in one other industry, must sell 1,000 of them this year. They become a new firm of 1,000 employees in that industry.
+- The barrier is above 0.5. So a firm with 40,000 employees, of whom 4,000 were bought in one other industry, must sell 1,000 of them this year. They become a new firm of 1,000 employees in that industry.
 
 ### Settings
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `raise_rate` | 0.3 | The yearly rise of a barrier at full counter-force and full exposure | Our own choice |
-| `full_exposure` | 0.01 | A sector's exposure is complete when the outside holdings of its top-100 firms reach this part of all employees | Our own choice. It rests loosely on the words "antitrust thresholds" and "stranglehold over the economy". |
-| `popular_part` | 0.5 | How much of popular resistance counts toward the counter-force beside roadblocks. 0 leaves roadblocks alone. | Our own choice |
-| `wear_rate` | 0.05 | The part of a barrier that the top 100 wear away in a year at full push | Our own choice |
-| `sell_above` | 0.5 | The height of a barrier above which a sector's top-100 firms must sell outside holdings | Our own choice |
-| `sell_part` | 0.25 | The part of each outside holding sold in a year of forced sale | Our own choice |
-| `bargain_rate` | 1.0 | How far the hold on the next boundary falls for each unit of the running level of forced sales | Our own choice |
-| `bargain_keep` | 0.8 | The part of the running level of forced sales that carries over to the next year | Our own choice |
+| `raise_rate` | 0.3 | The yearly rise of a barrier at full counter-force and full exposure | This model's own choice |
+| `full_exposure` | 0.01 | A sector's exposure is complete when the outside holdings of its top-100 firms reach this part of all employees | This model's own choice. It is loosely based on the words "antitrust thresholds" and "stranglehold over the economy". |
+| `popular_part` | 0.5 | How much of popular resistance counts toward the counter-force beside roadblocks. 0 leaves roadblocks alone. | This model's own choice |
+| `wear_rate` | 0.05 | The part of a barrier that the top 100 wear away in a year when the top 100 press on their boundaries as hard as they can | This model's own choice |
+| `sell_above` | 0.5 | The height of a barrier above which a sector's top-100 firms must sell outside holdings | This model's own choice |
+| `sell_part` | 0.25 | The part of each outside holding sold in a year of forced sale | This model's own choice |
+| `bargain_rate` | 1.0 | How far module 14 weakens what keeps the next boundary shut for each unit of the running level of forced sales | This model's own choice |
+| `bargain_keep` | 0.8 | The part of the running level of forced sales that carries over to the next year | This model's own choice |
 | `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
 
 One number in the code is not a setting. A firm stops selling when the next sale would take its sales past nine tenths of its employees. This is a plain limit with no source.
@@ -3217,8 +3308,8 @@ One number in the code is not a setting. A firm stops selling when the next sale
 It reads:
 
 - `roadblocks` and `resistance` from the resistance module (module 8)
-- `pressure` from the envelope module (module 9), or from the boundary contest module when that is on
-- `boundary_push` from the boundary contest module, in place of `pressure`
+- `pressure` from module 9 (the boundaries between industries, sectors and countries), or from module 14 (the contest over a boundary) when that is on
+- `boundary_push` from module 14, in place of `pressure`
 - `merger_appetite` from the coalitions module, taken as 1 when that module is off. It is used only in the estimate of step 1.
 
 It publishes eight numbers.
@@ -3226,7 +3317,7 @@ It publishes eight numbers.
 | Name in the code | What it is | Who reads it |
 |---|---|---|
 | `line_barrier` | The barrier of each sector | The merger module, as in step 3 |
-| `barrier_bargain` | The running level of forced sales, times `bargain_rate`, and never more than 1 | The boundary contest module multiplies its hold by one minus this number |
+| `barrier_bargain` | The running level of forced sales, times `bargain_rate`, and never more than 1 | Module 14 multiplies what keeps the next boundary shut by one minus this number |
 | `barrier_level` | The average barrier, weighted by where the top 100's employees are | Nobody |
 | `barrier_highest` | The highest barrier | Nobody |
 | `barrier_lowest` | The lowest barrier among sectors that have a top-100 firm | Nobody |
@@ -3236,23 +3327,36 @@ It publishes eight numbers.
 
 ### What is known to be wrong or untested
 
-- **The whole rule is ours.** The sources name the barriers, say that mergers generate them, and say that they were relaxed or got around. The form of every step and every number is our own.
+- **The whole rule is this model's own.** The sources name the barriers, say that mergers generate them, and say that they were relaxed or got around. The form of every step and every number is this model's own choice.
 - **Popular resistance adds to the counter-force although the book says the population is "impartial to breadth".** Breadth is the book's name for growing by adding employees, which includes mergers. The rule lets resistance count because a popular movement and the unions won the South African unbundling. Setting `popular_part` to 0 removes it.
 - **One barrier covers all the top-100 firms of a sector.** The footnote speaks of banks and of holding groups.
-- **The estimate of step 1 is a reckoning of chances and not a record.**
+- **The estimate of step 1 is worked out from chances.** It does not come from a list of who bought whom.
 - **A barrier does not stop outsiders from buying into a sector,** although the separation of banking from industry worked in both directions.
-- **The Zaibatsu were dismantled by an occupying power.** The rule has no place for one.
+- **An occupying power dismantled the Zaibatsu.** The rule has no place for one.
 - **The Israeli unbundling made room for foreign buyers.** The model has one country.
-- **The sold firms are not handed to particular new owners.**
-- **A firm that was once in the top 100 and is later bought loses its record of outside holdings.** Those holdings are then counted as part of the buyer's own industry.
+- **The module does not hand the sold firms to particular new owners.**
+- **A firm that was once in the top 100 and is later bought loses its record of outside holdings.** The module then counts those holdings as part of the buyer's own industry.
 - **Barriers arise in every sector that has a top-100 firm.** They are less specific than the title promises.
-- **Barriers do not rise and then fall.** In a trial of 119 years the barriers stayed between 0.43 and 0.58 from about the seventy-fifth year. Sectors moved in and out of forced sale. The wearing down was too weak to bring any barrier down for long, so the runs show a standing contest at the threshold for forced sales and not the relaxation that the footnote reports. The level at which barriers settle is that threshold, which is a setting.
-- **The module has been tried with the boundary contest module and with no other module.**
-- **What trial runs show.** These trials started with 60,000 firms, a fifth of the full count, so they show direction and not size. For thirty years the sector boundary was shut, no barrier appeared, and the figures were identical to those without the module. After sixty years the barriers stood between 0.18 and 0.62 in different sectors, and thirteen of the twenty sectors were under forced sale. Sales in that year were 1.4 per cent of all employees. The top 100 employed 21.8 per cent of all employees against 24.4 per cent without the module, and differential capitalization was 1,398 against 1,564, with a loss of 0.15 over five years credited to this module. After 115 years the top 100 employed 8 per cent of all employees against 46 per cent. The run had three bouts of stagflation after its sixtieth year, where the run without the module had one. With the boundary contest module on, over 60 years, the average barrier passed 0.5 after thirty-five years and stood near 0.95 from the fiftieth. Outside holdings fell from 48 to 5 per cent of the top 100's employees. The top 100 employed 14 per cent of all employees after sixty years against 46 per cent. The sector boundary stood at 0.77 at the end and never closed, where without this module it peaked near 0.39 and had closed again.
-- **At the full count.** In one run of 60 years from 300,000 firms the module hardly acted. The sector boundary opened by no more than 0.03 in the whole run, so the top 100 bought almost nothing outside their own industries. Every printed figure was the same as without the module until the year labelled 1930, and differential capitalization in 1950 was 8,156 against 8,121. The findings above have therefore not been seen at the full count.
-- **The order in which modules are listed makes no difference.** Two trial runs with the boundary contest module on and the modules listed in opposite orders gave identical figures.
+- **Barriers do not rise and then fall.** In a trial of 119 years the barriers stayed between 0.43 and 0.58 from about the 75th year. Sectors moved in and out of forced sale. The wearing down was too weak to bring any barrier down for long. So the barriers stay near the level that forces sales, and do not relax as the footnote reports. That level is a setting (`sell_above`).
+- **The module has been tried with module 14 and with no other module.**
+- **What trial runs show.** These trials started with 60,000 firms, a fifth of 300,000, so they show direction and not size.
+  - For 30 years the sector boundary was shut, no barrier appeared, and the figures were identical to those without the module.
+  - After 60 years the barriers were between 0.18 and 0.62 in different sectors, and 13 of the 20 sectors were under forced sale. Sales in that year were 1.4 per cent of all employees.
+  - The top 100 then employed 21.8 per cent of all employees, against 24.4 per cent without the module. Differential capitalization was 1,398 against 1,564, with a loss of 0.15 over five years credited to this module.
+  - After 115 years the top 100 employed 8 per cent of all employees against 46 per cent. The run had three periods of stagflation after its 60th year. The run without the module had one.
+  - With module 14 on, over 60 years, the average barrier passed 0.5 after 35 years and was near 0.95 from the 50th. Outside holdings fell from 48 to 5 per cent of the top 100's employees. The top 100 employed 14 per cent of all employees after 60 years, against 46 per cent. The sector boundary was open by 0.77 at the end and never closed. Without this module it peaked near 0.39 and had closed again.
+- **In a run from 300,000 firms the module hardly acted.** In one run of 60 years the sector boundary opened by no more than 0.03, so the top 100 bought almost nothing outside their own industries. Every printed figure was the same as without the module until the year labelled 1930. Differential capitalization in 1950 was 8,156 against 8,121. So the findings above have not been seen in a run from 300,000 firms.
+- **The order in which modules are listed makes no difference.** Two trial runs with module 14 on and the modules listed in opposite orders gave identical figures.
 
-What should happen: while the sector boundary is shut, no top-100 firm holds anything outside its industry, and no barrier should appear. Once the boundary begins to open, outside holdings should grow, and barriers should rise in the sectors whose top-100 firms hold the most. A barrier should first slow the buying of those firms and then force sales. Forced sales should lower the top 100's part of all employees and differential capitalization. Fewer mergers should lead to stagflation, because the book treats stagflation as what dominant capital turns to when mergers recede. Buyers held inside their lines should find fewer targets, so their push on the boundaries should rise and wear the barriers down. A barrier should therefore rise, stand for some decades, and fall.
+What should happen:
+
+- While the sector boundary is shut, no top-100 firm holds anything outside its industry, and no barrier should appear.
+- Once the boundary begins to open, outside holdings should grow. Barriers should rise in the sectors whose top-100 firms hold the most.
+- A barrier should first slow the buying of those firms and then force sales.
+- Forced sales should lower the top 100's part of all employees and differential capitalization.
+- Fewer mergers should lead to stagflation. The book treats stagflation as what dominant capital turns to when mergers recede.
+- Buyers kept inside their industries should find fewer firms to buy. So they should press harder on the boundaries and wear the barriers down.
+- So a barrier should rise, stay for some decades, and fall.
 
 ---
 
@@ -3262,11 +3366,11 @@ Name in the model: `proletarianization`
 
 ### What it is about
 
-Proletarianization means turning people who live outside wage work into people who must work for a wage. Without this module the working population grows every year by a fixed 1.7 per cent. This module works that rate out. It keeps a count of people who live outside wage work: on the land, in households, or in other countries. Employers and government draw them in when few hands are idle, and the drawing slows as the outside population is used up.
+Proletarianization means turning people who live outside wage work into people who must work for a wage. This module works out how fast the working population grows. Without it, the working population grows by a fixed 1.7 per cent every year. The module keeps a count of people who live outside wage work: on the land, in households, or in other countries. Employers and government draw them in when few people are out of work. The drawing slows as fewer people are left outside wage work.
 
-Think of a country where half the people still farm for themselves. While factories are short of workers, people leave the land for the towns. Once most have left, that source of new workers runs dry.
+For example, half the people of a country still farm for themselves. While factories are short of workers, people leave the land for the towns. Once most have left, that source of new workers runs dry.
 
-The book calls growth by adding employees breadth, and says that the number of people not yet drawn in is its upper limit.
+The book calls growth by adding employees breadth. It says that the number of people not yet drawn in is the upper limit of that growth.
 
 ### What the theory says
 
@@ -3278,7 +3382,7 @@ The ceiling:
 - It "involves the redistribution of new demand, principally generated by population growth and by proletarianization", and it is "far more sustainable, particularly as long as significant portions of the population are yet to be proletarianized" (the paper on South Africa and Israel).
 - "Half of the world's population still lives pretty much outside the capitalist fold" (the 2001 paper on regimes).
 
-A large outside population is not enough:
+Many people outside wage work is not enough:
 
 - "Having a large rural population does not guarantee proletarianization, which can stall for cultural or religious reasons."
 - In South Africa "roughly half the population is still rural and yet to be proletarianized", and the potential "is capped by lingering racial conflict, massive crime, growing corruption, and an AIDS epidemic".
@@ -3295,47 +3399,47 @@ Cases:
 - The same book speaks of "'proletarianisation-ready' populations in and outside one's own society", and of "the controlled proletarianisation of a rapidly growing immigrant population".
 - People can be drawn in a second time: "the postwar rebuilding of Europe and Japan … in some sense was equivalent to the re-proletarianization of their societies", and "the result was a powerful breadth engine" (chapter 17).
 
-A record to compare with: chapter 12 reports that United States population growth was 2.2 per cent a year between the Civil War and 1900, and 1.6 per cent between 1900 and the Great Depression.
+A figure to compare with: chapter 12 reports that United States population growth was 2.2 per cent a year between the Civil War and 1900, and 1.6 per cent between 1900 and the Great Depression.
 
 These sources give no rule for how fast people are drawn in, and no rates.
 
 ### What the module does each year
 
 1. **It keeps a count of people outside wage work.** They work for no firm, and they are not counted in the working population that firms hire from. At the start there is one such person for every person in the working population.
-2. **Both populations grow by natural increase.** Each grows by 1 per cent a year through births over deaths.
-3. **It works out the drive to draw people in.** The drive is one minus unemployment divided by 8 per cent, and never below 0. At 8 per cent unemployment or more, employers have enough idle hands and draw nobody in. The module calls this level the sufficient reserve. The drive is 1 when nobody is idle.
-4. **Popular resistance stalls the drawing.** Popular resistance is the resistance module's number, between 0 and 1, for how strongly the population pushes back. The stall is twice that number, and never more than 1.
-5. **It plans how many people to draw in next year.** The plan is 2 per cent of the outside population, times the drive, times one minus the stall.
-6. **People fall back out when unemployment is heavy.** When unemployment is above 8 per cent, a fifth of the people who are idle beyond that level are planned to leave the working population next year. They join the outside population and can be drawn in again.
-7. **It sets next year's growth of the working population.** The rate is the natural increase, plus the planned drawing, minus the planned falling back, each measured as a part of the working population. In the first year of a run the starting rate of 1.7 per cent is still in force. The module counts the people that rate implies beyond natural increase as drawn from the outside population.
-8. **Drawing people in loosens the largest firms' hold on each other.** The compass module (module 7) keeps a number called cohesion, for how far the top 100 firms are able to act together. This module publishes a number that the compass multiplies into cohesion. It is 1 divided by the sum of 1 and 40 times the planned drawing, where the drawing is measured as a part of the working population. It is 1 when nobody is drawn in.
+2. **Both groups grow by natural increase.** Each grows by 1 per cent a year through births over deaths.
+3. **It works out how strongly employers want more workers.** This number is one minus unemployment divided by 8 per cent, and never below 0. It is 1 when nobody is out of work. At 8 per cent unemployment or more, employers have enough people out of work to hire from, and draw nobody in. The setting for this level is `sufficient_reserve`.
+4. **Popular resistance holds back the drawing.** Popular resistance is a number between 0 and 1 for how strongly the population pushes back. The resistance module publishes it. The part of the drawing held back is twice that number, and never more than 1.
+5. **It plans how many people to draw in next year.** The plan is 2 per cent of the people outside wage work, times the number of step 3, times one minus the part held back in step 4.
+6. **People leave wage work when unemployment is high.** When unemployment is above 8 per cent, the module plans for a fifth of the people out of work beyond that level to leave the working population next year. They join the people outside wage work and can be drawn in again.
+7. **It sets next year's growth of the working population.** The rate is the natural increase, plus the planned drawing, minus the planned leaving, each measured as a part of the working population. In the first year of a run the starting rate of 1.7 per cent still applies. The module counts the people that rate adds beyond natural increase as drawn from outside wage work.
+8. **Drawing people in weakens the largest firms' ability to act together.** Module 7, which chooses between buying firms and raising prices, keeps a number called cohesion for how far the top 100 firms are able to act together. This module publishes a number that module 7 multiplies into cohesion. It is 1 divided by the sum of 1 and 40 times the planned drawing, where the drawing is measured as a part of the working population. It is 1 when nobody is drawn in.
 9. **It reports** the numbers listed below.
 
 The module adds no firm and changes no firm. It acts only through the growth rate of the working population and through cohesion.
 
-**An example.** The working population is 30 million and the outside population is 30 million. Unemployment is 5 per cent and popular resistance is 0.
+**An example.** The working population is 30 million, and 30 million people live outside wage work. Unemployment is 5 per cent and popular resistance is 0.
 
-- The drive is 1 − 5 ÷ 8 = 0.375.
+- The number of step 3 is 1 − 5 ÷ 8 = 0.375.
 - The plan is 0.02 × 0.375 × 30 million = 225,000 people, which is about 0.75 per cent of the working population.
 - Next year's growth of the working population is about 1 + 0.75 = 1.75 per cent.
 - The number for cohesion is about 1 ÷ (1 + 40 × 0.0075) = 0.77, so cohesion is about a quarter lower than it would otherwise be.
-- If unemployment were 12 per cent, nobody would be drawn in, and 0.2 × (12 − 8) = 0.8 per cent of the working population would fall back out.
+- If unemployment were 12 per cent, nobody would be drawn in, and 0.2 × (12 − 8) = 0.8 per cent of the working population would leave wage work.
 
 ### Settings
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `start_outside` | 1.0 | People outside wage work at the start, for each person in the working population | Our own choice. It borrows the word "half" from two sentences about the world and South Africa near the year 2000. Those sentences say nothing about the country or the starting year of a run. |
-| `natural_increase` | 0.010 | The yearly growth of both populations through births over deaths | Our own choice |
-| `draw_rate` | 0.02 | The part of the outside population drawn in during a year when nobody is idle and nothing stalls the drawing | Our own choice |
-| `sufficient_reserve` | 0.08 | The unemployment at which employers have enough idle hands and draw nobody in | Our own choice |
-| `stall` | 2.0 | The part of the drawing stopped for each unit of popular resistance | Our own choice |
-| `falls_back` | 0.2 | The part of the people idle beyond the sufficient reserve who leave the working population in a year. 0 switches falling back off. | Our own choice |
-| `loosen` | 40.0 | How strongly the drawing lowers cohesion. 0 switches the loosening off. | Our own choice |
+| `start_outside` | 1.0 | People outside wage work at the start, for each person in the working population | This model's own choice. It borrows the word "half" from two sentences about the world and South Africa near the year 2000. Those sentences say nothing about the country or the starting year of a run. |
+| `natural_increase` | 0.010 | The yearly growth of both groups through births over deaths | This model's own choice |
+| `draw_rate` | 0.02 | The part of the people outside wage work drawn in during a year when nobody is out of work and nothing holds the drawing back | This model's own choice |
+| `sufficient_reserve` | 0.08 | The unemployment at which employers have enough people out of work and draw nobody in | This model's own choice |
+| `stall` | 2.0 | The part of the drawing held back for each unit of popular resistance | This model's own choice |
+| `falls_back` | 0.2 | The part of the people out of work beyond `sufficient_reserve` who leave the working population in a year. 0 switches this off. | This model's own choice |
+| `loosen` | 40.0 | How strongly the drawing lowers cohesion. 0 switches this off. | This model's own choice |
 
 ### What it reads from other modules and what it gives them
 
-It reads `unemployment`, which the core publishes, and `resistance` from the resistance module (module 8).
+It reads `unemployment`, which the core publishes, and `resistance` from the resistance module (module 8). The core is the part of the code in `core.py` that keeps the list of firms and does the bookkeeping.
 
 It sets the growth rate of the working population, which is one number shared by the whole model. Every module that uses that rate then uses the rate this module has set.
 
@@ -3343,35 +3447,57 @@ It publishes seven numbers.
 
 | Name in the code | What it is | Who reads it |
 |---|---|---|
-| `breadth_cohesion` | The number of step 8 | The compass module multiplies it into cohesion |
+| `breadth_cohesion` | The number of step 8 | Module 7 multiplies it into cohesion |
 | `proletarianization_rate` | The planned drawing as a part of the working population | The organised labour module, which lets newly drawn-in people thin out organisation |
-| `outside_population` | The outside population as a part of all people | Nobody |
-| `proletarianization_drive` | The drive of step 3 | Nobody |
-| `proletarianization_barrier` | The stall of step 4 | Nobody |
-| `falling_back_rate` | The planned falling back as a part of the working population | Nobody |
+| `outside_population` | People outside wage work as a part of all people | Nobody |
+| `proletarianization_drive` | The number of step 3 | Nobody |
+| `proletarianization_barrier` | The part held back in step 4 | Nobody |
+| `falling_back_rate` | The planned leaving of step 6 as a part of the working population | Nobody |
 | `workforce_growth_made` | The growth rate it has set | Nobody |
 
 ### What is known to be wrong or untested
 
-- **The sources supply five things.** The ceiling is the number of people not yet drawn in. The drawing answers a need for hands. It can stall. It loosens the cohesion of dominant capital while it lasts. Its end turns dominant capital toward raising prices. Every number and the form of every step are our own.
-- **The form of the drive rests on the words "a growing need" and on nothing more exact.**
-- **Measuring the stall by popular resistance is ours.** The sources name cultural and religious reasons and racial conflict. The model has one level of popular resistance.
-- **Step 6 is ours in its form.** The book's case of people drawn in a second time followed a war. The rule lets heavy unemployment do what the war did.
-- **Natural increase is still a setting.** One part of the growth of the working population still comes from outside the model.
+- **The sources supply five things:**
+  - The ceiling is the number of people not yet drawn in.
+  - The drawing answers a need for workers.
+  - It can stall.
+  - It weakens the cohesion of dominant capital while it lasts.
+  - Its end turns dominant capital toward raising prices.
+
+  Every number and the form of every step are this model's own choice.
+- **The form of step 3 is based only on the words "a growing need".**
+- **Measuring the hold-back by popular resistance is this model's own choice.** The sources name cultural and religious reasons and racial conflict. The model has one level of popular resistance.
+- **The form of step 6 is this model's own choice.** The book's case of people drawn in a second time followed a war. The rule lets high unemployment do what the war did.
+- **Natural increase is a setting.** So one part of the growth of the working population comes from outside the model.
 - **The drawing does not weaken wages.** The sources call the drawn-in labour "cheap". The model has one wage.
-- **The means of drawing people in are missing.** The sources describe confiscation of land, occupation and controlled immigration.
-- **The outside population does not resist on its own account.**
-- **The outside population buys nothing.** The "new demand" of the 2001 paper appears only as new hands.
-- **People drawn from abroad and people drawn from the land are not told apart,** because the model has one country.
-- **The loosening of cohesion did almost nothing.** The compass decides when stagflation begins from its memory of mergers. In trial runs the first bout came in the same year and at the same strength with the loosening switched off.
-- **Resistance outweighs the want of hands.** After the first bout in trial runs, unemployment fell to its lowest possible level and a stall of 0.96 still held the drawing near zero.
-- **The ceiling was never reached.** In a trial of 119 years the outside population was still 31 per cent of all people at the end. The drawing slowed because unemployment stood near 6 per cent, which leaves a drive of about 0.2, and because standing popular resistance of 0.15 to 0.25 kept the stall between 0.3 and 0.5.
+- **The model leaves out how people are drawn in.** The sources describe confiscation of land, occupation and controlled immigration.
+- **People outside wage work do not resist on their own account.**
+- **People outside wage work buy nothing.** The "new demand" of the 2001 paper appears only as new workers.
+- **The model does not tell people drawn from abroad from people drawn from the land,** because it has one country.
+- **Weakening cohesion did almost nothing.** Module 7 decides when stagflation begins from its memory of mergers. In trial runs the first period of stagflation came in the same year and at the same strength with step 8 switched off.
+- **Resistance outweighs the need for workers.** After the first period of stagflation in trial runs, unemployment fell to its lowest possible level. Popular resistance still held back 0.96 of the drawing, which kept it near zero.
+- **The ceiling was never reached.** In a trial of 119 years, people outside wage work were still 31 per cent of all people at the end. The drawing slowed for two reasons:
+  - Unemployment was near 6 per cent, which makes the number of step 3 about 0.2.
+  - Popular resistance of 0.15 to 0.25 held back between 0.3 and 0.5 of the drawing.
 - **How the module acts together with the others has not been studied.**
-- **What trial runs show.** These trials started with 60,000 firms, a fifth of the full count, so they show direction and not size. The growth rate that the module set fell from 1.72 per cent in the fifth year to 1.51 per cent in the thirtieth. It fell to 0.80 per cent during the first bout of stagflation, when the drive was zero and 0.2 per cent of the working population fell back each year. It recovered to 1.4 per cent and then declined to 1.09 per cent after 115 years. After sixty years employment was 19.1 million against 23.4 million without the module, and there were 268,000 firms against 395,000. The top 100 employed 25.6 per cent of all employees against 24.4 per cent. Differential capitalization was 1,112 against 1,564, because fewer small firms were founded to lower the average. After 115 years the top 100 employed 70 per cent of all employees against 46 per cent, and differential capitalization was 2,017 against 4,851.
-- **At the full count.** In one run of 60 years from 300,000 firms, differential capitalization was 1,315 in the year labelled 1920 against 1,351 without the module, 2,841 in 1935 against 3,077, and 5,616 in 1950 against 8,121. There were 1.70 million firms in 1950 against 2.32 million. The top 100 employed 19.3 per cent of all employees in both runs. The first bout of stagflation came in the same years in both.
+- **What trial runs show.** These trials started with 60,000 firms, a fifth of 300,000, so they show direction and not size.
+  - The growth rate that the module set fell from 1.72 per cent in the 5th year to 1.51 per cent in the 30th.
+  - It fell to 0.80 per cent during the first period of stagflation. Nobody was drawn in, and 0.2 per cent of the working population left wage work each year.
+  - It recovered to 1.4 per cent and then fell to 1.09 per cent after 115 years.
+  - After 60 years employment was 19.1 million against 23.4 million without the module, and there were 268,000 firms against 395,000. The top 100 employed 25.6 per cent of all employees against 24.4 per cent.
+  - Differential capitalization was 1,112 against 1,564, because fewer small firms were founded to lower the average.
+  - After 115 years the top 100 employed 70 per cent of all employees against 46 per cent, and differential capitalization was 2,017 against 4,851.
+- **In a run from 300,000 firms.** In one run of 60 years, differential capitalization was 1,315 in the year labelled 1920 against 1,351 without the module, 2,841 in 1935 against 3,077, and 5,616 in 1950 against 8,121. There were 1.70 million firms in 1950 against 2.32 million. The top 100 employed 19.3 per cent of all employees in both runs. The first period of stagflation came in the same years in both.
 - **The order in which modules are listed makes no difference.** Two trial runs with the modules listed in opposite orders gave identical figures.
 
-What should happen: at the start of a run unemployment is 5 per cent, the drive is a little under one half, and the working population should grow by about 1.75 per cent a year, close to the 1.7 per cent that the module replaces. The growth rate should then fall year by year as the outside population shrinks beside the working population. Slower growth should mean less hiring and fewer new firms, so the top 100 should come to employ a larger part of all employees. During a bout of stagflation the drawing should stop, because unemployment and popular resistance are both high, and some people should fall back. After a bout the drawing should resume only as resistance fades. Cohesion should be lower early in a run, when many people are being drawn in.
+What should happen:
+
+- At the start of a run unemployment is 5 per cent and the number of step 3 is a little under one half. The working population should grow by about 1.75 per cent a year, close to the fixed 1.7 per cent used without the module.
+- The growth rate should then fall year by year, as people outside wage work become fewer beside the working population.
+- Slower growth should mean less hiring and fewer new firms, so the top 100 should come to employ a larger part of all employees.
+- During a period of stagflation the drawing should stop, because unemployment and popular resistance are both high, and some people should leave wage work.
+- After that period the drawing should start again only as resistance fades.
+- Cohesion should be lower early in a run, when many people are being drawn in.
 
 ---
 
@@ -3381,9 +3507,9 @@ Name in the model: `labour`
 
 ### What it is about
 
-Without this module the model keeps one number for how strongly the population pushes back, called popular resistance. Two of its jobs concern wages. This module takes over those two jobs. It keeps a count of how far the employees of each industry are organised in unions, it works out how much they strike, and it publishes a number for the strength of labour.
+This module works out how far employees are organised in unions, how much they strike, and how strong labour is. Without it, the model uses one number for how strongly the population pushes back, called popular resistance, in two rules about wages. This module takes over those two rules. It keeps a count of how far the employees of each industry are organised, works out how much they strike, and publishes a number for the strength of labour.
 
-Think of a year in which prices rise faster than wages. Workers join unions. If jobs are easy to find, they strike, and wages catch up. If unemployment is high, they fear for their jobs and stay at work, and a large quiet union counts for little.
+For example, in one year prices rise faster than wages. Workers join unions. If jobs are easy to find, they strike, and wages catch up. If unemployment is high, they fear for their jobs and stay at work, and a large union that does not strike counts for little.
 
 Popular resistance keeps its other jobs. It still weakens the ability of the 100 largest firms to act together, weakens their hold on their markups, and raises their risk.
 
@@ -3423,23 +3549,30 @@ These sources give no rule for how organisation grows, how often organised emplo
 ### What the module does each year
 
 1. **It keeps the organised part of each industry.** This is the part of the industry's employees who are organised. At the start it is 3 per cent in every industry.
-2. **It measures the grievance.** The real wage is the wage divided by the average price. The module compares this year's real wage with the best real wage of the last ten years. The grievance is the shortfall divided by 5 per cent, and never more than 1. It is the same in every industry, because the model has one wage and one average price.
-3. **Employees organise.** The unorganised part of an industry shrinks by 5 per cent, times the grievance, times a number for the size of the firms in the industry. That number is 0.3 in an industry where the top 100 firms employ nobody and 1 in an industry where they employ everybody.
-4. **Organisation wears down.** The organised part of an industry shrinks by its own size times the sum of three things. The first is a fading of 3 per cent. The second is the repression that the organised force module publishes. The third is 5 times the part of the working population that the proletarianization module reports as newly drawn in from outside wage work. The second and third are 0 when those modules are off.
-5. **Unemployment mutes strikes.** Discipline is unemployment divided by 25 per cent, and never more than 1. Militancy is the grievance times one minus discipline. The strike activity of an industry is its organised part times militancy. It stands for the part of the industry's employees who are on strike in the year.
-6. **A quiet union counts for less.** An organisation that is not striking counts for half its size. In an industry where the top 100 employ everybody it counts for a quarter, and in between the part falls in proportion. This stands for a large union that has been turned into a restraint on its own members.
-7. **It works out the strength of labour.** The strength in an industry is its organised part, times the sum of the quiet part of step 6 and the remainder multiplied by militancy. When militancy is 1, the strength equals the organised part. The strength in the whole economy is the average over industries, weighted by employees.
-8. **Two modules of the basic set use the strength in place of popular resistance.** The sabotage module (module 1) has a level of unemployment at which wages keep pace with prices. It uses the strength in each industry to raise that level, by 5 points at full strength. The stagflation module (module 6) decides what part of each price rise wages obtain. It uses the strength in the whole economy, and at full strength wages obtain the whole rise.
-9. **Strikes raise the risk of the firms they hit.** The risk of every firm in an industry is multiplied by 1 plus the strike activity of the industry. Each year the module removes last year's rise before it applies this year's, so the rise lasts only as long as the strikes.
+2. **It measures the grievance.** The grievance is how far the real wage has fallen below its recent best. The real wage is the wage divided by the average price. The module compares this year's real wage with the best real wage of the last 10 years. The grievance is the shortfall divided by 5 per cent, and never more than 1. It is the same in every industry, because the model has one wage and one average price.
+3. **Employees organise.** The unorganised part of an industry shrinks by 5 per cent, times the grievance, times a number for the size of the firms in the industry. That number is 0.3 in an industry where the top 100 firms employ nobody, and 1 in an industry where they employ everybody.
+4. **Organisation wears down.** The organised part of an industry shrinks by its own size times the sum of three things:
+   - a yearly loss of 3 per cent
+   - the repression that module 17 (war and the armed forces) publishes
+   - 5 times the part of the working population that the proletarianization module reports as newly drawn in from outside wage work
+
+   The second and third are 0 when those modules are off.
+5. **Unemployment holds back strikes.** Discipline is unemployment divided by 25 per cent, and never more than 1. Militancy, the will to strike, is the grievance times one minus discipline. The strike activity of an industry is its organised part times militancy. It is the part of the industry's employees who are on strike in the year.
+6. **A union that does not strike counts for less.** An organisation that is not striking counts for half its size. In an industry where the top 100 employ everybody it counts for a quarter. In between, the part falls in proportion. This rule models a large union that the largest firms have turned into a restraint on its own members.
+7. **It works out the strength of labour.** The strength in an industry is its organised part, times the sum of two things: the part of step 6, and the rest multiplied by militancy. When militancy is 1, the strength equals the organised part. The strength in the whole economy is the average over industries, weighted by employees.
+8. **Two of the basic modules (1 to 10) use the strength in place of popular resistance.**
+   - The sabotage module (module 1) has a level of unemployment at which wages keep pace with prices. It uses the strength in each industry to raise that level, by 5 points at full strength.
+   - The stagflation module (module 6) decides what part of each price rise wages obtain. It uses the strength in the whole economy. At full strength wages obtain the whole rise.
+9. **Strikes raise the risk of the firms they hit.** The module multiplies the risk of every firm in an industry by 1 plus the strike activity of the industry. Each year it removes last year's rise before it applies this year's, so the rise lasts only as long as the strikes.
 10. **It reports** the numbers listed below.
 
-**An example.** The best real wage of the last ten years was 0.91, and this year it is 0.88. The shortfall is 3.3 per cent, so the grievance is 0.66. In one industry the top 100 employ 60 per cent of the employees, and 10 per cent of the employees are organised. Unemployment is 5 per cent.
+**An example.** The best real wage of the last 10 years was 0.91, and this year it is 0.88. The shortfall is 3.3 per cent, so the grievance is 0.66. In one industry the top 100 employ 60 per cent of the employees, and 10 per cent of the employees are organised. Unemployment is 5 per cent.
 
 - The number for the size of firms is 0.3 + 0.7 × 0.6 = 0.72.
-- New organising adds 0.05 × 0.66 × 0.72 × 0.9 = 2.1 points. Fading takes away 0.03 × 10 = 0.3 points. The organised part is now 11.8 per cent.
+- New organising adds 0.05 × 0.66 × 0.72 × 0.9 = 2.1 points. The yearly loss takes away 0.03 × 10 = 0.3 points. The organised part becomes 11.8 per cent.
 - Discipline is 5 ÷ 25 = 0.2, so militancy is 0.66 × 0.8 = 0.53.
 - Strike activity is 11.8 × 0.53 = 6.2 per cent of the industry's employees.
-- A quiet organisation here counts for 0.5 × (1 − 0.5 × 0.6) = 0.35 of its size. The strength of labour is 0.118 × (0.35 + 0.65 × 0.53) = 0.082.
+- An organisation here that is not striking counts for 0.5 × (1 − 0.5 × 0.6) = 0.35 of its size. The strength of labour is 0.118 × (0.35 + 0.65 × 0.53) = 0.082.
 - The level of unemployment at which wages keep pace with prices rises by 5 × 0.082 = 0.4 points in this industry.
 - The risk of every firm in the industry is 6.2 per cent higher while the strikes last.
 
@@ -3448,24 +3581,24 @@ These sources give no rule for how organisation grows, how often organised emplo
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
 | `start` | 0.03 | The organised part of employees at the start. The 1950 and present starts set it from the data: 0.304 and 0.101 | Brennan 2016: "In 1900, unionization was below 3 percent" |
-| `memory` | 10 | The years over which the best real wage is remembered | Our own choice |
-| `full_grievance` | 0.05 | The shortfall of the real wage below its remembered best at which the grievance is complete | Our own choice |
-| `organise` | 0.05 | The part of the unorganised employees who organise in a year of complete grievance, in an industry where the top 100 employ everybody | Our own choice |
-| `small_units` | 0.3 | The same rate in an industry where the top 100 employ nobody, as a part of the rate above | Our own choice |
-| `fade` | 0.03 | The part of organisation that is lost in a year with nothing acting on it | Our own choice |
-| `dilution` | 5.0 | The part of organisation lost for each unit of the working population newly drawn in. It is used only with the proletarianization module. | Our own choice |
-| `discipline_at` | 0.25 | The unemployment at which the fear of losing a job silences strikes altogether | Our own choice |
-| `quiet_part` | 0.5 | The part of an organisation that counts toward strength when it is not striking | Our own choice |
-| `cooption` | 0.5 | The part of that quiet strength lost in an industry where the top 100 employ everybody. 0 switches this off. | Our own choice |
-| `strike_risk` | 1.0 | The rise in a firm's risk for each unit of the part of its industry's employees on strike. 0 switches it off. | Our own choice |
+| `memory` | 10 | The years over which the best real wage is remembered | This model's own choice |
+| `full_grievance` | 0.05 | The shortfall of the real wage below its remembered best at which the grievance reaches 1 | This model's own choice |
+| `organise` | 0.05 | The part of the unorganised employees who organise in a year when the grievance is 1, in an industry where the top 100 employ everybody | This model's own choice |
+| `small_units` | 0.3 | The rate of `organise` in an industry where the top 100 employ nobody, as a part of the rate above | This model's own choice |
+| `fade` | 0.03 | The part of organisation lost each year when nothing else acts on it | This model's own choice |
+| `dilution` | 5.0 | The part of organisation lost for each unit of the working population newly drawn in. It is used only with the proletarianization module. | This model's own choice |
+| `discipline_at` | 0.25 | The unemployment at which the fear of losing a job silences strikes altogether | This model's own choice |
+| `quiet_part` | 0.5 | The part of an organisation that counts toward strength when it is not striking | This model's own choice |
+| `cooption` | 0.5 | The part of the strength of a union that is not striking lost in an industry where the top 100 employ everybody. 0 switches this off. | This model's own choice |
+| `strike_risk` | 1.0 | The rise in a firm's risk for each unit of the part of its industry's employees on strike. 0 switches it off. | This model's own choice |
 | `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
 
 ### What it reads from other modules and what it gives them
 
 It reads:
 
-- `unemployment`, which the core publishes
-- `repression` from the organised force module, taken as 0 when that module is off
+- `unemployment`, which the core publishes. The core is the part of the code in `core.py` that keeps the list of firms and does the bookkeeping.
+- `repression` from module 17 (war and the armed forces), taken as 0 when that module is off
 - `proletarianization_rate` from the proletarianization module, taken as 0 when that module is off
 
 It publishes eight numbers.
@@ -3486,24 +3619,46 @@ Both modules read popular resistance as usual when this module is off.
 
 ### What is known to be wrong or untested
 
-- **The sources supply six things.** The outcome of price rises depends on the strength of labour. The population demands higher wages when prices rise. Unemployment disciplines workers. Strikes meet force. A large union can be turned against its members. Strikes reach owners as risk. The form of every step is our own, and so is every number except the starting 3 per cent.
-- **Tying organising to the industries of the largest firms rests on a few words about large units.**
-- **Unemployment acts on strikes and not on organisation.** This follows the caution of the 2014 paper and Brennan's report that union membership surged during the Depression.
-- **Brennan's study is not by Nitzan and Bichler.** It borrows the term "countervailing power" from Galbraith, which they do not use.
-- **Organised employees earn more only through the hierarchy module.** That module reads the organised part of each industry, `labour_organisation_by_industry`, and pays it 1.16 times other employees of the same rank. The premium moves pay between employees. It takes nothing from owners.
-- **A strike costs owners no earnings.** It raises their risk only.
-- **Strikes do not feed popular resistance.** The retaliation of chapter 13 arrives only when the organised force module is on.
-- **The rule has no laws.** Brennan reports that organisation rose and fell with particular laws.
-- **The discount for a quiet union is fixed.** It is not a process that the largest firms carry out.
-- **Strikes stop too soon.** A bout of stagflation is a run of years in which the top 100 raise prices together while hiring is cut. In trial runs strikes stopped altogether between the years labelled 1935 and 1940, soon after the first bout of stagflation. The real wage had then recovered to the best level of the previous ten years, although it was still far below its level before the bout. The ten years of memory is a setting, and this result depends on it.
-- **Unemployment stays at its lowest possible level for too long.** In trial runs it stayed there ten years longer than without the module, because markups stayed high for longer and small firms went on hiring.
-- **The strength of labour never came near the level at which wages keep pace with prices.** The runs do not show the case of Germany and France.
-- **How the module acts together with the others has not been studied.** Its reading of repression and of newly drawn-in people has not been exercised.
-- **What trial runs show.** These trials started with 60,000 firms, a fifth of the full count, so they show direction and not size. Until the first bout of stagflation the figures were nearly the same as without the module. The organised part of employees stood between 2.5 and 5 per cent, and the strength of labour between 0.01 and 0.03. In the first bout the grievance became complete. The organised part rose to 21 per cent of all employees and to 40 per cent in the industries where the top 100 employed more than half. Strike activity reached 21 per cent of employees after unemployment had fallen from 10.6 to 0.5 per cent. The strength of labour peaked at 0.21, about half the level of popular resistance that it replaced, so wages recovered more slowly. The capitalist share of income was 31.3 per cent in the year labelled 1930 against 28.7 per cent without the module, and 19.1 per cent in 1940 against 12.6 per cent. Strikes were credited with a loss of differential capitalization of 0.12 over fifteen years and with a gain of 0.13 when they stopped. Differential capitalization was 792 in 1940 against 1,069, and 1,609 in 1950 against 1,564. In a trial of 119 years a low and steady strike activity of 3 to 6 per cent of employees ran for thirty years while markups crept up, and organisation stood near 20 per cent. The last bout began in the same years as without the module and ended with unemployment at 5.5 per cent against 14.1 per cent.
-- **At the full count.** In one run of 60 years from 300,000 firms, differential capitalization was 1,380 in the year labelled 1920 against 1,351 without the module, 2,960 in 1935 against 3,077, and 6,308 in 1950 against 8,121. The capitalist share of income stayed high after the first bout of stagflation: it was 21.6 per cent in 1945 against 17.6 per cent, and 17.4 per cent in 1950 against 12.0 per cent. Unemployment in 1940 was 1.3 per cent against 4.5 per cent.
-- **The order in which modules are listed makes almost no difference.** Two trial runs with the modules listed in opposite orders agreed to thirteen significant figures. The basic set alone differs between the two orders by a rounding error of similar size.
+- **The sources supply six things:**
+  - The outcome of price rises depends on the strength of labour.
+  - The population demands higher wages when prices rise.
+  - Unemployment disciplines workers.
+  - Strikes meet force.
+  - A large union can be turned against its members.
+  - Strikes reach owners as risk.
 
-What should happen: while mergers proceed and prices are steady, the real wage should slip only slightly, the grievance should stay low, and organisation should stay near its starting level. When the largest firms turn to raising prices, the real wage should fall, the grievance should become complete, and employees should organise, fastest in the industries of the largest firms. Strikes should be muted while unemployment is high and should spread as hiring recovers. The strength of labour should then give wages a larger part of each price rise and lower markups, so the real wage should recover. When it has recovered to the best level in memory, strikes should stop and organisation should fade slowly. The risk of the top 100 should rise more than the average risk during a strike wave, because their industries are the most organised.
+  The form of every step is this model's own choice. So is every number except the starting 3 per cent.
+- **Tying organising to the industries of the largest firms is based only on a few words about large units.**
+- **Unemployment acts on strikes and not on organisation.** This follows the caution of the 2014 paper, and Brennan's report that union membership surged during the Depression.
+- **Brennan's study is not by Nitzan and Bichler.** It borrows the term "countervailing power" from Galbraith, which they do not use.
+- **Organised employees earn more only through the hierarchy module.** That module reads the organised part of each industry, `labour_organisation_by_industry`, and pays it 1.16 times other employees of the same rank. The extra pay moves pay between employees. It takes nothing from owners.
+- **A strike costs owners no earnings.** It raises their risk only.
+- **Strikes do not feed popular resistance.** The retaliation of chapter 13 comes only when module 17 (war and the armed forces) is on.
+- **The rule has no laws.** Brennan reports that organisation rose and fell with particular laws.
+- **The lower weight of a union that does not strike is fixed.** The largest firms do nothing to bring it about.
+- **Strikes stop too soon.** A period of stagflation is a run of years in which the top 100 raise prices together while hiring is cut. In trial runs strikes stopped altogether between the years labelled 1935 and 1940, soon after the first period of stagflation. The real wage had then recovered to the best level of the previous 10 years, although it was still far below its level before that period. This result depends on the 10 years of memory, which is a setting.
+- **Unemployment stays at its lowest possible level for too long.** In trial runs it stayed there 10 years longer than without the module, because markups stayed high for longer and small firms went on hiring.
+- **The strength of labour never came near the level at which wages keep pace with prices.** The runs do not show the case of Germany and France.
+- **How the module acts together with the others has not been studied.** Its reading of repression and of newly drawn-in people has not been tested.
+- **What trial runs show.** These trials started with 60,000 firms, a fifth of 300,000, so they show direction and not size.
+  - Until the first period of stagflation the figures were nearly the same as without the module. The organised part of employees was between 2.5 and 5 per cent, and the strength of labour between 0.01 and 0.03.
+  - In that period the grievance reached 1. The organised part rose to 21 per cent of all employees, and to 40 per cent in the industries where the top 100 employed more than half.
+  - Strike activity reached 21 per cent of employees after unemployment had fallen from 10.6 to 0.5 per cent.
+  - The strength of labour peaked at 0.21, about half the level of popular resistance that it replaced, so wages recovered more slowly.
+  - The capitalist share of income was 31.3 per cent in the year labelled 1930 against 28.7 per cent without the module, and 19.1 per cent in 1940 against 12.6 per cent.
+  - Strikes were credited with a loss of differential capitalization of 0.12 over 15 years, and with a gain of 0.13 when they stopped. Differential capitalization was 792 in 1940 against 1,069, and 1,609 in 1950 against 1,564.
+  - In a trial of 119 years, strike activity of 3 to 6 per cent of employees ran for 30 years while markups crept up, and organisation was near 20 per cent. The last period of stagflation began in the same years as without the module. It ended with unemployment at 5.5 per cent against 14.1 per cent.
+- **In a run from 300,000 firms.** In one run of 60 years, differential capitalization was 1,380 in the year labelled 1920 against 1,351 without the module, 2,960 in 1935 against 3,077, and 6,308 in 1950 against 8,121. The capitalist share of income stayed high after the first period of stagflation: 21.6 per cent in 1945 against 17.6 per cent, and 17.4 per cent in 1950 against 12.0 per cent. Unemployment in 1940 was 1.3 per cent against 4.5 per cent.
+- **The order in which modules are listed makes almost no difference.** Two trial runs with the modules listed in opposite orders agreed to 13 significant figures. The basic modules (1 to 10) alone differ between the two orders by a rounding error of similar size.
+
+What should happen:
+
+- While mergers go on and prices are steady, the real wage should slip only slightly. The grievance should stay low, and organisation should stay near its starting level.
+- When the largest firms turn to raising prices, the real wage should fall and the grievance should reach 1. Employees should organise, fastest in the industries of the largest firms.
+- Unemployment should hold back strikes while it is high. Strikes should spread as hiring recovers.
+- The strength of labour should then give wages a larger part of each price rise and lower markups, so the real wage should recover.
+- When the real wage has recovered to its best level in the last 10 years, strikes should stop and organisation should fade slowly.
+- During a wave of strikes the risk of the top 100 should rise more than the average risk, because their industries are the most organised.
 
 ---
 
@@ -3513,9 +3668,9 @@ Name in the model: `household_debt`
 
 ### What it is about
 
-Without this module, wage earners keep the whole of their wages. This module lets them borrow, and it makes them pay interest out of their wages to the firms.
+This module lets wage earners borrow, and makes them pay interest out of their wages to the firms. Without it, wage earners keep the whole of their wages.
 
-Think of a family whose pay buys less each year because prices have risen faster than wages. It takes out a loan to keep up. From then on a part of every pay packet goes to the lender. Households borrow most when wages fall behind prices, and the model produces such years by itself, when the largest firms raise prices together.
+For example, a family's pay buys less each year because prices have risen faster than wages. It takes out a loan to keep up. From then on a part of every pay packet goes to the lender. Households borrow most when wages fall behind prices. The model produces such years by itself, when the largest firms raise prices together.
 
 The module keeps the household debt as one running total for the whole economy. It is not a firm and it is not in the list of firms.
 
@@ -3548,7 +3703,7 @@ Hager says what the borrowing does to resistance:
 - "Household debt serves as a compensatory mechanism", and widespread credit "helps to dampen resentment toward the top percentile".
 - He reports that the debts of the lower half of United States households rose from 0.61 of their income in 1989 to 1.37 in 2007.
 
-Chapter 16 says that inflation in the United States "has been associated with a systematic redistribution of income from workers to firms". The basic set produces that lag of wages behind prices, and this module measures it.
+Chapter 16 says that inflation in the United States "has been associated with a systematic redistribution of income from workers to firms". The basic modules (1 to 10) produce that lag of wages behind prices, and this module measures it.
 
 These sources give no rule for how fast households borrow, what they pay, or which lenders receive it. They give no rates.
 
@@ -3556,45 +3711,45 @@ These sources give no rule for how fast households borrow, what they pay, or whi
 
 The wage bill is the wage times the number of people employed. The module measures most of its amounts against it.
 
-1. **Lenders reach more wage earners.** The module keeps the part of wage earners to whom lenders offer credit. It calls this the reach. It is 10 per cent at the start. Each year the part not yet reached shrinks by 0.2 times the part of all employees who work for the 100 largest firms.
-2. **It measures how far the wage has fallen behind.** The wage that households keep is the wage, less the part that went to interest last year, divided by the average price. The module compares this year's figure with the best figure of the last ten years. The shortfall is the part by which this year stands below that best.
-3. **Households borrow.** The new borrowing of the year is one half, times the reach, times the shortfall, times the wage bill.
-4. **Households repay.** One tenth of the money owed at the start of the year is repaid.
-5. **Interest is charged.** Household loans carry twice the normal rate of return, which is 10 per cent when the normal rate is 5 per cent. The interest of the year is that rate times the money owed.
-6. **Debt that cannot be served is written off.** Interest cannot take more than 15 per cent of the wage bill. If it would, the module cancels the debt above the amount at which interest is exactly 15 per cent. When firms lay people off, the wage bill shrinks, and this limit comes nearer.
-7. **The interest is divided among the industries.** Each industry receives interest in proportion to its earnings before this interest, multiplied by a weight. The weight is 1 in an industry where the 100 largest firms employ nobody. It is 5 in an industry where they employ everybody, and it rises in proportion in between. Every firm of an industry receives the same proportion of its other earnings.
-8. **Wage earners pay and firms receive.** The module proposes one payment each year: wage earners pay the interest, and the firms receive it in the proportions of step 7. The core settles it, as "The record of transfers" describes. Wage earners cannot pay more than the wage bill, counting every payment asked of them. What each firm receives is recorded as an income named "household interest". It is kept apart from the firm's markup and does not enter its price. Lending takes nothing from the earnings of the lenders.
-9. **Borrowing dampens resistance.** The module publishes twice the year's new borrowing, measured as a part of the wage bill. Popular resistance is the model's number, between 0 and 1, for how strongly the population pushes back. The resistance module (module 8) lowers it by the published number times its own level.
+1. **Lenders reach more wage earners.** The module keeps the part of wage earners to whom lenders offer credit. It is 10 per cent at the start. Each year the part not yet reached shrinks by 0.2 times the part of all employees who work for the 100 largest firms.
+2. **It measures how far the wage has fallen behind.** The wage that households keep is the wage, less the part that went to interest last year, divided by the average price. The module compares this year's figure with the best figure of the last 10 years. The shortfall is the part by which this year is below that best.
+3. **Households borrow.** The new borrowing of the year is one half, times the part of wage earners that lenders reach, times the shortfall, times the wage bill.
+4. **Households repay.** They repay one tenth of the money owed at the start of the year.
+5. **Lenders charge interest.** Household loans carry twice the normal rate of return, which is 10 per cent when the normal rate is 5 per cent. The interest of the year is that rate times the money owed.
+6. **The module writes off debt that households cannot pay interest on.** Interest cannot take more than 15 per cent of the wage bill. If it would, the module cancels the debt above the amount at which interest is exactly 15 per cent. When firms lay people off, the wage bill shrinks, and this limit comes nearer.
+7. **The module divides the interest among the industries.** Each industry receives interest in proportion to its earnings before this interest, multiplied by a weight. The weight is 1 in an industry where the 100 largest firms employ nobody. It is 5 in an industry where they employ everybody, and it rises in proportion in between. Every firm of an industry receives the same proportion of its other earnings.
+8. **Wage earners pay and firms receive.** The module proposes one payment each year: wage earners pay the interest, and the firms receive it in the proportions of step 7. The core settles it, as the section "The record of transfers" describes. The core is the part of the code in `core.py` that keeps the list of firms and does the bookkeeping. Wage earners cannot pay more than the wage bill, counting every payment asked of them. The core records what each firm receives as an income named "household interest". It is kept apart from the firm's markup and does not enter its price. Lending takes nothing from the earnings of the lenders.
+9. **Borrowing lowers resistance.** Popular resistance is a number between 0 and 1 for how strongly the population pushes back. The module publishes twice the year's new borrowing, measured as a part of the wage bill. The resistance module (module 8) lowers popular resistance by the published number times its own level.
 10. **It puts a price on the debt and reports.** The price of the debt is the year's interest, divided by the normal rate of return and by a risk of 1 plus the rate of unemployment. The module publishes it with the other numbers listed below.
 
-The wage itself is not changed. Because wage earners are named as the payer, the model counts the interest once when it works out the capitalist share of income.
+The wage itself does not change. Because the module names wage earners as the payer, the model counts the interest once when it works out the capitalist share of income.
 
-**An example.** The wage bill is 1,000. Lenders reach 30 per cent of wage earners, and the 100 largest firms employ 20 per cent of all employees. Households owe 100. The wage that households keep was 0.90 at its best in the last ten years and is 0.81 now. Unemployment is 6 per cent.
+**An example.** The wage bill is 1,000. Lenders reach 30 per cent of wage earners, and the 100 largest firms employ 20 per cent of all employees. Households owe 100. The wage that households keep was 0.90 at its best in the last 10 years and is 0.81 this year. Unemployment is 6 per cent.
 
-- The reach grows by 0.2 × 0.20 × 0.70 = 0.028, to 32.8 per cent.
+- The part reached grows by 0.2 × 0.20 × 0.70 = 0.028, to 32.8 per cent.
 - The shortfall is 1 − 0.81 ÷ 0.90 = 10 per cent.
 - New borrowing is 0.5 × 0.328 × 0.10 × 1,000 = 16.4.
-- Households repay 10 and now owe 100 − 10 + 16.4 = 106.4.
+- Households repay 10 and then owe 100 − 10 + 16.4 = 106.4.
 - The interest is 10 per cent of 106.4, which is 10.64. That is 1.06 per cent of the wage bill, far below the limit of 15 per cent.
 - Two industries each earn 50 before this interest. In the first the 100 largest firms employ nobody, so its weight is 1. In the second they employ half the employees, so its weight is 3. The first receives a quarter of the interest, 2.66, and the second three quarters, 7.98.
-- The number for dampening is 2 × 16.4 ÷ 1,000 = 0.033. If popular resistance stands at 0.30, it falls by 0.033 × 0.30 = 0.01.
+- The number of step 9 is 2 × 16.4 ÷ 1,000 = 0.033. If popular resistance is 0.30, it falls by 0.033 × 0.30 = 0.01.
 - The price of the debt is 10.64 ÷ (0.05 × 1.06) = 201.
 
 ### Settings
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `start_reach` | 0.10 | The part of wage earners to whom lenders offer credit at the start | Our own choice. The book says only "a minority". |
-| `extend` | 0.20 | How fast the part not yet reached shrinks, for each unit of the top 100's part of all employees | Our own choice |
-| `memory` | 10 | The years over which the best level of the wage that households keep is remembered | Our own choice |
-| `cover` | 0.5 | The part of the shortfall that households with credit make up by borrowing | Our own choice |
-| `repay` | 0.10 | The part of the money owed that is repaid each year | Our own choice |
-| `rate_multiple` | 2.0 | The rate on household loans as a multiple of the normal rate of return | Our own choice |
+| `start_reach` | 0.10 | The part of wage earners to whom lenders offer credit at the start | This model's own choice. The book says only "a minority". |
+| `extend` | 0.20 | How fast the part not yet reached shrinks, for each unit of the top 100's part of all employees | This model's own choice |
+| `memory` | 10 | The years over which the best level of the wage that households keep is remembered | This model's own choice |
+| `cover` | 0.5 | The part of the shortfall that households with credit make up by borrowing | This model's own choice |
+| `repay` | 0.10 | The part of the money owed that is repaid each year | This model's own choice |
+| `rate_multiple` | 2.0 | The rate on household loans as a multiple of the normal rate of return | This model's own choice |
 | `ceiling` | 0.15 | The largest part of the wage bill that interest can take. Debt above it is written off. | A plain limit with no source |
-| `lender_weight` | 5.0 | The interest an industry receives for each unit of its other earnings when the top 100 employ all its employees, as a multiple of an industry where they employ nobody | Our own choice |
-| `placate` | 2.0 | The fall in popular resistance, as a part of its level, for each unit of new borrowing measured as a part of the wage bill. 0 switches this off. | Our own choice |
-| `layoff_risk` | 1.0 | The rise in the risk used to price the debt for each unit of unemployment. It affects only the reported price of the debt. | Our own choice |
-| `start_principal` | 0.0 | The money owed at the start, as a part of the yearly wage bill | Our own choice |
+| `lender_weight` | 5.0 | The interest an industry receives for each unit of its other earnings when the top 100 employ all its employees, as a multiple of an industry where they employ nobody | This model's own choice |
+| `placate` | 2.0 | The fall in popular resistance, as a part of its level, for each unit of new borrowing measured as a part of the wage bill. 0 switches this off. | This model's own choice |
+| `layoff_risk` | 1.0 | The rise in the risk used to price the debt for each unit of unemployment. It affects only the reported price of the debt. | This model's own choice |
+| `start_principal` | 0.0 | The money owed at the start, as a part of the yearly wage bill | This model's own choice |
 | `top` | 100 | How many firms count as dominant capital, which is the book's name for the largest firms | The book, chapter 14 |
 
 ### What it reads from other modules and what it gives them
@@ -3614,7 +3769,7 @@ It publishes thirteen numbers.
 | `household_debt` | The price of the debt, from step 10 | Nobody |
 | `household_debt_principal` | The money that households owe | Nobody |
 | `household_debt_pledged` | The year's interest as a part of the wage bill | Nobody |
-| `household_debt_reach` | The reach of step 1 | Nobody |
+| `household_debt_reach` | The part of wage earners that lenders reach (step 1) | Nobody |
 | `household_debt_shortfall` | The shortfall of step 2 | Nobody |
 | `household_debt_borrowing` | The year's new borrowing as a part of the wage bill | Nobody |
 | `household_debt_written_off` | The debt cancelled in the year as a part of the wage bill | Nobody |
@@ -3622,28 +3777,56 @@ It publishes thirteen numbers.
 | `household_debt_capital_share` | The capitalist share of income, which is the earnings of all firms as a part of all income, with the interest counted once | Nobody |
 | `household_debt_markup_part` | For each industry, the part of its earnings that does not come from household interest | Nobody |
 
-The module owns the income named "household interest". The core fills it in from the payment of step 8, and the amount is replaced every year. The resistance module reads 0 for the dampening when this module is off.
+The module owns the income named "household interest". The core fills it in from the payment of step 8, and the amount is replaced every year. The resistance module reads 0 for the number of step 9 when this module is off.
 
 ### What is known to be wrong or untested
 
-- **The sources supply five things.** A household loan is a part of the borrower's working life with a price put on it. Lenders enlarge their earnings by enlarging the number of borrowers. Households borrow when wages fall behind. The borrowing dampens resentment. The worth of the loan depends on the risk of lay-off. The form of every step is our own, and so is every number.
-- **The model has no banks.** Step 7 therefore sends most of the interest to the industries where the largest firms are. Every firm of such an industry gains, including the small ones.
-- **Households stop borrowing ten years after a fall in the wage,** even if the wage never recovers, because the shortfall is measured against the best level of the last ten years.
-- **Di Muzio and Robbins are not Nitzan and Bichler.** Their account of money created as debt is used only to say that lending costs the lender nothing.
-- **What households borrow is spent only in the sales module's account.** Borrowing and repayment change no income here. The module publishes the money lent and the money repaid, and the sales module counts both in what wage earners have to spend. With that module off, nothing follows from them.
-- **Interest does not enter prices and does not force growth.** Di Muzio and Robbins hold that it does both.
-- **The debt is not traded.** It has no price apart from the published one.
-- **Debt does not discipline workers.** The organised labour module does not read how indebted wage earners are.
-- **Mortgages, student loans and card debt are not told apart.**
-- **A newly founded firm receives no interest until the following year.**
-- **The debt stays far below the levels the sources report.** Di Muzio, Robbins and Hager report debts above one year's income. In trial runs the money owed reached a quarter of a year's wages in the first bout of stagflation and 0.44 of a year's wages in a longer run. A bout of stagflation is a run of years in which the 100 largest firms raise prices together while hiring is cut.
-- **The limit of 15 per cent has never been reached.** No debt was written off in any run, so step 6 is untested.
-- **How the module acts together with the others has not been studied.**
-- **What trial runs show.** These trials started with 60,000 firms, a fifth of the full count, and ran for 60 and 119 years, so they show direction and not size. Before the first bout of stagflation interest took less than 0.2 per cent of the wage bill, and the figures were nearly the same as without the module. In the bout the wage that households kept fell 22 per cent below its best level. New borrowing reached 7 per cent of the wage bill in one year. Interest rose to 2.6 per cent of the wage bill, and 57 to 64 per cent of it went to the top 100. Popular resistance was held down: it stood at 0.21 where it stood at 0.43 without the module. The capitalist share of income stayed higher for longer. A trial with the dampening switched off showed that the interest itself added about one point to the capitalist share, and that the slower recovery of wages came from the dampening of resistance. Over the fifteen years of the bout the module was credited with a gain of 0.09 in differential capitalization, which is the average capitalization of the 100 largest firms divided by the average of all firms, measured as a logarithm. It was credited with a loss of 0.05 over the fifteen years of repayment. In the run of 119 years the last bout was still at full strength at the end, with interest at 4.8 per cent of the wage bill, popular resistance at 0.48 against 0.94, and a capitalist share of 40 per cent against 30 per cent. After the first bout the runs with and without the module differ in the timing of small later bouts. Part of that difference comes from which firms happen to be among the 100 largest, and not from any stated effect of the debt.
-- **At the full count.** In one run of 60 years from 300,000 firms, the figures were nearly the same as without the module until the first bout of stagflation. In the bout the wage that households kept fell 22 per cent below its best level. New borrowing reached 7.3 per cent of the wage bill in one year. Interest rose to 2.5 per cent of the wage bill, which means that households owed a quarter of a year's wages. From the year labelled 1935 on, between 58 and 69 per cent of the interest went to the top 100. Popular resistance was 0.34 in 1940 against 0.46 without the module, and 0.16 in 1950 against 0.30. The capitalist share of income was 30.2 per cent in 1940 against 28.2 per cent, 21.7 per cent in 1945 against 17.6 per cent, and 16.3 per cent in 1950 against 12.0 per cent. Differential capitalization was 1,362 in 1920 against 1,351, 3,140 in 1935 against 3,077, and 7,974 in 1950 against 8,121. No debt was written off.
-- **The order in which modules are listed makes no difference.** Two trial runs with the modules listed in opposite orders agreed to fifteen significant figures.
+- **The sources supply five things:**
+  - A household loan is a part of the borrower's working life with a price put on it.
+  - Lenders raise their earnings by finding more borrowers.
+  - Households borrow when wages fall behind.
+  - The borrowing dampens resentment.
+  - The worth of the loan depends on the risk of lay-off.
 
-What should happen: while mergers proceed and prices are steady, wages should slip only slightly against prices, and the debt should stay very small. The reach should spread as the 100 largest firms come to employ more people. When the largest firms turn to raising prices, the wage that households keep should fall, households should borrow, and interest should take a growing part of the wage bill for as long as the bout lasts. The capitalist share of income should then be higher than without the module. Most of the interest should go to the industries of the largest firms, so differential capitalization should be higher too. The borrowing should hold popular resistance down, so wages should recover more slowly and the bout should last longer. After the bout the debt should be repaid over about ten years, and the largest firms should give back their gain from interest. The limit of step 6 should be reached only in a long bout with heavy unemployment.
+  The form of every step and every number are this model's own choice.
+- **The model has no banks.** So step 7 sends most of the interest to the industries where the largest firms are. Every firm of such an industry gains, including the small ones.
+- **Households stop borrowing 10 years after a fall in the wage,** even if the wage never recovers. The module measures the shortfall against the best level of the last 10 years.
+- **Di Muzio and Robbins are not Nitzan and Bichler.** The module uses their account of money created as debt only to say that lending costs the lender nothing.
+- **Only the sales module spends what households borrow.** Borrowing and repayment change no income here. The module publishes the money lent and the money repaid, and the sales module counts both in what wage earners have to spend. With that module off, nothing follows from them.
+- **Interest does not enter prices and does not force growth.** Di Muzio and Robbins hold that it does both.
+- **Nobody trades the debt.** It has no price apart from the published one.
+- **Debt does not discipline workers.** The organised labour module does not read how much wage earners owe.
+- **The model does not tell mortgages, student loans and card debt apart.**
+- **A newly founded firm receives no interest until the following year.**
+- **The debt stays far below the levels the sources report.** Di Muzio, Robbins and Hager report debts above one year's income. In trial runs the money owed reached a quarter of a year's wages in the first period of stagflation, and 0.44 of a year's wages in a longer run. A period of stagflation is a run of years in which the 100 largest firms raise prices together while hiring is cut.
+- **The limit of 15 per cent has never been reached.** No run wrote off any debt, so step 6 is untested.
+- **How the module acts together with the others has not been studied.**
+- **What trial runs show.** These trials started with 60,000 firms, a fifth of 300,000, and ran for 60 and 119 years, so they show direction and not size.
+  - Before the first period of stagflation, interest took less than 0.2 per cent of the wage bill, and the figures were nearly the same as without the module.
+  - In that period the wage that households kept fell 22 per cent below its best level. New borrowing reached 7 per cent of the wage bill in one year. Interest rose to 2.6 per cent of the wage bill, and 57 to 64 per cent of it went to the top 100.
+  - The borrowing held popular resistance down: it was 0.21, against 0.43 without the module. The capitalist share of income stayed higher for longer.
+  - A trial with step 9 switched off showed that the interest itself added about one point to the capitalist share. The slower recovery of wages came from the lower resistance.
+  - Over the 15 years of that period the module was credited with a gain of 0.09 in differential capitalization, measured as a logarithm. Differential capitalization is the average capitalization of the 100 largest firms divided by the average of all firms. The module was credited with a loss of 0.05 over the 15 years of repayment.
+  - In the run of 119 years the last period of stagflation was still at full strength at the end. Interest was 4.8 per cent of the wage bill, popular resistance 0.48 against 0.94, and the capitalist share 40 per cent against 30 per cent.
+  - After the first period, the runs with and without the module differ in the timing of small later periods. Part of that difference comes from which firms happen to be among the 100 largest, and not from any stated effect of the debt.
+- **In a run from 300,000 firms.** In one run of 60 years, the figures were nearly the same as without the module until the first period of stagflation.
+  - In that period the wage that households kept fell 22 per cent below its best level. New borrowing reached 7.3 per cent of the wage bill in one year. Interest rose to 2.5 per cent of the wage bill, which means that households owed a quarter of a year's wages.
+  - From the year labelled 1935 on, between 58 and 69 per cent of the interest went to the top 100.
+  - Popular resistance was 0.34 in 1940 against 0.46 without the module, and 0.16 in 1950 against 0.30.
+  - The capitalist share of income was 30.2 per cent in 1940 against 28.2 per cent, 21.7 per cent in 1945 against 17.6 per cent, and 16.3 per cent in 1950 against 12.0 per cent.
+  - Differential capitalization was 1,362 in 1920 against 1,351, 3,140 in 1935 against 3,077, and 7,974 in 1950 against 8,121.
+  - No debt was written off.
+- **The order in which modules are listed makes no difference.** Two trial runs with the modules listed in opposite orders agreed to 15 significant figures.
+
+What should happen:
+
+- While mergers go on and prices are steady, wages should slip only slightly against prices, and the debt should stay very small.
+- Lenders should reach more wage earners as the 100 largest firms come to employ more people.
+- When the largest firms turn to raising prices, the wage that households keep should fall and households should borrow. Interest should take a growing part of the wage bill for as long as that period of stagflation lasts.
+- The capitalist share of income should then be higher than without the module. Most of the interest should go to the industries of the largest firms, so differential capitalization should be higher too.
+- The borrowing should hold popular resistance down, so wages should recover more slowly and the period should last longer.
+- After the period, households should repay the debt over about 10 years, and the largest firms should give back their gain from interest.
+- The limit of step 6 should be reached only in a long period of stagflation with high unemployment.
 
 ---
 
@@ -3673,7 +3856,7 @@ Fix ties pay to command:
 - "Building on Nitzan and Bichler's capital as power hypothesis, I propose that capitalist income is derived from power – hierarchical power. By owning firms, capitalists earn the legal right to helm firm hierarchies. From this position of power, capitalists can partition firm income streams as they see fit."
 - "I propose that one's power within a social hierarchy is proportional to the number of subordinates under one's control."
 
-His model of a firm rests on three assumptions, taken from studies of the payrolls of a few real firms:
+His model of a firm is based on three assumptions, taken from studies of the payrolls of a few real firms:
 
 - "Firms are hierarchically structured, with a span of control that increases exponentially with hierarchical level." The span of control is the number of people in one rank divided by the number in the rank above.
 - "The ratio of mean pay between adjacent hierarchical levels increases exponentially with hierarchical level."
@@ -3715,17 +3898,17 @@ The book says a firm's earnings depend on its employees' organisation. Chapter 1
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `span_a` | 1.2 | The number a in the span of control | Our own choice. Fix prints no value. 1.2 is the middle of the range on the axis of his Figure 29, which runs from 0.8 to 1.6. |
-| `span_b` | 0.125 | The number b, which sets how fast the span of control widens toward the top | Our own choice. It is the middle of the range on the axis of the same chart, which runs from 0.075 to 0.175. |
-| `pay_scaling` | 1.1 | The number r, which sets how fast pay rises from rank to rank | Our own choice. Fix gives every firm its own value, and his charts draw it between 1.0 and 1.3. |
+| `span_a` | 1.2 | The number a in the span of control | This model's own choice. Fix prints no value. 1.2 is the middle of the range on the axis of his Figure 29, which runs from 0.8 to 1.6. |
+| `span_b` | 0.125 | The number b, which sets how fast the span of control widens toward the top | This model's own choice. It is the middle of the range on the axis of the same chart, which runs from 0.075 to 0.175. |
+| `pay_scaling` | 1.1 | The number r, which sets how fast pay rises from rank to rank | This model's own choice. Fix gives every firm its own value, and his charts draw it between 1.0 and 1.3. |
 | `tail` | 0.01 | The part of employees counted as the best paid | Fix uses the best paid one per cent |
 | `largest_firm` | 10,000,000,000 | The largest number of employees that the list of step 2 covers | A limit of the arithmetic, with no source |
 | `grid` | 4,000 | The number of entries in that list | A limit of the arithmetic, with no source |
 | `top` | 100 | How many firms count as dominant capital, which is the book's name for the largest firms | The book, chapter 14 |
-| `own_pay` | on | Each firm pays its employees the average pay of its ranks (step 4). Off: every firm pays the wage. | Fix's equation 24, with the bottom rank paid the same in every firm, which is our own choice |
+| `own_pay` | on | Each firm pays its employees the average pay of its ranks (step 4). Off: every firm pays the wage. | Fix's equation 24, with the bottom rank paid the same in every firm, which is this model's own choice |
 | `large` | 500 | The smallest firm counted as large in the readout of the pay gap | The size classes of the Census Bureau's Statistics of US Businesses |
 | `small` | 20 | Firms below this many employees count as small in that readout | The same tables |
-| `union_premium` | 0.15 | How much more organised employees are paid than others of the same rank, in logarithms (step 5). 0 switches it off. | Farber, Herbst, Kuziemko and Naidu, "Unions and Inequality over the Twentieth Century" (Quarterly Journal of Economics, 2021): from household surveys of 1936 to 2016, "the premium remains somewhere between ten and twenty log points". The premium there is the gap in income between union households and similar households without a union member. 0.15 is the middle of that range. Applying it to every rank, the top ranks included, is our own choice. |
+| `union_premium` | 0.15 | How much more organised employees are paid than others of the same rank, in logarithms (step 5). 0 switches it off. | Farber, Herbst, Kuziemko and Naidu, "Unions and Inequality over the Twentieth Century" (Quarterly Journal of Economics, 2021): from household surveys of 1936 to 2016, "the premium remains somewhere between ten and twenty log points". The premium there is the gap in income between union households and similar households without a union member. 0.15 is the middle of that range. Applying it to every rank, the top ranks included, is this model's own choice. |
 | `gradient_slope` | 0.05 | The part of income from ownership for each unit of the logarithm of hierarchical power (step 7). A readout only. | Fix (2018), equation 3, "Kfrac = 0.05 ln(P)", fitted to the part of pay that about 40,000 US chief executives received as stock options, 1992 to 2015 |
 
 ### What it reads from other modules and what it gives them
@@ -3761,26 +3944,26 @@ It publishes seventeen numbers. Nobody reads any of them.
 - **The form of the rule is Fix's, and none of its numbers is a figure he prints.** The two numbers for the span of control are readings of a chart. The value of r is picked from the range his charts draw.
 - **Every firm has the same r, and the bottom rank differs only by organisation.** Fix gives every firm its own value of r and its own pay in the bottom rank, each drawn from a distribution fitted to listed US firms. The module draws neither. Both are fitted to what firms paid, which is an outcome, and a random draw would give it no cause. So firms here differ in pay only by size and by the organised part of their industry. Pay in the bottom rank differs far less between firms than in Fix's listed firms. Its Gini index between firms is 0.005 to 0.006 over the last 20 years of the default run, against "roughly 0.35" in his data.
 - **Agreements between firms on pay are not in the rule.** Firms of one industry can agree not to hire each other's employees, or agree what to pay.
-- **Large firms pay too little more than small ones.** In the default run from 30,000 firms, firms of 500 or more employees pay 1.26 to 1.27 times what firms of fewer than 20 pay, over the last 20 years. In the Census Bureau's Statistics of US Businesses, annual payroll per employee in such firms was 1.43 times that in small firms in 2017 and 1.49 times in 2021. Part of the US gap comes from the industries that small firms are in, which the model does not separate. The model's figure also rests on few firms: in year 60 of seed 0, 0.1 per cent of firms have fewer than 20 employees, against about 90 per cent of US employer firms.
+- **Large firms pay too little more than small ones.** In the default run from 30,000 firms, firms of 500 or more employees pay 1.26 to 1.27 times what firms of fewer than 20 pay, over the last 20 years. In the Census Bureau's Statistics of US Businesses, annual payroll per employee in such firms was 1.43 times that in small firms in 2017 and 1.49 times in 2021. Part of the US gap comes from the industries that small firms are in, which the model does not separate. The model's figure also comes from few firms: in year 60 of seed 0, 0.1 per cent of firms have fewer than 20 employees, against about 90 per cent of US employer firms.
 - **Pay does not always rise with size.** Because each rank holds a whole number of people, a firm of 20 pays 0.82 of the wage and a firm of 10 pays 0.85. The steps are Fix's.
 - **The pay of the top ranks counts as pay.** Fix and the theory treat much of it as income from ownership. The model counts it in the wage bill, because the national accounts that its capitalist share is set beside count executives' pay as compensation of employees.
 - **Lenders lend more to firms that pay more.** The failure module lends against a firm's sales, and a firm's sales include its pay. So a small firm borrows less than if it paid the wage, and a large firm more. Small and new firms then fail less often. In the default run from 30,000 firms (seeds 0 to 5), 0.2 to 0.7 per cent of firms close in a year over the last 20 years, against 0.5 to 1.5 per cent with every firm paying the wage. Firms under five years old owe 0.36 to 0.54 of a year's sales, against 0.43 to 0.61. Of the new firms, 91 per cent are still there after five years (seed 0), against 81 per cent. Both move away from US data.
-- **The bottom rank takes the remainder.** This is our own, and it is needed because a firm's employees in the model are not a whole number.
-- **The 100 largest firms stand for dominant capital.** Fix uses the 350 largest firms.
+- **The bottom rank takes the remainder.** This rule has no source. It is needed because a firm's employees in the model are not a whole number.
+- **The model counts the 100 largest firms as dominant capital.** Fix uses the 350 largest firms.
 - **Pay does not differ inside a rank.** Fix's third assumption is left out, so the top of the distribution of pay is a set of steps, and the fitted exponent is rougher than his.
-- **The number r is fixed.** The module therefore cannot show what Fix reports: top pay rising together with the capitalist share of income, which is the earnings of all firms as a part of all income. A rule that tied r to the markup would be a rule Fix does not give. In trial runs the first bout of stagflation raised the capitalist share from 11 to 29 per cent and left every measure of pay nearly unchanged. A bout of stagflation is a run of years in which the 100 largest firms raise prices together while hiring is cut.
+- **The number r is fixed.** The module therefore cannot show what Fix reports: top pay rising together with the capitalist share of income, which is the earnings of all firms as a part of all income. A rule that tied r to the markup would be a rule Fix does not give. In trial runs the first period of stagflation raised the capitalist share from 11 to 29 per cent and left every measure of pay nearly unchanged. A period of stagflation is a run of years in which the 100 largest firms raise prices together while hiring is cut.
 - **Owners' income is not handed to the top ranks.** Step 7 measures Fix's proposal and pays nothing by it. By that measure, 0.088 of employees' income would come from ownership over the last 20 years of the default run, and 0.28 of the income of the best paid one per cent. The owners in the model receive 0.13 of all income.
-- **Government bodies and businesses that are not corporations are not in the list of firms.** Their hierarchies are not counted.
+- **Government agencies and businesses that are not corporations are not in the list of firms.** Their hierarchies are not counted.
 - **Nothing responds to the pay of the top rank.** Popular resistance, the model's number for how strongly the population pushes back, does not read these numbers.
 - **The levels depend heavily on r.** In trial runs with r at 1.05 the top rank of the 100 largest firms was paid 29 times the wage after 105 years, and the best paid one per cent received 3 per cent of all pay. With 1.2 the figures were 60,000 times and 56 per cent.
 - **Pay at the top depends almost only on the number of ranks.** In trial runs the highest pay of any top rank stood at 109 times the wage for forty years, then at 308, then at 962.
 - **The pay of the top rank in the middle firm falls over a run.** In trial runs it fell from 4.7 to 1.9 times the wage, because the many newly founded firms have only a handful of employees and two or three ranks.
 - **What own pay changes in the default run.** From 30,000 firms (seeds 0 to 5), unemployment over the last 20 years is 4.8 to 4.9 per cent, against 4.6 to 4.9 with every firm paying the wage. The worst year is 6.3 to 6.5 per cent, against 6.4 to 7.3. After 60 years 55,000 to 61,000 firms are left, against 51,000 to 59,000, and differential capitalization is 329 to 367, against 302 to 331. The 100 largest firms pay 1.06 times the average pay. From 300,000 firms, unemployment is 4.6 per cent for both seeds, against 4.6 and 4.5.
 - **What the pay of organised employees changes.** In the default run the organised part of all employees is 0.16 to 0.19 over the last 20 years. In year 60 of seed 0, firms in the most organised tenth of industries pay 1.00 of the wage, and firms in the least organised tenth 0.97. Firms of 500 or more employees pay 1.26 to 1.27 times what small firms pay, against 1.25 without the premium, and the 100 largest firms pay 1.08 times the average, against 1.06. Unemployment over the last 20 years is 4.8 to 4.9 per cent from 30,000 firms, as without it, and 4.7 and 4.6 per cent from 300,000 firms.
-- **What trial runs show.** These trials started with 60,000 firms, a fifth of the full count, and ran for 60 and 119 years, so they show direction and not size. The 100 largest firms went from 8 ranks in the year labelled 1890 to 10 by 1920 and to between 11 and 12 by 1990. The pay of their top rank went from 19 times the wage to 109, to 300 around 1970 and to 680 in 1995. The best paid one per cent received 5.5 per cent of all pay in 1890 and 9.1 per cent in 1995. The part of them who worked in the 100 largest firms rose from 1 per cent to 62 per cent, and the fitted exponent fell from 7.4 to 3.0.
-- **At the full count.** In one run of 60 years from 300,000 firms, every printed figure was the same with the module on and off. The 100 largest firms had 8 ranks on average at the start, nearly 11 by the year labelled 1920, and 11 from 1930. The pay of their top rank went from 21 times the wage at the start to 296 times in 1920 and 353 times in 1950. The best paid one per cent received 5.5 per cent of all pay at the start and 6.8 per cent in 1950. The part of them who worked in the 100 largest firms rose from 0.3 per cent to 13 per cent. The fitted exponent fell from 7.4 to 4.3. The Gini index stayed between 0.23 and 0.24. The pay of the top rank in the middle firm fell from 4.7 to 1.9 times the wage.
+- **What trial runs show.** These trials started with 60,000 firms, a fifth of 300,000, and ran for 60 and 119 years, so they show direction and not size. The 100 largest firms went from 8 ranks in the year labelled 1890 to 10 by 1920 and to between 11 and 12 by 1990. The pay of their top rank went from 19 times the wage to 109, to 300 around 1970 and to 680 in 1995. The best paid one per cent received 5.5 per cent of all pay in 1890 and 9.1 per cent in 1995. The part of them who worked in the 100 largest firms rose from 1 per cent to 62 per cent, and the fitted exponent fell from 7.4 to 3.0.
+- **From 300,000 firms.** In one run of 60 years from 300,000 firms, every printed figure was the same with the module on and off. The 100 largest firms had 8 ranks on average at the start, nearly 11 by the year labelled 1920, and 11 from 1930. The pay of their top rank went from 21 times the wage at the start to 296 times in 1920 and 353 times in 1950. The best paid one per cent received 5.5 per cent of all pay at the start and 6.8 per cent in 1950. The part of them who worked in the 100 largest firms rose from 0.3 per cent to 13 per cent. The fitted exponent fell from 7.4 to 4.3. The Gini index stayed between 0.23 and 0.24. The pay of the top rank in the middle firm fell from 4.7 to 1.9 times the wage.
 
-What should happen: at the start, when firms are of similar size, the pay of the top rank should be a modest multiple of the wage everywhere, and the best paid one per cent should receive only a few times what their number would suggest. As mergers build large firms, the largest firms should gain ranks, and the pay of their top rank should rise in jumps, because each added rank multiplies it. The best paid one per cent should come to be found mostly inside the 100 largest firms, and the fitted exponent should fall. A bout of stagflation should leave the measures almost unchanged, because it changes markups and not the number of employees of the large firms.
+What should happen: at the start, when firms are of similar size, the pay of the top rank should be a modest multiple of the wage everywhere, and the best paid one per cent should receive only a few times what their number would suggest. As mergers build large firms, the largest firms should gain ranks, and the pay of their top rank should rise in jumps, because each added rank multiplies it. The best paid one per cent should come to be found mostly inside the 100 largest firms, and the fitted exponent should fall. A period of stagflation should leave the measures almost unchanged, because it changes markups and not the number of employees of the large firms.
 
 ---
 
@@ -3826,13 +4009,13 @@ These sources give no rule for how much any firm spends, for what the spending d
 
 The module keeps two numbers for every firm. The outlay part is the part of its earnings that the firm spends on shaping wants. The hold is the firm's standing with the buyers of its industry.
 
-1. **Each firm sets its outlay.** The customary outlay part is one third of earnings, and every firm starts there. A firm whose markup stands below the average markup of its industry raises its outlay part by 10 per cent of itself in that year. One twentieth of any part above one third lapses each year. The part is never below one third and never above one half.
+1. **Each firm sets its outlay.** The usual outlay part is one third of earnings, and every firm starts there. A firm whose markup stands below the average markup of its industry raises its outlay part by 10 per cent of itself in that year. One twentieth of any part above one third lapses each year. The part is never below one third and never above one half.
 2. **A large campaign counts for more.** The weight of a firm's campaign is its outlay in money raised to the power 1.25. An outlay of 100 has a weight of 316. Ten outlays of 10 have a weight of 178 together. A firm's part of the summed weights of its industry is its part of the year's persuasion.
 3. **A hold is built and lost over years.** Each year a firm's hold moves one fifth of the way toward its part of the year's persuasion. A firm that exists at the start has the hold that its outlay supports. A newly founded firm starts with no hold. A firm that buys another keeps its own hold and does not receive the hold of the firm it buys.
 4. **The module measures each firm's lead.** The lead is the firm's part of all the holds in its industry, divided by its part of the industry's employees, minus one. A firm with a lead above zero holds more of the buyers than of the capacity. The leads of an industry, weighted by employees, add up to zero. The rule counts no lead above 1.
 5. **A lead earns a premium.** The module works out by how much each firm's markup should be multiplied, as a fraction: a fraction of 0.07 multiplies it by about 1.07. The fraction is 0.2 times the lead, less the amount by which the firm's outlay part exceeds the average outlay part of its industry. A firm that spends more than its industry does on average pays the excess from its own earnings. The module then scales the premiums of an industry so that the industry earns what it did. What it gives to some firms it takes from the other firms of the same industry, and each firm loses at most a part of its own markup, as in the price leaders module.
 6. **The premium is recorded as a part of the markup that the module owns.** This part is named "wants premium", and the module sets it afresh every year. A premium therefore ends in the year the lead is lost. The premium is one of three parts of a markup that are holds on the same buyers. The other two are the size premium of the price leaders module and the protection premium of the protections module. By default only the largest of the three counts in a firm's markup. "How markup components combine" explains this.
-7. **The industry's outlay goes into its prices.** The module owns a cost named "outlay on wants". Each year it sets that cost, for every firm of an industry, to the industry's average outlay part times the industry's markup. This is the industry's outlay for each employee, counted in wages. The core adds it to the wage and the markup when it works out the price. Buyers pay for their own persuasion. The money goes to the firms that sell persuasion, which are firms of the model like any others, and the module tells the core so.
+7. **The industry's outlay goes into its prices.** The module owns a cost named "outlay on wants". Each year it sets that cost, for every firm of an industry, to the industry's average outlay part times the industry's markup. This is the industry's outlay for each employee, counted in wages. The core is the part of the code in `core.py` that keeps the list of firms and does the bookkeeping. It adds this cost to the wage and the markup when it works out the price. Buyers pay for their own persuasion. The money goes to the firms that sell persuasion, which are firms of the model like any others, and the module tells the core so.
 8. **Held buyers are predictable buyers.** Each year a firm with a lead above zero loses a part of the amount by which its risk stands above 1. The part is 0.1 times the lead. A firm without a lead gets no relief.
 9. **It reports** five numbers, listed below.
 
@@ -3851,23 +4034,23 @@ When every firm of an industry has a hold in proportion to its size, every lead 
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `customary` | 1/3 | The customary outlay as a part of earnings | Worked out by us from chapter 9, which prints no such ratio. The book's "up to $600 billion" of spending and its "roughly 5 per cent" imply net corporate income of about 1,800 billion. The book calls these sums "tentative". An upper estimate for the world in one year is used here as the usual level of every firm, so this is a plain setting. |
+| `customary` | 1/3 | The usual outlay as a part of earnings | Worked out for this model from chapter 9, which prints no such ratio. The book's "up to $600 billion" of spending and its "roughly 5 per cent" imply net corporate income of about 1,800 billion. The book calls these sums "tentative". An upper estimate for the world in one year is used here as the usual level of every firm, so this is a plain setting. |
 | `ceiling` | 0.5 | The largest part of its earnings that a firm will spend | A plain limit with no source |
-| `step` | 0.10 | The rise in a firm's outlay part, as a proportion of itself, in a year when its markup trails its industry's | Our own choice |
-| `ease` | 0.05 | The part of the outlay above the customary level that lapses each year | Our own choice |
-| `reach` | 1.25 | The power to which an outlay is raised to give the weight of a campaign | Our own choice |
-| `build` | 0.2 | The part of the way a hold moves each year toward the firm's part of the year's persuasion | Our own choice |
-| `tilt` | 0.2 | The difference from the industry's markup, as a fraction of it, for each unit of lead | Our own choice |
+| `step` | 0.10 | The rise in a firm's outlay part, as a proportion of itself, in a year when its markup trails its industry's | This model's own choice |
+| `ease` | 0.05 | The part of the outlay above the usual level that lapses each year | This model's own choice |
+| `reach` | 1.25 | The power to which an outlay is raised to give the weight of a campaign | This model's own choice |
+| `build` | 0.2 | The part of the way a hold moves each year toward the firm's part of the year's persuasion | This model's own choice |
+| `tilt` | 0.2 | The difference from the industry's markup, as a fraction of it, for each unit of lead | This model's own choice |
 | `most_lead` | 1.0 | The largest lead the rule counts | A plain limit with no source |
-| `steady` | 0.1 | The part of a firm's risk above 1 that is removed each year for each unit of lead | Our own choice |
-| `fade` | 1.0 | The part of the way a firm's premium moves each year toward the premium of step 5. The value 1 is the rule. A value below 1 makes a premium fade over years after a lead is lost, and is meant for comparisons only. | Our own choice. No source gives a rate. |
+| `steady` | 0.1 | The part of a firm's risk above 1 that is removed each year for each unit of lead | This model's own choice |
+| `fade` | 1.0 | The part of the way a firm's premium moves each year toward the premium of step 5. The value 1 is the rule. A value below 1 makes a premium fade over years after a lead is lost, and is meant for comparisons only. | This model's own choice. No source gives a rate. |
 | `top` | 100 | How many firms count as dominant capital, which is the book's name for the largest firms | The book, chapter 14 |
 
 ### What it reads from other modules and what it gives them
 
 It reads no number that another module publishes. It reads each firm's employees, industry, earnings, markup, risk and capitalization.
 
-It owns two named parts of a firm's record: the markup part "wants premium" and the cost "outlay on wants".
+It owns two named entries of each firm: the markup part "wants premium" and the cost "outlay on wants".
 
 It publishes five numbers. Nobody reads any of them.
 
@@ -3881,13 +4064,13 @@ It publishes five numbers. Nobody reads any of them.
 
 ### What is known to be wrong or untested
 
-- **The sources supply five things.** Wants are shaped. The shaping is differential. It makes buyers predictable. Predictability is capitalized. The limitation is borne by other owners. The form of every step is our own, and so is every number.
-- **The whole gain of the large firms rests on one added number.** The power of 1.25 in step 2 is the only reason why a large firm gains a lead from the same outlay part as a small firm. No passage states it. In a trial run with the power set to 1, the 100 largest firms had a lead below zero and a markup 5 to 7 per cent below their neighbours.
-- **The rule that a trailing firm spends more is our own.** It applies the book's phrase "not to maximize but to exceed" to this one tool. In a trial run without it, the 100 largest firms gained about half as much markup, so half of their gain came from their lead and half from the extra outlay that small firms paid.
+- **The sources supply five things.** Wants are shaped. The shaping is differential. It makes buyers predictable. Predictability is capitalized. The limitation is borne by other owners. The form of every step and every number is this model's own.
+- **All the gain of the large firms comes from one number with no source.** The power of 1.25 in step 2 is the only reason why a large firm gains a lead from the same outlay part as a small firm. No passage states it. In a trial run with the power set to 1, the 100 largest firms had a lead below zero and a markup 5 to 7 per cent below their neighbours.
+- **The rule that a trailing firm spends more is this model's own choice.** It applies the book's phrase "not to maximize but to exceed" to this one tool. In a trial run without it, the 100 largest firms gained about half as much markup, so half of their gain came from their lead and half from the extra outlay that small firms paid.
 - **The whole average outlay passes into the price.** No source says how much does.
 - **The sellers of persuasion are not told apart.** Buyers pay the outlay in the price, and firms that sell persuasion receive it as sales. Chapter 9 reckons "a 15 per cent markup on these advertising expenditures". The model does not say which firms these are, so the 5 per cent of corporate income that the book ascribes to them does not appear as theirs. With the sales module on, the outlay is counted as goods that firms buy from firms.
 - **The general effect is left out.** Chapter 9 describes a whole population made predictable for all sellers. The rule lets the gains cancel when all firms do the same.
-- **A firm's markup is not made steadier from year to year.** The relief of step 8 stands in for that. It is small: a trial run without it gave nearly the same result.
+- **A firm's markup is not made steadier from year to year.** Step 8 lowers risk in its place. It is small: a trial run without it gave nearly the same result.
 - **A hold does not bar entry.** A new firm is founded as usual and then earns less than its neighbours for a few years.
 - **A hold cannot be bought together with the firm that built it.** A firm that grows fast by buying therefore has a smaller lead than its size suggests.
 - **Fear is not in the rule.** Chapter 9 names it as the second path beside the promise of pleasure.
@@ -3896,8 +4079,8 @@ It publishes five numbers. Nobody reads any of them.
 - **Whether a premium should end at once or fade has no source.** With `fade` at 0.3 in runs of 60 years from 300,000 firms, differential capitalization in the year labelled 1920 was 1,673 against 1,704, and from 1930 on the two runs could not be told apart. A hold already moves only one fifth of the way each year, so a second slowness adds little.
 - **The outlay raises the price level from the first year.** The average price starts at 1.133 where it starts at 1.100 without the module. In a run of 60 years from 300,000 firms the outlay averaged between 0.033 and 0.161 of the wage.
 - **How the module acts together with most of the others has not been studied.** The price leaders module also sets differences in markup by size inside an industry.
-- **What trial runs show.** These trials started with 60,000 firms, a fifth of the full count, and ran for 60 years, so they show direction and not size. During the merger wave the markup of the 100 largest firms stood 5 to 6 per cent above the markup of their own industries, and their risk against the average was 0.88 where it was 0.91 without the module. The outlay rose from one third of earnings to 0.41 within ten years, and to 0.43 among the firms outside the top 100, while the top 100 stayed near one third. The lead of the top 100 was at most 0.21 and fell to 0.02 by the end. They bought employees faster than they built holds, and they came to be most of their own industries. The capitalist share of income, which is the earnings of all firms as a part of all income, was the same with and without the module until the year labelled 1940, and so was unemployment.
-- **At the full count.** In one run of 60 years from 300,000 firms, the earnings for each employee of the 100 largest firms were 1.50 times the average in the year labelled 1920, against 1.32 without the module. Their risk against the average was 0.82 against 0.91. Differential capitalization was 1,704 in 1920 against 1,351, 3,464 in 1935 against 3,077, and 8,463 in 1950 against 8,121. The lead of the top 100 stood between 0.17 and 0.52 until 1930 and fell to 0.04 by 1950. The outlay of all firms rose from one third of earnings to 0.41 within ten years, and to 0.43 among the firms outside the top 100. The capitalist share of income and unemployment stayed within 0.1 of a percentage point of the run without the module in every printed year.
+- **What trial runs show.** These trials started with 60,000 firms, a fifth of 300,000, and ran for 60 years, so they show direction and not size. During the merger wave the markup of the 100 largest firms stood 5 to 6 per cent above the markup of their own industries, and their risk against the average was 0.88 where it was 0.91 without the module. The outlay rose from one third of earnings to 0.41 within ten years, and to 0.43 among the firms outside the top 100, while the top 100 stayed near one third. The lead of the top 100 was at most 0.21 and fell to 0.02 by the end. They bought employees faster than they built holds, and they came to be most of their own industries. The capitalist share of income, which is the earnings of all firms as a part of all income, was the same with and without the module until the year labelled 1940, and so was unemployment.
+- **From 300,000 firms.** In one run of 60 years from 300,000 firms, the earnings for each employee of the 100 largest firms were 1.50 times the average in the year labelled 1920, against 1.32 without the module. Their risk against the average was 0.82 against 0.91. Differential capitalization was 1,704 in 1920 against 1,351, 3,464 in 1935 against 3,077, and 8,463 in 1950 against 8,121. The lead of the top 100 stood between 0.17 and 0.52 until 1930 and fell to 0.04 by 1950. The outlay of all firms rose from one third of earnings to 0.41 within ten years, and to 0.43 among the firms outside the top 100. The capitalist share of income and unemployment stayed within 0.1 of a percentage point of the run without the module in every printed year.
 - **The order in which modules are listed makes no difference.** Two trial runs with the modules listed in opposite orders agreed to fourteen significant figures.
 
 What should happen: at the start all firms are of similar size, every lead should be near zero, and the module should do almost nothing. In every industry about half the firms trail in any year, so the outlay should creep above one third everywhere and prices should rise a little, with no gain to anyone. As mergers build large firms, the large firms should gain a lead over their small neighbours, because a large campaign counts for more. Their markup should then stand above the markup of their industry. The small firms of the same industries should earn less, trail, and spend more. The earnings per employee of the top 100 against the average should be higher than without the module, and their risk should be a little lower. The capitalist share of income and unemployment should hardly change, because the module only moves earnings between the firms of one industry. Where the largest firms come to be most of an industry, their lead should shrink toward zero, because they are then the average of that industry.
@@ -3928,7 +4111,7 @@ There are two kinds of resistance (the 2020 paper):
 - "Most of the time, this quest for autonomy is latent and largely invisible. But occasionally it erupts, usually unpredictably, to stir society, if only for a brief historical moment, toward greater creativity, cooperation and self-rule." A footnote lists such eruptions, from the English Civil War and the French Revolution to May 1968 and the Arab Spring.
 - After such a shift "the ever-present Machiavellian force is likely to kick back", so hierarchy returns.
 
-The order rests on the confidence of the rulers (the book):
+The order depends on the confidence of the rulers (the book):
 
 - The patterns of accumulation "show the conviction of the rulers that they are in command – and that those whom they command cannot resist. This conviction, though, is never certain. Confronted with sufficient opposition, whether explicit or implicit, it can crumble. And when it does crumble, the result is to shatter the 'determinism' of the rulers, the patterns of their differential accumulation and, possibly, the entire state of capital that defines their rule" (chapter 17). Differential accumulation is the book's name for growing faster than the average.
 - The postscript to chapter 17 says that "power is confidence in obedience". It goes on: "In modern capitalism, this certainty is manifested in the ability of capitalists to control and systematize the upward movement of prices."
@@ -3954,9 +4137,9 @@ These sources give no rule and no rate, and they say that there can be none.
 3. **The eruption runs its course.** The level stands at 1 for three years. After that it loses half of itself each year, and it is put to zero when it falls below 0.05. No new eruption can begin while one lasts. The count of step 1 starts again from zero afterwards.
 4. **Four rules of other modules are switched off in proportion to the level.**
    - The sabotage module (module 1) holds the markup of an industry toward a high target where the 100 largest firms are strong. During an eruption it loses that hold, and those industries drift toward the normal markup like any other.
-   - The stagflation module (module 6) makes the 100 largest firms raise prices together while hiring is cut. A run of such years is called a bout of stagflation. During an eruption the strength of this falls, and at level 1 it stops.
+   - The stagflation module (module 6) makes the 100 largest firms raise prices together while hiring is cut. A run of such years is called a period of stagflation. During an eruption the strength of this falls, and at level 1 it stops.
    - The merger module (module 4) lets each large firm seek other firms to buy. During an eruption each buyer seeks less, and at level 1 nobody buys a firm. The second country and cross-border ownership modules stop their buying in the same way.
-   - The resistance module (module 8) lets the repression that the organised force module publishes wear resistance down. During an eruption repression wears down less, and at level 1 nothing.
+   - The resistance module (module 8) lets the repression that the armed forces module (module 17) publishes wear resistance down. During an eruption repression wears down less, and at level 1 nothing.
 5. **Every firm's risk rises.** The risk of every firm is multiplied by 1 plus one half of the level. Each year the module removes last year's rise before it applies this year's, so the rise lasts only as long as the eruption. Every firm is treated alike, so all capitalization falls and differential capitalization is nearly unchanged. Differential capitalization is the average capitalization of the 100 largest firms divided by the average of all firms.
 6. **It reports** the level, the count of years and the number of eruptions so far. It also publishes the level under the name `systemic_fear`, which the hype and risk shaping modules read.
 
@@ -3968,16 +4151,16 @@ When the eruption fades, the old rules return exactly as they were.
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `threshold` | 0.4 | The level of popular resistance that counts as very high | Our own choice. In the basic set popular resistance peaks between 0.4 and 0.5 in an ordinary bout of stagflation, so a higher figure would give no eruption in a run of 60 years. |
-| `chance` | 0.1 | The yearly chance of an eruption for each year in a row at or above the threshold | Our own choice |
-| `lasts` | 3 | The years an eruption stands at full strength | Our own choice. The 2020 paper says only "a brief historical moment". |
-| `restore` | 0.5 | The part of the level that is lost each year after that | Our own choice |
+| `threshold` | 0.4 | The level of popular resistance that counts as very high | This model's own choice. In the basic set of modules 1 to 10, popular resistance peaks between 0.4 and 0.5 in an ordinary period of stagflation, so a higher figure would give no eruption in a run of 60 years. |
+| `chance` | 0.1 | The yearly chance of an eruption for each year in a row at or above the threshold | This model's own choice |
+| `lasts` | 3 | The years an eruption stands at full strength | This model's own choice. The 2020 paper says only "a brief historical moment". |
+| `restore` | 0.5 | The part of the level that is lost each year after that | This model's own choice |
 | `least` | 0.05 | A level below this is put to zero | A plain limit with no source |
-| `frees_markups` | 1.0 | The part of the largest firms' hold on markups that a full eruption removes | Our own choice |
-| `stops_price_rises` | 1.0 | The part of concerted price rises that a full eruption stops | Our own choice |
-| `stops_buying` | 1.0 | The part of the buying of firms that a full eruption stops | Our own choice |
-| `stays_force` | 1.0 | The part of repression that a full eruption stops | Our own choice |
-| `fear_risk` | 0.5 | The rise in every firm's risk at a full eruption | Our own choice |
+| `frees_markups` | 1.0 | The part of the largest firms' hold on markups that a full eruption removes | This model's own choice |
+| `stops_price_rises` | 1.0 | The part of concerted price rises that a full eruption stops | This model's own choice |
+| `stops_buying` | 1.0 | The part of the buying of firms that a full eruption stops | This model's own choice |
+| `stays_force` | 1.0 | The part of repression that a full eruption stops | This model's own choice |
+| `fear_risk` | 0.5 | The rise in every firm's risk at a full eruption | This model's own choice |
 
 ### What it reads from other modules and what it gives them
 
@@ -3990,7 +4173,7 @@ It publishes eight numbers.
 | `eruption_frees_markups` | The level times the setting `frees_markups` | The sabotage module (module 1) |
 | `eruption_stops_price_rises` | The level times the setting `stops_price_rises` | The stagflation module (module 6) |
 | `eruption_stops_buying` | The level times the setting `stops_buying` | The merger module (module 4), and the second country and cross-border ownership modules |
-| `eruption_stays_force` | The level times the setting `stays_force` | The resistance module (module 8). It matters only when the organised force module is on. |
+| `eruption_stays_force` | The level times the setting `stays_force` | The resistance module (module 8). It matters only when the armed forces module is on. |
 | `systemic_fear` | The level | The hype and risk shaping modules |
 | `eruption` | The level | Nobody |
 | `eruption_strain` | The count of years of step 1 | Nobody |
@@ -4000,23 +4183,23 @@ Every module that reads one of these numbers reads 0 when this module is off.
 
 ### What is known to be wrong or untested
 
-- **The sources supply five things.** Resistance that negates power is distinct from resistance inside the rules. It erupts occasionally and briefly. Sufficient opposition can make the confidence of the rulers crumble. The patterns of accumulation are then shattered. Hierarchy tends to return. The form of every step is our own, and so is every number.
-- **The rule goes against the letter of the book.** The book says that eruptions "cannot be systematically theorized". A rule that makes an eruption likely after some years of high resistance does theorize them. The rule keeps the timing open by a random draw, and it rests on the other passages, which speak of "sufficient opposition" and of stress that "builds up".
+- **The sources supply five things.** Resistance that negates power is distinct from resistance inside the rules. It erupts occasionally and briefly. Sufficient opposition can make the confidence of the rulers crumble. The patterns of accumulation are then shattered. Hierarchy tends to return. The form of every step and every number is this model's own.
+- **The rule goes against the letter of the book.** The book says that eruptions "cannot be systematically theorized". A rule that makes an eruption likely after some years of high resistance does theorize them. The rule keeps the timing open by a random draw, and it is based on the other passages, which speak of "sufficient opposition" and of stress that "builds up".
 - **One number measures two things.** The module measures the hidden drive toward autonomy by the same number that measures resistance inside the rules. The 2020 paper calls the two "clearly distinct conceptually". The model holds only one level of popular resistance.
-- **Stopping the buying of firms rests on one sentence.** The book says that the population is "impartial to breadth", which is growth by adding employees. The rule still stops mergers, on the ground of the 2010 paper's sentence about ownership that could not be "priced and transacted".
+- **Stopping the buying of firms is based on one sentence.** The book says that the population is "impartial to breadth", which is growth by adding employees. The rule still stops mergers, because of the 2010 paper's sentence about ownership that could not be "priced and transacted".
 - **Nothing lasting changes.** The module closes no boundary and breaks up no firm. An eruption cannot end the rule of capital, although the book says that it possibly can. The old rules return unchanged, where the 2020 paper expects the returning hierarchy to stand higher than before.
 - **An eruption cannot be put down by force** before it has run its course.
 - **The fear of an eruption does not act on the rulers** before one begins.
 - **Systemic fear is not measured.** Bichler and Nitzan measure it by the way owners price shares. This module only sets the number equal to the level of the eruption.
-- **In trial runs an eruption rescued the largest firms.** In a trial of 119 years a second eruption began while a bout of stagflation was under way. Prices stopped rising at once, and unemployment fell from 18.7 to 8.3 per cent in four years. Differential capitalization ended higher than without the module, at 8,551 against 6,822. Every bout of stagflation in this model lowers differential capitalization, and the eruption cut the bout short. So the eruption did not shatter differential accumulation.
+- **In trial runs an eruption rescued the largest firms.** In a trial of 119 years a second eruption began while a period of stagflation was under way. Prices stopped rising at once, and unemployment fell from 18.7 to 8.3 per cent in four years. Differential capitalization ended higher than without the module, at 8,551 against 6,822. Every period of stagflation in this model lowers differential capitalization, and the eruption cut the period short. So the eruption did not shatter differential accumulation.
 - **The old rules returned into the same conditions.** Popular resistance stayed above 0.85 through that second eruption, because unemployment was still high, and the largest firms were raising prices together again five years later.
-- **Whether an eruption changes much depends on one setting and on the draw.** In an ordinary bout the resistance that works inside the rules ends the bout at about the level where the threshold stands. In the trial runs the first eruption began when the bout was already over, so it had no bout left to stop. A trial with the threshold at 0.3 began it only one year earlier.
-- **The stop to repression has never been exercised.** With the organised force module also on, popular resistance peaked at 0.27 in 60 years and no eruption occurred. How the module acts together with the others has not been studied.
-- **What trial runs show.** These trials started with 60,000 firms, a fifth of the full count, and ran for 60 and 119 years, so they show direction and not size. Until the first eruption every figure was the same as without the module. During it no firm was bought for three years, and capitalization measured against the wage fell by a third and recovered. Afterwards the top 100 employed a smaller part of all employees, 16.2 per cent against 17.3 per cent, and differential capitalization was lower, 694 against 751 two years into the eruption and 1,400 against 1,564 at the end of 60 years. A small later bout of stagflation that the run without the module had did not occur, because the years without buying lowered the amount of mergers that the compass module (module 7) treats as usual.
-- **At the full count.** In one run of 60 years from 300,000 firms, every figure was the same as without the module through the year labelled 1940. Popular resistance reached 0.4 in 1940, and one eruption began in 1944. By then resistance inside the rules had already ended the bout of stagflation, so the eruption had no bout left to stop. No firm was bought in 1945. In 1950 the top 100 employed 17.5 per cent of all employees against 19.3 per cent without the module. The capitalist share of income, which is the earnings of all firms as a part of all income, was 11.1 per cent against 12.0 per cent. Differential capitalization was 7,427 against 8,121.
+- **Whether an eruption changes much depends on one setting and on the draw.** In an ordinary period the resistance that works inside the rules ends the period at about the level of the threshold. In the trial runs the first eruption began when the period was already over, so it had no period left to stop. A trial with the threshold at 0.3 began it only one year earlier.
+- **The stop to repression has never been exercised.** With the armed forces module also on, popular resistance peaked at 0.27 in 60 years and no eruption occurred. How the module acts together with the others has not been studied.
+- **What trial runs show.** These trials started with 60,000 firms, a fifth of 300,000, and ran for 60 and 119 years, so they show direction and not size. Until the first eruption every figure was the same as without the module. During it no firm was bought for three years, and capitalization measured against the wage fell by a third and recovered. Afterwards the top 100 employed a smaller part of all employees, 16.2 per cent against 17.3 per cent, and differential capitalization was lower, 694 against 751 two years into the eruption and 1,400 against 1,564 at the end of 60 years. A small later period of stagflation that the run without the module had did not occur, because the years without buying lowered the amount of mergers that module 7, which chooses between buying firms and raising prices, treats as usual.
+- **From 300,000 firms.** In one run of 60 years from 300,000 firms, every figure was the same as without the module through the year labelled 1940. Popular resistance reached 0.4 in 1940, and one eruption began in 1944. By then resistance inside the rules had already ended the period of stagflation, so the eruption had no period left to stop. No firm was bought in 1945. In 1950 the top 100 employed 17.5 per cent of all employees against 19.3 per cent without the module. The capitalist share of income, which is the earnings of all firms as a part of all income, was 11.1 per cent against 12.0 per cent. Differential capitalization was 7,427 against 8,121.
 - **The order in which modules are listed makes no difference.** Two trial runs, each with one eruption and with the modules listed in opposite orders, printed identical figures.
 
-What should happen: while popular resistance is low, the level should be zero and every figure should be the same as without the module. An eruption should come some years into a bout of stagflation, because a bout is what raises popular resistance. The bout should then stop at once, prices should stop rising, hiring should recover, and wages should gain on prices. Mergers should stop for the same years, so the top 100 should employ a smaller part of all employees afterwards. The markups of the industries of the largest firms should fall toward the normal level, so differential capitalization should fall. That is what the book means by the shattering of the patterns of differential accumulation. All capitalization should fall by about a third while the eruption is at full strength. Popular resistance should fade after the eruption, because the inflation and the unemployment that fed it are gone. When the rules return, the compass module should find that mergers have been low, and it might turn the largest firms toward price rises again. That would be the return of hierarchy that the 2020 paper describes.
+What should happen: while popular resistance is low, the level should be zero and every figure should be the same as without the module. An eruption should come some years into a period of stagflation, because a period is what raises popular resistance. The period should then stop at once, prices should stop rising, hiring should recover, and wages should gain on prices. Mergers should stop for the same years, so the top 100 should employ a smaller part of all employees afterwards. The markups of the industries of the largest firms should fall toward the normal level, so differential capitalization should fall. That is what the book means by the shattering of the patterns of differential accumulation. All capitalization should fall by about a third while the eruption is at full strength. Popular resistance should fade after the eruption, because the inflation and the unemployment that fed it are gone. When the rules return, module 7 should find that mergers have been low, and it might turn the largest firms toward price rises again. That would be the return of hierarchy that the 2020 paper describes.
 
 ---
 
@@ -4085,7 +4268,7 @@ In the steps below, "per head" means for each member of the working population, 
 2. **It works out the managers' part of each firm.** Every firm is treated as a chain of command in which each rank holds 2.5 times the people of the rank above. The people in the third rank from the bottom and above are managers. Their part of the firm's employees follows from Fix's equations. It is zero in a firm of fewer than six employees, which is too small to have three ranks. It is 15 per cent in a firm of 100 and approaches 16 per cent in a very large firm.
 3. **The managers' part of a firm's energy is hierarchical energy.**
 4. **Resistance raises it.** The hierarchical energy of step 3 is multiplied by one plus the level of popular resistance. At full resistance a hierarchy needs twice the energy.
-5. **Military jobs are added.** If the organised force module is on, the energy converted in military jobs is hierarchical energy too. A military job is counted as converting what the average employee converts. The part that steps 3 and 4 already counted is not counted twice.
+5. **Military jobs are added.** If the armed forces module (module 17) is on, the energy converted in military jobs is hierarchical energy too. A military job is counted as converting what the average employee converts. The part that steps 3 and 4 already counted is not counted twice.
 6. **It works out the two flows.** Hierarchical energy is the sum of steps 3 to 5. Livelihood energy is all energy less hierarchical energy. The share H is hierarchical energy divided by all energy.
 7. **It names the path.** The module compares the share H, livelihood energy per head and all energy per head with their values five years earlier. It names the path with the four names of the paper. Crisis has two forms: "tentative crisis" when all energy per head has risen and "full crisis" when it has fallen. Democratizing has the same two forms.
 8. **A fall in livelihood energy feeds resistance.** When livelihood energy per head falls from one year to the next, the module publishes one half of the fall, as a fraction. The resistance module (module 8) adds that number to the year's rise in popular resistance.
@@ -4105,12 +4288,12 @@ In the steps below, "per head" means for each member of the working population, 
 |---|---|---|---|
 | `coefficient` | 14.3 | Gigajoules for each employee in a year, in a firm of one | Fix 2017, the caption that prints "Epc = 14.3 L^1.02". Fix fitted the formula to the average size of firms in whole countries. The model applies it to each single firm, so it does not mean here what it means in the source, and it is a plain setting. |
 | `exponent` | 1.02 | The power of the firm's size in the same formula | The same caption, with the same reservation |
-| `largest_size` | 3,000 | The largest number of employees to which the formula is applied | A plain limit. It is our reading of Fix's statement that sector data reach two orders of magnitude beyond national data, and not a printed figure. |
-| `span` | 2.5 | The people in one rank divided by the people in the rank above | Our own choice. It is the middle of the 2 to 3 that Fix uses in his appendix. He prints no fitted value. |
+| `largest_size` | 3,000 | The largest number of employees to which the formula is applied | A plain limit. It is this model's reading of Fix's statement that sector data reach two orders of magnitude beyond national data, and not a printed figure. |
+| `span` | 2.5 | The people in one rank divided by the people in the rank above | This model's own choice. It is the middle of the 2 to 3 that Fix uses in his appendix. He prints no fitted value. |
 | `managers_from` | 3 | The rank, counted from the bottom, from which people count as managers | Fix 2017: "in and above the third hierarchical level" |
-| `containment` | 1.0 | The extra energy that a hierarchy needs at full popular resistance, as a multiple of what it needs with none | Our own choice |
-| `window` | 5 | The years over which the path is judged | Our own choice |
-| `grievance` | 0.5 | The rise in popular resistance for each unit of yearly fall in livelihood energy per head. With 0 the module only measures, and every other figure of a run is unchanged. | Our own choice |
+| `containment` | 1.0 | The extra energy that a hierarchy needs at full popular resistance, as a multiple of what it needs with none | This model's own choice |
+| `window` | 5 | The years over which the path is judged | This model's own choice |
+| `grievance` | 0.5 | The rise in popular resistance for each unit of yearly fall in livelihood energy per head. With 0 the module only measures, and every other figure of a run is unchanged. | This model's own choice |
 | `top` | 100 | How many firms count as dominant capital, which is the book's name for the largest firms | The book, chapter 14 |
 
 ### What it reads from other modules and what it gives them
@@ -4118,7 +4301,7 @@ In the steps below, "per head" means for each member of the working population, 
 It reads:
 
 - `resistance`, the level of popular resistance, from the resistance module (module 8)
-- `force_jobs`, the military jobs as a part of the working population, from the organised force module, taken as 0 when that module is off
+- `force_jobs`, the military jobs as a part of the working population, from the armed forces module, taken as 0 when that module is off
 - each firm's employees and capitalization, and the size of the working population
 
 It publishes ten numbers.
@@ -4140,25 +4323,25 @@ The resistance module reads 0 for the grievance when this module is off.
 
 ### What is known to be wrong or untested
 
-- **The sources supply the frame and one formula.** They give the two flows, the share H, the four paths, the statement that command and the holding down of resistance use energy, Fix's printed formula, and his picture of a firm. Everything that turns these into numbers for single firms is our own.
+- **The sources supply the frame and one formula.** They give the two flows, the share H, the four paths, the statement that command and the holding down of resistance use energy, Fix's printed formula, and his picture of a firm. Everything that turns these into numbers for single firms is this model's own.
 - **Fix's formula is used for something he did not fit it to.** He estimated it on the average size of firms in whole countries. Two closer uses were tried. Applied to the average firm of the whole model, the formula made energy per head fall by more than half in sixty years, because the model founds many small firms and the average firm shrinks. Applied to the average firm of each industry, it made energy per head rise twentyfold without a limit on size, and it made energy fall whenever small firms were founded.
-- **The level of energy is far too high and depends on an added limit.** In trial runs energy per head was twenty to fifty times the record of the United States. A limit of 300 employees gave 3,300 gigajoules per head after 60 years, and a limit of 30,000 gave 130,000. The self-employed and the businesses that are not corporations are not in the list of firms, so the firms are far larger than the firms in Fix's data.
-- **Counting the managers' part of a firm's energy as hierarchical energy is our own.** Fix uses the managers' part of employment as a sign of hierarchy and does not turn it into energy.
+- **The level of energy is far too high and depends on a limit with no source.** In trial runs energy per head was twenty to fifty times the US level. A limit of 300 employees gave 3,300 gigajoules per head after 60 years, and a limit of 30,000 gave 130,000. The self-employed and the businesses that are not corporations are not in the list of firms, so the firms are far larger than the firms in Fix's data.
+- **Counting the managers' part of a firm's energy as hierarchical energy is this model's own choice.** Fix uses the managers' part of employment as a sign of hierarchy and does not turn it into energy.
 - **The share H follows popular resistance and little else.** The managers' part is nearly the same for every firm above a few dozen employees. In trial runs a span of 2 gave a share of 0.31 after 60 years, and a span of 3 gave 0.14.
 - **The rule takes one observer's view.** The paper says that no view of what counts as hierarchical energy is the objective one.
 - **The limit that the authors stress is not built.** Nothing holds a merger back for want of energy, because the sources give no rule for how much energy can be had. The opposite effect, in which too much hierarchy lowers the energy captured, appears only through unemployment.
-- **Much of hierarchy is absent.** The list of firms holds no government bodies, so the government employment that Fix measures is missing, and so are the churches, schools, courts and police that the paper lists. The hierarchies that the paper places outside formal organisations, in markets and networks, are not counted.
+- **Much of hierarchy is absent.** The list of firms holds no government agencies, so the government employment that Fix measures is missing, and so are the churches, schools, courts and police that the paper lists. The hierarchies that the paper places outside formal organisations, in markets and networks, are not counted.
 - **Propaganda is not counted.** The module on the shaping of wants holds a money outlay for it. Turning money into joules would need a price of energy.
 - **The energy lost in conversion is not kept apart.**
 - **The rulers do not respond to the share H,** although the paper says that the share is what they judge by.
 - **The name "democratizing" is given to years in which resistance only faded.** Nothing in the model has become more democratic in those years.
 - **The grievance repeats in part what unemployment already adds to popular resistance.**
-- **The module has been tried together with the organised force module only.** In that trial the share H reached 0.27 in the first bout of stagflation, and the path stayed "expanding", because military hiring kept energy per head rising. A bout of stagflation is a run of years in which the 100 largest firms raise prices together while hiring is cut.
-- **What trial runs show.** These trials started with 60,000 firms, a fifth of the full count, and ran for 60 and 119 years, so they show direction and not size. With `grievance` at 0, differential capitalization in every printed year was the same as without the module. Differential capitalization is the average capitalization of the 100 largest firms divided by the average of all firms. Energy per head rose through the merger wave, and the 100 largest firms came to convert 70 per cent of all energy within thirty years. The share H stood between 0.158 and 0.164 through the whole merger wave, rose to 0.23 in the first bout of stagflation, and fell back to 0.20. The path was named expanding, then full crisis, then democratizing. With `grievance` at one half, the grievance added about 0.008 a year to popular resistance during the bout, and the later course differed in timing. In the run of 119 years, livelihood energy per head fell by a third during the last bout, and the share H rose from 0.19 to 0.32.
-- **At the full count.** In one run of 60 years from 300,000 firms, the figures were the same as without the module until the first bout of stagflation. Energy per head rose from 4,000 gigajoules at the start to 9,400 in the year labelled 1920 and 14,300 in 1950. The 100 largest firms converted 4 per cent of all energy at the start, 56 per cent in 1920 and 71 per cent in 1935. The share H stood between 0.158 and 0.164 until 1930, was 0.23 in 1940 and 1945, and was 0.21 in 1950. The path was named expanding until 1935, full crisis in 1940, expanding in 1945 and democratizing in 1950. In 1935 and 1940 the grievance added between 0.005 and 0.008 to popular resistance, which stood at 0.51 in 1940 against 0.46 without the module. Differential capitalization was 3,075 in 1935 against 3,077, and 8,397 in 1950 against 8,121.
+- **The module has been tried together with the armed forces module only.** In that trial the share H reached 0.27 in the first period of stagflation, and the path stayed "expanding", because military hiring kept energy per head rising. A period of stagflation is a run of years in which the 100 largest firms raise prices together while hiring is cut.
+- **What trial runs show.** These trials started with 60,000 firms, a fifth of 300,000, and ran for 60 and 119 years, so they show direction and not size. With `grievance` at 0, differential capitalization in every printed year was the same as without the module. Differential capitalization is the average capitalization of the 100 largest firms divided by the average of all firms. Energy per head rose through the merger wave, and the 100 largest firms came to convert 70 per cent of all energy within thirty years. The share H stood between 0.158 and 0.164 through the whole merger wave, rose to 0.23 in the first period of stagflation, and fell back to 0.20. The path was named expanding, then full crisis, then democratizing. With `grievance` at one half, the grievance added about 0.008 a year to popular resistance during the period, and the later course differed in timing. In the run of 119 years, livelihood energy per head fell by a third during the last period, and the share H rose from 0.19 to 0.32.
+- **From 300,000 firms.** In one run of 60 years from 300,000 firms, the figures were the same as without the module until the first period of stagflation. Energy per head rose from 4,000 gigajoules at the start to 9,400 in the year labelled 1920 and 14,300 in 1950. The 100 largest firms converted 4 per cent of all energy at the start, 56 per cent in 1920 and 71 per cent in 1935. The share H stood between 0.158 and 0.164 until 1930, was 0.23 in 1940 and 1945, and was 0.21 in 1950. The path was named expanding until 1935, full crisis in 1940, expanding in 1945 and democratizing in 1950. In 1935 and 1940 the grievance added between 0.005 and 0.008 to popular resistance, which stood at 0.51 in 1940 against 0.46 without the module. Differential capitalization was 3,075 in 1935 against 3,077, and 8,397 in 1950 against 8,121.
 - **The order in which modules are listed makes no difference.** Two trial runs with the modules listed in opposite orders agreed to fifteen significant figures.
 
-What should happen: during a merger wave, energy per head should rise, because the same employees sit in larger firms. The share H should hardly move during the wave, because firms of a hundred employees already have nearly the full managers' part. The 100 largest firms should come to convert most of the energy. The path should be named expanding. In a bout of stagflation, unemployment should lower the energy captured, popular resistance should raise the energy that hierarchy needs, and the share H should rise while livelihood energy per head falls. The path should then be named a crisis, and the grievance of step 8 should add to popular resistance. When resistance fades after the bout, the share H should fall and livelihood energy should recover. With the organised force module on, military hiring should keep energy per head rising through a bout, so that the path stays expanding while the share H rises further.
+What should happen: during a merger wave, energy per head should rise, because the same employees sit in larger firms. The share H should hardly move during the wave, because firms of a hundred employees already have nearly the full managers' part. The 100 largest firms should come to convert most of the energy. The path should be named expanding. In a period of stagflation, unemployment should lower the energy captured, popular resistance should raise the energy that hierarchy needs, and the share H should rise while livelihood energy per head falls. The path should then be named a crisis, and the grievance of step 8 should add to popular resistance. When resistance fades after the period, the share H should fall and livelihood energy should recover. With the armed forces module on, military hiring should keep energy per head rising through a period, so that the path stays expanding while the share H rises further.
 
 ---
 
@@ -4211,7 +4394,7 @@ The module measures a burden as a yearly amount for each employee of the firm, c
 2. **Each bearer has a weakness between 0 and 1.** Popular resistance is the model's number, between 0 and 1, for how strongly the population pushes back. The weakness of communities is one minus that number. The weakness of employees is the same number times unemployment divided by 10 per cent, and never more than the weakness of communities. The weakness of later years is always 1, because nobody speaks for them.
 3. **Each firm has a power to move burdens.** The module divides the firm's capitalization by the average capitalization of the 100 largest firms, and counts no result above 1. Every firm has 30 per cent of the full power whatever its size. The other 70 per cent is in proportion to that result.
 4. **Each firm moves burdens off its books.** Each year a firm adds to the burden on each bearer 0.15 per cent of the wage for each employee, times the weakness of the bearer, times the firm's power, times the room left under a limit. The limit is 1.5 per cent of the wage for each bearer. A firm that already has 1.2 per cent on one bearer has a fifth of the room left.
-5. **Burdens on people return through resistance.** Each year a part of a firm's burdens on employees and on communities returns to its books. The part is 20 per cent times the level of popular resistance for a firm with no power beyond the 30 per cent that all have, and twice that for a firm with full power. This stands for uprisings, court rulings and campaigns, which pick out the prominent.
+5. **Burdens on people return through resistance.** Each year a part of a firm's burdens on employees and on communities returns to its books. The part is 20 per cent times the level of popular resistance for a firm with no power beyond the 30 per cent that all have, and twice that for a firm with full power. This step represents uprisings, court rulings and campaigns, which pick out the prominent.
 6. **Burdens on later years return through disasters.** The burden on later years builds up, year by year, into a stock for each firm. The stock is counted in years of the wage for each employee. Each year each firm has a chance of a disaster equal to 5 per cent times its stock, and never more than 5 per cent. The module decides by a random draw from its own supply of random numbers. A disaster puts the firm's whole burden on later years back on its books, multiplies its risk by 1.8, and empties its stock. The emptied stock falls on the communities in that year.
 7. **The firm's earnings follow its burdens, and wage earners pay for two of the three.** For each employee, the firm gains the wage times the burdens it has off its books. The gain from burdens on employees and on communities is paid by wage earners, in money and in the same year: they meet the cost that the firm did not. The module proposes it as a payment from wage earners to firms, and the core enters it in an income named "burdens paid by wage earners". The gain from burdens on later years is paid by nobody now living. It is an entry in the firm's accounts, named "burdens off the books": the firm reports higher earnings, and no money changes hands. Both incomes are kept apart from the firm's markup, and the firm's price does not change. Returns cannot take more than half of a firm's earnings for each employee in one year.
 8. **A return raises the firm's risk.** A return of step 5 raises the firm's risk by the fraction of its earnings that the return took away. Each year one fifth of the risk that this module has added to a firm fades.
@@ -4233,19 +4416,19 @@ Nothing here comes from outside the model. The chance of a disaster is produced 
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `attempt` | 0.0015 | The burden that a firm with full power moves onto a fully weak bearer in a year, for each employee, as a part of the wage | Our own choice |
+| `attempt` | 0.0015 | The burden that a firm with full power moves onto a fully weak bearer in a year, for each employee, as a part of the wage | This model's own choice |
 | `ceiling` | 0.015 | The largest burden for each employee that one bearer can be made to carry, as a part of the wage | A plain limit with no source |
-| `open_to_all` | 0.3 | The part of the power to move burdens that every firm has whatever its size | Our own choice. Chapter 16 gives the direction: benefits "spill over to other firms". |
-| `labour_helpless_at` | 0.10 | The unemployment at which employees cannot refuse a burden at all | Our own choice |
-| `return_rate` | 0.2 | The part of the burdens on employees and communities that returns in a year at full popular resistance, for a firm with no power beyond what all have | Our own choice |
-| `focus` | 1.0 | How much more returns from a firm with full power. 1 doubles it. | Our own choice. The direction is from Monaghan and Cochrane on Nike. |
-| `return_risk` | 1.0 | The rise in a firm's risk for each unit of the part of its earnings that a return takes away | Our own choice |
-| `hazard` | 0.05 | The yearly chance of a disaster for each unit of a firm's stock of burdens on later years | Our own choice |
+| `open_to_all` | 0.3 | The part of the power to move burdens that every firm has whatever its size | This model's own choice. Chapter 16 gives the direction: benefits "spill over to other firms". |
+| `labour_helpless_at` | 0.10 | The unemployment at which employees cannot refuse a burden at all | This model's own choice |
+| `return_rate` | 0.2 | The part of the burdens on employees and communities that returns in a year at full popular resistance, for a firm with no power beyond what all have | This model's own choice |
+| `focus` | 1.0 | How much more returns from a firm with full power. 1 doubles it. | This model's own choice. The direction is from Monaghan and Cochrane on Nike. |
+| `return_risk` | 1.0 | The rise in a firm's risk for each unit of the part of its earnings that a return takes away | This model's own choice |
+| `hazard` | 0.05 | The yearly chance of a disaster for each unit of a firm's stock of burdens on later years | This model's own choice |
 | `largest_chance` | 0.05 | The yearly chance of a disaster never exceeds this | A plain limit with no source |
-| `strike_risk` | 1.8 | A disaster multiplies the firm's risk by this | Our own choice. It lowers capitalization to about 0.55 of its level, after Cochrane's "just over half" for BP. That is the lowest point of one company after one disaster, and no source gives a general figure. |
-| `calm` | 0.2 | The part of the risk added by this module that fades each year | Our own choice. Cochrane reports a partial recovery within weeks. |
+| `strike_risk` | 1.8 | A disaster multiplies the firm's risk by this | This model's own choice. It lowers capitalization to about 0.55 of its level, after Cochrane's "just over half" for BP. That is the lowest point of one company after one disaster, and no source gives a general figure. |
+| `calm` | 0.2 | The part of the risk added by this module that fades each year | This model's own choice. Cochrane reports a partial recovery within weeks. |
 | `deepest_cut` | 0.5 | The largest part of a firm's earnings for each employee that returns can take away in one year | A plain limit with no source. It keeps earnings above zero. |
-| `grievance` | 0.3 | The rise in popular resistance for each unit of burden borne by employees and communities, for each member of the working population, counted in wages | Our own choice |
+| `grievance` | 0.3 | The rise in popular resistance for each unit of burden borne by employees and communities, for each member of the working population, counted in wages | This model's own choice |
 | `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
 
 ### What it reads from other modules and what it gives them
@@ -4278,27 +4461,27 @@ The resistance module reads 0 for the grievance when this module is off.
 
 ### What is known to be wrong or untested
 
-- **The sources supply the record, the direction of each effect and the three routes of return.** Every rule that turns these into numbers is our own: the three bearers, the weakness of each, the measure of a firm's power, the yearly amount, the limit, the rate of return, the chance of a disaster, the fading of risk and the rate of the grievance.
+- **The sources supply the history of externalisation, the direction of each effect and the three routes of return.** Every rule that turns these into numbers is this model's own: the three bearers, the weakness of each, the measure of a firm's power, the yearly amount, the limit, the rate of return, the chance of a disaster, the fading of risk and the rate of the grievance.
 - **Letting size count goes beyond the book.** The book says that cost cutting does not let the largest firms beat the average. Cochrane calls externalisation a power process. The rule lets size count for 70 per cent of the power to move burdens.
 - **The fall after a disaster is taken from one case.** One company after one disaster is not a general figure.
-- **The rule that a released stock falls on communities is our own.**
+- **The rule that a released stock falls on communities is this model's own choice.**
 - **A buyer carries its own practice into what it buys.** In a merger the buyer keeps its own burden for each employee. A new firm starts with nothing off its books.
 - **Colonialism is in the title of the talk and is not in the rule.** The model has one country, so there is no bearer abroad. Nike's move of jobs to low-wage countries is absent for the same reason.
 - **Only the abstract of the talk was used.** The content of the talk itself was not available as text.
 - **The rule does not say what a burden is made of.** It cannot tell a poisoned river from an unsafe mine.
-- **That wage earners pay in money is our own.** Cochrane says that the burdens are "imposed on vulnerable communities" and does not say in what form they are borne. Here wage earners pay the same amount that the firm gains. No bearer loses health, land or employment in the model.
+- **That wage earners pay in money is this model's own choice.** Cochrane says that the burdens are "imposed on vulnerable communities" and does not say in what form they are borne. Here wage earners pay the same amount that the firm gains. No bearer loses health, land or employment in the model.
 - **A burden that the state takes on is not told apart.** The book reports the view that the state "serves to absorb, temporarily or permanently, the bloating social cost of accumulation" (chapter 4, "The state imperative"). Here wage earners pay directly, and no tax is raised.
 - **A disaster strikes one firm.** Cochrane shows that the halt to drilling after the spill lowered the value of other oil companies as well.
-- **The gain from burdens on later years is paid by nobody.** Reading it as an entry in the accounts and not as money is our own. With the sales module on, owners cannot spend it.
-- **The size of every effect follows from the added limit.** In trial runs the limit let burdens reach nearly a fifth of all earnings.
+- **The gain from burdens on later years is paid by nobody.** Reading it as an entry in the accounts and not as money is this model's own choice. With the sales module on, owners cannot spend it.
+- **The size of every effect follows from the limit of 1.5 per cent of the wage, which has no source.** In trial runs the limit let burdens reach nearly a fifth of all earnings.
 - **The burden on later years never falls for the economy as a whole.** A firm struck by a disaster is free to begin again the next year.
-- **The standing resistance of quiet years is the grievance alone.** In a trial run with `grievance` at 0, popular resistance before the first bout of stagflation was the same as without the module. A bout of stagflation is a run of years in which the 100 largest firms raise prices together while hiring is cut.
+- **The standing resistance of quiet years is the grievance alone.** In a trial run with `grievance` at 0, popular resistance before the first period of stagflation was the same as without the module. A period of stagflation is a run of years in which the 100 largest firms raise prices together while hiring is cut.
 - **How the module acts together with the others has not been studied.**
-- **What trial runs show.** These trials started with 60,000 firms, a fifth of the full count, and ran for 60 years, so they show direction and not size. The burdens off the books grew through the merger wave, fell by three quarters when popular resistance rose in the first bout of stagflation, and grew again afterwards. The 100 largest firms carried 2.1 times the average burden for each employee in the first years and 1.2 times after forty-five years. The module was credited with a small gain in differential capitalization in the first ten years and with almost nothing afterwards, so externalisation let the largest firms beat the average only at the beginning. Differential capitalization is the average capitalization of the 100 largest firms divided by the average of all firms. Popular resistance stood a little higher throughout, and the later course differed in timing. The burden on later years reached about 0.95 per cent of the wage and stayed there. Its stock reached 0.28 years of the wage for each employee after 60 years. Disasters rose from 18 firms a year to about 1,900 firms a year, with between none and four of the 100 largest firms struck in any year.
-- **At the full count.** In one run of 60 years from 300,000 firms, the burdens off the books grew to 17 per cent of all earnings by the year labelled 1920. They fell to 5 per cent in 1940, when popular resistance stood at 0.54, and stood at 10 per cent in 1950. The capitalist share of income was 11.6 per cent in 1920 against 9.8 per cent without the module. The 100 largest firms carried 2.4 times the average burden for each employee at the start and 1.2 times from 1940. Popular resistance stood at 0.05 in 1920 against 0.01, and at 0.54 in 1940 against 0.46. Unemployment in 1940 was 5.7 per cent against 4.5 per cent. The burden on later years reached 0.98 per cent of the wage, and its stock reached 0.28 years of the wage. Disasters struck 49 firms in 1895 and 9,900 firms in 1950, out of 2.3 million, with between none and five of the 100 largest firms struck in any printed year. Differential capitalization was 1,380 in 1920 against 1,351, 3,037 in 1935 against 3,077, and 8,310 in 1950 against 8,121.
+- **What trial runs show.** These trials started with 60,000 firms, a fifth of 300,000, and ran for 60 years, so they show direction and not size. The burdens off the books grew through the merger wave, fell by three quarters when popular resistance rose in the first period of stagflation, and grew again afterwards. The 100 largest firms carried 2.1 times the average burden for each employee in the first years and 1.2 times after forty-five years. The module was credited with a small gain in differential capitalization in the first ten years and with almost nothing afterwards, so externalisation let the largest firms beat the average only at the beginning. Differential capitalization is the average capitalization of the 100 largest firms divided by the average of all firms. Popular resistance stood a little higher throughout, and the later course differed in timing. The burden on later years reached about 0.95 per cent of the wage and stayed there. Its stock reached 0.28 years of the wage for each employee after 60 years. Disasters rose from 18 firms a year to about 1,900 firms a year, with between none and four of the 100 largest firms struck in any year.
+- **From 300,000 firms.** In one run of 60 years from 300,000 firms, the burdens off the books grew to 17 per cent of all earnings by the year labelled 1920. They fell to 5 per cent in 1940, when popular resistance stood at 0.54, and stood at 10 per cent in 1950. The capitalist share of income was 11.6 per cent in 1920 against 9.8 per cent without the module. The 100 largest firms carried 2.4 times the average burden for each employee at the start and 1.2 times from 1940. Popular resistance stood at 0.05 in 1920 against 0.01, and at 0.54 in 1940 against 0.46. Unemployment in 1940 was 5.7 per cent against 4.5 per cent. The burden on later years reached 0.98 per cent of the wage, and its stock reached 0.28 years of the wage. Disasters struck 49 firms in 1895 and 9,900 firms in 1950, out of 2.3 million, with between none and five of the 100 largest firms struck in any printed year. Differential capitalization was 1,380 in 1920 against 1,351, 3,037 in 1935 against 3,077, and 8,310 in 1950 against 8,121.
 - **The order in which modules are listed makes no difference.** Two trial runs with the modules listed in opposite orders gave identical figures.
 
-What should happen: at the start no bearer resists, so every firm should move burdens off its books, and the larger firms should move more for each employee. The module should be credited with a small gain in differential capitalization, and the gain should shrink as the limit is approached. The burdens on employees and communities should raise popular resistance a little in quiet years, where the basic set alone leaves it near zero. Higher resistance should send burdens back to the books, and it should send more back from the largest firms, so the credit to the module should turn negative during a bout of stagflation. The burden on later years should not return through resistance at all. It should build up and return only through disasters, which should become more frequent as the stock grows. A disaster in one of the 100 largest firms should cost that firm about half of its capitalization for a few years.
+What should happen: at the start no bearer resists, so every firm should move burdens off its books, and the larger firms should move more for each employee. The module should be credited with a small gain in differential capitalization, and the gain should shrink as the limit is approached. The burdens on employees and communities should raise popular resistance a little in quiet years, where the basic set of modules 1 to 10 alone leaves it near zero. Higher resistance should send burdens back to the books, and it should send more back from the largest firms, so the credit to the module should turn negative during a period of stagflation. The burden on later years should not return through resistance at all. It should build up and return only through disasters, which should become more frequent as the stock grows. A disaster in one of the 100 largest firms should cost that firm about half of its capitalization for a few years.
 
 ---
 
@@ -4308,7 +4491,7 @@ Name in the model: `nature`
 
 ### What it is about
 
-A few industries in the model stand for the industries that sell what is taken from nature, with oil as the pattern. The module holds no reserves, no barrels and no physical limit of any kind. It holds one number for each of these industries: how well its owners act together, from 0 to 1. This file calls that number the cohesion of the owners. The markup of a resource industry follows it and nothing else.
+A few industries in the model represent the industries that sell what is taken from nature, such as oil. The module holds no reserves, no barrels and no physical limit of any kind. It holds one number for each of these industries: how well its owners act together, from 0 to 1. This file calls that number the cohesion of the owners. The markup of a resource industry follows it and nothing else.
 
 Think of oil in the 1970s. There was no less oil in the ground than before, and the price rose several times over. Wars in the Middle East made buyers fear a shortage and gave the sellers a reason to hold together. When the fear passed, the sellers fell out and the price sank.
 
@@ -4354,10 +4537,10 @@ These sources give directions and one figure that can be used, the "three to fou
 
 1. **A setting names the resource industries.** By default they are three of the 400 industries. Every firm in a named industry is an owner of the resource, and so is every firm that is later founded there.
 2. **It measures how tightly each resource industry is owned.** The tightness is the part of the industry's employees who work for its seven largest firms. It rises when firms of the industry are bought up, and it falls when new firms enter.
-3. **It reads the violence of the year.** Three other modules each publish a number between 0 and 1 for a kind of violence that the largest firms produce. The stagflation module (module 6) publishes how strongly prices are being raised together. The coalitions module publishes a level of conflict. The organised force module publishes a level of force. The module takes the highest of the three.
+3. **It reads the violence of the year.** Three other modules each publish a number between 0 and 1 for a kind of violence that the largest firms produce. The stagflation module (module 6) publishes how strongly prices are being raised together. The coalitions module publishes a level of conflict. Module 17 (war and the armed forces) publishes a level of force. The module takes the highest of the three.
 4. **A rise in violence creates an atmosphere of crisis.** The atmosphere is a number between 0 and 1. When the violence rises from one year to the next, the atmosphere rises by the same amount. Every year the atmosphere loses 30 per cent of itself, whether the violence has ended or goes on. A crisis that continues without getting worse therefore stops frightening buyers and stops uniting sellers.
 5. **It works out the cohesion of the owners.** The cohesion is the tightness of ownership, plus the atmosphere of crisis times the part that tight ownership leaves over. A few owners can act together without a crisis. Many owners can act together only while an atmosphere of crisis lasts.
-6. **The markup follows the cohesion.** With no cohesion a resource industry sells at the normal markup of 0.10. With full cohesion it sells at a markup of 2.85, which makes its price 3.5 times the price at the normal markup. The markup that the owners aim at lies between the two in proportion to their cohesion. Each year the markup of the industry closes a quarter of the gap to that aim, so it stays between its old level and the aim, and never reaches nothing. The markup counted is the one that prices ask, as in the sabotage module: with the sales module on, what firms did not receive is left out. Every firm of the industry receives the same proportional change. The module records the change in a part of the markup that it owns, named "resource premium", and the price follows the markup.
+6. **The markup follows the cohesion.** With no cohesion a resource industry sells at the normal markup of 0.10. With full cohesion it sells at a markup of 2.85, which makes its price 3.5 times the price at the normal markup. The markup that the owners aim at lies between the two in proportion to their cohesion. Each year the markup of the industry closes a quarter of the gap to that aim, so it stays between its old level and the aim, and the gap never closes completely. The markup counted is the one that prices ask, as in the sabotage module: with the sales module on, what firms did not receive is left out. Every firm of the industry receives the same proportional change. The module records the change in a part of the markup that it owns, named "resource premium", and the price follows the markup.
 7. **Owners restrict the flow.** In a year when the markup rises, every firm of the industry gives up half a per cent of its employees for each per cent by which its price rises. No firm gives up more than half of its employees in one year.
 8. **Ownership keeps others out.** The module publishes, for each industry, the part that is open to newcomers. It is one minus the cohesion in a resource industry and 1 in every other industry. The green-field module (module 3) founds fewer new firms there in proportion. The sabotage module (module 1) allows less of the extra hiring by small firms that a high markup would otherwise bring. When cohesion falls, the high markup draws newcomers, and the sabotage module's own rule then lowers the markup.
 9. **It reports** eight numbers, listed below. They are measured at the start of the year.
@@ -4376,14 +4559,14 @@ These sources give directions and one figure that can be used, the "three to fou
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `industries` | 0, 20 and 40 | The industries that stand for resource industries | Our own choice. They lie in the sector that the coalitions module gives to oil and arms. |
+| `industries` | 0, 20 and 40 | The industries that represent resource industries | This model's own choice. They lie in the sector that the coalitions module gives to oil and arms. |
 | `core_owners` | 7 | The number of largest firms whose part of the industry measures tight ownership | A plain setting. Seven is the number of large oil companies that the 1995 paper names, the "Seven Sisters". That is the count of one historical group, and the paper does not give it as a measure. |
-| `free_flow_markup` | 0.10 | The markup of a resource industry whose owners have no cohesion | Our own choice. It is the normal markup of the sabotage module. |
+| `free_flow_markup` | 0.10 | The markup of a resource industry whose owners have no cohesion | This model's own choice. It is the normal markup of the sabotage module. |
 | `price_multiple` | 3.5 | The price at full cohesion as a multiple of the price at the normal markup | A plain setting. The 1995 paper's "three to four times" compares the real price of crude oil in the late 1980s and early 1990s with the 1960s. That is one observation, and the paper does not give it as the price that full cohesion brings. The paper also reports an "eighteen-fold rise" of the money price from 1972 to 1982, so 3.5 is a low reading. |
-| `speed` | 0.25 | The part of the gap between the markup and the owners' aim that is closed in a year | Our own choice |
-| `alarm` | 1.0 | The rise in the atmosphere of crisis for each unit of yearly rise in violence | Our own choice |
-| `diffusion` | 0.3 | The part of the atmosphere of crisis that is lost each year | Our own choice |
-| `volume_cost` | 0.5 | The employees given up for each unit of proportional price rise | Our own choice. It is the figure the sabotage module uses. |
+| `speed` | 0.25 | The part of the gap between the markup and the owners' aim that is closed in a year | This model's own choice |
+| `alarm` | 1.0 | The rise in the atmosphere of crisis for each unit of yearly rise in violence | This model's own choice |
+| `diffusion` | 0.3 | The part of the atmosphere of crisis that is lost each year | This model's own choice |
+| `volume_cost` | 0.5 | The employees given up for each unit of proportional price rise | This model's own choice. It is the figure the sabotage module uses. |
 | `keep` | 0.5 | The smallest part of its employees that a firm keeps in one year of restriction | A plain limit with no source |
 | `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
 
@@ -4392,7 +4575,7 @@ These sources give directions and one figure that can be used, the "three to fou
 It reads:
 
 - `stagflation_intensity` from the stagflation module (module 6)
-- `conflict` from the coalitions module and `force` from the organised force module, each taken as 0 when its module is off
+- `conflict` from the coalitions module and `force` from module 17 (war and the armed forces), each taken as 0 when its module is off
 - the wage, and each firm's employees, industry, markup, earnings, price and capitalization
 
 It owns the markup part named "resource premium". This part multiplies with the other parts of a firm's markup, as "How markup components combine" describes.
@@ -4415,9 +4598,9 @@ Both modules that read `nature_open` read 1 for every industry when this module 
 
 ### What is known to be wrong or untested
 
-- **The sources give the direction of every step and one figure.** Every number in the rule is our own or a plain setting.
+- **The sources give the direction of every step and one figure.** Every number in the rule is this model's own or a plain setting.
 - **The form of step 5 follows one of two statements.** The 1995 paper says in one place that a rapid price rise needs "a tight institutional framework" as well as an appearance of scarcity. In another place it says that crisis kept prices up without "tight producer coordination". The rule follows the second.
-- **The atmosphere follows the yearly rise in violence and not its level.** This is our own, and it rests on the paper's words "onset" and "diffusion".
+- **The atmosphere follows the yearly rise in violence and not its level.** The book gives no rule for this. It is based on the paper's words "onset" and "diffusion".
 - **Governments are not among the owners.** The book names the governments of the producing countries first among the owners of oil. The model's list holds firms only, and it has no OPEC.
 - **The owners do not start a conflict in this module.** The coalitions module lets them do so. The two modules have not been tested together.
 - **The cycle in which oil income pays for arms imports is not modelled.**
@@ -4425,15 +4608,15 @@ Both modules that read `nature_open` read 1 for every industry when this module 
 - **The power of the owners is measured only by their cohesion,** and not by their standing with governments.
 - **Things that have no owner do not appear at all.** The book says that they "cannot be made 'scarce'".
 - **Tight ownership builds up without any crisis.** In trial runs from 60,000 firms the higher markup put several firms of the resource industries among the 100 largest. Those firms then bought up their own industries, and after thirty years the tightness was 0.35 and the markup was 0.83 against 0.10 at the start.
-- **The owners' gain does not last through a bout of stagflation.** A bout of stagflation is a run of years in which the 100 largest firms raise prices together while hiring is cut. At the full count the owners' earnings for each employee were 3.1 times the average before the first bout and 4.5 times five years into it. They were 2.7 times five years later, while the bout went on, because the general bout raised every other firm's markup by more. In trial runs from 60,000 firms they fell from the start of the bout, from 6.5 times the average to 4.1 times, and the owners' part of all capitalization fell from 10.2 to 5.5 per cent.
-- **The module changes the rest of a run in ways the rule was not written to produce.** In trial runs from 60,000 firms the bout ended about five years sooner, and a small later bout did not occur. At the full count differential capitalization ended a tenth lower than without the module. Differential capitalization is the average capitalization of the 100 largest firms divided by the average of all firms.
-- **The markup of quiet years may be too high.** In trial runs from 60,000 firms it stood near 0.9 and gave firms with 0.75 per cent of employees 9 per cent of all capitalization. At the full count it stood between 0.2 and 0.4 before the first bout.
-- **The starting tightness depends on the number of firms.** It was 0.18 in trials from 60,000 firms and 0.05 at the full count.
-- **What trial runs show.** These trials started with 60,000 firms, a fifth of the full count, and ran for 60 years, so they show direction and not size. During the first bout of stagflation the atmosphere of crisis reached 0.38, the cohesion of the owners rose from 0.35 to 0.63, the markup rose to 1.49, and the resource price rose from 1.7 to 2.1 times the average price. The atmosphere then faded while the bout was still going on, and six years later the markup was back at 0.93.
-- **At the full count.** In one run of 60 years from 300,000 firms, the seven largest firms of a resource industry employed 5 per cent of its employees at the start and 13 per cent by the year labelled 1930. The markup of the resource industries rose from 0.10 to 0.38 by 1930 without any crisis, when the markup of all firms was 0.12. In the first bout of stagflation the atmosphere of crisis reached 0.42 and the cohesion of the owners 0.49. The markup of the resource industries was 0.94 in 1935 and 1.12 in 1940, and their price rose from 1.23 times the average price in 1930 to 1.61 times in 1935. By 1940 the atmosphere had faded to 0.14 while the bout was still going on, and the price was 1.49 times the average. The owners' part of all capitalization was 0.7 per cent at the start, 3.8 per cent in 1930 and 7.5 per cent in 1950. The bouts of stagflation fell in the same years as without the module. Differential capitalization was 1,371 in 1920 against 1,351, 3,048 in 1935 against 3,077, and 7,317 in 1950 against 8,121. The capitalist share of income, which is the earnings of all firms as a part of all income, was 13.3 per cent in 1950 against 12.0 per cent.
+- **The owners' gain does not last through a period of stagflation.** A period of stagflation is a run of years in which the 100 largest firms raise prices together while hiring is cut. With 300,000 firms the owners' earnings for each employee were 3.1 times the average before the first period and 4.5 times five years into it. They were 2.7 times five years later, while the period went on, because the general period raised every other firm's markup by more. In trial runs from 60,000 firms they fell from the start of the period, from 6.5 times the average to 4.1 times, and the owners' part of all capitalization fell from 10.2 to 5.5 per cent.
+- **The module changes the rest of a run in ways the rule was not written to produce.** In trial runs from 60,000 firms the period of stagflation ended about five years sooner, and a small later period did not occur. With 300,000 firms differential capitalization ended a tenth lower than without the module. Differential capitalization is the average capitalization of the 100 largest firms divided by the average of all firms.
+- **The markup of quiet years may be too high.** In trial runs from 60,000 firms it stood near 0.9 and gave firms with 0.75 per cent of employees 9 per cent of all capitalization. With 300,000 firms it stood between 0.2 and 0.4 before the first period.
+- **The starting tightness depends on the number of firms.** It was 0.18 in trials from 60,000 firms and 0.05 with 300,000 firms.
+- **What trial runs show.** These trials started with 60,000 firms, a fifth of 300,000, and ran for 60 years, so they show direction and not size. During the first period of stagflation the atmosphere of crisis reached 0.38, the cohesion of the owners rose from 0.35 to 0.63, the markup rose to 1.49, and the resource price rose from 1.7 to 2.1 times the average price. The atmosphere then faded while the period was still going on, and six years later the markup was back at 0.93.
+- **With 300,000 firms.** In one run of 60 years from 300,000 firms, the seven largest firms of a resource industry employed 5 per cent of its employees at the start and 13 per cent by the year labelled 1930. The markup of the resource industries rose from 0.10 to 0.38 by 1930 without any crisis, when the markup of all firms was 0.12. In the first period of stagflation the atmosphere of crisis reached 0.42 and the cohesion of the owners 0.49. The markup of the resource industries was 0.94 in 1935 and 1.12 in 1940, and their price rose from 1.23 times the average price in 1930 to 1.61 times in 1935. By 1940 the atmosphere had faded to 0.14 while the period was still going on, and the price was 1.49 times the average. The owners' part of all capitalization was 0.7 per cent at the start, 3.8 per cent in 1930 and 7.5 per cent in 1950. The periods of stagflation fell in the same years as without the module. Differential capitalization was 1,371 in 1920 against 1,351, 3,048 in 1935 against 3,077, and 7,317 in 1950 against 8,121. The capitalist share of income, which is the earnings of all firms as a part of all income, was 13.3 per cent in 1950 against 12.0 per cent.
 - **The order in which modules are listed makes no difference.** Two trial runs with the modules listed in opposite orders gave identical figures.
 
-What should happen: in quiet years the markup of the resource industries should stand a little above the normal markup, by an amount that depends on how tightly the industries are owned. When a bout of stagflation or a conflict begins, the atmosphere of crisis should lift the cohesion of the owners, and the resource price should rise faster than other prices with no change in anything physical. When the violence stops rising, the atmosphere should fade within a few years, newcomers should enter, and the resource price should fall back even if the bout continues. The earnings of the owners, measured against the earnings of all firms, should rise and fall with the price of the resource against other prices.
+What should happen: in quiet years the markup of the resource industries should stand a little above the normal markup, by an amount that depends on how tightly the industries are owned. When a period of stagflation or a conflict begins, the atmosphere of crisis should lift the cohesion of the owners, and the resource price should rise faster than other prices with no change in anything physical. When the violence stops rising, the atmosphere should fade within a few years, newcomers should enter, and the resource price should fall back even if the period continues. The earnings of the owners, measured against the earnings of all firms, should rise and fall with the price of the resource against other prices.
 
 ---
 
@@ -4484,7 +4667,7 @@ The merger rule of module 4 lets each of a country's largest firms seek other fi
 3. **The second country has its own boundary between industries.** Each of the five can always buy inside its own industry. A single boundary, with an openness between 0 and 1, limits what it can buy in the rest of its country. It starts closed.
 4. **The second country has its own roadblocks.** Each year they rise by three times the employees bought inside the second country and bought there by foreign owners, as a part of the second country's employees. They lose 8 per cent of themselves each year. They stay between 0 and 1.
 5. **Pressure opens the boundary between industries first.** The pressure of the five is the part of what they can reach that they already hold, less one half, less the roadblocks. While it is above zero and the boundary between industries is not fully open, that boundary opens by 0.2 times the pressure each year. This is the five becoming conglomerates.
-6. **Pressure then opens the border.** The border has an openness between 0 and 1. It starts at 0, which stands for full capital controls. Once the boundary between industries is fully open, the same pressure of the five opens the border by 0.2 times the pressure each year. The hundred can press on the border too. Their pressure counts once the first country's own national boundary is fully open, and it is the part of their reach that they hold, less one half, less the second country's roadblocks. The border opens by 0.2 times the larger of the two pressures. The pressure of the hundred can open the border even while the boundary between industries is partly closed, in a year when the five exert no pressure of their own.
+6. **Pressure then opens the border.** The border has an openness between 0 and 1. It starts at 0, which means full capital controls. Once the boundary between industries is fully open, the same pressure of the five opens the border by 0.2 times the pressure each year. The hundred can press on the border too. Their pressure counts once the first country's own national boundary is fully open, and it is the part of their reach that they hold, less one half, less the second country's roadblocks. The border opens by 0.2 times the larger of the two pressures. The pressure of the hundred can open the border even while the boundary between industries is partly closed, in a year when the five exert no pressure of their own.
 7. **Roadblocks can close what was opened.** When there is no pressure, and the second country's roadblocks exceed the part of their reach that the five hold by more than 0.3, the border closes. It closes each year by 0.2 times the amount beyond 0.3. If the border is already shut, the boundary between industries closes instead.
 8. **Firms change owners across an open border.** While the border is open at all, the hundred buy small firms of the second country, and the five buy small firms of the first country. Each buyer seeks 15 per cent of its own employees, times the openness of the border, times the part of the other country's employees who work for firms still free to be bought. The roadblocks of both countries slow each purchase. An eruption, from the eruptions module, stops it. A firm that was bought in the year, or that bought in step 2, is not bought again, and a firm of the five that was bought cannot buy.
 9. **One of the five may be swallowed whole.** Each year each of the five has a chance of 5 per cent, times the openness of the border, of being bought by one of the hundred that is larger than it.
@@ -4503,19 +4686,19 @@ The merger rule of module 4 lets each of a country's largest firms seek other fi
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `sectors` | 2 | How many of the twenty sectors, counted from the last, form the second country | Our own choice. It makes the second country a tenth of the firms. |
+| `sectors` | 2 | How many of the twenty sectors, counted from the last, form the second country | This model's own choice. It makes the second country a tenth of the firms. |
 | `top` | 5 | How many firms count as the second country's dominant capital | The Israel book: "the five largest corporate groups" |
-| `base_rate` | 0.15 | The employees a buyer of the second country seeks each year, as a part of its own | Our own choice. It is the figure of module 4. |
-| `risk_cut` | 0.99 | The buyer's risk is multiplied by this after a merger | Our own choice. It is the figure of module 4. |
-| `counterforce` | 1.0 | How strongly the second country's roadblocks slow its mergers | Our own choice. It is the figure of module 4. |
-| `from_mergers` | 3.0 | The rise in the second country's roadblocks for each unit of employees bought there, as a part of its employees | Our own choice. It is the figure of module 8. |
-| `fade` | 0.08 | The part of those roadblocks that is lost each year | Our own choice. It is the figure of module 8. |
-| `threshold` | 0.5 | The part of its reach that a group of largest firms must hold before a boundary gives way | Our own choice. It is the figure of module 9. |
-| `speed` | 0.2 | The yearly movement of a boundary for each unit of pressure | Our own choice. It is the figure of module 9. |
-| `close_margin` | 0.3 | How far roadblocks must exceed the part held before a boundary closes | Our own choice. It is the figure of module 9. |
-| `start_permeability` | 0.0 | The openness of the border at the start. 0 is full capital controls. | Our own choice |
-| `takeover` | 0.05 | The yearly chance, at a fully open border, that one of the five is bought whole by a larger foreign firm | Our own choice |
-| `labour_shift` | 0.0 | A number added, in the second country only, to the level of unemployment at which wages keep pace with prices in the sabotage module. A positive number makes labour stronger there. | Our own choice |
+| `base_rate` | 0.15 | The employees a buyer of the second country seeks each year, as a part of its own | This model's own choice. It is the figure of module 4. |
+| `risk_cut` | 0.99 | The buyer's risk is multiplied by this after a merger | This model's own choice. It is the figure of module 4. |
+| `counterforce` | 1.0 | How strongly the second country's roadblocks slow its mergers | This model's own choice. It is the figure of module 4. |
+| `from_mergers` | 3.0 | The rise in the second country's roadblocks for each unit of employees bought there, as a part of its employees | This model's own choice. It is the figure of module 8. |
+| `fade` | 0.08 | The part of those roadblocks that is lost each year | This model's own choice. It is the figure of module 8. |
+| `threshold` | 0.5 | The part of its reach that a group of largest firms must hold before a boundary gives way | This model's own choice. It is the figure of module 9. |
+| `speed` | 0.2 | The yearly movement of a boundary for each unit of pressure | This model's own choice. It is the figure of module 9. |
+| `close_margin` | 0.3 | How far roadblocks must exceed the part held before a boundary closes | This model's own choice. It is the figure of module 9. |
+| `start_permeability` | 0.0 | The openness of the border at the start. 0 is full capital controls. | This model's own choice |
+| `takeover` | 0.05 | The yearly chance, at a fully open border, that one of the five is bought whole by a larger foreign firm | This model's own choice |
+| `labour_shift` | 0.0 | A number added, in the second country only, to the level of unemployment at which wages keep pace with prices in the sabotage module. A positive number makes labour stronger there. | This model's own choice |
 | `home` | the merger module with its own defaults | The merger settings of the first country | See module 4 |
 
 ### What it reads from other modules and what it gives them
@@ -4523,7 +4706,7 @@ The merger rule of module 4 lets each of a country's largest firms seek other fi
 It reads:
 
 - `roadblocks`, the first country's roadblocks, from the resistance module (module 8)
-- the openness of the first country's national boundary, which the envelope module (module 9) sets
+- the openness of the first country's national boundary, which module 9 sets. Module 9 sets the boundaries between industries, sectors and countries.
 - `merger_hype` from the hype module, taken as 1 when that module is off, and `eruption_stops_buying` from the eruptions module, taken as 0 when that module is off
 - `cross_border_on`, `cross_border_inward` and `cross_border_outward` from the cross-border ownership module. When that module is on, it takes over the purchases of step 8.
 - each firm's employees, industry and capitalization
@@ -4553,12 +4736,12 @@ The sabotage module reads 0 for both of its numbers when this module is off.
 
 ### What is known to be wrong or untested
 
-- **The sources say who lifts the controls and why. They give no rule for when.** The whole form of steps 3 to 9 is our own. Every number is our own except the count of five.
-- **The order of the boundaries rests on one footnote.** Conglomeration comes before the border because the South Africa footnote says so.
-- **The second country is not a full country.** It has its own firms, its own largest firms, its own merger settings, its own roadblocks, its own border and its own strength of labour. It does not have its own wage, working population, unemployment, currency, compass, stagflation or popular resistance. Those are single numbers for both countries.
+- **The sources say who lifts the controls and why. They give no rule for when.** The whole form of steps 3 to 9 is this model's own. Every number is this model's own except the count of five.
+- **The order of the boundaries is based on one footnote.** Conglomeration comes before the border because the South Africa footnote says so.
+- **The second country is not a full country.** It has its own firms, its own largest firms, its own merger settings, its own roadblocks, its own border and its own strength of labour. It does not have its own wage, working population, unemployment, currency, choice between buying firms and raising prices (module 7), stagflation or popular resistance. Those are single numbers for both countries.
 - **The other modules still choose their 100 largest firms from both countries together.**
 - **The drag of mergers on hiring is one number for both countries.**
-- **Employees move when ownership does.** A firm has one industry, so the employees of a firm that is bought across the border are counted in the buyer's country afterwards. That contradicts the book's statement that employees do not move. Part of any fall in the second country's part of all employees is this fault of the record.
+- **Employees move when ownership does.** A firm has one industry, so the employees of a firm that is bought across the border are counted in the buyer's country afterwards. That contradicts the book's statement that employees do not move. Part of any fall in the second country's part of all employees comes from this fault in how the model counts employees.
 - **The two levels of differential capitalization cannot be compared.** The second country's figure compares five firms with their country's average, and the first country's compares a hundred with theirs.
 - **All mergers are credited to one name.** The module tags every merger "mergers", so the model's yearly division of the gain does not show the second country apart.
 - **With the default settings the border never opens.** In trial runs the five came to hold about two thirds of what they could reach in their own industries within 25 years, which is the first half of the South Africa footnote. The second half did not appear. The boundary between industries opened by only 0.02 in 60 years, the five employed 19 per cent of their country's employees against 26 per cent for the hundred in the first country, and the border stayed shut. The cause is that roadblocks rise as fast as pressure does. The first country has the same fault.
@@ -4566,11 +4749,11 @@ The sabotage module reads 0 for both of its numbers when this module is off.
 - **A border that starts open is closed by roadblocks.** In a trial with `start_permeability` at 1, foreign purchases lifted the second country's roadblocks to between 0.8 and 0.95. The openness of the border fell from 1 to 0.2 within 40 years, and the second country's part of all employees fell from 10 to 3 per cent.
 - **Stronger labour lowers the earnings of the five.** In a trial with `labour_shift` at 0.03, the earnings for each employee of the five, against their country's average, were 1.29 after 60 years where they were 1.51 without the shift.
 - **How the module acts together with most of the others has not been studied.**
-- **These trials started with 60,000 firms,** a fifth of the full count, so they show direction and not size. With the default settings the figures for the two countries together stayed close to a run without the module, and the bouts of stagflation fell in the same years. A bout of stagflation is a run of years in which the largest firms raise prices together while hiring is cut.
-- **At the full count.** In one run of 60 years from 300,000 firms with the default settings, the border stayed shut. The five held half of what they could reach by the year labelled 1920 and two thirds from 1925 on. The second country's roadblocks stood between 0.11 and 0.18 from 1920, and the boundary between industries opened by only 0.015 in 60 years. In 1950 the five employed 12.7 per cent of their country's employees, against 20.0 per cent for the hundred in the first country. The differential capitalization of the second country was 11,300 and that of the first country 6,900. For the two countries together it was 1,356 in 1920 against 1,351 without the module, 3,048 in 1935 against 3,077, and 7,918 in 1950 against 8,121.
+- **These trials started with 60,000 firms,** a fifth of 300,000, so they show direction and not size. With the default settings the figures for the two countries together stayed close to a run without the module, and the periods of stagflation fell in the same years. A period of stagflation is a run of years in which the largest firms raise prices together while hiring is cut.
+- **With 300,000 firms.** In one run of 60 years from 300,000 firms with the default settings, the border stayed shut. The five held half of what they could reach by the year labelled 1920 and two thirds from 1925 on. The second country's roadblocks stood between 0.11 and 0.18 from 1920, and the boundary between industries opened by only 0.015 in 60 years. In 1950 the five employed 12.7 per cent of their country's employees, against 20.0 per cent for the hundred in the first country. The differential capitalization of the second country was 11,300 and that of the first country 6,900. For the two countries together it was 1,356 in 1920 against 1,351 without the module, 3,048 in 1935 against 3,077, and 7,918 in 1950 against 8,121.
 - **The order in which modules are listed makes no difference.** Two trial runs with the modules listed in opposite orders gave the same figures.
 
-What should happen: with the border shut, the five should first buy up the industries they sit in. They should then press on the boundary between industries and become conglomerates. They should come to employ a larger part of their small country than the hundred employ of the large one. When they hold most of their country, differential capitalization in the second country should stop rising, the border should give way, and ownership should then move in both directions. A second country that starts with an open border should lose its small firms to the hundred before a group of large firms of its own can form.
+What should happen: with the border shut, the five should first buy up their own industries. They should then press on the boundary between industries and become conglomerates. They should come to employ a larger part of their small country than the hundred employ of the large one. When they hold most of their country, differential capitalization in the second country should stop rising, the border should give way, and ownership should then move in both directions. A second country that starts with an open border should lose its small firms to the hundred before a group of large firms of its own can form.
 
 ---
 
@@ -4604,7 +4787,7 @@ How the movement should be measured (chapter 15, "Net or gross?"):
 
 - "Capitalist integration and globalization can move both ways, which means that the proper measure to use here is the gross flow — that is, the sum of inflow and outflow." The net flow is the difference between inflow and outflow.
 - "The net and gross magnitudes are the same when capital goes only in one direction".
-- For the seven largest economies in 2007, "the value of gross flows reached 82 per cent of green-field investment, compared to only 16 per cent" for net flows. Green-field investment is the book's name for building new plant and hiring, as opposed to buying what exists.
+- For the seven largest economies in 2007, "the value of gross flows reached 82 per cent of green-field investment, compared to only 16 per cent" for net flows. Green-field investment is the book's name for buying new buildings and equipment and hiring, as opposed to buying what exists.
 - A flow may ebb, but "the impact it has on the level of capital stocks tends to be cumulative".
 - The 2006 paper gives the amount that had built up. Foreign assets were 20 per cent of world output in 1900, "a mere 5%" in 1945 and 92 per cent in 2000. The book says of the fall that "instability, depression, wars and capital controls hampered the movement of capital".
 
@@ -4644,13 +4827,13 @@ In the steps below, "the hundred" are the 100 firms of the first country with th
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `sectors` | 2 | How many of the twenty sectors, counted from the last, lie in the second country. It must match the same setting of the second country module. | Our own choice, copied from the second country module |
+| `sectors` | 2 | How many of the twenty sectors, counted from the last, lie in the second country. It must match the same setting of the second country module. | This model's own choice, copied from the second country module |
 | `top_home` | 100 | How many firms count as the first country's dominant capital | The book, chapter 14 |
 | `top_second` | 5 | How many firms count as the second country's dominant capital | The Israel book: "the five largest corporate groups" |
-| `rate` | 0.02 | The employees a group seeks across the border each year, as a part of its own, at a fully open border with everything still to buy | Our own choice |
-| `retreat` | 0.05 | The yearly chance that a foreign-owned firm is sold back when the border is fully shut | Our own choice |
-| `counterforce` | 1.0 | How strongly roadblocks slow buying across the border | Our own choice. It is the figure of module 4. |
-| `open_alone` | 1.0 | The openness of the border when the second country module is off | Our own choice |
+| `rate` | 0.02 | The employees a group seeks across the border each year, as a part of its own, at a fully open border with everything still to buy | This model's own choice |
+| `retreat` | 0.05 | The yearly chance that a foreign-owned firm is sold back when the border is fully shut | This model's own choice |
+| `counterforce` | 1.0 | How strongly roadblocks slow buying across the border | This model's own choice. It is the figure of module 4. |
+| `open_alone` | 1.0 | The openness of the border when the second country module is off | This model's own choice |
 
 ### What it reads from other modules and what it gives them
 
@@ -4685,24 +4868,24 @@ The sabotage module reads 0 for `foreign_held` when this module is off, and the 
 
 ### What is known to be wrong or untested
 
-- **The sources give definitions and directions. They give no rule and no rate.** Every number is our own except the hundred and the five. The rule for buying copies the second country module, which is itself our own.
+- **The sources give definitions and directions. They give no rule and no rate.** Every number is this model's own except the hundred and the five. The rule for buying copies the second country module, which is itself this model's own choice.
 - **Only the largest firms buy across the border.** The book says "the bulk of foreign earnings" go to the largest corporations, not all of them.
-- **The rule for selling back is our own.** The book says that assets are sold back and that foreign holdings fell in the first half of the twentieth century. It gives no rule.
+- **The rule for selling back is this model's own.** The book says that assets are sold back and that foreign holdings fell in the first half of the twentieth century. It gives no rule.
 - **Roadblocks make foreign owners sell.** The chance of a sale depends on the openness from step 2, which roadblocks lower. Resistance to mergers in either country therefore makes foreign owners sell, even at a border with no capital controls. Nothing in the sources says so.
-- **Step 6 is our own.** The sources say that foreign ownership changes power on both sides of the border. They do not say how markups respond.
+- **Step 6 is this model's own.** The sources say that foreign ownership changes power on both sides of the border. They do not say how markups respond.
 - **Flows are counted in employees.** The book counts them in money. The model already measures mergers in employees against new hiring, and this module does the same.
 - **A firm is owned wholly at home or wholly abroad.** The purchase of a part of a firm cannot be shown.
 - **Foreign earnings are not added to any firm.** The model's own differential capitalization therefore leaves them out, and only the two figures that this module reports with holdings abroad include them. Adding them to the buyer's earnings for each employee would not last, because the cost cutting module (module 5) pulls each firm's earnings for each employee back toward the level of its industry.
 - **The merger modules do not know who owns a firm.** A local firm of the hundred or the five can buy a foreign-owned firm like any other. The flow counted for such a purchase is an estimate, the number of firms lost times the average size of the firms still held, and it is reported a year late.
 - **Debt does not cross the border, and there is one currency** unless the currencies module is on.
 - **Without the second country module the border has nothing behind it.** There are no capital controls and no second set of merger settings. The run then shows only what a change of owners does by itself.
-- **Run alone, in trials.** These trials ran for 60 years from 60,000 firms, a fifth of the full count, so they show direction and not size. In the year labelled 1950 foreign owners held 39 per cent of the second country's capitalization and 6 per cent of all capitalization. Foreign earnings were 13 per cent of the earnings of the hundred. Their differential capitalization was 1,305 with holdings abroad and 1,187 without.
+- **Run alone, in trials.** These trials ran for 60 years from 60,000 firms, a fifth of 300,000, so they show direction and not size. In the year labelled 1950 foreign owners held 39 per cent of the second country's capitalization and 6 per cent of all capitalization. Foreign earnings were 13 per cent of the earnings of the hundred. Their differential capitalization was 1,305 with holdings abroad and 1,187 without.
 - **The book's gap between gross and net flows did not appear.** In the same trial the gross flow stayed between 3 and 8 per cent of new hiring and the net flow was close to it, because the five bought almost nothing in the large country. The book reports 82 per cent against 16 per cent.
 - **Every change to the rest of the model comes through step 6.** With step 6 switched off, the model's own figures were identical to a run without the module. With it on, differential capitalization in 1950 was 1,406 against 1,564, and the capitalist share of income was 11.3 per cent against 12.2.
 - **With the second country at its default settings, nothing crosses.** The border stayed shut for all 60 years of a trial, and the run was identical to a run with the second country module alone.
 - **With the second country started at an open border, in a trial,** foreign owners held 23 per cent of its capitalization by 1950. The second country kept 12 per cent of all employees, where it fell to 3 per cent under the second country module's own mergers. The border stayed open, where it had fallen to 0.2.
-- **At the full count.** In one run of 60 years from 300,000 firms, with the module alone, foreign owners held 41 per cent of the second country's capitalization and 6.6 per cent of all capitalization in the year labelled 1950. The five held 0.3 per cent of the first country's capitalization. Foreign earnings were 16 per cent of the earnings of the hundred. Their differential capitalization, measured against the locally owned firms of the first country, was 7,438 with holdings abroad and 6,498 without. The gross flow was between 1 and 8 per cent of new hiring, and the net flow was close to it. The openness from step 2 fell from 0.99 to 0.78 as roadblocks rose. The model's own differential capitalization was 1,346 in 1920 against 1,351 without the module, 3,034 in 1935 against 3,077, and 7,020 in 1950 against 8,121. The capitalist share of income in 1950 was 13.1 per cent against 12.0.
-- **At the full count with the second country module.** At that module's default settings the border stayed shut for all 60 years, and every printed figure equalled the run with the second country module alone.
+- **With 300,000 firms.** In one run of 60 years from 300,000 firms, with the module alone, foreign owners held 41 per cent of the second country's capitalization and 6.6 per cent of all capitalization in the year labelled 1950. The five held 0.3 per cent of the first country's capitalization. Foreign earnings were 16 per cent of the earnings of the hundred. Their differential capitalization, measured against the locally owned firms of the first country, was 7,438 with holdings abroad and 6,498 without. The gross flow was between 1 and 8 per cent of new hiring, and the net flow was close to it. The openness from step 2 fell from 0.99 to 0.78 as roadblocks rose. The model's own differential capitalization was 1,346 in 1920 against 1,351 without the module, 3,034 in 1935 against 3,077, and 7,020 in 1950 against 8,121. The capitalist share of income in 1950 was 13.1 per cent against 12.0.
+- **With 300,000 firms and the second country module.** At that module's default settings the border stayed shut for all 60 years, and every printed figure equalled the run with the second country module alone.
 - **The order in which modules are listed makes no difference.** Two trial runs with the modules listed in opposite orders gave the same figures.
 - **How the module acts together with most of the others has not been studied.**
 
@@ -4726,7 +4909,7 @@ In the model the foreign owners decide to sell by one test: whether earnings in 
 
 ### What the theory says
 
-The book, chapter 17, "The retreat of breadth"; chapter 15, "Globalization"; and chapter 9, a passage on prices as a way of ordering society. Jonathan Nitzan, "Asian Equities: Not for the Fainthearted" (*The BCA Emerging Markets Strategist*, February 1998), which the book cites as "Nitzan 1998a". Nitzan and Bichler, *The Global Political Economy of Israel* (2002), chapter 4. The book also cites a 1997 paper by Nitzan here, "The 'Asian Miracle': How Close to Maturity?". Nothing in the module rests on it.
+The book, chapter 17, "The retreat of breadth"; chapter 15, "Globalization"; and chapter 9, a passage on prices as a way of ordering society. Jonathan Nitzan, "Asian Equities: Not for the Fainthearted" (*The BCA Emerging Markets Strategist*, February 1998), which the book cites as "Nitzan 1998a". Nitzan and Bichler, *The Global Political Economy of Israel* (2002), chapter 4. The book also cites a 1997 paper by Nitzan here, "The 'Asian Miracle': How Close to Maturity?". The module does not use it.
 
 The book gives one short account of currencies (chapter 17). It has an order: earnings growth falls behind the world average, absentee owners sell, and the currency falls.
 
@@ -4755,7 +4938,7 @@ These sources give no rule for how far a currency moves when owners sell, and th
 
 The module keeps one number: the value of the second country's currency, counted in the first country's currency. It starts at 1. A value of 0.8 means the second country's currency buys a fifth less of the first country's than at the start. With two countries there is only one such number, so a fall of one currency is a rise of the other.
 
-The module changes no firm. It works by publishing numbers that two other modules act on in the following year: the cross-border ownership module, which keeps the record of who owns each firm, and the sabotage module (module 1), which sets markups. In the steps below, "the hundred" are the 100 largest firms of the first country and "the five" are the five largest of the second.
+The module changes no firm. It works by publishing numbers that two other modules act on in the following year: the cross-border ownership module, which keeps track of who owns each firm, and the sabotage module (module 1), which sets markups. In the steps below, "the hundred" are the 100 largest firms of the first country and "the five" are the five largest of the second.
 
 1. **It moves the currency as owners enter and leave.** It takes the employees of the firms that the hundred bought in the second country in the past year, less those they sold back. It subtracts the same figure for the five in the first country. It divides the result by the number of employees in the second country. The currency rises by 2 per cent for each 1 per cent that results, and falls in the same way when the result is negative. Nothing else moves the currency. It cannot move by more than about 65 per cent up or 40 per cent down in one year.
 2. **It measures earnings growth.** It works out earnings for each employee in the second country, in the first country, and in the two together. The second country's earnings are counted at the current value of its currency. It takes the yearly growth of each over the last three years. A country's shortfall is the growth of the two together less its own growth, or zero if its own growth is the higher.
@@ -4780,15 +4963,15 @@ Some years later, earnings for each employee in the two countries together are g
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `sectors` | 2 | How many of the twenty sectors, counted from the last, lie in the second country. It must match the same setting of the second country and cross-border ownership modules. | Our own choice, copied from the second country module |
-| `sensitivity` | 2.0 | The rise of the currency, in per cent, when owners from abroad buy firms with 1 per cent of the country's employees | Our own choice |
+| `sectors` | 2 | How many of the twenty sectors, counted from the last, lie in the second country. It must match the same setting of the second country and cross-border ownership modules. | This model's own choice, copied from the second country module |
+| `sensitivity` | 2.0 | The rise of the currency, in per cent, when owners from abroad buy firms with 1 per cent of the country's employees | This model's own choice |
 | `max_move` | 0.5 | The largest change of the currency in one year, as a change of its logarithm. That is a rise of about 65 per cent or a fall of about 40 per cent. | A plain limit with no source |
-| `window` | 3 | The number of years over which earnings growth is measured | Our own choice |
-| `flight_rate` | 10.0 | The added yearly chance that a foreign-owned firm is sold, for each unit of shortfall in yearly earnings growth | Our own choice |
+| `window` | 3 | The number of years over which earnings growth is measured | This model's own choice |
+| `flight_rate` | 10.0 | The added yearly chance that a foreign-owned firm is sold, for each unit of shortfall in yearly earnings growth | This model's own choice |
 | `max_flight` | 0.5 | The largest added yearly chance of sale | A plain limit with no source |
-| `cheapness` | 1.0 | How strongly a cheap currency raises buying from abroad. Buying is multiplied by 1 divided by the value of the currency, raised to this power. | Our own choice |
+| `cheapness` | 1.0 | How strongly a cheap currency raises buying from abroad. Buying is multiplied by 1 divided by the value of the currency, raised to this power. | This model's own choice |
 | `max_buying` | 3.0 | The largest multiple by which a cheap currency can raise buying | A plain limit with no source |
-| `pass_through` | 0.1 | The rise in a country's markups for each unit of fall of its currency, if the other country were nearly the whole world | Our own choice |
+| `pass_through` | 0.1 | The rise in a country's markups for each unit of fall of its currency, if the other country were nearly the whole world | This model's own choice |
 | `top` | 100 | How many firms count as dominant capital in the figures the module reports. Dominant capital is the book's name for the largest firms and their allies in government. | The book, chapter 14 |
 
 ### What it reads from other modules and what it gives them
@@ -4796,7 +4979,7 @@ Some years later, earnings for each employee in the two countries together are g
 It reads:
 
 - `cross_border_on`, `cb_flow_from_home` and `cb_flow_from_second` from the cross-border ownership module. The two flows are the net purchases of the hundred and of the five in the past year.
-- the record of who owns each firm, which the cross-border ownership module keeps
+- who owns each firm, which the cross-border ownership module keeps track of
 - `bought_inward` and `bought_outward` from the second country module. It uses these only when the cross-border ownership module is off.
 - each firm's employees, industry, earnings and capitalization
 
@@ -4819,24 +5002,24 @@ The cross-border ownership module reads 0 for the two chances and 1 for the two 
 
 ### What is known to be wrong or untested
 
-- **The sources say who sells, where, and that the currency then falls. They give no rule and no rate.** Every number is our own.
+- **The sources say who sells, where, and that the currency then falls. They give no rule and no rate.** Every number is this model's own.
 - **Earnings growth is measured for each employee.** The 1998 paper uses earnings per share, and the model has no shares.
-- **The currency moves in proportion to the net entry of owners.** That form is our own.
-- **Step 4 is our own in form.** The 1998 paper names the buying opportunity and warns against it in the same sentence.
-- **Step 5 gives a form to "wage reductions and rising prices of basic necessities".** Its weights stand for how much each country buys from the other, which the model does not hold. Applying the step to a rise of the currency as well as to a fall is our own.
+- **The currency moves in proportion to the net entry of owners.** That form is this model's own.
+- **Step 4 is this model's own in form.** The 1998 paper names the buying opportunity and warns against it in the same sentence.
+- **Step 5 gives a form to "wage reductions and rising prices of basic necessities".** Its weights represent how much each country buys from the other, which the model does not hold. Applying the step to a rise of the currency as well as to a fall is this model's own.
 - **Three limits have no source:** the largest yearly move of the currency, the largest added chance of sale, and the largest multiple on buying.
 - **Devaluation cannot spread.** There are two countries and one exchange rate, so the spread from one peripheral country to the next, which chapter 17 describes, cannot appear.
 - **Debt does not cross the border.** The 1998 paper's point that a fallen currency makes foreign debt heavier cannot be shown.
 - **Risk and unrest do not respond.** The paper says that risk rises after a fall, and this module changes no firm's risk. The paper says that unrest follows. The model has one number for popular resistance in both countries, and this module does not raise it.
-- **Nobody defends the currency.** No body of government does so, and there are no reserves.
+- **Nobody defends the currency.** No government agency does so, and there are no reserves.
 - **The model's own capitalization is not converted.** Only the three figures named in step 6 are counted in the first country's currency.
 - **Flows are counted in employees,** because that is what the cross-border ownership module publishes.
 - **Run alone it does nothing.** In a trial the currency stayed at 1, because no owner crosses the border without the cross-border ownership module.
-- **A rise, a collapse and a second rise, in trials.** These trials started with 60,000 firms, a fifth of the full count, so they show direction and not size. With the cross-border ownership module on, the second country's currency rose from 1 to 1.52 by the year labelled 1945, while foreign owners came to hold 23 per cent of the country's capitalization. The rise then stopped. The country's earnings growth fell 2 points a year short of the growth of the two countries together, and foreign owners sold. The currency fell to 0.93 by 1950 and the foreign-owned part fell to 3 per cent. Foreign earnings fell from 7 per cent to 1 per cent of the earnings of the hundred, against 13 per cent in the run without currencies. In a trial of 85 years the buyers came back after 1960, and the currency stood at 1.66 in 1975.
+- **A rise, a collapse and a second rise, in trials.** These trials started with 60,000 firms, a fifth of 300,000, so they show direction and not size. With the cross-border ownership module on, the second country's currency rose from 1 to 1.52 by the year labelled 1945, while foreign owners came to hold 23 per cent of the country's capitalization. The rise then stopped. The country's earnings growth fell 2 points a year short of the growth of the two countries together, and foreign owners sold. The currency fell to 0.93 by 1950 and the foreign-owned part fell to 3 per cent. Foreign earnings fell from 7 per cent to 1 per cent of the earnings of the hundred, against 13 per cent in the run without currencies. In a trial of 85 years the buyers came back after 1960, and the currency stood at 1.66 in 1975.
 - **The collapse does not come from step 5.** It came in the same year with step 5 switched off.
-- **The rest of the model moved little.** In the same trial, differential capitalization in 1950 was 1,237 against 1,406 without currencies, and the capitalist share of income was 14.0 per cent against 11.3. A shift in the timing of a bout of stagflation produces differences of that size. A bout of stagflation is a run of years in which the largest firms raise prices together while hiring is cut.
+- **The rest of the model moved little.** In the same trial, differential capitalization in 1950 was 1,237 against 1,406 without currencies, and the capitalist share of income was 14.0 per cent against 11.3. A shift in the timing of a period of stagflation produces differences of that size. A period of stagflation is a run of years in which the largest firms raise prices together while hiring is cut.
 - **With the second country module on.** At that module's default settings the border stayed shut in a trial and the currency stayed at 1. With the border open from the start, the currency rose to 1.37 and fell to 1.11 by 1950.
-- **At the full count the collapse did not come within 60 years.** In one run of 60 years from 300,000 firms with the cross-border ownership module, the module's numbers were read every fifth year. The second country's currency was higher at each reading: 1.29 in the year labelled 1920 and 1.82 in 1950. At none of the readings was there a shortfall or an added chance of sale. The dear currency slowed buying instead. By 1950 the hundred sought 0.55 of what they would otherwise seek, and foreign owners held 30 per cent of the second country's capitalization, against 41 per cent without currencies. Counted in the first country's currency, the second country's part of all capitalization rose from 10 to 22 per cent. The model's own differential capitalization was 1,364 in 1920, 3,061 in 1935 and 7,176 in 1950, against 1,346, 3,034 and 7,020 with the cross-border ownership module alone.
+- **With 300,000 firms the collapse did not come within 60 years.** In one run of 60 years from 300,000 firms with the cross-border ownership module, the module's numbers were read every fifth year. The second country's currency was higher at each reading: 1.29 in the year labelled 1920 and 1.82 in 1950. At none of the readings was there a shortfall or an added chance of sale. The dear currency slowed buying instead. By 1950 the hundred sought 0.55 of what they would otherwise seek, and foreign owners held 30 per cent of the second country's capitalization, against 41 per cent without currencies. Counted in the first country's currency, the second country's part of all capitalization rose from 10 to 22 per cent. The model's own differential capitalization was 1,364 in 1920, 3,061 in 1935 and 7,176 in 1950, against 1,346, 3,034 and 7,020 with the cross-border ownership module alone.
 - **The order in which modules are listed makes no difference.** Two trial runs with the modules listed in opposite orders gave the same figures.
 - **How the module acts together with most of the others has not been studied.**
 
@@ -4854,7 +5037,7 @@ Some governments hold shares in large corporations through an investment fund of
 
 Think of the fund that Norway built from its oil income, or the funds of Abu Dhabi and Singapore. Each holds a small part of thousands of companies around the world. Each is judged as any investment fund is judged: did it do better than the market average?
 
-In the model the government body that runs the fund is judged in the same way. When its fund falls behind the average, it removes obstacles to the mergers of the largest firms, because mergers are what lift those firms above the average.
+In the model the government agency that runs the fund is judged in the same way. When its fund falls behind the average, it removes obstacles to the mergers of the largest firms, because mergers are what lift those firms above the average.
 
 ### What the theory says
 
@@ -4879,14 +5062,14 @@ These sources give no rule for how fast a government buys. They do not say which
 
 ### What the module does each year
 
-The module adds one government body. It holds a reserve of money and a fund of shares. The shares are small parts of the 100 firms with the highest capitalization, which the book uses to stand for dominant capital: the largest firms and their allies in government.
+The module adds one government agency. It holds a reserve of money and a fund of shares. The shares are small parts of the 100 firms with the highest capitalization, which the book uses as its measure of dominant capital: the largest firms and their allies in government.
 
 1. **It judges the fund on the past year.** The verdict is the growth in the value of the shares the fund held, less the growth of the average capitalization of all firms. New money put into the fund is not counted as growth. A fund that grew by 5 per cent while the average grew by 8 per cent has failed. A fund that shrank by 2 per cent while the average shrank by 6 per cent has succeeded.
 2. **The reserve receives the year's income.** The reserve is held in government bonds and earns the normal rate of return, which is 5 per cent unless another module changes it. It also receives 0.3 per cent of the earnings of all firms, and the earnings that belong to the fund's shares.
 3. **The fund sells what has left the top 100.** When a firm drops out of the 100 largest, the fund sells its whole stake in it, and the money returns to the reserve.
-4. **The government body moves a tenth of the reserve into shares.** The fund buys the same additional part of every one of the 100 largest firms, so it spends on each in proportion to its capitalization. It never holds more than 5 per cent of any firm. Money that finds no room under that limit stays in the reserve.
+4. **The government agency moves a tenth of the reserve into shares.** The fund buys the same additional part of every one of the 100 largest firms, so it spends on each in proportion to its capitalization. It never holds more than 5 per cent of any firm. Money that finds no room under that limit stays in the reserve.
 5. **A merger extends the stake.** When one of the 100 buys another firm, the fund's stake covers the whole merged firm.
-6. **A fund that trails makes the government body wear down roadblocks.** Roadblocks are the model's name for the obstacles that resistance puts in the way of mergers. The module averages the verdict over the last five years. If the average is below zero, it publishes a number: 0.3, times the part of the body's assets that is held as shares, times how far the fund trails. A fund that trails by 5 per cent a year or more counts as trailing completely. The resistance module (module 8) then lowers the roadblocks by that number times their level. A fund that beats the average does nothing to the roadblocks.
+6. **A fund that trails makes the government agency wear down roadblocks.** Roadblocks are the model's name for the obstacles that resistance puts in the way of mergers. The module averages the verdict over the last five years. If the average is below zero, it publishes a number: 0.3, times the part of the agency's assets that is held as shares, times how far the fund trails. A fund that trails by 5 per cent a year or more counts as trailing completely. The resistance module (module 8) then lowers the roadblocks by that number times their level. A fund that beats the average does nothing to the roadblocks.
 7. **It reports.** The table under "What it reads from other modules and what it gives them" lists the numbers.
 
 The module changes no price, no earnings, no employment and no capitalization. The only thing it records on a firm is the part of that firm which the fund holds.
@@ -4894,22 +5077,22 @@ The module changes no price, no earnings, no employment and no capitalization. T
 **An example.** The reserve holds 1,000. All firms together earn 20,000 in the year, and the fund's shares earn 30.
 
 - The reserve receives 5 per cent of 1,000 in interest, which is 50. It receives 0.3 per cent of 20,000, which is 60. It receives the 30 from the shares. It now holds 1,140.
-- The government body moves a tenth, 114, into shares, if there is room under the limit of 5 per cent of each firm.
+- The government agency moves a tenth, 114, into shares, if there is room under the limit of 5 per cent of each firm.
 - Over the last five years the fund's shares have grown by 3 per cent a year less than the average firm. The fund trails by 0.03 ÷ 0.05 = 0.6 of the full amount.
-- Shares are 40 per cent of the body's assets. The number it publishes is 0.3 × 0.4 × 0.6 = 0.072.
+- Shares are 40 per cent of the agency's assets. The number it publishes is 0.3 × 0.4 × 0.6 = 0.072.
 - If roadblocks stand at 0.25, the resistance module lowers them by 0.072 × 0.25 = 0.018 in the year.
 
 ### Settings
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `levy` | 0.003 | The part of the earnings of all firms that the reserve receives each year | Our own choice |
-| `lure` | 0.10 | The part of the reserve that is moved into shares each year | Our own choice |
+| `levy` | 0.003 | The part of the earnings of all firms that the reserve receives each year | This model's own choice |
+| `lure` | 0.10 | The part of the reserve that is moved into shares each year | This model's own choice |
 | `stake_cap` | 0.05 | The largest part of any one firm that the fund holds | A plain setting. Baines and Hager give 5 per cent as the lowest stake that gives control over a corporation. The module uses the figure for something else: a limit that keeps the fund below control. |
-| `index_size` | 100 | How many of the largest firms the fund buys | Our own choice. It is the book's count for dominant capital. |
-| `judged_over` | 5 | The number of years over which the verdict is averaged | Our own choice. It stands for "taking a long-term view". |
-| `full_shortfall` | 0.05 | A fund that trails the average by this much a year counts as trailing completely | Our own choice |
-| `relief` | 0.3 | The part of the roadblocks that the government body wears down in a year when all its assets are shares and the fund trails completely. At 0 the module only reports. | Our own choice |
+| `index_size` | 100 | How many of the largest firms the fund buys | This model's own choice. It is the book's count for dominant capital. |
+| `judged_over` | 5 | The number of years over which the verdict is averaged | This model's own choice. It represents "taking a long-term view". |
+| `full_shortfall` | 0.05 | A fund that trails the average by this much a year counts as trailing completely | This model's own choice |
+| `relief` | 0.3 | The part of the roadblocks that the government agency wears down in a year when all its assets are shares and the fund trails completely. At 0 the module only reports. | This model's own choice |
 
 ### What it reads from other modules and what it gives them
 
@@ -4926,34 +5109,34 @@ It publishes nine numbers.
 | `sovereign_dk` | The fund's value divided by the average capitalization of a firm | Nobody |
 | `sovereign_rank` | The rank the fund would have if it were a firm | Nobody |
 | `sovereign_reserve` | The reserve as a part of all capitalization | Nobody |
-| `sovereign_dependence` | The part of the government body's assets that is held as shares | Nobody |
+| `sovereign_dependence` | The part of the government agency's assets that is held as shares | Nobody |
 | `sovereign_income_from_shares` | The part of its yearly income that comes from its shares | Nobody |
 
 ### What is known to be wrong or untested
 
-- **The sources supply the outline and no rule.** They supply the reserve held in government bonds, the move into shares, buying by an index, the minority stakes, the test against a benchmark, and the statement that governments lock themselves into the order of capital. Every number is our own.
-- **Step 6 as a whole is our own.** The book says that the decisions of such an owner would not differ from business as usual. It does not name roadblocks or any other act of government.
-- **Feeding the reserve from the earnings of firms is our own.** The book speaks of foreign currency received by the governments of exporting countries, and the model has one country unless the second country module runs.
+- **The sources supply the outline and no rule.** They supply the reserve held in government bonds, the move into shares, buying by an index, the minority stakes, the test against a benchmark, and the statement that governments lock themselves into the order of capital. Every number is this model's own.
+- **Step 6 as a whole is this model's own.** The book says that the decisions of such an owner would not differ from business as usual. It does not name roadblocks or any other act of government.
+- **Feeding the reserve from the earnings of firms is this model's own.** The book speaks of foreign currency received by the governments of exporting countries, and the model has one country unless the second country module runs.
 - **The fund is judged against the average of all firms.** That is a choice. The fund is nearly the same thing as the list of firms it buys, so it could not be judged against that list.
 - **Nobody pays the money the reserve receives.** It is taken from no firm and from no wage, because the model has no taxes of this kind.
 - **The fund's buying does not raise the price of shares.**
-- **There is one government body.** The funds of different governments cannot be judged against each other.
+- **There is one government agency.** The funds of different governments cannot be judged against each other.
 - **The fund does not cross a border** when the second country module is on.
 - **This module and the module on who owns the firms do not know of each other.**
 - **A merger gives the fund a stake in the bought firm without payment.** It does the same for every owner of the buyer.
 - **The reserve is not set against the government's debt** that the debt module (module 2) reports.
-- **The fund fills up fast, in trials.** These trials ran for 60 years from 60,000 firms, a fifth of the full count, so they show direction and not size. The fund reached its limit of 5 per cent of the 100 largest firms by the year labelled 1905. From 1900 it was worth more than any single firm. It stood at 1.5 per cent of all capitalization in 1920 and between 1.1 and 2.1 per cent afterwards. That is near the book's 1.5 per cent of global financial assets. The nearness follows from the limit on stakes and was not aimed at.
-- **The verdict follows the largest firms.** In the trial it was favourable by 8 to 16 per cent a year until 1920, and unfavourable by 8 per cent in 1925, during the first bout of stagflation. A bout of stagflation is a run of years in which the largest firms raise prices together while hiring is cut. Until then the run was identical to a run without the module.
-- **A few years of lower roadblocks changed the rest of the trial.** By 1930 the government body was wearing down 6 per cent of the roadblocks a year, and they stood at 0.17 against 0.24 without the module. Mergers then ran higher: 0.46 of new hiring in 1935 against 0.33. In 1945 the top 100 employed 24.7 per cent of all employees against 22.5, and differential capitalization was 1,294 against 1,093. The next bout of stagflation came sooner and harder. In 1950 unemployment was 13.2 per cent against 2.1, the capitalist share of income was 23.0 per cent against 12.2, and differential capitalization had fallen to 898 against 1,564.
-- **That difference may not be the rule's doing.** It all grows from a few years of lower roadblocks around 1930. The compass module (module 7) remembers twenty years, and a difference that grows so much from so small a cause may owe more to that memory than to this rule.
-- **The reserve piles up.** In the trial it grew from 3 to 18 per cent of all capitalization between 1920 and 1945. Interest compounds, and the limit on stakes leaves the money nowhere to go. The part of the body's assets held as shares fell from 0.36 to 0.11, so the tie in step 6 weakened for a reason the sources do not give.
+- **The fund fills up fast, in trials.** These trials ran for 60 years from 60,000 firms, a fifth of 300,000, so they show direction and not size. The fund reached its limit of 5 per cent of the 100 largest firms by the year labelled 1905. From 1900 it was worth more than any single firm. It stood at 1.5 per cent of all capitalization in 1920 and between 1.1 and 2.1 per cent afterwards. That is near the book's 1.5 per cent of global financial assets. The nearness follows from the limit on stakes and was not aimed at.
+- **The verdict follows the largest firms.** In the trial it was favourable by 8 to 16 per cent a year until 1920, and unfavourable by 8 per cent in 1925, during the first period of stagflation. A period of stagflation is a run of years in which the largest firms raise prices together while hiring is cut. Until then the run was identical to a run without the module.
+- **A few years of lower roadblocks changed the rest of the trial.** By 1930 the government agency was wearing down 6 per cent of the roadblocks a year, and they stood at 0.17 against 0.24 without the module. Mergers then ran higher: 0.46 of new hiring in 1935 against 0.33. In 1945 the top 100 employed 24.7 per cent of all employees against 22.5, and differential capitalization was 1,294 against 1,093. The next period of stagflation came sooner and harder. In 1950 unemployment was 13.2 per cent against 2.1, the capitalist share of income was 23.0 per cent against 12.2, and differential capitalization had fallen to 898 against 1,564.
+- **That difference may not be the rule's doing.** It all grows from a few years of lower roadblocks around 1930. Module 7, which chooses between buying firms and raising prices, remembers twenty years, and a difference that grows so much from so small a cause may owe more to that memory than to this rule.
+- **The reserve piles up.** In the trial it grew from 3 to 18 per cent of all capitalization between 1920 and 1945. Interest compounds, and the limit on stakes leaves the money nowhere to go. The part of the agency's assets held as shares fell from 0.36 to 0.11, so the tie in step 6 weakened for a reason the sources do not give.
 - **The sector boundary opened no further** than without the module.
-- **At the full count the same sequence came later and was milder.** In one run of 60 years from 300,000 firms, the fund held 5 per cent of the 100 largest firms and was worth more than any firm from the first reading, in the year labelled 1895. It was 0.8 per cent of all capitalization in 1920 and 1.8 per cent in 1950. The verdict was favourable by 7 to 18 per cent a year until 1930 and unfavourable by 8 per cent in 1935, during the first bout. Until then every printed figure equalled the run without the module. In 1940 the government body was wearing down 5.5 per cent of the roadblocks a year, and they stood at 0.18 against 0.23. In 1945 mergers were 0.42 of new hiring against 0.33. In 1950 the top 100 employed 20.7 per cent of all employees against 19.3, and differential capitalization was 8,661 against 8,121. No second bout had come by the end of the run. The reserve grew from 2 to 12 per cent of all capitalization between 1920 and 1950, and the part of the body's assets held as shares fell from 0.27 to 0.13.
+- **With 300,000 firms the same sequence came later and was milder.** In one run of 60 years from 300,000 firms, the fund held 5 per cent of the 100 largest firms and was worth more than any firm from the first reading, in the year labelled 1895. It was 0.8 per cent of all capitalization in 1920 and 1.8 per cent in 1950. The verdict was favourable by 7 to 18 per cent a year until 1930 and unfavourable by 8 per cent in 1935, during the first period. Until then every printed figure equalled the run without the module. In 1940 the government agency was wearing down 5.5 per cent of the roadblocks a year, and they stood at 0.18 against 0.23. In 1945 mergers were 0.42 of new hiring against 0.33. In 1950 the top 100 employed 20.7 per cent of all employees against 19.3, and differential capitalization was 8,661 against 8,121. No second period had come by the end of the run. The reserve grew from 2 to 12 per cent of all capitalization between 1920 and 1950, and the part of the agency's assets held as shares fell from 0.27 to 0.13.
 - **With `relief` at 0 the run is the run without the module.** A trial confirmed it.
 - **The order in which modules are listed makes no difference.** Two trial runs of 40 years from 20,000 firms, with the modules listed in opposite orders, gave the same figures.
 - **How the module acts together with most of the others has not been studied.**
 
-What should happen: the fund should reach its limit of 5 per cent of the 100 largest firms within a few years, because those firms are small at the start. After that the fund's part of all capitalization should follow the top 100's part. The verdict should be close to the differential accumulation of the top 100, which is the book's name for their growth against the average, because the fund holds the top 100. It should be favourable during a wave of mergers and unfavourable during a bout of stagflation. The government body should wear roadblocks down only during and just after a bout. Lower roadblocks should let mergers resume sooner and let boundaries open a little further. More mergers should raise concentration, and that should bring the next bout sooner.
+What should happen: the fund should reach its limit of 5 per cent of the 100 largest firms within a few years, because those firms are small at the start. After that the fund's part of all capitalization should follow the top 100's part. The verdict should be close to the differential accumulation of the top 100, which is the book's name for their growth against the average, because the fund holds the top 100. It should be favourable during a wave of mergers and unfavourable during a period of stagflation. The government agency should wear roadblocks down only during and just after a period. Lower roadblocks should let mergers resume sooner and let boundaries open a little further. More mergers should raise concentration, and that should bring the next period sooner.
 
 ---
 
@@ -4989,7 +5172,7 @@ Chapter 17 gives the history:
 The book measures this for the United States taken whole:
 
 - An endnote says: "the 30-year moving correlation between the stagflation and amalgamation indices in Figure 17.1 (with the latter index expressed as a natural log and measured as a deviation from its time trend) tightened almost to the fullest: it changed from a positive 0.06 in 1927 (virtually no correlation) to a negative 0.95 in 2007 (a nearly perfect inverse correlation)".
-- The amalgamation index is the money spent on mergers divided by the money spent on new plant.
+- The amalgamation index is the money spent on mergers divided by the money spent on new buildings and equipment.
 - The stagflation index is "the average of: (1) the standardized deviations from the average rate of unemployment; and (2) the standardized deviation from the average rate of inflation". A standardized deviation is the distance of a reading from the average of its series, counted in the usual size of that series' swings.
 - Both "are shown as 5-year moving averages".
 
@@ -5050,22 +5233,22 @@ It publishes eight numbers. No module reads any of them.
 
 ### What is known to be wrong or untested
 
-- **The book applies its measure to one country taken whole.** The window of thirty years, the smoothing over five years, the two indices and the use of a correlation are the book's. Applying a correlation to pairs of sectors and to two countries is our own.
-- **A sector's price rise stands for its depth.** The book's depth regime is stagflation, which includes unemployment, and the model has no unemployment by sector.
-- **A merger is counted in the sector of the firm that was bought,** not of the buyer. That is our own choice.
+- **The book applies its measure to one country taken whole.** The window of thirty years, the smoothing over five years, the two indices and the use of a correlation are the book's. Applying a correlation to pairs of sectors and to two countries is this model's own.
+- **A sector's price rise is used as its depth.** The book's depth regime is stagflation, which includes unemployment, and the model has no unemployment by sector.
+- **A merger is counted in the sector of the firm that was bought,** not of the buyer. That is this model's own choice.
 - **The amalgamation index is counted in employees,** as elsewhere in the model. The book counts money.
 - **The trend is taken inside each window of thirty years.** The book takes it over the whole century.
-- **The module does not measure integration.** It cannot measure the convergence of benchmarks, because the model has one normal rate of return and one average for all sectors. It cannot measure how far ownership is spread across sectors, because a firm has one industry. The nearest thing is the openness of the sector boundary, which the envelope module (module 9) sets.
-- **The model cannot show sectors that start out of step.** A run starts with twenty sectors that are alike, one wage, one level of unemployment and one compass for the whole economy. Price rises therefore move together in all sectors from the first year, and every sector starts its first wave of mergers in the same year. The cause lies in the starting position and not in this module.
+- **The module does not measure integration.** It cannot measure the convergence of benchmarks, because the model has one normal rate of return and one average for all sectors. It cannot measure how far ownership is spread across sectors, because a firm has one industry. The nearest thing is the openness of the sector boundary, which module 9 sets. Module 9 sets the boundaries between industries, sectors and countries..
+- **The model cannot show sectors that start out of step.** A run starts with twenty sectors that are alike, one wage, one level of unemployment and one choice between buying firms and raising prices (module 7) for the whole economy. Price rises therefore move together in all sectors from the first year, and every sector starts its first wave of mergers in the same year. The cause lies in the starting position and not in this module.
 - **A firm founded in the second country is counted in the first country for its first year.**
-- **Prices moved together throughout, in trials.** These trials started with 60,000 firms, a fifth of the full count, so they show direction and not size. In a trial of 119 years the average correlation between the price rises of the sectors lay between 0.89 and 1.00. The model shows no period in which the depth regimes of sectors were out of step.
+- **Prices moved together throughout, in trials.** These trials started with 60,000 firms, a fifth of 300,000, so they show direction and not size. In a trial of 119 years the average correlation between the price rises of the sectors lay between 0.89 and 1.00. The model shows no period in which the depth regimes of sectors were out of step.
 - **Mergers moved apart as the boundary opened, which is the opposite of the book's sequence.** In the same trial the correlation between the merger volumes of the sectors was 0.90 in the year labelled 1925 and between 0.6 and 0.9 until 1975. It then fell to 0.04 by 2000, while the sector boundary opened from 0.05 to 0.12.
-- **The book's own measure did not tighten.** In the same trial it was minus 0.68 in 1925 and positive in most later years, reaching 0.77 in 1995. The book reports a move from 0.06 to minus 0.95. In the model, bouts of stagflation alternate with booms, and mergers do not return to end a bout.
-- **Two countries moved together without shared ownership.** A trial of 60 years with the second country module used a window of fifteen years. The two countries' price rises correlated at 0.98 or more in every year. Their merger volumes correlated at 0.99 in 1910, minus 0.74 in 1925 and 0.97 in 1950. The border was shut throughout, so the two moved together because they share one wage and one compass.
-- **At the full count.** In one run of 60 years from 300,000 firms, every printed figure equalled the run without the module. The correlations exist from the year labelled 1925 and were read every fifth year. Between the sectors' merger volumes the figure was 0.99 in 1925 and 1930 and between 0.81 and 0.96 afterwards. Between their price rises it was 0.84 in 1925 and 0.92 or more afterwards. Firms were bought in 19 of the 20 sectors. The book's own measure was minus 0.92 in 1925 and minus 0.94 in 1930. That was before the first bout of stagflation, so those figures cannot be read as regimes taking turns. It then weakened to minus 0.35 in 1940, and stood at 0.21 in 1945 and minus 0.16 in 1950. Inside the sectors, merger volume and price rises moved together and not against each other: the average figure was 0.90 in 1925 and between 0.04 and 0.44 from 1935.
+- **The book's own measure did not tighten.** In the same trial it was minus 0.68 in 1925 and positive in most later years, reaching 0.77 in 1995. The book reports a move from 0.06 to minus 0.95. In the model, periods of stagflation alternate with booms, and mergers do not return to end a period.
+- **Two countries moved together without shared ownership.** A trial of 60 years with the second country module used a window of fifteen years. The two countries' price rises correlated at 0.98 or more in every year. Their merger volumes correlated at 0.99 in 1910, minus 0.74 in 1925 and 0.97 in 1950. The border was shut throughout, so the two moved together because they share one wage and one choice between buying firms and raising prices.
+- **With 300,000 firms.** In one run of 60 years from 300,000 firms, every printed figure equalled the run without the module. The correlations exist from the year labelled 1925 and were read every fifth year. Between the sectors' merger volumes the figure was 0.99 in 1925 and 1930 and between 0.81 and 0.96 afterwards. Between their price rises it was 0.84 in 1925 and 0.92 or more afterwards. Firms were bought in 19 of the 20 sectors. The book's own measure was minus 0.92 in 1925 and minus 0.94 in 1930. That was before the first period of stagflation, so those figures cannot be read as regimes taking turns. It then weakened to minus 0.35 in 1940, and stood at 0.21 in 1945 and minus 0.16 in 1950. Inside the sectors, merger volume and price rises moved together and not against each other: the average figure was 0.90 in 1925 and between 0.04 and 0.44 from 1935.
 - **The order in which modules are listed makes no difference.** Two trial runs with the modules listed in opposite orders gave the same figures.
 
-What should happen: if the theory holds inside the model, the correlation between the sectors' merger volumes should start high, drift down as chance makes the first wave run out at different dates in different sectors, and rise again when the sector boundary opens. The book's own measure for the whole economy should move toward minus 1. With the second country behind a shut border, the two countries should move together only as far as the single wage and the single compass make them.
+What should happen: if the theory holds inside the model, the correlation between the sectors' merger volumes should start high, drift down as chance makes the first wave run out at different dates in different sectors, and rise again when the sector boundary opens. The book's own measure for the whole economy should move toward minus 1. With the second country behind a shut border, the two countries should move together only as far as the single wage and the single choice between buying firms and raising prices make them.
 
 ---
 
@@ -5079,7 +5262,7 @@ Alone it only measures, and the run gives exactly the figures of a run without i
 
 The module measures two things that Bichler and Nitzan define. The first is the power index: the price of shares in the largest firms divided by the wage. It says how far owners stand above the people who work for them. The second is systemic fear: owners' fear that the whole order which makes them rich might break down.
 
-The authors argue that the two go together. Think of a share market that has climbed for years while wages stood still. Owners have never been so far above everyone else, and for that very reason they grow nervous. They stop trusting forecasts of profits ten years ahead, and price each company on the profit it reports this year.
+The authors argue that the two go together. Think of a share market that has climbed for years while wages stood still. Owners have never been so far above everyone else, and this makes them nervous. They stop trusting forecasts of profits ten years ahead, and price each company on the profit it reports this year.
 
 The module measures both things in a run. With the hype module on, it also makes owners behave in that way when the power index stands far above its own past average.
 
@@ -5139,10 +5322,10 @@ A module sees the list of firms only as it stood at the start of the year, so ev
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
 | `ceiling` | 2.0 | How many standard deviations above its average the power index meets its limit. Fear is complete there. | A plain setting. The 2016 paper says "it seems" that this level is "the historical asymptote" of the index in the United States. The module uses the figure for something else: the level at which fear is complete, for an index of the model's own, measured against the history of the run. |
-| `calm` | 0.0 | The distance from the average, in standard deviations, at or below which there is no fear | Our own choice |
-| `least_years` | 30 | The number of readings needed before the average and the standard deviation are used | Our own choice |
-| `window` | 10 | The number of years over which price and current earnings are correlated | The 2016 paper averages over ten years. Its use on yearly changes is our own. |
-| `link` | 1.0 | The part of the degree of fear that is passed to the hype module. At 0 the module only measures. | Our own choice |
+| `calm` | 0.0 | The distance from the average, in standard deviations, at or below which there is no fear | This model's own choice |
+| `least_years` | 30 | The number of readings needed before the average and the standard deviation are used | This model's own choice |
+| `window` | 10 | The number of years over which price and current earnings are correlated | The 2016 paper averages over ten years. Its use on yearly changes is this model's own. |
+| `link` | 1.0 | The part of the degree of fear that is passed to the hype module. At 0 the module only measures. | This model's own choice |
 | `top` | 100 | How many firms count as dominant capital, the book's name for the largest firms and their allies in government | The book, chapter 14 |
 
 ### What it reads from other modules and what it gives them
@@ -5165,26 +5348,26 @@ The hype module also reads a number named `systemic_fear`, which the eruptions m
 
 ### What is known to be wrong or untested
 
-- **The paper supplies the measures and no rule.** The ratio of share prices to the wage, the average set to 100, the two standard deviations and the ten years come from the paper. Steps 5 and 6 are our own: no fear at or below the average, a straight line, and complete fear at the limit.
-- **The share price is a stand-in.** Taking the capitalization of the top 100 for each of their employees as the price of a share is our own.
-- **The module knows only the run so far.** The authors look back over the whole record. Early in a run the index has hardly varied, so a slow steady rise can be read as standing at the limit. Waiting for thirty readings was meant to prevent this. With ten readings it happened in trials, and at the full count it happens with thirty as well (see below).
+- **The paper supplies the measures and no rule.** The ratio of share prices to the wage, the average set to 100, the two standard deviations and the ten years come from the paper. Steps 5 and 6 are this model's own: no fear at or below the average, a straight line, and complete fear at the limit.
+- **The share price is a stand-in.** Taking the capitalization of the top 100 for each of their employees as the price of a share is this model's own.
+- **The module knows only the run so far.** The authors look back over 132 years of US data. Early in a run the index has hardly varied, so a slow steady rise can be read as standing at the limit. Waiting for thirty readings was meant to prevent this. With ten readings it happened in trials, and with 300,000 firms it happens with thirty as well (see below).
 - **The fear index is measured differently from the paper's.** The model has no months. The module correlates yearly changes over ten years, where the 2016 paper correlates monthly levels over twelve months and averages ten years of those.
-- **Holding the multiple still is our own.** The paper says that pricing comes to depend on current earnings. It does not say that forecasters stop correcting their forecasts.
+- **Holding the multiple still is this model's own.** The paper says that pricing comes to depend on current earnings. It does not say that forecasters stop correcting their forecasts.
 - **Resistance is not told.** The paper says that resistance is what turns the index back from its limit. This module tells the resistance module nothing, so only what the model already contains turns the index back.
 - **Only hype is tied to the index.** The paper also names the profit share, risk and the normal rate of return as things that become harder to move near the limit.
-- **Run alone, in trials.** These trials ran for 60 years from 60,000 firms, a fifth of the full count, so they show direction and not size. The run with the module alone was identical to the run without it. The fear index averaged 0.99. That is as it should be: without the hype module hype is 1 for every firm, so capitalization is current earnings divided by risk and the normal rate of return, and nothing in it looks forward.
-- **With the hype module, in trials.** With `link` at 0 the fear index averaged 0.39. The power index first reached its limit in the first bout of stagflation, at 2.7 standard deviations above its average in the year labelled 1920. A bout of stagflation is a run of years in which the largest firms raise prices together while hiring is cut. With `link` at 1 the fear index averaged 0.50. It stood at 0.66 in 1925 and 0.91 in 1930, against 0.34 and 0.63 with `link` at 0.
-- **Fear kept hype up during the bout.** In the same trial the hype of the top 100 did not fall back during the bout, because the multiples were held still. Their hype against the average was 1.27 in 1925 against 0.95, and differential capitalization was 478 against 346.
-- **The tie changes a run long after it acts.** In the trial a second bout came near 1945, and differential capitalization ended at 1,063 against 1,760. One run does not show whether that is a pattern.
-- **At the full count the limit is reached in the wave of mergers, not in a bout.** In one run of 60 years from 300,000 firms with the module alone, every printed figure equalled the run without it, and the fear index lay between 0.90 and 1.00 at every fifth year from the year labelled 1905. But the power index stood 2.2 standard deviations above its average in 1920, which is the first year in which the distance is reported. It stayed at or above the limit in 22 years. Until 1920 the index had only risen slowly and steadily as the top 100 grew by mergers. So thirty readings do not prevent a slow early rise from being read as the limit.
-- **With the hype module at the full count.** The degree of fear was 0.71 in 1920 and 0.88 in 1925, before the first bout, and 1 in 1930, during it. The index stood at or above the limit in 7 years. The fear index was minus 0.81 in 1920, 0.76 in 1925 and 0.93 or more at every fifth year from 1930. Differential capitalization was 2,138 in 1920, 3,545 in 1935 and 6,019 in 1950, against 2,138, 3,317 and 6,314 with the hype module alone.
+- **Run alone, in trials.** These trials ran for 60 years from 60,000 firms, a fifth of 300,000, so they show direction and not size. The run with the module alone was identical to the run without it. The fear index averaged 0.99. That is as it should be: without the hype module hype is 1 for every firm, so capitalization is current earnings divided by risk and the normal rate of return, and nothing in it looks forward.
+- **With the hype module, in trials.** With `link` at 0 the fear index averaged 0.39. The power index first reached its limit in the first period of stagflation, at 2.7 standard deviations above its average in the year labelled 1920. A period of stagflation is a run of years in which the largest firms raise prices together while hiring is cut. With `link` at 1 the fear index averaged 0.50. It stood at 0.66 in 1925 and 0.91 in 1930, against 0.34 and 0.63 with `link` at 0.
+- **Fear kept hype up during the period of stagflation.** In the same trial the hype of the top 100 did not fall back during the period, because the multiples were held still. Their hype against the average was 1.27 in 1925 against 0.95, and differential capitalization was 478 against 346.
+- **The tie changes a run long after it acts.** In the trial a second period came near 1945, and differential capitalization ended at 1,063 against 1,760. One run does not show whether that is a pattern.
+- **With 300,000 firms the limit is reached in the wave of mergers, before any period of stagflation.** In one run of 60 years from 300,000 firms with the module alone, every printed figure equalled the run without it, and the fear index lay between 0.90 and 1.00 at every fifth year from the year labelled 1905. But the power index stood 2.2 standard deviations above its average in 1920, which is the first year in which the distance is reported. It stayed at or above the limit in 22 years. Until 1920 the index had only risen slowly and steadily as the top 100 grew by mergers. So thirty readings do not prevent a slow early rise from being read as the limit.
+- **With the hype module and 300,000 firms.** The degree of fear was 0.71 in 1920 and 0.88 in 1925, before the first period, and 1 in 1930, during it. The index stood at or above the limit in 7 years. The fear index was minus 0.81 in 1920, 0.76 in 1925 and 0.93 or more at every fifth year from 1930. Differential capitalization was 2,138 in 1920, 3,545 in 1935 and 6,019 in 1950, against 2,138, 3,317 and 6,314 with the hype module alone.
 - **How the module acts together with most of the others has not been studied.**
 
-What should happen: without the hype module the run should be unchanged, and the fear index should stand near 1 in every year. With the hype module on and `link` at 0, the fear index should be well below 1, because multiples then move apart from current earnings. With `link` at 1, the fear index should be higher in the years when the power index stands above its average. The power index should reach its limit in a bout of stagflation, because a bout raises earnings for each employee faster than the wage.
+What should happen: without the hype module the run should be unchanged, and the fear index should stand near 1 in every year. With the hype module on and `link` at 0, the fear index should be well below 1, because multiples then move apart from current earnings. With `link` at 1, the fear index should be higher in the years when the power index stands above its average. The power index should reach its limit in a period of stagflation, because a period raises earnings for each employee faster than the wage.
 
 ---
 
-## 41. Capitalization against plant and equipment
+## 41. Capitalization against buildings and equipment
 
 Name in the model: `plant`
 
@@ -5192,11 +5375,11 @@ It only measures. No module reads its numbers, and a run with it gives exactly t
 
 ### What it is about
 
-Most economics says that a firm is worth, in the end, what its factories and machines are worth. The book denies it. The module keeps a rough record, in money, of the plant and equipment that hiring has paid for. It then compares the capitalization of all firms with that record, year by year.
+Most economists say that a firm is worth, in the end, what its factories and machines are worth. The book disagrees. The module keeps a rough running total, in money, of the buildings and equipment that hiring has paid for. Each year it compares the capitalization of all firms with that total.
 
-Think of a company whose buildings and machines would cost 1 billion to buy again, and whose shares and debts are priced at 3 billion. Economists call the ratio of the two, here 3, Tobin's Q. If capitalization mirrored plant, the ratio would be 1 and would stay there.
+Think of a company whose buildings and machines would cost 1 billion to buy again, and whose shares and debts are priced at 3 billion. Economists call the ratio of the two, here 3, Tobin's Q. If capitalization mirrored the value of buildings and equipment, the ratio would be 1 and would stay there.
 
-The record can never affect a run. In the model, as in the book, a firm's capitalization comes from its earnings, its hype and its risk, and from nothing else.
+The running total cannot change a run. In the model, as in the book, a firm's capitalization comes from its earnings, its hype and its risk, and from nothing else.
 
 ### What the theory says
 
@@ -5204,8 +5387,8 @@ The book, chapter 10, the sections "Tobin's Q: adding intangibles", "Boom and bu
 
 The measure and its level (chapter 10):
 
-- Figure 10.2 "takes the market value of all outstanding corporate stocks and bonds and divides it by the current replacement cost of corporate fixed assets (plant and equipment)". The replacement cost is what the plant would cost to buy again at today's prices.
-- If capitalization were a mirror of plant, the ratio "should have been 1".
+- Figure 10.2 "takes the market value of all outstanding corporate stocks and bonds and divides it by the current replacement cost of corporate fixed assets (plant and equipment)". The replacement cost is what the buildings and equipment would cost to buy again at today's prices.
+- If capitalization mirrored the value of buildings and equipment, the ratio "should have been 1".
 - In fact "the historical mean value of the series is not 1, but 1.24", and "over the past 75 years it has oscillated between a low of 0.6 and a high of 2.8".
 - The book finds no reason for the level: "the question remains as to why Tobin's Q should average 1.24, rather than 1.01 or 20".
 
@@ -5216,7 +5399,7 @@ How the two grow (chapter 10, Figure 10.4):
 - These are "very long-term waves of roughly 30-year duration", and "whenever the growth rate of 'real' assets decelerates, the growth rate of capitalization accelerates, and vice versa".
 - The book gives the dates: "during the 1940s and 1970s, when the dollar value of 'real assets' expanded the fastest, capitalists saw their capitalization growth dwindle".
 
-What a record of plant is not:
+Why buildings and equipment cannot be counted as a quantity:
 
 - The book holds that "a collection of capital goods cannot have a definite physical quantity".
 - The book makes the comparison only by assuming, for the sake of argument, "that the material quantity of capital goods (whether that quantity 'exists' or not) can be measured by their prices".
@@ -5230,35 +5413,35 @@ Building and buying (chapter 15):
 
 The conclusion of chapter 10: "For the capitalist, the real thing is the nominal capitalization of future earnings. This capitalization is not 'connected' to reality; it is the reality."
 
-The book gives the measure, three figures for its level, the ten-year smoothing and the length of the waves. It gives no rule for how much plant a new employee needs, for how plant wears out, or for the size of the opposite movement.
+The book gives the measure, three figures for its level, the ten-year smoothing and the length of the waves. It gives no rule for how much equipment a new employee needs, for how equipment wears out, or for the size of the opposite movement.
 
 ### What the module does each year
 
-The module keeps the record as one sum for the whole economy. In the steps below, the price level is the average price of all firms, weighted by their employees. A module sees the list of firms only as it stood at the start of the year, so every reading describes the start of the year.
+The module keeps the running total as one sum for the whole economy. In the steps below, the price level is the average price of all firms, weighted by their employees. A module sees the list of firms only as it stood at the start of the year, so every reading describes the start of the year.
 
-1. **In the first year it sets the record.** The record equals the capitalization of all firms. The module divides it by the number of employees and by the price level. The result is the cost of plant for one employee in first-year prices, and it stays fixed for the whole run.
-2. **Each later year it adds plant for the people hired.** It counts the people newly hired in every industry that grew in the year before. The plant built for them costs their number, times the cost for one employee, times the price level. A merger builds nothing, so it adds nothing.
-3. **Plant wears out.** Each year 5 per cent of the plant wears out. The worn plant of people who are still employed is replaced at today's prices. Plant whose employees were dismissed wears out and is not replaced.
-4. **It keeps the record in two ways.** The record at current cost is revalued every year by the rise in the price level, which is what the book's "current replacement cost" does. The record at cost adds each year's building and replacement at the prices paid and never revalues them, as a company's own books do.
-5. **It reports.** It publishes the capitalization of all firms divided by each record, the two growth rates, and how closely they move together. The table under "What it reads from other modules and what it gives them" lists the numbers.
+1. **In the first year it sets the total.** The total equals the capitalization of all firms. The module divides it by the number of employees and by the price level. The result is the cost of equipment for one employee in first-year prices. It stays fixed for the whole run.
+2. **Each later year it adds equipment for the people hired.** It counts the people newly hired in every industry that grew in the year before. The equipment bought for them costs their number, times the cost for one employee, times the price level. A merger builds nothing, so it adds nothing.
+3. **Equipment wears out.** Each year 5 per cent of the equipment wears out. The module replaces the worn equipment of people who are still employed, at today's prices. Equipment whose employees were dismissed wears out and is not replaced.
+4. **It keeps the total in two ways.** The total at current cost is revalued every year by the rise in the price level, which is what the book's "current replacement cost" does. The total at cost adds each year's building and replacement at the prices paid and never revalues them, as a company's own books do.
+5. **It reports.** It publishes the capitalization of all firms divided by each total, the two growth rates, and how closely they move together. The table under "What it reads from other modules and what it gives them" lists the numbers.
 
 **An example.** In the first year all firms together have a capitalization of 5,000,000 and 1,000,000 employees, and the price level is 1.
 
-- The record is 5,000,000, and plant for one employee costs 5.
-- In the second year 20,000 people are hired in the industries that grew, and the price level is 1.04. New plant costs 20,000 × 5 × 1.04 = 104,000.
-- The record at current cost is first revalued to 5,000,000 × 1.04 = 5,200,000. Of that, 5 per cent wears out, which is 260,000. All of it belongs to people still employed, so all of it is replaced.
-- The record at current cost becomes 5,200,000 − 260,000 + 260,000 + 104,000 = 5,304,000.
-- The record at cost is not revalued. It becomes 5,000,000 − 250,000 + 260,000 + 104,000 = 5,114,000.
+- The total is 5,000,000, and equipment for one employee costs 5.
+- In the second year 20,000 people are hired in the industries that grew, and the price level is 1.04. New equipment costs 20,000 × 5 × 1.04 = 104,000.
+- The total at current cost is first revalued to 5,000,000 × 1.04 = 5,200,000. Of that, 5 per cent wears out, which is 260,000. All of it belongs to people still employed, so all of it is replaced.
+- The total at current cost becomes 5,200,000 − 260,000 + 260,000 + 104,000 = 5,304,000.
+- The total at cost is not revalued. It becomes 5,000,000 − 250,000 + 260,000 + 104,000 = 5,114,000.
 - If capitalization is now 5,600,000, the ratio is 5,600,000 ÷ 5,304,000 = 1.06 at current cost and 1.10 at cost.
 
 ### Settings
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `start_ratio` | 1.0 | Capitalization divided by the record in the first year | Our own choice. It is the value the book says a mirror would give. |
-| `wear` | 0.05 | The part of the plant that wears out each year | Our own choice |
+| `start_ratio` | 1.0 | Capitalization divided by the total in the first year | This model's own choice. The book says the ratio would be 1 if capitalization mirrored buildings and equipment. |
+| `wear` | 0.05 | The part of the equipment that wears out each year | This model's own choice |
 | `smooth` | 10 | The number of years over which each growth rate is averaged | The book, Figure 10.4: "10-year moving averages" |
-| `window` | 30 | The number of years over which each correlation is taken | Our own choice. The book says its waves are "of roughly 30-year duration". |
+| `window` | 30 | The number of years over which each correlation is taken | This model's own choice. The book says its waves are "of roughly 30-year duration". |
 | `smooth_ratio` | 5 | The number of years over which the ratio and the ratio of buying to building are averaged before they are compared | The book, Figure 15.3, which shows 5-year moving averages |
 
 ### What it reads from other modules and what it gives them
@@ -5273,36 +5456,36 @@ It publishes thirteen numbers. No module reads any of them.
 
 | Name in the code | What it is |
 |---|---|
-| `plant_ratio` | The capitalization of all firms divided by the record at current cost. This is the ratio of the book's Figure 10.2. |
-| `plant_ratio_at_cost` | The capitalization of all firms divided by the record at cost |
+| `plant_ratio` | The capitalization of all firms divided by the total at current cost. This is the ratio of the book's Figure 10.2. |
+| `plant_ratio_at_cost` | The capitalization of all firms divided by the total at cost |
 | `plant_ratio_mean`, `plant_ratio_low`, `plant_ratio_high` | The average, the lowest and the highest value of `plant_ratio` so far |
-| `plant_record`, `plant_record_at_cost` | The two records |
-| `plant_built` | The plant built and replaced in the year |
-| `plant_idle` | The part of the record at current cost that has no employee |
-| `plant_growth_capitalization`, `plant_growth_record` | The yearly growth of capitalization and of the record at current cost, each averaged over the last ten years, as in Figure 10.4 |
+| `plant_record`, `plant_record_at_cost` | The two totals |
+| `plant_built` | The equipment bought and replaced in the year |
+| `plant_idle` | The part of the total at current cost that has no employee |
+| `plant_growth_capitalization`, `plant_growth_record` | The yearly growth of capitalization and of the total at current cost, each averaged over the last ten years, as in Figure 10.4 |
 | `plant_growth_correlation` | The correlation between those two averaged growth rates over the last thirty years. A correlation of 1 means that two series rise and fall together, and minus 1 means that one rises when the other falls. The book's finding would show as a figure near minus 1. |
 | `plant_buy_build_correlation` | The correlation, over the last thirty years, between `plant_ratio` and the employees of firms bought divided by the people newly hired, both averaged over five years, as in Figure 15.3 |
 
 ### What is known to be wrong or untested
 
-- **The book gives the measure and no rule for the record.** The ratio, the current-cost basis and the two smoothings are the book's. Everything else is our own.
+- **The book gives the measure and no rule for the running total.** The ratio, the current-cost basis and the two smoothings are the book's. Everything else is this model's own.
 - **The starting ratio of 1 is a convention.** The book says the level of the ratio has no explanation. Only the movement of the ratio in a run carries meaning.
-- **The record is a count of people hired, stated in money.** The book denies that plant has a material quantity. The model counts employees and nothing else, so the module gives every employee the same fixed cost of plant.
-- **Plant is priced at the average price of all firms.** That is our own choice.
-- **The rate of wear is our own,** and so is replacing worn plant only where employees remain.
-- **Hiring is counted industry by industry,** so dismissals in one industry do not cancel building in another. New plant is built for every hire even when idle plant stands elsewhere.
-- **The capitalization of all firms stands for the book's "stocks and bonds".** The debt module (module 2) divides a firm's earnings into interest and profit, so the capitalization of a firm already covers both.
-- **The correlation and its thirty years are our own.** The book shows a chart and reports no figure.
-- **The record is one sum for the whole economy.** A record kept firm by firm would lose the plant of every firm that is bought. The module therefore cannot show the book's comparison of Microsoft with General Motors, and it cannot report the ratio for the largest firms alone.
-- **Some hiring is not counted as building:** people hired by the organised force module, and people who arrive through the privatisation module.
-- **The ratio leaves 1 and wanders, in trials.** These trials started with 60,000 firms, a fifth of the full count, so they show direction and not size. In a trial of 119 years the ratio rose from 1.00 to 1.24 during the wave of mergers. It reached 2.98 in the first bout of stagflation near the year labelled 1930, fell back to 1.13 by 1955, and reached 3.08 in the last bout. A bout of stagflation is a run of years in which the largest firms raise prices together while hiring is cut. The average was 1.62. The book's figures are 1.24, 0.6 and 2.8.
-- **The model contradicts the book's Figure 10.4.** In the same trial the two growth rates moved together and not in opposite directions. Their correlation lay between 0.27 and 0.99 in every reading taken at five-year intervals. Both were highest during stagflation, when capitalization grew by 16 per cent a year and the record by 7 per cent. The reason is that a bout of stagflation in the model raises prices, which raises the record, and raises markups faster than prices, which raises capitalization more. The book reports that in the 1940s and 1970s, when the value of plant grew fastest, the growth of capitalization dwindled.
+- **The total is a count of people hired, stated in money.** The book denies that equipment has a material quantity. The model counts employees and nothing else, so the module gives every employee the same fixed cost of equipment.
+- **Equipment is priced at the average price of all firms.** That is this model's own choice.
+- **The rate of wear is this model's own,** and so is replacing worn equipment only where employees remain.
+- **Hiring is counted industry by industry,** so dismissals in one industry do not cancel building in another. The module adds new equipment for every hire, even when idle equipment stands elsewhere.
+- **The capitalization of all firms takes the place of the book's "stocks and bonds".** The debt module (module 2) divides a firm's earnings into interest and profit, so the capitalization of a firm already covers both.
+- **The correlation and its thirty years are this model's own.** The book shows a chart and reports no figure.
+- **The total is one sum for the whole economy.** A total kept firm by firm would lose the equipment of every firm that is bought. The module therefore cannot show the book's comparison of Microsoft with General Motors, and it cannot report the ratio for the largest firms alone.
+- **Some hiring is not counted as building:** people hired by module 17 (war and the armed forces), and people who arrive through the privatisation module.
+- **The ratio leaves 1 and wanders, in trials.** These trials started with 60,000 firms, a fifth of 300,000, so they show direction and not size. In a trial of 119 years the ratio rose from 1.00 to 1.24 during the wave of mergers. It reached 2.98 in the first period of stagflation near the year labelled 1930, fell back to 1.13 by 1955, and reached 3.08 in the last period. A period of stagflation is a run of years in which the largest firms raise prices together while hiring is cut. The average was 1.62. The book's figures are 1.24, 0.6 and 2.8.
+- **The model contradicts the book's Figure 10.4.** In the same trial the two growth rates moved together and not in opposite directions. Their correlation lay between 0.27 and 0.99 in every reading taken at five-year intervals. Both were highest during stagflation, when capitalization grew by 16 per cent a year and the total by 7 per cent. The reason is that a period of stagflation in the model raises prices, which raises the total, and raises markups faster than prices, which raises capitalization more. The book reports that in the 1940s and 1970s, when the value of equipment grew fastest, the growth of capitalization dwindled.
 - **Three modules did not bring the opposite movement.** With the module for the normal rate of return added, the ratio swung between 0.66 and 5.02 and the correlation stayed between 0.43 and 0.97. With the hype and risk shaping modules added, it stayed between 0.45 and 0.72.
 - **The comparison with buying and building is unsteady.** In the trial the correlation of Figure 15.3 had no steady sign, between minus 0.59 and 0.82. It cannot be worked out for a period that includes a year without any net hiring.
-- **At the full count.** In one run of 60 years from 300,000 firms, every printed figure equalled the run without the module. The ratio rose from 1.00 to 1.24 by the year labelled 1930, reached 2.95 in the first bout near 1940 and fell back to 1.28 by 1950. Its average was 1.36. The ratio at cost reached 4.26. The correlation between the two growth rates was 0.98 in 1930 and 0.70 in 1950, so the two again moved together. Plant with no employee was at most 4 per cent of the record. The correlation of Figure 15.3 was 0.87 in 1925 and 0.76 in 1930, and could not be worked out afterwards.
+- **With 300,000 firms.** In one run of 60 years from 300,000 firms, every printed figure equalled the run without the module. The ratio rose from 1.00 to 1.24 by the year labelled 1930, reached 2.95 in the first period near 1940 and fell back to 1.28 by 1950. Its average was 1.36. The ratio at cost reached 4.26. The correlation between the two growth rates was 0.98 in 1930 and 0.70 in 1950, so the two again moved together. Equipment with no employee was at most 4 per cent of the total. The correlation of Figure 15.3 was 0.87 in 1925 and 0.76 in 1930, and could not be worked out afterwards.
 - **The order in which modules are listed makes no difference.** A trial run with the modules listed in reverse order gave the same readings.
 
-What should happen: the ratio should leave 1 and not return to it, because nothing in the model ties capitalization to plant. The book's opposite movement is not expected from the basic set. It holds the normal rate of return fixed and hold hype at 1, so the model has little that could lower capitalization while prices rise. The opposite movement might appear with the modules for the normal rate of return, for hype and for risk.
+What should happen: the ratio should leave 1 and not return to it, because nothing in the model ties capitalization to equipment. The book's opposite movement is not expected from the basic set of modules. That set holds the normal rate of return fixed and hype at 1, so the model has little that could lower capitalization while prices rise. The opposite movement might appear with the modules for the normal rate of return, for hype and for risk.
 
 ---
 
@@ -5316,7 +5499,7 @@ It only measures. No module reads its numbers, and a run with it gives exactly t
 
 There are several ways to say how unequal firms are in size, and they can disagree. The module measures the same list of firms in four ways each year, so that you can watch the measures move apart.
 
-Think of a country where the 100 largest firms hold 40 per cent of everything. Then 100,000 small shops open. The share of the 100 falls a little, because the total has grown. Yet each of the 100 now towers over the typical firm by more than before, because the typical firm has become smaller. One measure says the giants lost ground. Another says they gained.
+Think of a country where the 100 largest firms hold 40 per cent of everything. Then 100,000 small shops open. The share of the 100 falls a little, because the total has grown. But each of the 100 is now larger against the typical firm than before, because the typical firm has become smaller. One measure says the giants lost ground. Another says they gained.
 
 The book argues that the second measure is the one that shows power. That measure is the model's main result, differential capitalization.
 
@@ -5398,14 +5581,14 @@ It publishes eighteen numbers. No module reads any of them.
 
 - **The book supplies two of the four measures.** The share of the top hundred, the differential measure, the ranking by capitalization and Equation (1) are the book's. The formulas for the Gini index and the Herfindahl-Hirschman index are the usual ones. The book names the indices and does not write them out.
 - **The two indices are applied to the whole economy, across all industries.** The Herfindahl-Hirschman index is commonly used inside one market. The book speaks of "the entire distributional pattern of companies", so the module uses all firms.
-- **Four things are our own:** the number of equal firms, the share of employees, which the book does not chart, and the three counts of years.
+- **Four things are this model's own:** the number of equal firms, the share of employees, which the book does not chart, and the three counts of years.
 - **The module cannot say what the theory makes of the two indices.** The book says they are hard to reconcile with differential accumulation and does not say how. The module shows how they move in the model.
 - **The share of employees is not the share in Equation (1).** The table that `full.py` prints shows the top 100's share of employees. That share and differential capitalization can part for a reason that Equation (1) does not cover: capitalization also depends on earnings for each employee and on risk.
-- **All measures rose together during the wave of mergers, in trials.** These trials started with 60,000 firms, a fifth of the full count, so they show direction and not size. In a trial of 119 years, between the years labelled 1890 and 1920 the share of capitalization rose from 1.7 to 32 per cent, differential capitalization rose from 10 to 445, the Gini index rose from 0.43 to 0.75, and the number of equal firms fell from 31,400 to 890.
-- **The book's case appeared when many firms were founded.** In the model many small firms are founded after each bout of stagflation, which is a run of years in which the largest firms raise prices together while hiring is cut. In the same trial, between 1925 and 1930 the number of firms rose from 140,000 to 204,000, the share of capitalization fell from 30 to 21 per cent, and differential capitalization rose from 420 to 436. Between 2000 and 2005 the share fell from 60 to 56 per cent while the differential measure rose from 3,424 to 4,851. The share fell while the differential measure rose in 6 years of 118, and the reverse happened in 1 year.
+- **All measures rose together during the wave of mergers, in trials.** These trials started with 60,000 firms, a fifth of 300,000, so they show direction and not size. In a trial of 119 years, between the years labelled 1890 and 1920 the share of capitalization rose from 1.7 to 32 per cent, differential capitalization rose from 10 to 445, the Gini index rose from 0.43 to 0.75, and the number of equal firms fell from 31,400 to 890.
+- **The book's case appeared when many firms were founded.** In the model many small firms are founded after each period of stagflation, which is a run of years in which the largest firms raise prices together while hiring is cut. In the same trial, between 1925 and 1930 the number of firms rose from 140,000 to 204,000, the share of capitalization fell from 30 to 21 per cent, and differential capitalization rose from 420 to 436. Between 2000 and 2005 the share fell from 60 to 56 per cent while the differential measure rose from 3,424 to 4,851. The share fell while the differential measure rose in 6 years of 118, and the reverse happened in 1 year.
 - **The share of employees parted from differential capitalization far more often,** in 29 years of 118 in that trial. Between 1920 and 1925, for example, the share of employees rose from 18 to 21 per cent while differential capitalization fell from 445 to 420. The earnings for each employee of the largest firms fell toward the average, and their risk rose.
 - **The Gini index did not behave as expected.** It was expected to rise when many small firms are founded, because it counts every firm. In the trial both indices followed the share of capitalization and not the differential measure: both fell between 1925 and 1930 and between 2000 and 2005.
-- **At the full count.** In one run of 60 years from 300,000 firms, every printed figure equalled the run without the module. Between the years labelled 1895 and 1930 the top 100's share of capitalization rose from 0.8 to 31 per cent, the differential measure rose from 29 to 3,027, the Gini index rose from 0.48 to 0.77, and the number of equal firms fell from 153,000 to 1,023. Between 1935 and 1940, after the first bout, the number of firms rose from 1.03 million to 1.34 million. The share fell from 33 to 22 per cent, and both indices fell with it. Over those five years the differential measure fell too, from 3,375 to 2,918, so the book's case does not show at five-year readings. It appeared in 3 single years of 59, and the reverse in none. The share of employees parted from the differential measure in 9 years.
+- **With 300,000 firms.** In one run of 60 years from 300,000 firms, every printed figure equalled the run without the module. Between the years labelled 1895 and 1930 the top 100's share of capitalization rose from 0.8 to 31 per cent, the differential measure rose from 29 to 3,027, the Gini index rose from 0.48 to 0.77, and the number of equal firms fell from 153,000 to 1,023. Between 1935 and 1940, after the first period, the number of firms rose from 1.03 million to 1.34 million. The share fell from 33 to 22 per cent, and both indices fell with it. Over those five years the differential measure fell too, from 3,375 to 2,918, so the book's case does not show at five-year readings. It appeared in 3 single years of 59, and the reverse in none. The share of employees parted from the differential measure in 9 years.
 
 What should happen: during the wave of mergers all four measures should rise together, because mergers enlarge the largest firms and the number of firms grows slowly. When many small firms are founded, the book's case should appear: the number ratio falls quickly, the share of the top 100 falls, and the differential measure rises. The Herfindahl-Hirschman index should hardly notice the new firms, because the square of a very small share is close to nothing.
 
@@ -5417,9 +5600,9 @@ Name in the model: `slump_spending`
 
 ### What it is about
 
-In a slump popular resistance presses government organs to buy from firms, and a deficit presses them to stop. Without this module the government spends more in a slump only by itself: the taxes at rates in law bring in less, and pay to people out of work rises. Nobody decides to spend.
+In a slump popular resistance presses government agencies to buy from firms, and a deficit presses them to stop. Without this module the government spends more in a slump only automatically: the taxes at rates in law bring in less, and pay to people out of work rises. Nobody decides to spend.
 
-For example, with unemployment at 12 per cent, the firms' output is about 7 per cent below what it would be at 5 per cent. With popular resistance at 0.5, government organs add about 0.6 per cent of all income to what they buy that year.
+For example, with unemployment at 12 per cent, the firms' output is about 7 per cent below what it would be at 5 per cent. With popular resistance at 0.5, government agencies add about 0.6 per cent of all income to what they buy that year.
 
 ### What the theory says
 
@@ -5427,7 +5610,7 @@ For example, with unemployment at 12 per cent, the firms' output is about 7 per 
 - Bichler and Nitzan, "Can Capitalists Afford Recovery?" (2014), "Fiscal Policy". After 2008 "policymakers have let budget deficits skyrocket", in an intervention "based mostly on tax cuts and automatic stabilizers. And as we can see, it was hastily reversed." The reversal "came not because their economies were finally booming or because the economists had come up with some new theoretical insight, but because of the public debt."
 - Sandy Brian Hager, *Public Debt, Inequality, and Power* (2016), chapter 6, "Who Rules the Debt State?", after Kalecki: "government pursuit of full employment through debt financing encounters political opposition from big business, whose power to discipline government and society depends on its abilities to withdraw investment and to sack workers". Chapter 1: the interests of the largest holders of the debt "are best served by an austerity program of social spending cuts".
 
-The book gives no rule and no figure. The figures come from the United States record.
+The book gives no rule and no figure. The figures come from US data.
 
 - **What Congress decided.** Auerbach and Yagan ("Robust Fiscal Stabilization", Brookings Papers on Economic Activity, 2024) measure the change in federal primary outlays that Congress passed in each half-year, as a part of potential output and averaged over the next five years. Over 1984 to 2024, for each unit of output gap the outlays passed rose by 0.082 of potential output in a half-year (standard error 0.050), and for each unit of projected surplus by 0.016 (0.034), so a deficit cut them a little (Appendix Table A-1, outlays). The two halves of the span differ. In 1984 to 2003 a deficit cut outlays as fast as a gap raised them (0.081 and 0.086, each with a standard error of 0.021). In 2004 to 2024 neither figure differs from 0 by more than its error (0.063 and -0.042).
 - **When policy pulled back.** From 1936 to 1938 the federal deficit fell from 5.1 to 0.1 per cent of output while unemployment went from 16.9 to 19.0 per cent, and the payroll tax on wage earners began. From 1979 to 1982 the federal funds rate less inflation rose from -0.1 to 6.1 points while unemployment rose from 5.9 to 9.7 per cent. From 2010 to 2015 the deficit fell from 8.6 to 2.4 per cent of output while unemployment fell from 9.6 to 5.3 per cent. (Office of Management and Budget, Federal Reserve and Bureau of Labor Statistics series.)
@@ -5439,7 +5622,7 @@ The book gives no rule and no figure. The figures come from the United States re
 2. **Popular resistance presses for spending.** The spending rises, as a part of all income, by `respond` times the gap times last year's popular resistance.
 3. **A deficit presses against it.** The spending falls by `withdraw` times last year's deficit of the government's one account, as a part of all income. The deficit is counted before the holders of the debt are repaid. A surplus raises nothing here: after a surplus the debt module has owners cut the rates in law.
 4. **Spending runs out.** Each year a fifth of the spending ends, as programmes passed for a few years end. Only the spending this module added can be withdrawn, so it cannot fall below nothing.
-5. **Owners lend the money.** Government organs buy from firms with all they receive, in the same year. No tax is raised for it, so the spending is a gap in the government's one account and owners lend the government the money. The debt module counts it in the deficit and raises the rates in law after it, as after any deficit. It also adds the loan to the debt whose holders press for repayment in a recovery.
+5. **Owners lend the money.** Government agencies buy from firms with all they receive, in the same year. No tax is raised for it, so the spending is a gap in the government's one account and owners lend the government the money. The debt module counts it in the deficit and raises the rates in law after it, as after any deficit. It also adds the loan to the debt whose holders press for repayment in a recovery.
 
 **An example.** Last year unemployment was 12 per cent, popular resistance 0.5 and the deficit 5 per cent of all income. The spending stood at 1 per cent of all income. A fifth of it runs out, which leaves 0.8 per cent. Resistance adds 0.16 × 0.074 × 0.5 = 0.59 per cent, and the deficit takes away 0.03 × 0.05 = 0.15 per cent. The spending is now 1.24 per cent of all income.
 
@@ -5450,13 +5633,13 @@ The book gives no rule and no figure. The figures come from the United States re
 | `respond` | 0.16 | The yearly rise of spending, as a part of all income, for each unit of gap at full resistance. 0 switches the module off. | Auerbach and Yagan (2024), Appendix Table A-1, outlays, 1984 to 2024: 0.082 a half-year. The halves of the span give 0.13 to 0.16 a year. |
 | `withdraw` | 0.03 | The yearly fall of spending, as a part of all income, for each unit of last year's deficit as a part of all income | The same column: 0.016 a half-year. The halves of the span give -0.08 (2004 to 2024) to 0.17 (1984 to 2003) a year. |
 | `lasts` | 5 | The years that one year's spending runs, on average | The five years over which the same measure is averaged |
-| `usual_unemployment` | 0.05 | Unemployment at which there is no gap | The usual level of the resistance module. It stands for the potential output of the source. |
+| `usual_unemployment` | 0.05 | Unemployment at which there is no gap | The usual level of the resistance module. It takes the place of the potential output of the source. |
 
 ### What it reads from other modules and what it gives them
 
 It reads `unemployment` and `government` (the government's one account) from the core, and `resistance` from the resistance module (module 8).
 
-It names one party, "organs buying in a slump", that spends all it receives on what firms sell. It records one transfer, from the government to the organs, and reports the same amount as a gap in the government's one account, which owners lend.
+It names one party, "organs buying in a slump", for the government agencies that buy in a slump. The party spends all it receives on what firms sell. The module records one transfer, from the government to those agencies, and reports the same amount as a gap in the government's one account, which owners lend.
 
 It publishes three numbers. No module reads them.
 
@@ -5468,18 +5651,18 @@ It publishes three numbers. No module reads them.
 
 ### What is known to be wrong or untested
 
-- **Resistance as the pressure is an addition.** The record gives what Congress did, not the pressure behind it. The module reads the record's response as the response at full resistance, so it is weaker than the record whenever resistance is below 1.
-- **The response is the same in every slump.** The record shows that it changed: in 1984 to 2003 a deficit cut outlays as fast as a gap raised them, and after 2004 neither moved them. With `withdraw` at 0.17, as in 1984 to 2003, the spending never builds up in the runs below.
-- **Other choices in a slump are missing.** The record shows rescues of banks and large firms, cuts in taxes on owners and military orders. The risk shaping module borrows for rescues, and the money is paid to nobody. The rule does not say for whom the organs buy, and it pays nothing to wage earners. The redistribution module (module 44) pays wage earners at all times, not only in a slump.
-- **Several readings are additions.** A change averaged over five years is read as spending of which a fifth ends each year. Two half-years make a year. Last year's deficit stands for the surplus that was projected.
-- **The gap reads the unemployment of the core.** Public employees are outside the working population there. So public hiring lowers the gap only by taking people out of work into paid work, and it hides no one from the gap.
+- **Using resistance as the pressure is a rule made for this model.** US data give what Congress did, and not the pressure behind it. The module reads the response in the data as the response at full resistance, so it is weaker than in the data whenever resistance is below 1.
+- **The response is the same in every slump.** US data show that it changed: in 1984 to 2003 a deficit cut outlays as fast as a gap raised them, and after 2004 neither moved them. With `withdraw` at 0.17, as in 1984 to 2003, the spending never builds up in the runs below.
+- **Other choices in a slump are missing.** US data show rescues of banks and large firms, cuts in taxes on owners and military orders. The risk shaping module borrows for rescues, and the money is paid to nobody. The rule does not say for whom the government agencies buy, and it pays nothing to wage earners. The redistribution module (module 44) pays wage earners at all times, not only in a slump.
+- **Several readings of the data are this model's own choices.** A change averaged over five years is read as spending of which a fifth ends each year. Two half-years make a year. Last year's deficit takes the place of the surplus that was projected.
+- **The gap uses the unemployment that the core works out.** The core leaves public employees outside the working population. So public hiring lowers the gap only by taking people out of work into paid work, and it hides no one from the gap.
 
 - **With public hiring on, the module does almost nothing.** Unemployment then stays near or below 5 per cent, so there is hardly any gap. With every module on, from 30,000 firms, unemployment over the last 20 years is 3.4 to 4.1 per cent over six seeds, against 3.5 to 4.1 without the module. From 300,000 firms it is 5.8 and 5.3 per cent (seeds 0 and 1), against 5.7 and 5.6. In 50 random mixes of modules (30,000 firms, seed 0), the median change is 0. Six mixes changed by more than 1 point, and the three largest changes are falls, from about 30 to about 22 per cent, in mixes without the privatisation module and so without public hiring. No mix stopped.
 - **With public hiring off, it acts late and stops when the slump ends.** This is `build` 0 in the privatisation module, from 30,000 firms, seed 0. Unemployment passes 5 per cent in year 46. The spending starts in year 47 and reaches 2.2 per cent of all income in year 60, when resistance is 0.52. Unemployment peaks at 16.3 per cent in year 58, against 17.3 per cent in year 59 without the module. Carried on to 100 years, the run recovers: unemployment is below 5 per cent in years 64 and 65, and the spending falls from 2.4 per cent of income in year 61 to 0.4 per cent in year 67. The next slump is deeper. Over years 73 to 92, unemployment averages 20.9 per cent, against 27.1 per cent without the module, and the spending reaches 8 per cent of income. Both runs stop in year 95: with the module the government's loan is not a finite number, and without it the war premium of the coalitions module is not. Over the last 20 of 60 years, seeds 0 and 1, unemployment is 9.2 and 10.6 per cent, against 9.0 and 11.1.
 - **A deficit hardly holds it back at the default.** With `withdraw` at 0.17, as in 1984 to 2003, the deficit that a slump brings by itself takes away all that resistance adds, and the spending never builds up (public hiring off, seeds 0 and 1).
-- **The government still borrows less for each point of unemployment than in the record after 1945.** In the federal accounts (Office of Management and Budget), the deficit was 0.26 per cent of output for each point of unemployment above 5 per cent in 1931 to 1936, and 1.6 in the years after 1948 with unemployment of 7 per cent or more. That is about six times as much, not fourteen. In the runs with public hiring off, in years with unemployment of 7 per cent or more, the government borrowed 0.46 and 0.58 per cent of income for each point (seeds 0 and 1), against 0.35 and 0.46 without the module. In the 50 mixes it was 0.57 against 0.38.
+- **The government still borrows less for each point of unemployment than in US data after 1945.** In the federal accounts (Office of Management and Budget), the deficit was 0.26 per cent of output for each point of unemployment above 5 per cent in 1931 to 1936, and 1.6 in the years after 1948 with unemployment of 7 per cent or more. That is about six times as much, not fourteen. In the runs with public hiring off, in years with unemployment of 7 per cent or more, the government borrowed 0.46 and 0.58 per cent of income for each point (seeds 0 and 1), against 0.35 and 0.46 without the module. In the 50 mixes it was 0.57 against 0.38.
 
-What should happen: in a slump, popular resistance rises and government organs buy more from firms with money that owners lend. This spending should lower unemployment, and the deficit should grow. When unemployment falls below 5 per cent, the spending should run out within a few years. When resistance is low, a slump should bring little spending.
+What should happen: in a slump, popular resistance rises and government agencies buy more from firms with money that owners lend. This spending should lower unemployment, and the deficit should grow. When unemployment falls below 5 per cent, the spending should run out within a few years. When resistance is low, a slump should bring little spending.
 ## 44. Redistribution
 
 Name in the model: `redistribution`
@@ -5500,9 +5683,9 @@ The rule for the law is kept in its own file, `modules/laws.py`, so that other m
 - Chapter 13, "Government capitalized": "it is hard to think of a single aspect of modern government that does not bear on the distribution of income in general and of capitalist income in particular".
 - Sandy Brian Hager, *Public Debt, Inequality, and Power* (2016), chapter 4, "Fiscal Conflict". Social spending cuts "will be difficult to enact", and "Cuts to social programs ... are likely to encounter resistance". Austerity is "an ideal fiscal strategy for powerful interests", because spending cuts "relieve some of the pressures for tax hikes, which would fall more heavily on the incomes of the dominant owners of the public debt".
 
-The book gives no rule and no figure. The figures come from the United States record.
+The book gives no rule and no figure. The figures come from US data.
 
-- **How fast a law moves.** The top rate of the federal income tax is one law whose strength the record gives year by year: the part of the highest incomes that the law takes (Internal Revenue Service, Statistics of Income, Historical Table 23). From 1931 to 1936 it rose from 25 to 79 per cent, so what was not yet law fell by 0.25 a year in proportion. The rise of 1932 answered a deficit as well as resistance. From 1931 to 1944, with the war, the figure is 0.19. From 1963 to 1988 the top rate fell from 91 to 28 per cent, by 0.047 a year in proportion. The top rate of the corporate income tax fell from 52 to 34 per cent over the same years, by 0.017 a year (Tax Foundation, from the same Internal Revenue Service tables).
+- **How fast a law moves.** The top rate of the federal income tax is one law whose strength US data give year by year: the part of the highest incomes that the law takes (Internal Revenue Service, Statistics of Income, Historical Table 23). From 1931 to 1936 it rose from 25 to 79 per cent, so what was not yet law fell by 0.25 a year in proportion. The rise of 1932 answered a deficit as well as resistance. From 1931 to 1944, with the war, the figure is 0.19. From 1963 to 1988 the top rate fell from 91 to 28 per cent, by 0.047 a year in proportion. The top rate of the corporate income tax fell from 52 to 34 per cent over the same years, by 0.017 a year (Tax Foundation, from the same Internal Revenue Service tables).
 - **How large the tax is.** In the 1950s federal taxes on corporate income took 40.9 per cent of corporate profits before tax. Federal personal taxes and contributions for social insurance took 17.4 per cent of the compensation of employees (Bureau of Economic Analysis, national accounts). So owners' earnings paid 0.236 more than wages. The top rate of the income tax then averaged 0.905. Reading 0.236 as the law at a strength of 0.905 gives 0.26 at full strength. By decade the excess was 0.24 in the 1940s, 0.15 in the 1960s and 0.02 in the 1970s. From the 1980s it was below 0: wages paid the higher rate.
 
 ### What the module does each year
@@ -5529,7 +5712,7 @@ Neither step 1 nor step 2 can take the strength above 1 or below 0 while `win` a
 
 ### What it reads from other modules and what it gives them
 
-It reads `resistance` from the resistance module (module 8) and `cohesion` from the compass (modules 7 and 15).
+It reads `resistance` from the resistance module (module 8) and `cohesion` from modules 7 and 15, which choose between buying firms and raising prices.
 
 It records two transfers: from firms to the government, and from the government to wage earners, of the same amount.
 
@@ -5543,18 +5726,18 @@ It publishes three numbers. No module reads them.
 
 ### What is known to be wrong or untested
 
-- **The paces are read at full resistance and full cohesion.** The record gives what the law did, not the resistance and the cohesion behind it. In the model both are mostly between 0.05 and 0.2, so the law moves more slowly than in the record.
-- **Owners never weaken the law in a run.** In the record the top rate fell by two thirds from 1963 to 1988. In the model the cohesion of the top 100 stays low: its average over a run is 0.11 in the median run of 108 (100 random mixes of modules and the eight default runs), and at most 0.40. So the law only grows. In no run did it fall by more than 0.02 from its highest point. At the end of 60 years it stands at 0.63 in the median run, and between 0.31 and 1.
-- **Several readings are additions.** The forms of steps 1 and 2 are additions. So is reading the top rate of the income tax as the strength of this law, and paying all of the excess to wage earners: the record gives what owners paid beyond wage earners, not who received it.
+- **The paces are read at full resistance and full cohesion.** US data give what the law did, and not the resistance and the cohesion behind it. In the model both are mostly between 0.05 and 0.2, so the law moves more slowly than in the data.
+- **Owners never weaken the law in a run.** In US data the top rate fell by two thirds from 1963 to 1988. In the model the cohesion of the top 100 stays low: its average over a run is 0.11 in the median run of 108 (100 random mixes of modules and the eight default runs), and at most 0.40. So the law only grows. In no run did it fall by more than 0.02 from its highest point. At the end of 60 years it stands at 0.63 in the median run, and between 0.31 and 1.
+- **Several readings are this model's own choices.** The book gives no rule for the forms of steps 1 and 2. Reading the top rate of the income tax as the strength of this law is also this model's choice, and so is paying all of the excess to wage earners: US data give what owners paid beyond wage earners, and not who received it.
 - **The size of the tax is rough.** Personal taxes fall on owners' dividends and interest as well as on wages, so the excess of the 1950s is too small. The corporate tax is not the only tax owners pay.
-- **The law cannot fall below 0.** From the 1980s wages paid the higher rate in the record. In the model the debt module has owners cut the rates on earnings in other taxes faster than on wages, which covers part of that.
+- **The law cannot fall below 0.** From the 1980s wages paid the higher rate in US data. In the model the debt module has owners cut the rates on earnings in other taxes faster than on wages, which covers part of that.
 - **Two readings of the law give different starts.** A start sets the law from the rate it takes, the excess of the tax on profits over the tax on wages. Read as the top rate of the income tax, the law would start at 0.84 in 1950 and at 0.37 for the present. The two readings agree for the 1950s and part from the 1970s on, when the top rate stayed high and the excess fell below 0.
 - **A start from 1950 with the law is further from the data.** The 1950 start keeps the stated markup, so the law takes from a capitalist share that is already too low. Over the first 10 years the share is 0.085, against 0.108 without the law and 0.147 in 1950 in the data. More firms close, and unemployment over the last 20 years is 4.9 per cent over seeds 0 to 3, against 3.8 to 4.0 with the law at 0. The law falls only from 0.94 to 0.87 in 60 years.
 - **What is missing.** The tax is on firms' earnings, not on owners' other income. The law pays all wage earners alike. Pay to people out of work, pensions and health care are separate programmes, and only the first is in the model (module 11).
 
-- **It ends the slump that remains in the full run.** With every module on, from 30,000 firms, unemployment over the last 20 of 60 years is 3.3 to 4.0 per cent over six seeds, against 3.4 to 4.1 without the module. With public hiring in the privatisation module switched off (`build` 0), it is 4.0 and 4.3 per cent (seeds 0 and 1), against 9.2 and 10.6. The worst year is 5.2 per cent, against 16.3 and 17.0. The cause of the slump is still there: firms pay for plant only for new jobs. But wage earners now spend what owners would have kept, so goods do not go unsold. In seed 0, unsold goods over years 50 to 60 are 0.3 per cent of what firms priced, against 18.4 per cent without the module. From 300,000 firms, unemployment over the last 20 years is 4.2 and 4.0 per cent, against 5.8 and 5.3.
+- **It ends the slump that remains in the run with every module on.** With every module on, from 30,000 firms, unemployment over the last 20 of 60 years is 3.3 to 4.0 per cent over six seeds, against 3.4 to 4.1 without the module. With public hiring in the privatisation module switched off (`build` 0), it is 4.0 and 4.3 per cent (seeds 0 and 1), against 9.2 and 10.6. The worst year is 5.2 per cent, against 16.3 and 17.0. The cause of the slump is still there: firms pay for equipment only for new jobs. But wage earners now spend what owners would have kept, so goods do not go unsold. In seed 0, unsold goods over years 50 to 60 are 0.3 per cent of what firms priced, against 18.4 per cent without the module. From 300,000 firms, unemployment over the last 20 years is 4.2 and 4.0 per cent, against 5.8 and 5.3.
 - **Owners' share of income falls.** Over the last 20 years the capitalist share is 0.13 over six seeds, against 0.15 without the module. By year 60 the law takes 0.17 of firms' earnings and pays wage earners 2.7 per cent of all income. From 300,000 firms the law is weaker, 0.55 at year 60, and the share is 0.13 against 0.14.
 - **More firms close, but still far too few.** About 0.04 per cent of firms close in a year, against 0.01 without the module and 8.9 per cent of US employer firms.
 - **Across mixes of modules.** In 100 random mixes (30,000 firms, seed 0), the median change in unemployment over the last 20 years is 0. Seventeen mixes change by more than 1 point. The largest falls are from 16.7 to 5.4, 10.5 to 4.0 and 19.5 to 14.7 per cent, and the largest rise is from 15.0 to 16.1. No mix stopped.
 
-What should happen: when resistance is high for some years, the law should grow, and it should stay after resistance falls. When owners act together and resistance is low, they should weaken it within a few decades, as from 1963 to 1988 in the record.
+What should happen: when resistance is high for some years, the law should grow, and it should stay after resistance falls. When owners act together and resistance is low, they should weaken it within a few decades, as from 1963 to 1988 in US data.
