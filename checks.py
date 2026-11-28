@@ -2052,10 +2052,23 @@ def check_own_pay():
         bills[own] = (had, m.L.n.sum(), m.L.own_pay()[0])
     assert bills[False][0] == bills[False][1] and bills[True][2] < 1.0
     assert np.isclose(bills[True][0], 10101.0 + 999.0 * bills[True][2])     # the others keep their pay; the grown firm pays its own
+
+    # 3. Two firms of 100 employees, in two industries. Half the employees of the first industry are organised, none
+    #    of the second. The first firm pays exp(0.15) times the second for half its people, and the two average the
+    #    wage. Without organisation, or with no premium, both pay the same.
+    def pair(org, premium=0.15):
+        L = Ledger(employees=[100.0, 100.0], epe=0.3, industry=[0, 1], sector_of_industry=[0, 0], shared={"workforce": 200.0})
+        if org is not None:
+            L.accounts["labour_organisation_by_industry"] = np.array(org)
+        return Hierarchy(union_premium=premium).extra_pay(L) + 1.0
+    two = pair([0.5, 0.0])
+    assert np.isclose(two[0] / two[1], 1.0 + 0.5 * (np.exp(0.15) - 1.0)) and np.isclose(two.sum(), 2.0)
+    assert np.allclose(pair(None), 1.0) and np.allclose(pair([0.5, 0.0], 0.0), 1.0) and np.allclose(pair([0.0, 0.0]), 1.0)
     print(f"30. Own pay: firms of 1, 100 and 10,000 employees pay {pay[0]:.2f}, {pay[1]:.2f} and {pay[2]:.2f} times the "
           f"wage, which they average. The pay is in each price and earnings are unchanged. When the smallest firm grows to "
           f"1,000 employees during a year, still paying {bills[True][2]:.2f}, wage earners have a wage bill of "
-          f"{bills[True][0]:,.0f} against {bills[True][1]:,.0f} employees.")
+          f"{bills[True][0]:,.0f} against {bills[True][1]:,.0f} employees. Of two firms of the same size, the one whose "
+          f"industry has half its employees organised pays {two[0] / two[1]:.3f} times the other.")
 
 
 if __name__ == "__main__":

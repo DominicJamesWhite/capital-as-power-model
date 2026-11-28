@@ -46,7 +46,7 @@ dominant capital, weakens its hold on its markups, and raises its risk.
      plus a rate times the strike activity of the industry. The rise lasts only as long as
      the strikes: each year the module removes last year's rise and applies this year's.
  10. Readouts. The module publishes the strength in each industry and in the whole economy,
-     the organised part of all employees, the organised part of the employees of the
+     the organised part of each industry and of all employees, the organised part of the employees of the
      industries that dominant capital mostly holds, strike activity, the grievance, militancy
      and the real wage.
 
@@ -133,8 +133,9 @@ industries that dominant capital holds is an addition that rests on a few words.
 
 WHAT IS MISSING
 
-The model has one wage, so organised employees do not earn more than unorganised employees, and
-an industry's strength acts only on its markup. A strike costs owners nothing in lost
+Organised employees earn more than others only through the hierarchy module, which reads the
+organised part of each industry and pays it a premium. The strength of an industry acts only on
+its markup. A strike costs owners nothing in lost
 earnings: it raises risk only. Strikes do not feed popular resistance, and the retaliation of
 chapter 13 arrives only if the organised force module is on. Brennan reports that organisation
 in the United States surged under laws passed in the 1930s and fell under later laws. The rule
@@ -149,7 +150,8 @@ PREMIUM = "labour_strike_premium"     # the added per-firm number: the rise in r
 class Labour:
     name = "labour"
     reads = ("unemployment",)
-    supplies = ("labour_strength", "labour_strength_by_industry", "labour_organisation", "labour_organisation_held",
+    supplies = ("labour_strength", "labour_strength_by_industry", "labour_organisation", "labour_organisation_by_industry",
+                "labour_organisation_held",
                 "strike_activity", "labour_grievance", "labour_militancy", "real_wage")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "labour_strength": ("Strength of labour", "index", "Average strength over industries, weighted by employees."),
@@ -198,6 +200,7 @@ class Labour:
         return {"labour_strength": float((by_industry * n).sum() / total),
                 "labour_strength_by_industry": by_industry,
                 "labour_organisation": float((self.org * n).sum() / total),
+                "labour_organisation_by_industry": self.org.copy(),
                 "labour_organisation_held": float((self.org * n)[mostly].sum() / n[mostly].sum()) if n[mostly].sum() > 0 else 0.0,
                 "strike_activity": float((self.org * militancy * n).sum() / total),
                 "labour_grievance": float(grievance), "labour_militancy": float(militancy),
