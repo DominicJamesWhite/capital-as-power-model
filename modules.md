@@ -3020,7 +3020,21 @@ When the public debt module is on, a smaller government debt means less interest
   | What the government borrows, as a part of owners' income | 0.04 to 0.06 | 0.33 to 0.40 |
 
   The government now borrows far less than in US data, where it borrowed 0.26 of owners' income from 1960 to 2019.
-- **A slump still comes as the top 100 grow.** With step 9 on and public hiring off, goods begin to go unsold once the top 100 employ about a quarter of all employees, near year 45 from 30,000 firms. Firms hire and build less, and unemployment reaches 17 per cent by year 60 (seed 0). With public hiring on, that slump does not show within 60 years.
+- **A slump still comes as the working population grows more slowly.** With step 9 on and public hiring off, goods go unsold in more of each year from year 42, and unemployment reaches 17 per cent by year 59 (30,000 firms, seed 0). With public hiring on, that slump does not show within 60 years. The cause is a chain of three rules:
+  - Firms pay for plant only for new jobs (sales module). Building that does not depend on hiring is not in the model.
+  - Firms hire about as fast as the working population grows, and the top 100 never faster (sabotage module).
+  - That growth slows as fewer people are left outside wage employment (proletarianization module): from 1.6 per cent a year in year 20 to 1.4 per cent in year 45.
+
+  Between years 40 and 49, building falls from 4.2 to 3.1 per cent of the wage bill, and the top 100 grow from 18 to 24 per cent of all employees. Unsold goods then lower markups and hiring further. Once unemployment passes 8 per cent, in year 53, people leave the working population and its growth turns negative. Unemployment over the last 20 years, public hiring off, seeds 0 and 1:
+
+  | Run | Unemployment |
+  |---|---|
+  | Every module | 9.0 and 11.1 per cent |
+  | Without the proletarianization module (growth stays 1.7 per cent) | 4.6 and 5.2 |
+  | Without takeovers (`absorb` 0): the slump starts about eight years later | 4.4 and 4.3 |
+  | A trial with building of 3 per cent of the wage bill every year, whatever the hiring | 3.9 and 4.1 |
+  | A trial in which people leaving the working population do not lower firms' hiring | 8.7 and 10.2 |
+  | A trial in which the top 100 hire as fast as other firms | 9.7 and 9.8 |
 - **Public hiring in a slump holds unemployment down, and the pool never shrinks back.** Step 7 hires from the people out of work while popular resistance is high, and nothing returns them to firms. Only a takeover empties the pool, and the door stays shut while resistance is above one half.
   In a mix that collapses (sales, price leaders, hype, risk shaping, protections, privatisation, barriers, labour, energy, the second country, cross-border and sovereign funds), resistance reaches 1 and the pool reaches 32 to 34 per cent of all working people. Public pay comes to more than all income in some years, unemployment swings between 0.5 and 79 per cent, and in some years more firms close than the run started with. The book does not say what moves people into or out of public employment, so `build` and the form of step 7 are ours.
 - **Public hiring and military hiring are counted apart.** The government hires only from people out of work whom the organised force module does not plan to hire.
