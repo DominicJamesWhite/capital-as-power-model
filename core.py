@@ -80,6 +80,10 @@ uses the money it holds before it borrows. It repays its debt, no more than it o
 left over. For example, if one module is short by 100, another has 30 to spare and the government
 holds 20, owners lend it 50.
 
+When the debt module keeps a record of the public debt that each firm holds (the attribute HELD),
+the core adds to each firm's record what it lent in the year and takes off what it was repaid. The
+government then repays each firm in proportion to what it holds, and no more than firms hold.
+
 Write-offs. When lenders write off a debt, no money moves and nobody receives anything. A module
 that writes off firms' debt proposes a write-off with the amount for each firm and names who held
 the debt. Owners hold firms' debt as they hold their shares (Capital as Power, chapter 12,
@@ -129,6 +133,8 @@ GOVERNMENT = "government"          # a party to transfers: it has what it holds 
 LENT = "lent to the government"    # the loan that covers what the government is short of in a year (Model._government_loans)
 REPAID = "repaid by the government"
 OWNERS = "owners"                  # the holders of firms' debt in a write-off: the owners of firms, as a class
+HELD = "public debt held"          # an added attribute: the government's debt that each firm holds, in money.
+                                   # The debt module adds it; the core changes it by each year's loans (Model._settle).
 
 # A firm that pays out all it has keeps this part of its earnings. It allows for rounding and is not
 # a rule of the model. Without it, a rounding error could leave earnings just below zero. Earnings of
@@ -1050,12 +1056,17 @@ class Model:
                 uncollected += sum(float(t.amount) for t in of_wages
                                  if isinstance(t.receiver, str) and t.receiver == GOVERNMENT) * (1.0 - wage_bill / asked_wages)
             left = np.maximum(means - asked_all, 0.0)
-            government = self._government_loans(gaps, left, np.where(closing, 0.0, K0), uncollected)
+            holders = np.where(closing, 0.0, np.maximum(L.extra[HELD], 0.0)) if HELD in L.extra else None
+            government = self._government_loans(gaps, left, np.where(closing, 0.0, K0), uncollected, holders)
             # for the year's results: what all firms had before any transfer, and what owners had left to lend after taxes
             government["firms_had"], government["could_lend"] = float(means.sum()), float(left.sum())
             transfers += government.pop("loans")
             if recording or transfers:
                 self.settlement = self._settle(transfers, group, closing)
+                # Each firm's holdings of the government's debt grow by what it lent and fall by what it was repaid.
+                # A repayment is never more than a firm holds, so the floor at 0 only clears rounding.
+                if HELD in L.extra:
+                    L.extra[HELD] = np.maximum(L.extra[HELD] + self.settlement["lent_by_firm"], 0.0)
             for name in old:
                 touch(L.info[name].owner, L.components[name] != old[name])
             # Divide the change in the logarithm of earnings per employee among the sources, exactly.
@@ -1191,7 +1202,7 @@ class Model:
 
     # ---- transfers
 
-    def _government_loans(self, gaps, have, K, uncollected=0.0):
+    def _government_loans(self, gaps, have, K, uncollected=0.0, holders=None):
         """The government's one account. Each module that taxes at a rate set in law reports its gap:
         what it makes the government pay less the tax it collects for it. The core:
 
@@ -1207,9 +1218,13 @@ class Model:
             what its owners have to lend, and the money the settlement lets the firm pay with. So no
             firm is asked to lend more than it has, unless all firms together have less than the
             government needs.
-          - If it is less, the government repays its debt with what is left over, each firm in
-            proportion to its capitalization, as holdings of the debt are (Hager 2015). It repays no
-            more than the debt last published by the debt module. What is left after that it holds.
+          - If it is less, the government repays its debt with what is left over. It repays no more
+            than the debt last published by the debt module. What is left after that it holds.
+            When the debt module keeps each firm's holdings of the debt (the attribute HELD, given
+            here as `holders`), each firm is repaid in proportion to what it holds, and the
+            government repays no more than all firms hold. So no firm is repaid money it never
+            lent. Without that record, each firm is repaid in proportion to its capitalization `K`,
+            as holdings of the debt are in Hager (2015).
 
         The loans are transfers marked as loans: they are not income to anybody. Returns the year's
         account: each
@@ -1237,6 +1252,9 @@ class Model:
         elif need < 0:
             owed = max(float(L.accounts.get("government_debt", 0.0)), 0.0)    # the debt last published by the debt module
             K = np.maximum(K, 0.0)
+            if holders is not None:     # the firms that hold the debt, each by what it holds
+                K = holders
+                owed = min(owed, float(holders.sum()))
             if K.sum() > 0 and owed > 0:
                 record["lent"] = -min(-need, owed)
                 record["loans"] = [Transfer(REPAID, payer=GOVERNMENT, receiver=K, source=GOVERNMENT,
@@ -1331,6 +1349,7 @@ class Model:
         received = {p: 0.0 for p in L.parties}
         paid_out = {p: 0.0 for p in L.parties}
         net = {}                                    # for each module, what each firm received less what it paid
+        lent_by_firm = np.zeros(count)              # what each firm lent the government, less what it repaid the firm
 
         def give(row, total, paid_by_firms=None):
             t = row["t"]
@@ -1338,6 +1357,8 @@ class Model:
             if paid_by_firms is not None:
                 if not t.loan:              # money lent is paid out of earnings and does not lower them
                     net[t.source] = net.get(t.source, 0.0) - paid_by_firms
+                elif isinstance(t.receiver, str) and t.receiver == GOVERNMENT:
+                    lent_by_firm[:] += paid_by_firms
                 row["paid_top"] = float(paid_by_firms[group].sum())
             else:
                 paid_out[t.payer] += float(total)
@@ -1345,6 +1366,8 @@ class Model:
                 share = row["parts"] * (total / row["parts"].sum()) if total > 0 else np.zeros(count)
                 if not t.loan:              # a repayment is no income
                     net[t.source] = net.get(t.source, 0.0) + share
+                elif isinstance(t.payer, str) and t.payer == GOVERNMENT:
+                    lent_by_firm[:] -= share
                 row["received_top"] = float(share[group].sum())
             else:
                 received[t.receiver] += float(total)
@@ -1401,7 +1424,7 @@ class Model:
                            "asked": row["asked"], "paid": row["paid"], "loan": bool(t.loan),
                            "paid_by_top": row.get("paid_top", 0.0),            # the part the hundred largest firms paid
                            "received_by_top": row.get("received_top", 0.0)})   # the part they received
-        return {"transfers": record, "parties": parties}
+        return {"transfers": record, "parties": parties, "lent_by_firm": lent_by_firm}
 
     def _group_shares(self, g, changed, old):
         """Divide the change in the logarithm of a group's combined premium among the owners of

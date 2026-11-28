@@ -17,8 +17,16 @@ totals of debt, one for corporations and one for the government (the power to ta
 
 Sandy Brian Hager's work on the ownership of the United States public debt finds that it is
 concentrated in the hands of large owners and paid for by taxes levied broadly. The module
-therefore reports the part of the government's debt held by dominant capital, taken to equal
-dominant capital's part of all capitalization. It does not pay that interest to those firms.
+therefore keeps a record of the public debt that each firm holds (`holdings`). In the first year
+the firms hold the debt in proportion to their capitalization: Hager finds "the remarkable
+synchronicity of public debt and general asset concentration" ("Corporate ownership of the
+public debt", 2015). After that the core adds to each firm's record what it lends the government
+and takes off what the government repays it, and repays each firm in proportion to what it holds.
+The public debt module pays interest to firms by the same record. A bought firm's holdings pass to
+its buyer; a closed firm's leave the record. The module reports the part of the government's debt
+held by dominant capital: its part of the debt that firms hold. With `holdings` off, that part is
+taken to equal dominant capital's part of all capitalization, and firms are repaid in proportion
+to their capitalization.
 
 Other modules change the government's debt, and the numbers they publish are 0 when they
 are off. The risk shaping module publishes what the government borrows to bail out dominant
@@ -37,8 +45,8 @@ later borrowing.
 The holders of that added debt press for repayment. Each year the module charges a tax at one
 rate on the wage bill and on every firm's earnings, of `holders_press` times the added debt.
 The tax goes into the government's one account, so it first pays for what the other taxes do
-not cover, such as interest on the debt, and what is left repays owners, in proportion to the
-capitalization of each firm. For example, with an added debt of 1,000 the tax is 50; if the
+not cover, such as interest on the debt, and what is left repays the firms that hold the debt, in
+proportion to what each holds. For example, with an added debt of 1,000 the tax is 50; if the
 other modules leave the government 30 short, owners are repaid 20.
 Sandy Brian Hager writes that the interests of the large holders of the debt "are best served
 by an austerity program of social spending cuts" (Public Debt, Inequality, and Power, 2016,
@@ -142,12 +150,12 @@ war, owners let the government tax them to pay for the war that their own contra
 With no source in the book: the interest part of the first year, the government's interest stream
 as a fixed part of all income, the stock that bailouts add to the debt and proceeds take from
 it, the tax pressed by the holders of the added debt and its single rate on all income, the
-number of years of falling unemployment before they press, repaying them in proportion to
-capitalization, the form of the rise as a part of what is kept, and military jobs as a measure of
+number of years of falling unemployment before they press, the first year's holdings in
+proportion to capitalization, the form of the rise as a part of what is kept, and military jobs as a measure of
 military spending.
 """
 import numpy as np
-from core import Publish, Transfer, lend_to_government, WAGE_EARNERS, GOVERNMENT
+from core import Publish, Transfer, lend_to_government, WAGE_EARNERS, GOVERNMENT, HELD
 
 PRESSED = "tax pressed by the holders of the public debt"   # this module's income component; the core sets it
 PRESSED_EARNINGS = "tax on earnings pressed by the holders of the public debt"
@@ -164,14 +172,16 @@ class Debt:
         "interest_share": ("Interest terms", "share", "Interest that firms owe, as a part of their earnings (the failure module); without it, the part of the first year."),
         "corporate_debt": ("Corporate debt", "number", "The debt that firms owe, in money (the failure module); without it, the interest capitalized at the normal rate of return."),
         'government_debt': ('Government debt', 'number', "Capitalized value of the government's interest payments, in money."),
-        'government_debt_dominant': ('Government debt held by the top 100', 'number', "Taken to equal the top 100's part of all capitalization, in money."),
+        'government_debt_dominant': ('Government debt held by the top 100', 'number', "The debt times the top 100's part of the debt that firms hold, in money. Without the record of holdings, their part of all capitalization is used."),
         "tax_kept_earnings": ("Rate on earnings kept", "share", "Each rate of tax in law on firms' earnings next year, as a part of this year's: below 1 after a surplus, above 1 after a deficit."),
         "tax_kept_wages": ("Rate on wages kept", "share", "Each rate of tax in law on wages next year, as a part of this year's: below 1 after a surplus, above 1 after a deficit."),
     }
 
     def __init__(self, government_part=0.02, start=0.20, holders_press=0.05, cut_surplus=True, owners_pace=2.3,
                  cut_part=0.24, rise_part=0.045, rise_pace=5.2, owners_resist=0.039, recovery_years=2,
-                 rise_kept=True, kept_earnings=0.155, kept_wages=0.054, war_earnings=1.80, war_wages=0.25):
+                 rise_kept=True, kept_earnings=0.155, kept_wages=0.054, war_earnings=1.80, war_wages=0.25,
+                 holdings=True):
+        self.holdings = holdings             # keep each firm's holdings of the public debt, so that firms are repaid and paid interest by what they lent
         self.government_part = government_part   # government interest payments as a part of all income
         self.share = start
         self.holders_press = holders_press   # tax pressed by the holders of the added debt, as a part of it in a year (Bohn 1998)
@@ -200,6 +210,9 @@ class Debt:
         nrr = L.shared["nrr"]
         K = L.cap()
         top = np.sort(K)[-100:].sum() / K.sum()       # dominant capital's part of all capitalization
+        held = L.extra.get(HELD)
+        if held is not None and held.sum() > 0:       # dominant capital's part of the debt that firms hold
+            top = float(held[np.argsort(K)[-100:]].sum() / held.sum())
         government = self.government_part * income / nrr + self.added
         dominant = top * self.government_part * income / nrr + top * self.added
         if government < 0:                # proceeds exceed the whole debt: there is no debt, and the rest waits in self.added
@@ -212,7 +225,15 @@ class Debt:
 
     def start(self, L):
         L.add_component(PRESSED, self.name, kind="income", transfers=True)
-        return dict(self.accounts(L), tax_kept_earnings=1.0, tax_kept_wages=1.0)
+        out = dict(self.accounts(L), tax_kept_earnings=1.0, tax_kept_wages=1.0)
+        if self.holdings:
+            # The firms hold the first year's debt in proportion to their capitalization (Hager 2015: "the
+            # remarkable synchronicity of public debt and general asset concentration"). From then on the core
+            # changes each firm's holdings by what it lends and is repaid.
+            K = np.maximum(L.cap(), 0.0)
+            held = out["government_debt"] * K / K.sum() if K.sum() > 0 else np.zeros(len(L))
+            L.add_attribute(HELD, held, 0.0, adds=True, owner=self.name)
+        return out
 
     def propose(self, L, rng):
         A = L.accounts

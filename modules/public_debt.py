@@ -15,12 +15,15 @@ the debt, and other rules produce the crisis, the concentration and the resistan
        - households hold a second fixed part directly
        - government agencies and holders abroad hold the rest, and the module does not follow
          what they receive
-  3. Holdings among firms. Each firm holds public debt in proportion to its capitalization.
-     So dominant capital's part of the firms' holdings is its part of all capitalization.
-     Dominant capital is the 100 largest firms.
-  4. The flight to safety. When unemployment is above its usual level, the holdings of the
-     firms of dominant capital count for more in that proportion. Unemployment 5 points
-     above the usual level counts as a complete crisis.
+  3. Holdings among firms. Each firm holds the public debt that the debt module records for
+     it: its part of the first year's debt, which goes by capitalization, plus what it lent
+     since, less what it was repaid (`by_holdings`). So which firms hold the debt is a result
+     of the run. The module reports the part that the largest 0.05 per cent of firms hold, to
+     set beside Hager's figures. Dominant capital is the 100 largest firms.
+  4. The flight to safety. Only with `by_holdings` off: each firm then holds public debt in
+     proportion to its capitalization, and when unemployment is above its usual level, the
+     holdings of the firms of dominant capital count for more in that proportion.
+     Unemployment 5 points above the usual level counts as a complete crisis.
   5. The tax. A tax in the same year pays the whole interest of the year. The tax is one
      rate on all income: on the wage bill, and on each firm's earnings before any income
      from the public debt. A tax on income takes a part of income. So a firm whose earnings
@@ -156,7 +159,7 @@ WHAT IS MISSING
     no place for that.
 """
 import numpy as np
-from core import Transfer, Publish, top_positions, lend_to_government, WAGE_EARNERS, GOVERNMENT
+from core import Transfer, Publish, top_positions, lend_to_government, WAGE_EARNERS, GOVERNMENT, HELD
 
 INCOME = "public debt income"   # this module's part of income: interest received less tax paid, for each employee; the core sets it from the transfers below
 RICH = "richest households"                             # a party that only receives: the richest 1 per cent of households
@@ -179,7 +182,7 @@ class PublicDebt:
                 "public_debt_tax_dominant", "public_debt_tax_wages", "public_debt_relative_tax",
                 "public_debt_net_dominant", "public_debt_net_others", "public_debt_net_firms",
                 "public_debt_net_wages", "public_debt_rich_households", "public_debt_flight",
-                "public_debt_service")
+                "public_debt_service", "public_debt_top_holders")
     figures = {                   # what the workbench calls each published number: label, unit, note
         'public_debt_dominant': ('Public debt held by the top 100', 'share', "The top 100's part of the whole public debt."),
         'public_debt_dominant_of_firms': ("Top 100's part of firms' public debt", 'share', "The top 100's part of the public debt that firms hold."),
@@ -193,11 +196,14 @@ class PublicDebt:
         "public_debt_rich_households": ("Interest paid to the richest 1%", "share", "Part of all interest paid directly to the richest 1% of households."),
         "public_debt_flight": ("Flight to safety", "index", "The level of crisis that drives the flight to safety."),
         'public_debt_service': ('Interest paid by the government', 'share', "Part of last year's interest that the government was able to pay."),
+        "public_debt_top_holders": ("Largest firms' part of firms' public debt", "share", "The part of the public debt held by firms that the largest 0.05 per cent of firms by capitalization hold. Hager counts 82 per cent for the largest corporations by assets in 2006 to 2010."),
     }
 
     def __init__(self, firms_part=0.52, household_part=0.31, rich_households=0.42,
                  flight_weight=1.83, usual_unemployment=0.05, crisis_span=0.05,
-                 tax_advantage=1.0, wage_tax=1.0, top=100):
+                 tax_advantage=1.0, wage_tax=1.0, top=100, by_holdings=True, top_holders=0.0005):
+        self.by_holdings = by_holdings          # pay firms interest by the public debt each holds (the debt module's record); False: by capitalization, with the flight to safety
+        self.top_holders = top_holders          # for a readout only: the part of all firms counted as the largest holders (Hager 2015, Table 1: 2,675 corporations, 0.05 per cent of all, in 2006 to 2010)
         self.firms_part = firms_part          # part of the public debt held by the firms in the list (Hager 2015, note 1: US businesses in the 1950s); holding one decade's average fixed for the whole run is this model's own choice, and the same note gives 23 per cent for 2009 to 2014
         self.household_part = household_part    # part held directly by households (Hager 2015, note 1, the 1950s); holding it fixed for the whole run is this model's own choice, and the note gives 9 per cent for 2009 to 2014
         self.rich_households = rich_households  # part of household holdings that the richest 1 per cent own (Hager 2013, Table 2, for 2010); holding one year's figure fixed for the whole run is this model's own choice, and the table gives 24.6 per cent for 1962
@@ -240,8 +246,16 @@ class PublicDebt:
 
         # parts 3 and 4: holdings among firms, with the flight to safety
         crisis = float(np.clip((A["unemployment"] - self.usual_unemployment) / self.crisis_span, 0.0, 1.0))
-        weight = K * np.where(dominant, 1.0 + (self.flight_weight - 1.0) * crisis, 1.0)
+        held = L.extra.get(HELD) if self.by_holdings else None
+        if held is not None and held.sum() > 0:             # what each firm lent and was not repaid
+            weight = held
+        else:
+            weight = K * np.where(dominant, 1.0 + (self.flight_weight - 1.0) * crisis, 1.0)
         holding = weight / weight.sum()                      # each firm's part of the firms' holdings
+        # The largest firms by capitalization, `top_holders` of all firms (at least one), and their part of the
+        # firms' holdings. A result, to set beside Hager's count of the largest corporations. It changes nothing.
+        few = np.argsort(K)[-max(1, int(round(self.top_holders * count))):] if count else np.array([], dtype=int)
+        top_holders = float(holding[few].sum()) if count else 0.0
         received = self.firms_part * interest * holding
 
         # parts 5 and 6: one rate on all income, less for dominant capital
@@ -305,6 +319,7 @@ class PublicDebt:
             "public_debt_net_wages": part(to_others - wage_tax, wages),                   # interest to households outside the richest 1 per cent less the tax on wages, as a part of the wage bill
             "public_debt_rich_households": float(self.household_part * self.rich_households),   # part of all interest paid directly to the richest 1 per cent of households
             "public_debt_flight": crisis,                                                  # the level of crisis that drives the flight to safety
+            "public_debt_top_holders": top_holders,                                        # the largest firms' part of what firms hold; a result
             "public_debt_service": float(service),                                         # the part of last year's interest that was paid; read by the risk shaping module
         }
         return [Publish(key, value, self.name) for key, value in out.items()] + transfers

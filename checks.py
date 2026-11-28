@@ -2142,6 +2142,66 @@ def check_sales_by_buyer():
           f"smaller firm alone, it sells all it offers and its rival bears the whole 100 unsold.")
 
 
+def check_public_debt_holders():
+    """Each firm holds the public debt it lent. The government repays each firm by what it holds, so a firm that
+    lent nothing is repaid nothing, and the public debt module pays firms interest by the same holdings."""
+    from modules.debt import Debt
+    from modules.public_debt import PublicDebt, TO_FIRMS
+    from core import HELD
+
+    # Three firms with earnings of 50, 50 and 40. In the first year a stand-in module takes all 40 of the third
+    # firm's earnings as a tax and leaves the government 100 short: the first two firms lend 50 each and the
+    # third nothing. In the third year the government has 60 to spare. It repays 30 to each of the first two
+    # and nothing to the third, which by capitalization would have been repaid 60 x 40 / 140 = 17.1.
+    class Stand:
+        name = "stand"
+
+        def __init__(self):
+            self.year = 0
+
+        def start(self, L):
+            L.add_component("stand income", self.name, kind="income", transfers=True)
+            return {}
+
+        def propose(self, L, rng):
+            self.year += 1
+            if self.year == 1:
+                return [Transfer("tax", payer=np.array([0.0, 0.0, 40.0]), receiver=GOVERNMENT, source=self.name),
+                        Transfer("pay", payer=GOVERNMENT, receiver=WAGE_EARNERS, source=self.name, amount=140.0)] + \
+                    lend_to_government("short", 100.0, L, GOVERNMENT, self.name)
+            if self.year == 3:
+                return [Transfer("tax", payer=WAGE_EARNERS, receiver=GOVERNMENT, source=self.name, amount=60.0)] + \
+                    lend_to_government("spare", -60.0, L, GOVERNMENT, self.name)
+            return []
+
+    def run(holdings):
+        L = Ledger(employees=[100.0, 100.0, 80.0], epe=0.5, industry=[0, 0, 0], sector_of_industry=[0])
+        m = Model(L, [Debt(government_part=0.0, holdings=holdings, holders_press=0.0, cut_surplus=False), Stand()], top=1)
+        rows = []
+        for _ in range(3):
+            r = m.step()
+            rows.append({t["label"]: t["paid"] for t in r["transfers"]})
+        return m, rows
+
+    m, rows = run(True)
+    assert np.isclose(rows[0][LENT], 100.0) and np.allclose(m.history[0]["government"]["lent"], 100.0)
+    assert np.isclose(rows[2][REPAID], 60.0) and np.allclose(m.L.extra[HELD], [20.0, 20.0, 0.0])
+    m_old, rows_old = run(False)
+    assert np.isclose(rows_old[2][REPAID], 60.0) and HELD not in m_old.L.extra
+
+    # The public debt module pays the firms' part of the interest by what each holds: 3 to 1 for holdings of 30 and 10.
+    L = Ledger(employees=[100.0, 60.0], epe=0.5, industry=[0, 0], sector_of_industry=[0])
+    m = Model(L, [Debt(), PublicDebt(top=1)], top=1)
+    m.L.extra[HELD][:] = [30.0, 10.0]
+    r = m.step()
+    row = next(t for t in r["transfers"] if t["label"] == TO_FIRMS)
+    assert row["paid"] > 0 and np.isclose(row["received_by_top"], 0.75 * row["paid"])
+    print("32. Holders of the public debt: when one firm of three has nothing left to lend, the other two lend 50 each, "
+          "and when the government repays 60 they are repaid 30 each and the third nothing, where repayment by "
+          "capitalization would have given it 17.1. Firms that hold 30 and 10 of the debt receive the firms' "
+          "interest 3 to 1.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -2174,4 +2234,5 @@ if __name__ == "__main__":
     check_plant_by_firm()
     check_own_pay()
     check_sales_by_buyer()
-    print("All thirty-one checks passed.")
+    check_public_debt_holders()
+    print("All thirty-two checks passed.")
