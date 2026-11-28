@@ -309,7 +309,7 @@ The book gives no rule for how large the government's debt is, and no figure for
 1. It reports the interest part of owners' income: the interest that firms owed last year as a part of their earnings, which the failure module publishes. Each firm owes interest on its own debt, at the rate at which the debt was lent, so when profit falls interest does not fall with it, and the part rises. Without the failure module the part stays at its first value, 20 per cent.
 2. It reports corporate debt: the debt that firms owed last year, which the failure module publishes. Without the failure module it is the interest part × the earnings of all firms ÷ the normal rate of return. Debt is a promised return, so it is given a risk of 1.
 3. It works out the government's debt. The government's interest payments are taken to be 2 per cent of all income, and the debt is their value: 2 per cent of all income ÷ the normal rate of return.
-4. It adds what the government borrowed for bailouts and what owners lent it, and takes off what it repaid them and what it received from selling public services. The risk shaping module publishes the bailouts and the privatisation module the sales. What owners lent and were repaid is in the core's record of transfers. The government has one account, which the core keeps: each module that taxes at a rate set in law (public debt, privatisation, organised force and sales), and step 5 of this module, reports how far its tax falls short of what it makes the government pay, or how much it has to spare. The core adds these up. The government first uses the money it holds, owners lend it the rest, and anything to spare repays its debt, no more than this module last reported it owes. What is left after that the government holds. With those modules off, all of these are zero. If sales ever brought in more than the whole debt, the module would report no debt and set the rest against later borrowing.
+4. It adds what the government borrowed for bailouts and what owners lent it, and takes off what it repaid them and what it received from selling public services. The risk shaping module publishes the bailouts and the privatisation module the sales. What owners lent and were repaid is in the core's record of transfers. The government has one account, which the core keeps: each module that taxes at a rate set in law (public debt, privatisation, organised force and sales), and step 5 of this module, reports how far its tax falls short of what it makes the government pay, or how much it has to spare. The module for spending in a slump (module 43) raises no tax, so all it spends is a shortfall. The core adds these up. The government first uses the money it holds, owners lend it the rest, and anything to spare repays its debt, no more than this module last reported it owes. What is left after that the government holds. With those modules off, all of these are zero. If sales ever brought in more than the whole debt, the module would report no debt and set the rest against later borrowing.
 5. **The holders of the added debt press for repayment.** The added debt is what step 4 has added, less what it has taken off. In a lasting recovery, the module has the government tax one twentieth of it (`holders_press`), at one rate on all wages and on every firm's earnings. A recovery counts as lasting when unemployment has fallen in each of the last two years (`recovery_years`). In other years the holders press for nothing, as Hager says they resist cutting the debt sharply before a sustained recovery. The tax goes into the government's one account, so it first pays for whatever the other taxes do not cover, such as interest on the debt. What is left repays owners, each firm in proportion to its worth, as holdings of the debt are. Repayment is not income, so it raises no firm's earnings. With nothing added, there is no such tax.
 6. **The government never refuses to pay.** Hager writes that the first holders of the United States debt were a strong force against any refusal to pay it (*Public Debt, Inequality, and Power*, chapter 1). He reports the argument that a government can instead lower its debt quietly, by inflation (chapter 5). Here the debt is kept in money, so rising prices and wages make it smaller as a part of income. When the taxes do not reach, the core pays holders only what the government has. What it does not repay stays owed, and interest it does not pay is lost to them.
 7. It reports the part of the government's debt held by dominant capital. This is taken to be the same as the top 100's part of all capitalization.
@@ -812,6 +812,7 @@ It publishes two numbers.
 | `resistance` (popular resistance) | Sabotage | Raises the unemployment at which wages keep pace with prices, and weakens dominant capital's hold on its target markup |
 | | Stagflation | Raises the part of each price rise that wages obtain |
 | | Compass | Lowers cohesion |
+| | Spending in a slump (module 43) | Presses government organs to buy from firms when unemployment is above 5 per cent |
 | `roadblocks` | Mergers | Cuts how much each buyer seeks |
 | | Envelope | Keeps boundaries shut, and can close them |
 
@@ -1274,6 +1275,7 @@ The wage itself is not changed by a transfer. The government in this record is t
 | sales | Up to four transfers: the tax for pay to people out of work, that pay, and what owners lend for it or are repaid. It reads the record to work out what wage earners, the government and owners had to spend. |
 | force | Up to four transfers. Firms and wage earners pay a tax for military orders to the government, owners lend it what the tax does not cover or are repaid, and the government pays the armed forces, which spend it on the orders. |
 | privatisation | Up to four transfers. Firms and wage earners pay a tax to the government, owners lend it what the tax does not cover or are repaid, and the government pays wage earners as the pay of public employees. |
+| slump spending | One transfer: the government pays organs that spend it on what firms sell in a slump. No tax is raised for it, so owners lend the government the money. |
 | externalisation | One transfer: wage earners pay firms for the burdens that firms have shifted onto employees and communities. |
 | risk shaping | No transfer of its own. It publishes what a bailout is worth, which is the capitalization that the bailout adds. Module 2 adds that amount to the government's debt. |
 | privatisation | No transfer for a takeover. Dominant capital pays a part of what the takeover is worth, and module 2 takes that amount off the government's debt. |
@@ -5291,3 +5293,75 @@ It publishes eighteen numbers. No module reads any of them.
 - **At the full count.** In one run of 60 years from 300,000 firms, every printed figure equalled the run without the module. Between the years labelled 1895 and 1930 the top 100's share of capitalization rose from 0.8 to 31 per cent, the differential measure rose from 29 to 3,027, the Gini index rose from 0.48 to 0.77, and the number of equal firms fell from 153,000 to 1,023. Between 1935 and 1940, after the first bout, the number of firms rose from 1.03 million to 1.34 million. The share fell from 33 to 22 per cent, and both indices fell with it. Over those five years the differential measure fell too, from 3,375 to 2,918, so the book's case does not show at five-year readings. It appeared in 3 single years of 59, and the reverse in none. The share of employees parted from the differential measure in 9 years.
 
 What should happen: during the wave of mergers all four measures should rise together, because mergers enlarge the largest firms and the number of firms grows slowly. When many small firms are founded, the book's case should appear: the number ratio falls quickly, the share of the top 100 falls, and the differential measure rises. The Herfindahl-Hirschman index should hardly notice the new firms, because the square of a very small share is close to nothing.
+
+---
+
+## 43. Spending in a slump
+
+Name in the model: `slump_spending`
+
+### What it is about
+
+In a slump popular resistance presses government organs to buy from firms, and a deficit presses them to stop. Without this module the government spends more in a slump only by itself: the taxes at rates in law bring in less, and pay to people out of work rises. Nobody decides to spend.
+
+For example, with unemployment at 12 per cent, the firms' output is about 7 per cent below what it would be at 5 per cent. With popular resistance at 0.5, government organs add about 0.6 per cent of all income to what they buy that year.
+
+### What the theory says
+
+- Chapter 17, the note on the political business cycle. Kalecki "argued that liberal governments know how to achieve full employment and defuse the business cycle — but are unable to do so politically. Torn between their need to maintain their popular legitimacy on the one hand and to protect the capitalist class on the other, their policies often end up contributing to the business cycle rather than alleviating it." Steps 2 and 3 below are the two sides of that sentence.
+- Bichler and Nitzan, "Can Capitalists Afford Recovery?" (2014), "Fiscal Policy". After 2008 "policymakers have let budget deficits skyrocket", in an intervention "based mostly on tax cuts and automatic stabilizers. And as we can see, it was hastily reversed." The reversal "came not because their economies were finally booming or because the economists had come up with some new theoretical insight, but because of the public debt."
+- Sandy Brian Hager, *Public Debt, Inequality, and Power* (2016), chapter 6, "Who Rules the Debt State?", after Kalecki: "government pursuit of full employment through debt financing encounters political opposition from big business, whose power to discipline government and society depends on its abilities to withdraw investment and to sack workers". Chapter 1: the interests of the largest holders of the debt "are best served by an austerity program of social spending cuts".
+
+The book gives no rule and no figure. The figures come from the United States record.
+
+- **What Congress decided.** Auerbach and Yagan ("Robust Fiscal Stabilization", Brookings Papers on Economic Activity, 2024) measure the change in federal primary outlays that Congress passed in each half-year, as a part of potential output and averaged over the next five years. Over 1984 to 2024, for each unit of output gap the outlays passed rose by 0.082 of potential output in a half-year (standard error 0.050), and for each unit of projected surplus by 0.016 (0.034), so a deficit cut them a little (Appendix Table A-1, outlays). The two halves of the span differ. In 1984 to 2003 a deficit cut outlays as fast as a gap raised them (0.081 and 0.086, each with a standard error of 0.021). In 2004 to 2024 neither figure differs from 0 by more than its error (0.063 and -0.042).
+- **When policy pulled back.** From 1936 to 1938 the federal deficit fell from 5.1 to 0.1 per cent of output while unemployment went from 16.9 to 19.0 per cent, and the payroll tax on wage earners began. From 1979 to 1982 the federal funds rate less inflation rose from -0.1 to 6.1 points while unemployment rose from 5.9 to 9.7 per cent. From 2010 to 2015 the deficit fell from 8.6 to 2.4 per cent of output while unemployment fell from 9.6 to 5.3 per cent. (Office of Management and Budget, Federal Reserve and Bureau of Labor Statistics series.)
+- **Targets.** Neither law made the government spend. The Employment Act of 1946 calls for "maximum employment" by "all practicable means consistent with its needs and obligations and other essential considerations of national policy", and sets no number. The Full Employment and Balanced Growth Act of 1978 set unemployment of 4 per cent within five years. It was 9.6 per cent in 1983, and first fell to 4.0 per cent in 2000. So the rule has no level of unemployment that it spends towards.
+
+### What the module does each year
+
+1. **It measures the gap.** The gap is how far the firms' employment last year fell short of the employment at 5 per cent unemployment, as a part of that employment. A firm's output in the model is its employees, so the gap is also how far output fell short. With unemployment at 12 per cent the gap is 7 ÷ 95, about 0.074. Below 5 per cent it is 0.
+2. **Popular resistance presses for spending.** The spending rises, as a part of all income, by `respond` times the gap times last year's popular resistance.
+3. **A deficit presses against it.** The spending falls by `withdraw` times last year's deficit of the government's one account, as a part of all income. The deficit is counted before the holders of the debt are repaid. A surplus raises nothing here: after a surplus the debt module has owners cut the rates in law.
+4. **Spending runs out.** Each year a fifth of the spending ends, as programmes passed for a few years end. Only the spending this module added can be withdrawn, so it cannot fall below nothing.
+5. **Owners lend the money.** Government organs buy from firms with all they receive, in the same year. No tax is raised for it, so the spending is a gap in the government's one account and owners lend the government the money. The debt module counts it in the deficit and raises the rates in law after it, as after any deficit. It also adds the loan to the debt whose holders press for repayment in a recovery.
+
+**An example.** Last year unemployment was 12 per cent, popular resistance 0.5 and the deficit 5 per cent of all income. The spending stood at 1 per cent of all income. A fifth of it runs out, which leaves 0.8 per cent. Resistance adds 0.16 × 0.074 × 0.5 = 0.59 per cent, and the deficit takes away 0.03 × 0.05 = 0.15 per cent. The spending is now 1.24 per cent of all income.
+
+### Settings
+
+| Name in the code | Default | What it means | Where the figure comes from |
+|---|---|---|---|
+| `respond` | 0.16 | The yearly rise of spending, as a part of all income, for each unit of gap at full resistance. 0 switches the module off. | Auerbach and Yagan (2024), Appendix Table A-1, outlays, 1984 to 2024: 0.082 a half-year. The halves of the span give 0.13 to 0.16 a year. |
+| `withdraw` | 0.03 | The yearly fall of spending, as a part of all income, for each unit of last year's deficit as a part of all income | The same column: 0.016 a half-year. The halves of the span give -0.08 (2004 to 2024) to 0.17 (1984 to 2003) a year. |
+| `lasts` | 5 | The years that one year's spending runs, on average | The five years over which the same measure is averaged |
+| `usual_unemployment` | 0.05 | Unemployment at which there is no gap | The usual level of the resistance module. It stands for the potential output of the source. |
+
+### What it reads from other modules and what it gives them
+
+It reads `unemployment` and `government` (the government's one account) from the core, and `resistance` from the resistance module (module 8).
+
+It names one party, "organs buying in a slump", that spends all it receives on what firms sell. It records one transfer, from the government to the organs, and reports the same amount as a gap in the government's one account, which owners lend.
+
+It publishes three numbers. No module reads them.
+
+| Name in the code | What it is |
+|---|---|
+| `slump_spending` | The spending, as a part of all income |
+| `slump_spending_pressed` | The year's rise from popular resistance, as a part of all income |
+| `slump_spending_withdrawn` | The year's fall from last year's deficit, as a part of all income |
+
+### What is known to be wrong or untested
+
+- **Resistance as the pressure is an addition.** The record gives what Congress did, not the pressure behind it. The module reads the record's response as the response at full resistance, so it is weaker than the record whenever resistance is below 1.
+- **The response is the same in every slump.** The record shows that it changed: in 1984 to 2003 a deficit cut outlays as fast as a gap raised them, and after 2004 neither moved them. With `withdraw` at 0.17, as in 1984 to 2003, the spending never builds up in the runs below.
+- **Other choices in a slump are missing.** The record shows rescues of banks and large firms, cuts in taxes on owners and military orders. The risk shaping module borrows for rescues, and the money is paid to nobody. The rule does not say for whom the organs buy, and it pays nothing to wage earners.
+- **Several readings are additions.** A change averaged over five years is read as spending of which a fifth ends each year. Two half-years make a year. Last year's deficit stands for the surplus that was projected.
+- **The gap reads the unemployment of the core.** Public employees are outside the working population there. So public hiring lowers the gap only by taking people out of work into paid work, and it hides no one from the gap.
+
+- **With public hiring on, the module does almost nothing.** Unemployment then stays near or below 5 per cent, so there is hardly any gap. With every module on, from 30,000 firms, unemployment over the last 20 years is 3.4 to 4.1 per cent over six seeds, against 3.5 to 4.1 without the module. From 300,000 firms it is 5.8 and 5.3 per cent (seeds 0 and 1), against 5.7 and 5.6. In 50 random mixes of modules (30,000 firms, seed 0), the median change is 0. Six mixes changed by more than 1 point, and the three largest changes are falls, from about 30 to about 22 per cent, in mixes without the privatisation module and so without public hiring. No mix stopped.
+- **With public hiring off, it acts late and stops when the slump ends.** This is `build` 0 in the privatisation module, from 30,000 firms, seed 0. Unemployment passes 5 per cent in year 46. The spending starts in year 47 and reaches 2.2 per cent of all income in year 60, when resistance is 0.52. Unemployment peaks at 16.3 per cent in year 58, against 17.3 per cent in year 59 without the module. Carried on to 100 years, the run recovers: unemployment is below 5 per cent in years 64 and 65, and the spending falls from 2.4 per cent of income in year 61 to 0.4 per cent in year 67. The next slump is deeper. Over years 73 to 92, unemployment averages 20.9 per cent, against 27.1 per cent without the module, and the spending reaches 8 per cent of income. Both runs stop in year 95: with the module the government's loan is not a finite number, and without it the war premium of the coalitions module is not. Over the last 20 of 60 years, seeds 0 and 1, unemployment is 9.2 and 10.6 per cent, against 9.0 and 11.1.
+- **A deficit hardly holds it back at the default.** With `withdraw` at 0.17, as in 1984 to 2003, the deficit that a slump brings by itself takes away all that resistance adds, and the spending never builds up (public hiring off, seeds 0 and 1).
+- **The government still borrows less for each point of unemployment than in the record after 1945.** In the federal accounts (Office of Management and Budget), the deficit was 0.26 per cent of output for each point of unemployment above 5 per cent in 1931 to 1936, and 1.6 in the years after 1948 with unemployment of 7 per cent or more. That is about six times as much, not fourteen. In the runs with public hiring off, in years with unemployment of 7 per cent or more, the government borrowed 0.46 and 0.58 per cent of income for each point (seeds 0 and 1), against 0.35 and 0.46 without the module. In the 50 mixes it was 0.57 against 0.38.
+
+What should happen: in a slump, popular resistance rises and government organs buy more from firms with money that owners lend. This spending should lower unemployment, and the deficit should grow. When unemployment falls below 5 per cent, the spending should run out within a few years. When resistance is low, a slump should bring little spending.

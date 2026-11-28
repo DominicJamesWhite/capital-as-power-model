@@ -24,7 +24,8 @@ Other modules change the government's debt, and the numbers they publish are 0 w
 are off. The risk shaping module publishes what the government borrows to bail out dominant
 capital. The modules that tax at a rate set in law (public debt, privatisation, organised
 force, sales, and this module) report what they leave the government short of or with to
-spare, and the core keeps one account for the government: owners lend it what it is short of
+spare, the module for spending in a slump reports what it spends, and the core keeps one account
+for the government: owners lend it what it is short of
 after it has used the money it holds, and it repays them with what is left over, no more than
 this module last reported it owes. The record of transfers shows what was lent and what was
 repaid. The privatisation module publishes what
