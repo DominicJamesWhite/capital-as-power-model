@@ -7,7 +7,8 @@ business takes as standard. At the start of a run every firm holds plant for the
 
   1. A firm that employs more people than its plant holds has built the difference. A firm that
      employs fewer has plant standing idle beyond the standard.
-  2. Idle plant wears out and is not replaced (`wear`). Plant in use is kept up.
+  2. Idle plant wears out and is not replaced (`wear`). Plant in use is kept up: firms pay for
+     its replacement in their prices and buy it from other firms (the sales module, part 5a).
   3. When a firm buys another, it takes over the other's plant, idle or not. When a firm closes,
      its plant leaves with it, as the sabotage module counts the capacity of a closed firm as
      capacity that left its industry. A new firm builds all of its plant. Public employees whom

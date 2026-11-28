@@ -75,6 +75,22 @@ def borrowed(year):
     return None if inc is None else (account(year, "borrowed_by_government"), inc)
 
 
+def gross_building(year):
+    w = account(year, "wages")
+    return None if w is None else (account(year, "building") + account(year, "replacement"), w)
+
+
+def net_building(year):
+    w = account(year, "wages")
+    return None if w is None else (account(year, "net_building"), w)
+
+
+def plant_in_use(year):
+    if "idle_part" not in year["published"]:
+        return None
+    return 1.0 - published(year, "idle_part"), 1.0
+
+
 def closing(year):
     if "failures" not in year["published"]:
         return None
@@ -102,6 +118,10 @@ def make_tests():
     g = spread(column("kept_and_borrowed", "government_borrowed_part", 1960, 2019).values())
     d = column("firm_deaths", "death_rate")
     s = column("firm_survival", "survival_5_years")
+    gross = spread(column("private_investment", "gross_part_of_wages", 1951, 2019).values())
+    net = spread(column("private_investment", "net_part_of_wages", 1951, 2019).values())
+    use = column("capacity_utilisation", "manufacturing_utilisation_pct")
+    use = spread(use.values(), 1.0 / float(np.mean(list(use.values()))))
     return [
         dict(key="capitalist_share", label="Capitalist share of income", unit="share",
              model="Owners' earnings as a part of all income, each income counted once.",
@@ -126,6 +146,26 @@ def make_tests():
              data="The net borrowing of government at all levels, as a part of corporate profit before tax plus net interest.",
              source="Bureau of Economic Analysis, series A922RC, A053RC and W255RC, in data/kept_and_borrowed.csv.",
              us=g[0], low=g[1], high=g[2], span="1960 to 2019", yearly=borrowed),
+        dict(key="gross_building", label="What firms spend on plant", unit="share",
+             model="The equipment of new jobs plus the plant replaced, from the sales account, as a part of the wage bill.",
+             data="Private nonresidential fixed investment, as a part of the wages and salaries of private industries.",
+             source="Bureau of Economic Analysis, fixed assets accounts (series i3ntotl1es00) and series A132RC, "
+                    "in data/private_investment.csv.",
+             us=gross[0], low=gross[1], high=gross[2], span="1951 to 2019", yearly=gross_building),
+        dict(key="net_building", label="Net addition to plant", unit="share",
+             model="The equipment of new jobs less the wear of idle plant, which is not replaced, as a part of the wage bill.",
+             data="Private nonresidential fixed investment less the depreciation of the same assets at current cost, as a "
+                  "part of the wages and salaries of private industries.",
+             source="Bureau of Economic Analysis, fixed assets accounts (series i3ntotl1es00 and m1ntotl1es00) and series "
+                    "A132RC, in data/private_investment.csv.",
+             us=net[0], low=net[1], high=net[2], span="1951 to 2019", yearly=net_building),
+        dict(key="plant_in_use", label="Plant in use", unit="share",
+             model="Plant in use as a part of all plant, where plant is counted at the use that business takes as "
+                   "standard (capacity module).",
+             data="Capacity utilisation in manufacturing, divided by its mean over 1948 to 2025 (79.8 per cent), which is "
+                  "taken as the standard. The data can go above 1; the model cannot.",
+             source="Federal Reserve Board, release G.17, series CUMFNS, in data/capacity_utilisation.csv.",
+             us=use[0], low=use[1], high=use[2], span="1948 to 2025", yearly=plant_in_use),
         dict(key="closing", label="Firms that close in a year", unit="rate",
              model="Firms that closed in a year, as a part of the firms left at the end of the year and those that closed. "
                    "Firms bought by other firms are not counted.",

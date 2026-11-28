@@ -21,6 +21,8 @@ Each file is a small CSV table with one row for each year. A blank cell means th
 | `mergers.csv` | Money spent on mergers and acquisitions, as a part of money spent on new plant and equipment: the "buy-to-build" indicator | per cent | 1887 to 2017 | Nitzan and Bichler's series (1895 to 2007) and Joseph Francis's two series (to 2012 and to 2017), from the workbooks of Bichler and Nitzan (2013) and Francis (2018) at bnarchives.net |
 | `kept_and_borrowed.csv` | Corporate profit before tax plus net interest (owners' income); the net saving of domestic business; the net lending of government at all levels; and the saving and the government's net borrowing as parts of owners' income | billions of dollars; part of 1 | 1929 to 2025 | Bureau of Economic Analysis, series A053RC, W255RC, A127RC and A922RC, through FRED |
 | `federal_tax_rates.csv` | Federal taxes on corporate income as a part of corporate profits before tax; federal personal taxes and contributions for social insurance as a part of the compensation of employees; the first less the second; and the top rate of the federal income tax | per cent; points | 1929 to 2017 | Bureau of Economic Analysis, series A678RC (federal taxes on corporate income, which stops in 2017), A053RC, A074RC, FRSI and A033RC, through FRED; Internal Revenue Service, Statistics of Income, Historical Table 23 |
+| `private_investment.csv` | Private nonresidential fixed investment, its depreciation at current cost, the difference (net investment), the net stock at current cost, and the wages and salaries of private industries; each of the first four as a part of the wage bill, and depreciation as a part of the stock at the end of the year before | billions of dollars; part of 1 | 1929 to 2025 | Bureau of Economic Analysis, fixed assets accounts (series i3ntotl1es00, m1ntotl1es00 and k1ntotl1es00) and series A132RC, through FRED |
+| `capacity_utilisation.csv` | Capacity utilisation in manufacturing, mean of the months | per cent | 1948 to 2025 | Federal Reserve Board, release G.17, series CUMFNS, through FRED |
 | `firm_survival.csv` | New employer firms, the same firms five years later, and the part still there | number; part of 1 | firms founded 1978 to 2018 | US Census Bureau, Business Dynamics Statistics, 2023 release, table by firm age: firms aged 5 in a year, divided by firms aged 0 five years before |
 | `firm_deaths.csv` | Employer firms, the firms that closed all their establishments in the year, and these as a part of the firms of the year before | number; part of 1 | 1978 to 2023 (closures from 1979) | as above |
 | `dominant_capital.csv` | The 100 and 500 largest listed firms against the average firm, and their part of all corporate profit | ratio; per cent | 1950 to 2018 | Workbooks of Nitzan and Bichler (2011) and Bichler and Nitzan (2021) at bnarchives.net |
@@ -83,13 +85,18 @@ Figures that are results, to compare a run with:
 - unemployment
 - what firms keep of owners' income, and what the government borrows
 - the part of firms that close in a year, and the part of new firms still there after five years
+- what firms spend on plant, and the net addition to plant, as parts of the wage bill
+- the part of plant in use
 - the buy-to-build indicator
 - the 100 largest firms against the average
 - concentration in each sector and industry
 
-`scorecard.py` sets the first four lines of this list beside a run, with the count of firms kept alive by lenders from Banerjee and Hofmann (2018). A firm in the Census tables is a whole company with employees. A firm bought by another is not counted as closed, in the data or in the model.
+`scorecard.py` sets the first six lines of this list beside a run, with the count of firms kept alive by lenders from Banerjee and Hofmann (2018). A firm in the Census tables is a whole company with employees. A firm bought by another is not counted as closed, in the data or in the model.
 
 ## Cautions
+
+- **Investment includes software and research.** The fixed assets accounts count intellectual property products with buildings and equipment. Their shorter lives are one reason depreciation rose from 0.16 of private wages in 1951 to 0.30 in 2024.
+- **Capacity utilisation is an estimate, and only for manufacturing.** The Federal Reserve measures output against a "sustainable maximum". The scorecard divides it by its mean, 79.8 per cent, and takes that mean as the use business treats as standard. The model counts plant at that standard, so its figure cannot go above 1, and the data's can.
 
 - **The model's main result is closest to the profit ratio.** The model's differential capitalization compares the 100 largest firms with all firms. The book's capitalization ratio compares them only with listed firms. The ratio of net profit compares them with all corporations, so it is the closer match: 1,639 in 1950.
 - **Corporations are not employer firms.** The IRS counts every corporation that files a tax return, including many with no employees. The Census counts every firm with employees, including firms that are not corporations. In 2022 the IRS counted 6.8 million and the Census 5.6 million.

@@ -703,7 +703,8 @@ def check_sales_account():
 
     # Here both firms lose the same part (`top_sensitivity` 1); the uneven split is tested below.
     L = Ledger(employees=[600.0, 400.0], epe=0.15, industry=[0, 0], sector_of_industry=[0])
-    m = Model(L, [Push(), Sales(top=1, top_sensitivity=1.0)], top=1)
+    # The plant that firms replace is left out here (`replaced` 0) and tested below.
+    m = Model(L, [Push(), Sales(top=1, top_sensitivity=1.0, replaced=0.0)], top=1)
     with np.errstate(divide="ignore"):      # with two firms the top group is half the list, which the division of the gain meets as a zero
         r1, r2 = m.step(), m.step()
     assert r1["published"]["unsold"] == 0.0 and r1["published"]["sold_part"] == 1.0     # the opening prices are all paid
@@ -729,11 +730,25 @@ def check_sales_account():
         r3 = m.step()                                               # the payout moves half of the way to three quarters of the 146.25 received
     assert np.isclose(r3["published"]["sales_account"]["owners_outlay"], 0.5 * 131.25 + 0.5 * 0.75 * 146.25)
 
+    # The same year with the plant replaced at its default. Every firm prices for 0.08 x 3 = 0.24 of the wage
+    # for each employee and spends it on what firms sell: 240 more is offered and firms buy it. The 33.75
+    # unsold, owners' income and every firm's earnings are as before; prices are 0.24 higher.
+    L = Ledger(employees=[600.0, 400.0], epe=0.15, industry=[0, 0], sector_of_industry=[0])
+    m = Model(L, [Push(), Sales(top=1, top_sensitivity=1.0)], top=1)
+    with np.errstate(divide="ignore"):
+        m.step()
+        r2b = m.step()
+    b = r2b["published"]["sales_account"]
+    assert np.isclose(b["offered"], 1420.0) and np.isclose(b["bought_by_firms"], 240.0) and np.isclose(b["replacement"], 240.0)
+    assert np.isclose(b["unsold"], 33.75) and np.isclose(b["owners_income"], a["owners_income"])
+    assert np.isclose(r2b["published"]["unsold"], 33.75 / 1420) and np.isclose(r2b["capital_share"], 146.25 / 1146.25)
+    assert np.isclose(L.p[0], 1.18 + 0.24) and np.allclose(L.e, [0.18 * (1 - lost), 0.18 * (1 - lost)])
+
     # The same year with the default split. The firm of dominant capital keeps the part x ** 0.81 of its priced
     # earnings and the other firm x; together they lose the 33.75 unsold. The dominant firm holds back the unsold
     # part of its own goods.
     L = Ledger(employees=[600.0, 400.0], epe=0.15, industry=[0, 0], sector_of_industry=[0])
-    m = Model(L, [Push(), Sales(top=1)], top=1)
+    m = Model(L, [Push(), Sales(top=1, replaced=0.0)], top=1)
     with np.errstate(divide="ignore"):
         m.step()
         r2 = m.step()
@@ -755,7 +770,7 @@ def check_sales_account():
                 return [ScaleComponent("push", 1.2 if first else 1.0, self.name),
                         Publish("jobs_created", jobs if first else 0.0, self.name)]
         m = Model(Ledger(employees=[600.0, 400.0], epe=0.15, industry=[0, 0], sector_of_industry=[0]),
-                  [Jobs(), Sales(top=1, paid_out=paid_out)], top=1)
+                  [Jobs(), Sales(top=1, paid_out=paid_out, replaced=0.0)], top=1)
         with np.errstate(divide="ignore"):
             m.step()
             r = m.step()["published"]
@@ -1126,6 +1141,7 @@ def check_payers():
     from modules.force import ARMED_FORCES
     from modules.privatisation import SERVICES
     from modules.wants import OUTLAY
+    from modules.sales import REPLACED
 
     # 1. By hand: a party that spends all it receives holds nothing, and it cannot also hold money.
     L = Ledger(employees=[100.0, 100.0], epe=0.5, industry=[0, 0], sector_of_industry=[0])
@@ -1147,7 +1163,8 @@ def check_payers():
     kept = held = bought_services = 0.0
     too_little = 0
     for step in range(45):
-        outlay = float((m.L.n * m.L.shared["wage"] * m.L.components[OUTLAY]).sum())
+        # what firms lay out on what firms sell: the outlay on wants and the plant replaced (sales module)
+        outlay = float((m.L.n * m.L.shared["wage"] * (m.L.components[OUTLAY] + m.L.components[REPLACED])).sum())
         owed = max(float(m.L.accounts.get("government_debt", 0.0)), 0.0)    # what the government owes at the start of the year
         r = m.step()
         rows = {t["label"]: t for t in r["transfers"]}

@@ -37,6 +37,12 @@ firms sell.
   5. Firms buy from firms. A cost in a price that a module marks as laid out on what firms
      sell, such as the outlay on advertising, is collected from buyers and spent in the same
      year. It is on both sides of the account and is never unsold.
+  5a. Firms replace worn plant. Each firm's price carries a cost for the plant in use that wears
+     out in the year, `replaced` times `job_cost` of the wage for each employee, and firms spend
+     it in the same year on what firms sell, as in part 5. Every firm prices for the plant behind
+     its jobs at standard use, so the cost is the same for every firm whatever plant stands idle.
+     Idle plant is not replaced (capacity module). Owners' income is net of this cost, as it is
+     in the national accounts, so the payout and what firms keep do not pay for it.
 
 What is left is unsold. Unsold goods are income to nobody: the wages were paid, so the whole
 shortfall falls on owners, and their money income of the year is the priced earnings less the
@@ -120,9 +126,9 @@ cuts its hiring by the unsold part and buys firms in place of the jobs; and the 
 years over which the two conditions are judged; and that a payment to people out of work is a
 fixed part of the wage, paid by a tax at a rate set once.
 
-FOUR FIGURES FROM THE NATIONAL ACCOUNTS
+FIVE FIGURES FROM THE NATIONAL ACCOUNTS
 
-Neither the book nor the papers give the four figures the account needs, so they are measured
+Neither the book nor the papers give the five figures the account needs, so they are measured
 from the national accounts of the United States for 1947 to 2019 (Bureau of Economic Analysis).
 
   - `paid_out`, 0.75, and `payout_follows`, 0.5. What firms paid out (corporate profit before
@@ -141,6 +147,20 @@ from the national accounts of the United States for 1947 to 2019 (Bureau of Econ
   - `job_cost`, 3.0. The plant and equipment of private business, at what it would cost to
     replace, came to 3.0 years of the wages and salaries that private business paid. In half
     of the years it lay between 2.7 and 3.3, and in all of them between 2.5 and 3.6.
+  - `replaced`, 0.08. The depreciation of private nonresidential fixed assets at current cost,
+    divided by the net stock at the end of the year before (Bureau of Economic Analysis, fixed
+    assets, 1951 to 2019): median 0.081. With `job_cost`, firms replace 0.24 of the wage bill a
+    year. In the record depreciation was 0.23 of private wages (0.18 to 0.27 in half of the
+    years), and private nonresidential investment 0.32 (0.29 to 0.36), of which 0.09 was net
+    (data/private_investment.csv). The record's gross investment did not move with hiring: a fit
+    on the growth of private employment explains none of its variation, while net investment
+    stayed above nothing in all 13 years in which employment fell. Chapter 12, "In sum": owners
+    price "toward earning a target rate of return at some standard capacity utilization", so the
+    cost is priced at standard use. Chapter 11, "Summing up": "'Material capital' is backward
+    looking. It is a stock of past, ploughed-back earnings corrected for depreciation." That the
+    whole of the cost is spent in the same year is our own reading of the record's net
+    investment that never fell below nothing. With 0, nothing is replaced and the run is the run
+    without this part.
   - `benefit`, 0.13. Unemployment insurance paid for each person out of work, as a part of
     the wages and salaries for each employee, 1960 to 2019 (Bureau of Economic Analysis and
     the unemployment rate): the median year 0.127, half of the years between 0.10 and 0.15,
@@ -204,6 +224,11 @@ SHORTFALL = "sales shortfall"
 # counted in wages. It equals what the shortfall takes from the markup, so the price does not move.
 CARRIED = "unsold goods carried"
 
+# A cost component bought from firms: the plant that wears out in a year and that firms replace, for each
+# employee and counted in wages. Every firm prices for the plant behind its jobs at standard use, so it is
+# the same for every firm: `replaced` times `job_cost`. Firms spend it in the same year on what firms sell.
+REPLACED = "replacement of plant"
+
 BENEFIT_TAX = "tax for pay to people out of work"      # this module's income component; the core sets it
 BENEFIT_EARNINGS = "tax on earnings for pay to people out of work"
 BENEFIT_WAGES = "tax on wages for pay to people out of work"
@@ -235,8 +260,10 @@ class Sales:
     }
 
     def __init__(self, job_cost=3.0, price_give=0.5, held_back=1.0, buy_instead=1.0, paid_out=0.75,
-                 payout_follows=0.5, benefit=0.13, judged_over=5, significant=0.01, top=100, top_sensitivity=0.81):
+                 payout_follows=0.5, benefit=0.13, judged_over=5, significant=0.01, top=100, top_sensitivity=0.81,
+                 replaced=0.08):
         self.job_cost = job_cost        # money spent on equipment for each new job, in years of the wage
+        self.replaced = replaced        # part of the plant in use that wears out in a year and is replaced (fixed assets of the United States)
         self.price_give = price_give    # part of its shortfall that a price-cutting seller takes out of its markup within a year
         self.held_back = held_back      # fall in the hiring rate of a firm of dominant capital per unit of the unsold part
         self.buy_instead = buy_instead  # employees that such a firm seeks by purchase for each job it holds back
@@ -256,6 +283,9 @@ class Sales:
 
     def register(self, L):
         L.add_attribute(UNCOVERED, 0.0, 0.0, adds=True, owner=self.name)
+        # Registered before any module starts, so that every module's first reading of prices includes it.
+        each = self.replaced * self.job_cost
+        L.add_component(REPLACED, self.name, kind="cost", values=each, default=each, bought_from_firms=True)
 
     def start(self, L):
         L.add_component(PRICE_CUT, self.name)
@@ -303,6 +333,11 @@ class Sales:
         held = L.extra.get(PLANT)
         added = float(A.get("jobs_created", 0.0)) if held is None else float(np.maximum(n - held, 0.0).sum())
         building = self.job_cost * wage * added
+        # The plant replaced, which firms priced for and bought from firms. Net building, as the national accounts
+        # count it, is all building less the wear of all plant: idle plant wears out too and is not replaced.
+        replacement = float((n * wage * L.components.get(REPLACED, 0.0)).sum())
+        idle = 0.0 if held is None else float(np.maximum(held - n, 0.0).sum())
+        net_building = building - self.replaced * self.job_cost * wage * idle
         # What is paid out is below nothing after a year in which owners lost more than they earned: they
         # then pay money into the firms to meet the wages that sales did not pay back, and buy no goods.
         outlay = max(self.payout, 0.0) * wage
@@ -331,7 +366,8 @@ class Sales:
                 "wage_earners_had": has_wages, "government_had": has_government,
                 "owners_had": had, "owners_income": income, "owners_saved": had - by_owners,
                 "owners_short": max(outlay + building - by_owners, 0.0), "lent_to_firms": beyond,
-                "owners_outlay": outlay, "kept": income - outlay, "building": building, "lent": lent, "repaid": repaid,
+                "owners_outlay": outlay, "kept": income - outlay, "building": building, "replacement": replacement,
+                "net_building": net_building, "lent": lent, "repaid": repaid,
                 "borrowed_by_government": borrowed, "to_firms": to_firms,
                 "kept_for_next_year": self.carried[WAGE_EARNERS] + self.carried[GOVERNMENT]}
 

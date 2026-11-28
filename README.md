@@ -179,7 +179,7 @@ What works:
 
 What does not work yet:
 
-- **A slump still waits in the full run.** With every module on, unemployment over the last 20 of 60 years is about 4 per cent from 30,000 firms (3.3 to 4.0 over six seeds), and 4.2 and 4.0 per cent from 300,000 firms. The cause of a slump is still in the model: firms pay for plant only for new jobs, and they hire about as fast as the working population grows. That growth slows as fewer people are left outside wage employment. Firms then build less, and goods can go unsold. Two modules keep the slump from showing:
+- **A slump still waits in the full run.** With every module on, unemployment over the last 20 of 60 years is about 4 per cent from 30,000 firms (3.4 to 4.0 over six seeds), and 4.2 and 4.0 per cent from 300,000 firms. The cause of a slump is still in the model: firms add plant only for new jobs, and they hire about as fast as the working population grows. That growth slows as fewer people are left outside wage employment. Firms then build less, and goods can go unsold. Two modules keep the slump from showing:
   - public hiring in the privatisation module, which takes people out of work into public employment
   - a law that popular resistance wins, which taxes firms' earnings and pays wage earners (module 44, `redistribution`). Wage earners spend what owners would have kept, so goods sell.
 
@@ -188,7 +188,7 @@ What does not work yet:
 - **Too few firms fail.** With every module, about 0.04 per cent of firms close in a year, against 8.9 per cent of US employer firms, and 95 per cent of new firms are still there after five years, against 47 per cent in the US. With the basic set alone a few hundred firms in 170,000 close in 60 years, and the number of firms grows about fivefold. In the record many more fail every year. And almost no firm in the model earns less than its interest for three years in a row, against about one listed firm in eight in the record: lenders close such a firm first, because by then it owes more than it is worth.
 - **Some results contradict the theory.** For example, the theory says mergers and price rises take turns. In the model they do not yet do so clearly.
 - **Some numbers have no source.** Many settings are our own guesses. `modules.md` says which settings come from the literature and which do not.
-- **History.** A run from 1950 or from the present takes only its first year from the data. It does not yet reproduce what came after. A start from the present falls into a deep slump within ten years. In a run from 30,000 firms (seed 0), unemployment reaches 14 per cent in year 10 and averages 16 per cent over the last 20 of 60 years, and about 2,900 firms are left.
+- **History.** A run from 1950 or from the present takes only its first year from the data. It does not yet reproduce what came after. A start from the present falls into a deep slump within ten years. In a run from 30,000 firms (seed 0), unemployment reaches 13 per cent in year 10 and averages 13 per cent over the last 20 of 60 years, and about 3,700 firms are left.
 
 ## What is in this folder
 
