@@ -61,8 +61,12 @@ Owners then respond, and each response lowers the unsold amount:
   - A firm outside dominant capital takes half of its loss out of its price, where it stays
     until a later rise restores it. It books the other half once, on the next year's earnings.
   - A firm of dominant capital keeps its price and books its whole loss once. It holds back
-    production: the top 100 hold back the unsold part of their own goods from the employees they
-    would otherwise have. They seek the same number of employees by buying firms.
+    production: each firm of the top 100 holds back the unsold part of its own goods from the
+    employees it would otherwise have, and seeks the same number of employees by buying firms
+    (`held_by_firm`). A firm that sold everything holds back nothing. With the setting off, the
+    top 100 hold back the unsold part of all their goods together. The book, chapter 12, "From
+    price taking to price making": in concentrated industries "prices declined slightly, while
+    production and payroll collapsed".
   - No firm books a loss larger than the earnings it priced for. If its buyers did not even pay
     back its wage bill and its other costs, it keeps the core's allowance for rounding of its
     markup, and its lenders lend it the rest of its loss. The
@@ -126,7 +130,7 @@ The book gives no account of how much can be sold. Everything here is an additio
 itself; that owners lay out all they are paid; that the equipment of a new
 job is bought on top of it; how buyers spread across industries and firms (WHO BUYS FROM WHOM); how far
 small sellers cut prices; that dominant capital
-cuts its hiring by the unsold part and buys firms in place of the jobs; and the number of
+cuts its hiring by the unsold part of its own goods, firm by firm, and buys firms in place of the jobs; and the number of
 years over which the two conditions are judged; and that a payment to people out of work is a
 fixed part of the wage, paid by a tax at a rate set once.
 
@@ -407,7 +411,31 @@ PLANT_LENT = "lent for plant"           # what lenders lent the firm last year f
                                         # the failure module adds it to the firm's debt
 # The jobs of each firm's order, and the equipment for cuts, that nobody paid for: these stay on order (capacity module).
 from modules.capacity import UNPAID, UNPAID_CUTS     # noqa: E402
-PARTS = (PAYOUT, UNPAID, UNPAID_CUTS)   # the attributes that a part of a firm takes with it when it is sold
+# Attributes for production held back firm by firm (`held_by_firm`). Each is in jobs, so that a buyer that adds its
+# targets' values holds back the average of their parts, weighted by employees.
+HOLD = "jobs held back for unsold goods"       # the employees a firm holds back next year for its own unsold goods
+HOLD_OF = "employees when jobs were held back"  # the firm's employees in the year it reckoned them
+SEEK = "employees sought by buying"             # the employees a firm of dominant capital seeks by buying in place of them
+PARTS = (PAYOUT, UNPAID, UNPAID_CUTS, HOLD, HOLD_OF, SEEK)   # the attributes that a part of a firm takes with it when it is sold
+
+
+def _part_of_employees(L, name):
+    if name not in L.extra:
+        return None
+    of = L.extra[HOLD_OF]
+    return np.where(of > 0, L.extra[name] / np.where(of > 0, of, 1.0), 0.0)
+
+
+def held_back(L):
+    """The part of its employees that each firm holds back for its own unsold goods, read by the green-field
+    module. None when the sales module holds back production for the top 100 as one (`held_by_firm` off)."""
+    return _part_of_employees(L, HOLD)
+
+
+def sought_by_buying(L):
+    """The employees that each firm seeks by buying firms in place of the jobs it held back, as a part of its
+    own, read by the merger rule. None when the sales module holds back production for the top 100 as one."""
+    return _part_of_employees(L, SEEK)
 
 # Attributes for sales firm by firm:
 LAST_PRICE = "price last year"          # the price of one employee's output a year before; 0 for a firm with no year behind it
@@ -424,7 +452,7 @@ class Sales:
     figures = {                   # what the workbench calls each published number: label, unit, note
         "unsold": ("Unsold part", "share", "Part of the value that firms offered last year that nobody bought."),
         "sold_part": ("Priced earnings received", "share", "Part of the earnings that firms priced for last year that owners received."),
-        "sales_cut": ("Hiring held back for unsold goods", "rate", "Fall in the hiring rate of the top 100 firms because goods were unsold."),
+        "sales_cut": ("Hiring held back for unsold goods", "rate", "Fall in the hiring rate of the top 100 firms because their own goods were unsold, as an average weighted by employees."),
         "bought_not_built": ("Buying in place of building", "rate", "Employees that a top 100 firm seeks by buying firms in place of jobs it held back, as a part of its own."),
         "kept_part": ("Kept by firms", "share", "What owners earned last year less what firms paid out to them, as a part of the earnings that firms priced for."),
         "deficit_part": ("Government borrowing", "share", "What owners lent the government last year, less what it repaid them, as a part of the wages and priced earnings of the year."),
@@ -445,7 +473,9 @@ class Sales:
                  payout_follows=0.5, benefit=0.13, judged_over=5, significant=0.01, top=100,
                  replaced=0.08, plant_waits=True, by_firm=True, pays_below=1.0, growing_pays=0.74, debt_part=0.54,
                  debt_by_size=True, small_debt_part=0.47, middle_debt_part=0.76, large_debt_part=0.86,
-                 switching=3.9, named=True):
+                 switching=3.9, named=True, held_by_firm=True):
+        self.held_by_firm = held_by_firm  # each firm holds back its own production for its own unsold goods;
+                                          # False: the top 100 hold back the unsold part of their goods together, and no other firm holds back
         self.named = named              # a government agency that names the firms it buys from buys from them;
                                         # False: it buys by the government's mix of industries
         self.switching = switching      # how buyers move between firms of an industry when one firm's price changes against
@@ -466,7 +496,7 @@ class Sales:
         self.firm = None                # this year's account firm by firm, from reckon to propose
         self.replaced = replaced        # part of the equipment in use that wears out in a year and is replaced (fixed assets of the United States)
         self.price_give = price_give    # part of its shortfall that a price-cutting seller takes out of its markup within a year
-        self.held_back = held_back      # fall in the hiring rate of a firm of dominant capital per unit of the unsold part
+        self.held_back = held_back      # part of what a firm would otherwise employ that it holds back, per unit of the unsold part of its goods
         self.buy_instead = buy_instead  # employees that such a firm seeks by purchase for each job it holds back
         self.paid_out = paid_out        # part of owners' money income that firms pay out to them in the long run
         self.benefit = benefit          # pay to each person out of work, as a part of the wage (unemployment insurance, 1960 to 2019)
@@ -486,6 +516,9 @@ class Sales:
         # A buyer keeps its own price of last year and adds the sales of the firms it buys.
         L.add_attribute(LAST_PRICE, 0.0, 0.0, owner=self.name)
         L.add_attribute(LAST_SALES, 0.0, 0.0, adds=True, owner=self.name)
+        if self.held_by_firm:
+            for name in (HOLD, HOLD_OF, SEEK):
+                L.add_attribute(name, 0.0, 0.0, adds=True, owner=self.name)
         self.mix = buyer_mix(L.sector_of.size)
         if self.by_firm:
             # A buyer pays out what both firms paid, owes both loans and has both orders. A new firm pays nothing
@@ -718,19 +751,25 @@ class Sales:
         unsold = a["unsold"] / a["offered"]               # the unsold part of everything offered
         sold = 1.0 - a["unsold"] / a["priced_earnings"]   # the part of priced earnings that was received
         # Each firm's own loss, from what its buyers spent with it (sell). A firm of dominant capital holds back
-        # the unsold part of its own goods: the top 100 together hold back the part of their goods they did not sell.
+        # the unsold part of its own goods (hold_back). With `held_by_firm` off, the top 100 together hold back the
+        # part of their goods they did not sell.
         s = self.sold
         lost = s["lost"]
         kept = 1.0 - lost
         total = float(lost.max()) if len(L) else 0.0
         offered_top = float(s["offered"][dominant].sum())
         held_back = self.held_back * (float(s["loss"][dominant].sum()) / offered_top if offered_top > 0 else 0.0)
+        holding = []
+        if self.held_by_firm:
+            held_back, holding = self.hold_back(L, s, dominant)
         by_firm = self.plant_by_firm(L, a, asked, kept) if self.firm is not None else []
         changes = [Publish("unsold", float(unsold), self.name),
                    Publish("sold_part", float(sold), self.name),
-                   # the green-field module takes this off the hiring rate of dominant firms next year
+                   # the green-field module takes this off the hiring rate of dominant firms next year; with
+                   # `held_by_firm` on it reads each firm's own part, and this is a readout
                    Publish("sales_cut", float(held_back), self.name),
-                   # the merger module adds this to the employees each buyer seeks next year
+                   # the merger module adds this to the employees each buyer seeks next year; with `held_by_firm`
+                   # on it reads each buyer's own part, and this is a readout
                    Publish("bought_not_built", float(self.buy_instead * held_back), self.name),
                    Publish("sales_account", dict(a), self.name),
                    # the capacity module takes this part of each firm's order off its equipment next year
@@ -756,7 +795,22 @@ class Sales:
                     SetAttribute(UNCOVERED, uncovered, self.name)]
         if total > 0:
             changes.append(ScaleComponent(PRICE_CUT, 1.0 - price_cut, self.name))
-        return changes + by_firm + self.pay_out_of_work(L)
+        return changes + holding + by_firm + self.pay_out_of_work(L)
+
+    def hold_back(self, L, s, dominant):
+        """Production held back firm by firm (`held_by_firm`). Each firm of dominant capital keeps its price and holds
+        back the unsold part of its own goods, `held_back` times what it did not sell as a part of what it offered.
+        It seeks the same number of employees by buying firms (`buy_instead`). Any other firm answers by its price:
+        it takes part of its shortfall out of its price (`price_give`), and the sabotage module has a small firm
+        hire less when its markup is lower. Returns the readout for the top 100, the average of their parts
+        weighted by employees, and the changes to each firm's record."""
+        offered = s["offered"]
+        own = np.where(offered > 0, s["loss"] / np.where(offered > 0, offered, 1.0), 0.0)
+        part = np.where(dominant, self.held_back * own, 0.0)
+        n_top = float(L.n[dominant].sum())
+        readout = float((part * L.n)[dominant].sum() / n_top) if n_top > 0 else 0.0
+        return readout, [SetAttribute(HOLD, part * L.n, self.name), SetAttribute(HOLD_OF, L.n.copy(), self.name),
+                         SetAttribute(SEEK, self.buy_instead * part * L.n, self.name)]
 
     def plant_by_firm(self, L, a, asked, kept):
         """Who pays for the equipment bought, firm by firm, and what each firm pays out next year.

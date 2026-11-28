@@ -2330,6 +2330,86 @@ def check_markup_amounts():
           "cancel on a markup of a millionth leave every part finite.")
 
 
+def check_drift_as_amount():
+    """Cost cutting's drift back toward the industry adds to the year's other moves of the markup by an amount. Two
+    firms of one industry have markups of 0.10 and 0.000001, and the draws are 0."""
+    from modules.costcutting import CostCutting
+    def one_year(as_amount, rise):
+        L = Ledger(employees=[100.0, 100.0], epe=0.10, industry=[0, 0], sector_of_industry=[0])
+        L.components[BASE][1] = 1e-6
+        L.refresh()
+        level = float(L.stacking_markup().mean())
+        back = (level / L.markup()) ** 0.3
+        up = Fixed("up", lambda L: [MoveMarkup("up part", np.array([0.0, rise]), "up")], lambda L: L.add_component("up part", "up"))
+        Model(L, [CostCutting(whole_spread=False, gain=0.0, drift_as_amount=as_amount), up], top=1, netting=False).step()
+        return L.markup(), back
+    # With another module adding 0.05 to the low markup, the drift back as a ratio multiplies the new markup by about
+    # 26. As an amount it adds about 0.000026.
+    ratio, back = one_year(False, 0.05)
+    amount, _ = one_year(True, 0.05)
+    assert np.isclose(ratio[1], (1e-6 + 0.05) * back[1], rtol=1e-9) and ratio[1] > 1.0
+    assert np.isclose(amount[1], 1e-6 * back[1] + 0.05, rtol=1e-9)
+    # With no other move, the firm below its industry drifts up by the same ratio either way.
+    ratio_alone, _ = one_year(False, 0.0)
+    amount_alone, _ = one_year(True, 0.0)
+    assert np.isclose(ratio_alone[1], amount_alone[1], rtol=1e-9) and np.isclose(amount_alone[1], 1e-6 * back[1], rtol=1e-9)
+    print(f"36. Cost cutting's drift back: on a markup of 0.000001 that another module raises by 0.05 in the same year, "
+          f"the drift back as an amount gives {amount[1]:.4f}, where as a ratio it gives {ratio[1]:.2f}. With no other "
+          f"move, both give {amount_alone[1]:.2g}.")
+
+
+def check_held_by_firm():
+    """Production held back firm by firm: each firm of dominant capital holds back the unsold part of its own goods, and
+    seeks as many employees by buying firms. A firm outside dominant capital holds back nothing. With the setting off, the
+    top firms hold back the unsold part of their goods together."""
+    from modules.sales import Sales, HOLD, HOLD_OF, SEEK, held_back, sought_by_buying
+    from modules.greenfield import Greenfield
+
+    class Rates:
+        name, supplies = "rates", ("hire_small", "hire_dominant", "entry_open", "sales_cut")
+
+        def start(self, L):
+            return {"hire_small": np.zeros(2), "hire_dominant": np.zeros(2), "entry_open": np.ones(2), "sales_cut": 0.08}
+
+        def propose(self, L, rng):
+            return []
+
+    def employees_after(by_firm):
+        # Three firms. The first industry sells to consumers, the second to buyers of equipment. The two largest firms
+        # are dominant capital. Consumers buy all 690 that the first firm offers; buyers of equipment spend 460 of the
+        # 575 that the second industry offers, so its two firms each sell 80 per cent of what they offer.
+        L = Ledger(employees=[600.0, 400.0, 100.0], epe=0.15, industry=[0, 1, 1], sector_of_industry=[0, 0],
+                   shared={"workforce": 2000.0, "workforce_growth": 0.0})
+        green = Greenfield(top=2)
+        m = Model(L, [Rates(), green], top=2)
+        s = Sales(replaced=0.0, top=2, held_by_firm=by_firm)
+        s.register(m.L)
+        s.mix = np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]])
+        spent = {"consumption": 690.0, "plant": 460.0, "government": 0.0, "firms": 0.0, "named": []}
+        out = s.sell(m.L, m.L.markup(), spent, 115.0)
+        assert np.allclose(out["loss"], [0.0, 92.0, 23.0])
+        if by_firm:
+            readout, changes = s.hold_back(m.L, out, np.array([True, True, False]))
+            for c in changes:
+                m.L.extra[c.name][:] = c.values
+            assert np.isclose(readout, 0.2 * 400.0 / 1000.0)
+            assert np.allclose(held_back(m.L), [0.0, 0.2, 0.0]) and np.allclose(sought_by_buying(m.L), [0.0, 0.2, 0.0])
+        else:
+            assert HOLD not in m.L.extra and held_back(m.L) is None and sought_by_buying(m.L) is None
+        scale = [c for c in green.propose(m.L, np.random.default_rng(0)) if isinstance(c, Scale) and c.term == "employees"][0]
+        return scale.factor
+
+    # Each firm by itself: the dominant firm that sold everything keeps all its employees, the dominant firm that sold
+    # 80 per cent keeps 80 per cent, and the small firm that sold 80 per cent keeps all of them.
+    assert np.allclose(employees_after(True), [1.0, 0.8, 1.0])
+    # Together: both dominant firms hold back the 8 per cent that the rates module publishes for the top firms.
+    assert np.allclose(employees_after(False), [0.92, 0.92, 1.0])
+    print("35. Production held back firm by firm: when buyers of equipment spend 460 of the 575 that their industry "
+          "offers, the dominant firm in it keeps 80 per cent of its employees and seeks the other 20 per cent by buying "
+          "firms. The dominant firm that sold everything keeps all of its employees, and so does the small firm that "
+          "sold 80 per cent. With the setting off, both dominant firms hold back 8 per cent together.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -2365,4 +2445,6 @@ if __name__ == "__main__":
     check_own_markups()
     check_public_debt_holders()
     check_markup_amounts()
-    print("All thirty-four checks passed.")
+    check_held_by_firm()
+    check_drift_as_amount()
+    print("All thirty-six checks passed.")

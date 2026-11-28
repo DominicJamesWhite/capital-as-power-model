@@ -17,6 +17,7 @@ targets at random.
 """
 import numpy as np
 from core import Merge, Publish
+from modules.sales import sought_by_buying
 
 
 class Mergers:
@@ -72,7 +73,8 @@ class Mergers:
         barred = np.broadcast_to(np.asarray(L.accounts.get("line_barrier", 0.0), dtype=float), n_sec)
         # employees that a buyer seeks by purchase in place of jobs it held back for want of sales, as a
         # fraction of its own (another module); 0 without it
-        seek = self.base_rate + L.accounts.get("bought_not_built", 0.0)
+        own = sought_by_buying(L)              # each buyer's own part, when each firm holds back for itself
+        seek = self.base_rate + (L.accounts.get("bought_not_built", 0.0) if own is None else own)
         open_sector_all, open_nation_all = open_sector, open_nation
         for a in rng.permutation(top):
             i, s = ind[a], sec[a]
@@ -83,7 +85,7 @@ class Mergers:
                 weight_sum += n[a]
                 continue
             open_sum += n[a] * free / (free + held); weight_sum += n[a]
-            want = seek * n[a] * free / (free + held) * (1 - slow)
+            want = (seek if np.ndim(seek) == 0 else seek[a]) * n[a] * free / (free + held) * (1 - slow)
             want = want * appetite[s]      # a coalition's appetite for buying (another module); 1 without it
             want = want * hyped
             want = want * (1 - L.accounts.get("eruption_stops_buying", 0.0))   # an eruption suspends the buying of firms (another module); 0 without it
