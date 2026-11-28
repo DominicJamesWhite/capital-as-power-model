@@ -260,9 +260,14 @@ replaced), the government, and firms for their other outlays, such as advertisin
      industry, to the power minus `switching`. The industry's price is the mean of its firms' prices
      in logarithms, weighted by what they offer, so a firm that holds much of its industry moves that
      price with its own and loses fewer buyers. A firm founded in the year keeps its industry's price.
-  4. No firm sells more than it offers. Buyers who find a firm sold out buy from the other firms of
+  4. Some organs of government name the firms they buy from (`named`). The armed forces buy from the
+     firms that hold military orders (force module). The organs that buy services taken over buy from
+     the firms that took them over (privatisation module). Each organ spends what it received with
+     those firms, in proportion to what the module recorded for each. The rest of what the government
+     buys, such as spending in a slump, goes by the government's mix of industries.
+  5. No firm sells more than it offers. Buyers who find a firm sold out buy from the other firms of
      its industry, in proportion to what each still has, and then from firms of other industries in
-     the same way. So all firms' sales add up to what buyers spent. This step is our own.
+     the same way. So all firms' sales add up to what buyers spent. This step is an addition.
 
 `switching`, 3.9, is the median elasticity of substitution between firms that Hottman, Redding and
 Weinstein estimate from US scanner data on consumer goods ("Quantifying the sources of firm
@@ -428,9 +433,11 @@ class Sales:
     def __init__(self, job_cost=1.6, price_give=0.5, held_back=1.0, buy_instead=1.0, paid_out=0.75,
                  payout_follows=0.5, benefit=0.13, judged_over=5, significant=0.01, top=100, top_sensitivity=0.81,
                  replaced=0.08, plant_waits=True, by_firm=True, pays_below=1.0, growing_pays=0.74, debt_part=0.54,
-                 by_buyer=True, switching=3.9):
+                 by_buyer=True, switching=3.9, named=True):
         self.by_buyer = by_buyer        # each firm's sales come from what each buyer spends in its industry (see WHO BUYS FROM WHOM);
                                         # False: the unsold amount is shared out by `top_sensitivity`
+        self.named = named              # an organ of government that names the firms it buys from buys from them (with by_buyer);
+                                        # False: it buys by the government's mix of industries
         self.switching = switching      # how buyers move between firms of an industry when one firm's price changes against
                                         # the others' (Hottman, Redding and Weinstein 2016: elasticity of substitution between firms)
         self.mix = None                 # each industry's part of what each buyer buys (buyer_mix)
@@ -577,8 +584,18 @@ class Sales:
         if self.by_buyer:
             # Firm by firm: what each firm sold, and the part of its loss beyond the earnings it priced for.
             plant = min(building, by_owners)
+            # An organ that names the firms it buys from spends with them what it received, in the part it bought.
+            # The rest of what the government bought goes by its mix of industries.
+            named = []
+            if self.named:
+                for p in sorted(flows):
+                    attribute = L.orders.get(p) if p in L.buyers else None
+                    weight = np.maximum(L.extra[attribute], 0.0) if attribute in L.extra else None
+                    if weight is not None and weight.sum() > 0 and flows[p]["received"] > 0:
+                        named.append((flows[p]["received"] * part, weight / weight.sum()))
+            on_named = sum(amount for amount, _ in named)
             spent = {"consumption": by_wages + by_owners - plant, "plant": plant + replacement,
-                     "government": by_government, "firms": outlays - replacement}
+                     "government": max(by_government - on_named, 0.0), "firms": outlays - replacement, "named": named}
             self.sold = self.sell(L, asked, spent, unsold)
             beyond = float(self.sold["beyond"].sum())
         else:
@@ -637,6 +654,8 @@ class Sales:
             W = np.bincount(ind, w, k)
             has = W[ind] > 0
             demand = np.where(has, on_industry[ind] * w / np.where(has, W[ind], 1.0), 0.0)
+            for amount, part in spent.get("named", ()):  # organs that buy from the firms they name
+                demand = demand + amount * part
             sold = np.minimum(demand, offered)
             excess = np.bincount(ind, demand - sold, k) + np.where(W > 0, 0.0, on_industry)
             room = offered - sold

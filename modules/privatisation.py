@@ -64,7 +64,9 @@ is able to act in concert, and popular resistance holds the pool shut and adds t
      that dominant capital took over, from the firms that now run them. Each year they pay
      the wage of the employees who came from the pool, grown with the working population.
      The same tax pays for it. So the takeover moves spending from public pay to purchases,
-     and does not leave the tax with a surplus.
+     and does not leave the tax with a surplus. The module records the employees each firm
+     took over, and the sales module has the organs buy from each firm in proportion to them.
+     A firm that buys such a firm takes over its part.
 
 Nothing in the rule comes from outside. Cohesion comes from the compass, resistance from the
 resistance module, and the pool is filled and emptied only by those two.
@@ -180,9 +182,8 @@ worth, and nothing more. Using the proceeds to retire debt is an addition.
 WHAT IS MISSING
 
 Government organs pay the firms the wage of the employees taken over, not the price. The
-markup on those employees is paid by other buyers, as with every markup in the model. The
-organs buy from all firms through the sales account, not from the firms that took over the
-services. Public employees pay no tax on their own pay. Public jobs won in a slump are paid
+markup on those employees is paid by other buyers, as with every markup in the model. Public
+employees pay no tax on their own pay. Public jobs won in a slump are paid
 the wage of the firms; in the 1930s they paid 38 to 50 per cent of average earnings (Darby,
 table 1). The
 sale of state-owned firms as whole firms is not modelled, only the takeover of employment.
@@ -193,7 +194,7 @@ Privatisation provokes no resistance of its own, which follows the book's remark
 population is "impartial to breadth", and may be too kind.
 """
 import numpy as np
-from core import Scale, Publish, Transfer, top_positions, lend_to_government, WAGE_EARNERS, GOVERNMENT
+from core import Scale, Publish, SetAttribute, Transfer, top_positions, lend_to_government, WAGE_EARNERS, GOVERNMENT
 
 TAX = "tax for public employment"       # this module's income component: what each firm pays, for each employee; the core sets it
 TAX_EARNINGS = "tax on earnings for public employment"
@@ -202,6 +203,9 @@ PAY = "pay of public employees"
 LENT = "lent to the government for public employment"   # below 0 in a year, repaid by it
 SERVICES = "organs buying services taken over"   # a party that spends all it receives, in the same year, on what firms sell
 PURCHASES = "purchases of services taken over"
+# An attribute: the employees each firm took over from the pool, in all years. The sales module has the organs buy the
+# services from these firms, each in proportion to this number.
+TAKEN = "services taken over"
 
 
 class Privatisation:
@@ -276,7 +280,8 @@ class Privatisation:
         # What each firm pays in tax for public employment is recorded by the core in this component.
         L.add_component(TAX, self.name, kind="income", transfers=True)
         if self.go_on_buying:
-            L.add_party(SERVICES, buys=True)
+            L.add_attribute(TAKEN, 0.0, 0.0, adds=True, owner=self.name)
+            L.add_party(SERVICES, buys=True, orders=TAKEN)
         self.pool = self.start_part * L.shared["workforce"]                              # part 1
         top = top_positions(L.cap(), np.arange(len(L)), self.top)
         return {c.key: c.value for c in self.readouts(L, L.n[top].sum())}
@@ -295,6 +300,10 @@ class Privatisation:
             factor = np.ones(len(L))
             factor[top] = 1 + take / held
             changes.append(Scale("employees", factor, self.name))
+            if self.go_on_buying:              # part 9: the organs go on buying these services from the firms that took them
+                taken = L.extra[TAKEN].copy()
+                taken[top] += take * L.n[top] / held
+                changes.append(SetAttribute(TAKEN, taken, self.name))
         else:
             take = 0.0
         # Part 4a: the price is a part of the capitalization that the takeover adds to the hundred largest firms.

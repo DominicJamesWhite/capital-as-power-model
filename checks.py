@@ -2083,11 +2083,12 @@ def check_sales_by_buyer():
         s.mix = np.array(mix, dtype=float)
         return L, s
 
-    def sell(L, s, **spent):
+    def sell(L, s, named=(), **spent):
         spent = {"consumption": 0.0, "plant": 0.0, "government": 0.0, "firms": 0.0, **spent}
-        unsold = 1150.0 - sum(spent.values())           # the two firms offer 690 and 460
-        out = s.sell(L, L.markup(), spent, unsold)
-        assert np.isclose(out["sold"].sum(), sum(spent.values())) and (out["sold"] <= out["offered"] + 1e-9).all()
+        total = sum(spent.values()) + sum(amount for amount, _ in named)
+        unsold = 1150.0 - total                          # the two firms offer 690 and 460
+        out = s.sell(L, L.markup(), {**spent, "named": list(named)}, unsold)
+        assert np.isclose(out["sold"].sum(), total) and (out["sold"] <= out["offered"] + 1e-9).all()
         return out
 
     # 1. Two industries: the first sells only to consumers, the second only to buyers of plant. Consumers spend
@@ -2123,10 +2124,21 @@ def check_sales_by_buyer():
     L, s = setup([0, 0], [[1, 0, 0]])
     L.extra[LAST_PRICE][:] = [L.p[0], 0.0]
     assert np.allclose(sell(L, s, consumption=1050.0)["loss"] / np.array([690.0, 460.0]), 100.0 / 1150.0)
+
+    # 3. An organ that names the firms it buys from. Consumers spend 950 in the one industry and the armed forces
+    #    100 with the second firm alone. The second firm is asked for 380 + 100 = 480 of its 460 and sells all of it;
+    #    the 20 it could not supply is bought from the first firm, which bears the whole 100 unsold. With the organ
+    #    buying by the industry, both firms lose 8.7 per cent.
+    L, s = setup([0, 0], [[1, 0, 0]])
+    L.extra[LAST_PRICE][:] = L.p
+    named = sell(L, s, named=[(100.0, np.array([0.0, 1.0]))], consumption=950.0)
+    assert np.allclose(named["loss"], [100.0, 0.0])
+    assert np.allclose(sell(L, s, consumption=950.0, government=100.0)["loss"] / np.array([690.0, 460.0]), 100.0 / 1150.0)
     print(f"31. Sales by buyer: when consumers spend 1,100 and buyers of plant 15 of the 1,150 offered, the firm that "
           f"sells plant bears all 35 unsold and the firm that sells to consumers none; with the same buyers the two lose "
           f"21 and 14. A firm whose price rose 2 per cent against its rival loses {moved[1]:.1%} of what it offers and "
-          f"the rival {moved[0]:.1%}, against 8.7% each with prices unchanged.")
+          f"the rival {moved[0]:.1%}, against 8.7% each with prices unchanged. When the armed forces spend 100 with the "
+          f"smaller firm alone, it sells all it offers and its rival bears the whole 100 unsold.")
 
 
 if __name__ == "__main__":

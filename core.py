@@ -351,6 +351,7 @@ class Ledger:
         self.parties = {WAGE_EARNERS, GOVERNMENT}
         self.holds = {GOVERNMENT: 0.0}
         self.buyers = set()      # the parties that spend all they receive, in the same year, on what firms sell
+        self.orders = {}         # for a party that buys from firms it names: the added attribute that names them
         self.overlap = {}        # for each overlap group, the part of a smaller premium's excess that counts
         self.discounts_overlap = set()   # the overlap groups whose discounts overlap as their premiums do (a switch for
                                          # comparisons; empty unless a run asks for it: every discount then counts in full)
@@ -373,18 +374,24 @@ class Ledger:
         if owner is not None:
             self.extra_owner[name] = owner
 
-    def add_party(self, name, holds=False, buys=False):
+    def add_party(self, name, holds=False, buys=False, orders=None):
         """Name a party to transfers that is not a firm, such as a group of households. A module
         calls this in its start(). With holds=False the party only receives. With holds=True it
         keeps what it receives and can pay it out later, as the government does. With buys=True
-        the party spends all it receives, in the same year, on what firms sell, and holds nothing."""
+        the party spends all it receives, in the same year, on what firms sell, and holds nothing.
+        `orders` names an added attribute that says which firms such a party buys from: each firm's
+        value, against the sum over all firms, is its part of what the party buys."""
         if holds and buys:
             raise LedgerError(f"party '{name}': a party that spends all it receives cannot hold money")
+        if orders is not None and not buys:
+            raise LedgerError(f"party '{name}': only a party that buys can name the firms it buys from")
         self.parties.add(name)
         if holds:
             self.holds.setdefault(name, 0.0)
         if buys:
             self.buyers.add(name)
+        if orders is not None:
+            self.orders[name] = orders
 
     # ---- components
 

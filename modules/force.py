@@ -15,7 +15,8 @@ that number from outside. It follows the depth regime that dominant capital itse
      because an apparatus of force outlasts the conflict that built it.
   3. The arms contractors. The contractors are the firms of the top hundred that sit in the
      arms sectors. If the coalitions module is on, the contractors are the firms of the top
-     hundred that carry its conflict label. No other firm receives a military order.
+     hundred that carry its conflict label. Other firms that make arms receive the rest of
+     the orders (part 9), but they hire no military jobs for them.
   4. Military orders. At full force, government organs spend a fixed part of all income on
      the military, and a fixed part of that spending goes to the contractors. The module
      turns that spending into a number of jobs on the contractors' books, as the same part
@@ -39,7 +40,17 @@ that number from outside. It follows the depth regime that dominant capital itse
      earnings, contractors included. Wage earners and firms pay it to the armed forces, which
      spend all of it on the orders. A firm cannot pay more than it earns. With 10 per cent of
      the people employed in military jobs, and the contractors' prices at the average, the
-     rate is 10 per cent. The module publishes the rate.
+     rate is 10 per cent. The module publishes the rate. The armed forces buy from the firms
+     that hold the orders: the module records each firm's orders in money, and the sales
+     module has the armed forces spend with those firms.
+  9. The other firms that make arms. The contractors receive the part `top_part` of all
+     military orders. The armed forces order the rest from the firms that make arms outside
+     the top hundred: those of the arms sectors, or, with the coalitions module on, those
+     that carry its conflict label. Each such firm's part is what it makes in money. With
+     `top_part` at 0.67, the other firms receive 0.33 ÷ 0.67, about half of what the
+     contractors receive. The same tax pays for it. These firms fill the orders from what
+     they make and hire nobody for them. With `smaller_orders` off, the contractors' part is
+     all the armed forces order.
 
 Force therefore does three things that an ordinary bout of stagflation does not do. It enlarges
 the arms contractors at the expense of every other firm, in the differential sense. It puts
@@ -86,6 +97,12 @@ WHAT IT RESTS ON
     expenditures must be legitimized by external threats", so that "domestic weapon
     procurement is inherently unstable". The arms sellers "succeeded in avoiding price
     competition". Parts 3 and 4 rest on this.
+  - Nitzan and Bichler, The Global Political Economy of Israel (2002), chapter 5, "The
+    weapondollar-petrodollar coalition", gives the same range of 62 to 72 per cent. It adds
+    that some firms "relied more heavily on defence sales, but were probably not big enough to
+    exercise political leverage", such as "Singer, Teledyne, E-Systems, Loral, FMC, Harsco and
+    Gencorp". Part 9 rests on this: the rest of the orders goes to firms that make arms and are
+    not among the largest.
   - Nitzan and Bichler, The Global Political Economy of Israel (2002), chapter 5, reporting
     Kalecki. Military spending "might have lessened the disciplinary impact of unemployment",
     but "the 'shortfall' was more than compensated for by the direct use of force and
@@ -114,6 +131,10 @@ backed by institutionalized force", and no source says how the tax for arms is d
 rate on all income is the rule of the public debt module. The speed at which force fades, the limit
 on yearly hiring and the rate of repression are additions. The choice of arms sectors is an
 addition, and it copies the sectors that the coalitions module gives to its conflict coalition.
+In part 9, sharing the rest of the orders among the other firms that make arms by what each
+makes is an addition. So is their filling the orders without hiring for them. The source's
+remaining 28 to 38 per cent went to every contractor outside its hundred largest, which may
+include firms that do not make arms.
 
 WHAT IS MISSING
 
@@ -130,7 +151,7 @@ close any boundary. The module holds no resistance
 to war itself.
 """
 import numpy as np
-from core import Scale, Publish, Transfer, top_positions, lend_to_government, WAGE_EARNERS, GOVERNMENT
+from core import Scale, Publish, SetAttribute, Transfer, top_positions, lend_to_government, WAGE_EARNERS, GOVERNMENT
 
 CONFLICT_LABEL, UNSET_LABEL = 1, -1     # the codes the coalitions module uses for its labels
 
@@ -140,6 +161,9 @@ TAX_EARNINGS = "tax on earnings for military orders"
 TAX_WAGES = "tax on wages for military orders"
 ORDERS = "military orders paid by the government"
 LENT = "lent to the government for military orders"     # below 0 in a year, repaid by it
+# An attribute: what the armed forces ordered from each firm in the year, in money. The sales module has them buy
+# from these firms.
+ORDERED = "military orders"
 
 
 class Force:
@@ -156,7 +180,9 @@ class Force:
     }
 
     def __init__(self, arms_sectors=(0, 1), lag=3.0, fade=0.15, military_part=0.15, top_part=0.67,
-                 take=0.5, repress=0.15, hold=0.1, floor=0.005, top=100):
+                 take=0.5, repress=0.15, hold=0.1, floor=0.005, top=100, smaller_orders=True):
+        self.smaller_orders = smaller_orders  # the armed forces also order the rest beyond `top_part` from the firms that make arms
+                                              # outside the top hundred (part 9); False: the contractors' part is all they order
         self.arms_sectors = arms_sectors    # sectors whose firms can be arms contractors (the conflict sectors of the coalitions module)
         self.lag = lag                      # years from contract to delivery: the level of force closes one part in this many of a gap each year (chapter 17, footnote)
         self.fade = fade                    # part of the gap closed each year while the call for force is below the level
@@ -174,15 +200,25 @@ class Force:
         self.in_law = False                 # whether the rate has been set
         self.wage_rate = 0.0                # the rate on wages: the same as the rate on earnings when set, then moved as the debt module orders
 
+    def in_arms(self, L, positions):
+        """Which of these firms make arms: those of the arms sectors, or, with the coalitions module on, those
+        that carry its conflict label."""
+        in_arms = np.isin(L.sector[positions], list(self.arms_sectors))
+        label = L.extra.get("coalition")            # the labels of the coalitions module, if it is on
+        if label is not None:
+            lab = label[positions]
+            in_arms = (lab == CONFLICT_LABEL) | ((lab == UNSET_LABEL) & in_arms)
+        return in_arms
+
     def contractors(self, L):
         """Positions of the arms contractors, and the top hundred."""
         top = top_positions(L.cap(), np.arange(len(L)), self.top)
-        in_arms = np.isin(L.sector[top], list(self.arms_sectors))
-        label = L.extra.get("coalition")            # the labels of the coalitions module, if it is on
-        if label is not None:
-            lab = label[top]
-            in_arms = (lab == CONFLICT_LABEL) | ((lab == UNSET_LABEL) & in_arms)
-        return top[in_arms], top
+        return top[self.in_arms(L, top)], top
+
+    def smaller(self, L, top):
+        """Positions of the firms that make arms outside the top hundred."""
+        rest = np.setdiff1d(np.arange(len(L)), top)
+        return rest[self.in_arms(L, rest)]
 
     def readouts(self, L):
         mine, top = self.contractors(L)
@@ -197,7 +233,9 @@ class Force:
     def start(self, L):
         # What each firm pays in tax for military orders is recorded by the core in this component.
         L.add_component(TAX, self.name, kind="income", transfers=True)
-        L.add_party(ARMED_FORCES, buys=True)      # they spend the whole tax on the orders, in the same year
+        # They spend the whole tax on the orders, in the same year, with the firms that hold the orders.
+        L.add_attribute(ORDERED, 0.0, 0.0, adds=True, owner=self.name)
+        L.add_party(ARMED_FORCES, buys=True, orders=ORDERED)
         return {c.key: c.value for c in self.readouts(L)}
 
     def propose(self, L, rng):
@@ -239,6 +277,17 @@ class Force:
         # earnings before this tax, and the armed forces spend what is paid on the orders.
         price = float((L.n[mine] * L.p[mine]).sum() / held) if mine.size else float((L.n * L.p).sum() / employed)
         orders = self.jobs * price
+        # Part 9: the rest of the orders, beyond the part `top_part` that the contractors receive, goes to the firms
+        # that make arms outside the top hundred. Each firm's part is what it makes in money.
+        ordered = np.zeros(len(L))
+        if mine.size:
+            ordered[mine] = orders * L.n[mine] * L.p[mine] / (L.n[mine] * L.p[mine]).sum()
+        others = self.smaller(L, top) if self.smaller_orders and 0 < self.top_part < 1 else np.zeros(0, dtype=int)
+        if others.size and orders > 0 and (L.n[others] * L.p[others]).sum() > 0:
+            rest = orders * (1.0 - self.top_part) / self.top_part
+            ordered[others] = rest * L.n[others] * L.p[others] / (L.n[others] * L.p[others]).sum()
+            orders += rest
+        changes.append(SetAttribute(ORDERED, ordered, self.name))
         wages = L.wage_bill()
         base = np.maximum(L.earnings() - L.n * L.components[TAX], 0.0)
         # The rate is set in law in the first year with orders, to cover them. The tax goes to
