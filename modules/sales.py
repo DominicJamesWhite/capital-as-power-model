@@ -29,8 +29,11 @@ firms sell.
   4. Owners lay out on goods what firms pay out to them, kept level against the wage. Firms
      decide two outlays: what they pay out, which moves each year part of the way toward a
      part of what owners earned (`paid_out`), and the equipment of the year's new jobs, which
-     they buy whatever they have kept. With the capacity module on, a job needs equipment only
-     where the firm's plant did not already hold it. What firms keep is not decided. It is worked out at the
+     they order whatever they have kept. With the capacity module on, a job needs equipment only
+     where the firm's plant did not already hold it. Owners are paid first. Firms buy plant only
+     with what is left after the payout (`plant_waits`), and the jobs whose plant they could not
+     buy stay on order. The capacity module counts them again the next year, so plant is counted
+     only when it is paid for. What firms keep is not decided. It is worked out at the
      end of the year, as what owners earned less what was paid out to them, and published as a
      result. Owners here are the owners of the firms and every party that receives payments as
      a holder of debt.
@@ -168,6 +171,27 @@ from the national accounts of the United States for 1947 to 2019 (Bureau of Econ
     terms of power: what wage earners won as a claim on the government for those the firms
     do not employ, which shrank as their organisation weakened after 1980.
 
+WHAT GOES SHORT FIRST
+
+When owners and firms plan to lay out more than owners have, the plant waits and the payout does
+not (`plant_waits`, on).
+
+  - Brav, Graham, Harvey and Michaely, "Payout policy in the 21st century" (NBER working paper
+    9657, 2003; Journal of Financial Economics, 2005), a survey of 384 financial executives:
+    "With dividends, managers would consider raising external capital or delaying investment so
+    that they can maintain their (inflexible) level of dividends per share". Their summary table:
+    "First maintain historic dividend level, then make incremental investment decisions". The
+    survey finds repurchases of shares flexible. The payout here comes from the national
+    accounts, which count dividends and interest, not repurchases.
+  - The national accounts agree. The fit for `paid_out` above finds that the payout moves by
+    0.02 for each unit built.
+  - In the model owners cannot raise money from outside. The money they lack was spent on goods
+    that others bought, so the plant waits.
+
+In terms of power: owners take their income first, and building for industry waits. With the
+setting off, all that owners and firms buy counts as building, and plant is counted for every new
+job, paid for or not.
+
 WHO BEARS A SHORTFALL
 
 Within one industry the book says little. Nitzan's thesis (1992, chapter 8, "Inflationary
@@ -206,7 +230,7 @@ they are not among the goods offered; their pay is counted with what wage earner
 import numpy as np
 from core import (ScaleComponent, SetComponent, SetAttribute, Publish, Transfer, top_positions, lend_to_government,
                   WAGE_EARNERS, GOVERNMENT, ROUNDING)
-from modules.capacity import PLANT
+from modules.capacity import plant_held
 
 # The part of a firm's markup given up by cutting its price for want of sales, as far as no later
 # rise has restored it. A later rise of the firm's markup, from any rule, restores this component
@@ -245,7 +269,8 @@ class Sales:
     name = "sales"
     reads = ("jobs_created", "party_flows", "transfers", "capital_share", "unemployment")
     supplies = ("unsold", "sold_part", "sales_cut", "bought_not_built", "sales_account", "kept_part",
-                "deficit_part", "benefit_paid", "accumulation_differential", "accumulation_share", "crisis_of_capital")
+                "deficit_part", "benefit_paid", "accumulation_differential", "accumulation_share", "crisis_of_capital",
+                "plant_unpaid")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "unsold": ("Unsold part", "share", "Part of the value that firms offered last year that nobody bought."),
         "sold_part": ("Priced earnings received", "share", "Part of the earnings that firms priced for last year that owners received."),
@@ -257,12 +282,14 @@ class Sales:
         "accumulation_differential": ("Differential accumulation holds", "index", "1 if differential capitalization has not fallen over the years judged, 0 if it has."),
         "accumulation_share": ("Capitalist share holds", "index", "1 if the capitalist share of income has not fallen over the years judged, 0 if it has."),
         "crisis_of_capital": ("Crisis for capital", "index", "1 if either condition of accumulation fails, 0 if both hold."),
+        "plant_unpaid": ("Plant not paid for", "share", "Part of the plant that firms ordered last year that owners had no money for. It stays on order."),
     }
 
     def __init__(self, job_cost=3.0, price_give=0.5, held_back=1.0, buy_instead=1.0, paid_out=0.75,
                  payout_follows=0.5, benefit=0.13, judged_over=5, significant=0.01, top=100, top_sensitivity=0.81,
-                 replaced=0.08):
+                 replaced=0.08, plant_waits=True):
         self.job_cost = job_cost        # money spent on equipment for each new job, in years of the wage
+        self.plant_waits = plant_waits  # firms keep their payout and delay the plant that owners have no money for (Brav, Graham, Harvey and Michaely 2005)
         self.replaced = replaced        # part of the plant in use that wears out in a year and is replaced (fixed assets of the United States)
         self.price_give = price_give    # part of its shortfall that a price-cutting seller takes out of its markup within a year
         self.held_back = held_back      # fall in the hiring rate of a firm of dominant capital per unit of the unsold part
@@ -293,7 +320,8 @@ class Sales:
         L.add_component(CARRIED, self.name, kind="cost")
         L.add_component(BENEFIT_TAX, self.name, kind="income", transfers=True)
         return {"unsold": 0.0, "sold_part": 1.0, "sales_cut": 0.0, "bought_not_built": 0.0, "sales_account": {}, "kept_part": 0.0,
-                "deficit_part": 0.0, "benefit_paid": 0.0, "accumulation_differential": 1.0, "accumulation_share": 1.0, "crisis_of_capital": 0.0}
+                "deficit_part": 0.0, "benefit_paid": 0.0, "accumulation_differential": 1.0, "accumulation_share": 1.0, "crisis_of_capital": 0.0,
+                "plant_unpaid": 0.0}
 
     def reckon(self, L, asked):
         """The account of the year just ended, in money. Returns it as a dictionary."""
@@ -330,14 +358,14 @@ class Sales:
         has_government = organs + self.carried[GOVERNMENT]
         # The equipment of the jobs that firms added last year. With the capacity module on, only the jobs that
         # plant did not already hold need equipment: people taken back on into idle plant need none.
-        held = L.extra.get(PLANT)
+        # A job whose plant owners had no money for last year is still on order (capacity module).
+        held = plant_held(L)
         added = float(A.get("jobs_created", 0.0)) if held is None else float(np.maximum(n - held, 0.0).sum())
-        building = self.job_cost * wage * added
+        ordered = building = self.job_cost * wage * added
         # The plant replaced, which firms priced for and bought from firms. Net building, as the national accounts
         # count it, is all building less the wear of all plant: idle plant wears out too and is not replaced.
         replacement = float((n * wage * L.components.get(REPLACED, 0.0)).sum())
         idle = 0.0 if held is None else float(np.maximum(held - n, 0.0).sum())
-        net_building = building - self.replaced * self.job_cost * wage * idle
         # What is paid out is below nothing after a year in which owners lost more than they earned: they
         # then pay money into the firms to meet the wages that sales did not pay back, and buy no goods.
         outlay = max(self.payout, 0.0) * wage
@@ -353,6 +381,11 @@ class Sales:
         unsold = rest - by_owners
         if unsold < 1e-12 * offered:                      # a rounding error is not unsold goods
             by_owners, unsold = rest, 0.0
+        if self.plant_waits:
+            # Firms keep their payout and delay building: what owners had no money for is plant not bought,
+            # and its jobs stay on order for next year.
+            building = min(building, max(by_owners - min(outlay, by_owners), 0.0))
+        net_building = building - self.replaced * self.job_cost * wage * idle
         # The part of the unsold goods beyond what firms can book as a loss: their lenders lend it to them.
         beyond = max(unsold - (1.0 - ROUNDING) * priced, 0.0)
         income = priced - unsold + beyond + to_firms + holders     # owners' money income of the year
@@ -365,8 +398,9 @@ class Sales:
                 "bought_by_owners": by_owners, "bought_by_firms": outlays, "unsold": unsold,
                 "wage_earners_had": has_wages, "government_had": has_government,
                 "owners_had": had, "owners_income": income, "owners_saved": had - by_owners,
-                "owners_short": max(outlay + building - by_owners, 0.0), "lent_to_firms": beyond,
-                "owners_outlay": outlay, "kept": income - outlay, "building": building, "replacement": replacement,
+                "owners_short": max(outlay + ordered - by_owners, 0.0), "lent_to_firms": beyond,
+                "owners_outlay": outlay, "kept": income - outlay, "building": building, "building_ordered": ordered,
+                "replacement": replacement,
                 "net_building": net_building, "lent": lent, "repaid": repaid,
                 "borrowed_by_government": borrowed, "to_firms": to_firms,
                 "kept_for_next_year": self.carried[WAGE_EARNERS] + self.carried[GOVERNMENT]}
@@ -408,6 +442,9 @@ class Sales:
                    # the merger module adds this to the employees each buyer seeks next year
                    Publish("bought_not_built", float(self.buy_instead * held_back), self.name),
                    Publish("sales_account", dict(a), self.name),
+                   # the capacity module takes this part of each firm's order off its plant next year
+                   Publish("plant_unpaid", float(1.0 - a["building"] / a["building_ordered"]) if a["building_ordered"] > 0 else 0.0,
+                           self.name),
                    Publish("kept_part", float(a["kept"] / a["priced_earnings"]), self.name),
                    Publish("deficit_part", float(a["borrowed_by_government"] / (a["wages"] + a["priced_earnings"])), self.name),
                    Publish("accumulation_differential", differential, self.name),

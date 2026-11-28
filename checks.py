@@ -905,7 +905,10 @@ def check_sales_account():
                 # What owners and firms planned beyond what they bought is a plan they had no money for.
                 if a["kept_for_next_year"] <= tol:
                     assert a["owners_saved"] <= tol
-                    assert abs(a["owners_short"] - max(a["owners_outlay"] + a["building"] - a["owners_had"], 0.0)) <= tol
+                    assert abs(a["owners_short"] - max(a["owners_outlay"] + a["building_ordered"] - a["owners_had"], 0.0)) <= tol
+                    # The payout comes first: plant is bought only with what is left after it, and never beyond the order.
+                    assert a["building"] <= a["building_ordered"] + tol
+                    assert abs(a["building"] - min(a["building_ordered"], max(a["bought_by_owners"] - a["owners_outlay"], 0.0))) <= tol
                     largest_short = max(largest_short, a["owners_short"] / a["priced_earnings"])
                 kept = a["kept_for_next_year"]
                 years += 1
@@ -1648,7 +1651,7 @@ def check_markups_near_nothing():
 def check_idle_plant():
     """A firm that takes people back on into idle plant builds nothing, idle plant wears, a buyer takes over its
     target's plant, and the sales module counts as building only the jobs that plant did not hold."""
-    from modules.capacity import Capacity, PLANT
+    from modules.capacity import Capacity, PLANT, ORDERED
     from modules.sales import Sales
     plan = {1: lambda L: [Scale("employees", np.array([0.5, 1.2, 1.0, 1.0]), "hand")],
             2: lambda L: [Scale("employees", np.array([1.6, 1.0, 1.0, 1.0]), "hand"),
@@ -1661,16 +1664,26 @@ def check_idle_plant():
                shared={"workforce": 1000.0})
     m = Model(L, [Capacity(wear=0.1), Fixed("hand", hand)], top=1)
     m.step()                                      # firm 0 dismisses half its people, firm 1 hires a fifth more
-    building = Sales().reckon(m.L, m.L.markup())["building"]
+    building = Sales().reckon(m.L, m.L.markup())["building_ordered"]
     assert np.isclose(building, 3.0 * 20.0)       # only firm 1's 20 new jobs need equipment
     r2 = m.step()                                 # firm 0 takes 30 back on into idle plant; firm 2 buys firm 3
     assert np.isclose(r2["published"]["places_built"], 20.0 / 280.0)
     assert np.allclose(m.L.extra[PLANT], [95.0, 120.0, 110.0])     # 50 idle wore by a tenth; the buyer holds both plants
     r3 = m.step()
     assert np.isclose(r3["published"]["places_built"], 0.0) and np.isclose(r3["published"]["idle_part"], 15.0 / 325.0)
+    # Owners had no money for half of firm 1's order of 20 jobs: those 10 jobs stay on order, and the next year
+    # both the sales module and this module count them again.
+    m.L.extra[ORDERED] = np.array([0.0, 20.0, 0.0])
+    m.L.accounts["plant_unpaid"] = 0.5
+    again = Sales().reckon(m.L, m.L.markup())["building_ordered"]
+    assert np.isclose(again, 3.0 * 10.0)
+    r4 = m.step()
+    assert np.isclose(r4["published"]["places_built"], 10.0 / 310.0)
+    assert np.allclose(m.L.extra[ORDERED], [0.0, 10.0, 0.0]) and np.isclose(m.L.extra[PLANT][1], 120.0)
     print(f"24. Idle plant: a firm that dismisses half its people and takes some back on builds nothing, its idle "
           f"plant wears by a tenth a year, a buyer takes over its target's plant, and the sales module counts "
-          f"equipment of {building:.0f} wages for the 20 jobs that plant did not hold.")
+          f"equipment of {building:.0f} wages for the 20 jobs that plant did not hold. When owners had no money "
+          f"for half of an order of 20 jobs, the other 10 are ordered again the next year, for {again:.0f} wages.")
 
 
 def check_tax_cut():

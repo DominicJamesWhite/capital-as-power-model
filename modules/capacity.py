@@ -15,10 +15,15 @@ business takes as standard. At the start of a run every firm holds plant for the
      the top 100 take over (privatisation module) arrive with their plant.
   4. The sales module, when this module is on, counts as building only the jobs that plant did
      not already hold. A firm that takes people back on into idle plant buys no equipment.
+  5. Each year a firm orders plant for the jobs its plant does not hold. The module counts the
+     plant as built, and keeps the order. The next year the sales module says what part of all
+     orders owners had no money for (`plant_unpaid`). The module takes that part of each firm's
+     order off its plant, so those jobs are ordered again. Plant is counted only when it is paid
+     for.
 
 The module publishes the part of all plant that stands idle beyond the standard, and the jobs
-built in the year as a part of employees. It changes no term of any firm other than its own
-record of plant.
+ordered in the year as a part of employees. It changes no term of any firm other than its own
+record of plant and of orders.
 
 WHAT IT RESTS ON
 
@@ -47,21 +52,33 @@ WHAT IS ADDED
 That plant is counted in jobs; that a run starts with no idle plant; that idle plant is not
 replaced; that the plant of a closed firm is lost and not sold to the firms that take on its
 buyers; that people hired by any module other than the privatisation module need plant like
-any others.
+any others; that an order that was not paid for is carried in full to the next year, and every
+firm's order loses the same part of itself.
 """
 import numpy as np
 from core import Publish, SetAttribute, top_positions
 
-PLANT = "plant in place"     # each firm's plant, in the jobs it holds at the standard use
+PLANT = "plant in place"     # each firm's plant, in the jobs it holds at the standard use, if every order last year was paid for
+ORDERED = "plant ordered"    # each firm's order of plant last year, in jobs; the sales module says what part was not paid for
+
+
+def plant_held(L):
+    """Each firm's plant, in jobs, less the part of last year's order that owners had no money for.
+    None without the capacity module."""
+    held = L.extra.get(PLANT)
+    if held is None:
+        return None
+    unpaid = float(L.accounts.get("plant_unpaid", 0.0))
+    return held - unpaid * L.extra[ORDERED] if unpaid > 0 else held
 
 
 class Capacity:
     name = "capacity"
-    reads = ()                    # it also reads privatisation_jobs when the privatisation module is on
+    reads = ()                    # it also reads privatisation_jobs and plant_unpaid when the privatisation and sales modules are on
     supplies = ("idle_part", "places_built")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "idle_part": ("Idle plant", "share", "Part of all plant that stands idle beyond the standard use."),
-        "places_built": ("Jobs built", "rate", "Jobs that plant did not hold, equipped in the year just ended, as a part of employees."),
+        "places_built": ("Jobs ordered", "rate", "Jobs that plant did not hold, for which firms order plant this year, as a part of employees."),
     }
 
     def __init__(self, wear=0.08, top=100):
@@ -70,11 +87,12 @@ class Capacity:
 
     def start(self, L):
         L.add_attribute(PLANT, L.n.copy(), 0.0, adds=True, owner=self.name)
+        L.add_attribute(ORDERED, 0.0, 0.0, adds=True, owner=self.name)
         return {"idle_part": 0.0, "places_built": 0.0}
 
     def propose(self, L, rng):
-        held, n = L.extra[PLANT], L.n
-        built = np.maximum(n - held, 0.0)            # jobs equipped last year beyond the plant held
+        held, n = plant_held(L), L.n
+        built = np.maximum(n - held, 0.0)            # jobs that plant does not hold: the order of this year
         idle = np.maximum(held - n, 0.0)
         plant = n + idle * (1.0 - self.wear)
         # Public employees whom the top 100 take over this year (privatisation module) arrive with their plant:
@@ -84,6 +102,6 @@ class Capacity:
             top = top_positions(L.cap(), np.arange(len(L)), self.top)
             plant[top] += arriving * n[top] / max(float(n[top].sum()), 1e-300)
         whole = float(np.maximum(held, n).sum())
-        return [SetAttribute(PLANT, plant, self.name),
+        return [SetAttribute(PLANT, plant, self.name), SetAttribute(ORDERED, built, self.name),
                 Publish("idle_part", float(idle.sum() / whole) if whole > 0 else 0.0, self.name),
                 Publish("places_built", float(built.sum() / max(n.sum(), 1e-300)), self.name)]

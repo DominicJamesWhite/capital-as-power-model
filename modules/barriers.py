@@ -122,7 +122,7 @@ counted as part of its own industry.
 """
 import numpy as np
 from core import Scale, Found, Publish, top_positions
-from modules.capacity import PLANT
+from modules.capacity import PLANT, ORDERED
 
 ID = "barrier_firm_number"     # the added per-firm number that lets the module see which firms disappeared
 
@@ -290,8 +290,10 @@ class Barriers:
             # moves plant from one owner to another and builds none.
             extra = None
             if PLANT in L.extra:
-                changes.append(Scale(PLANT, factor, self.name))
-                extra = {PLANT: L.extra[PLANT][src] * np.array(new_n) / L.n[src]}
+                extra = {}
+                for name in (PLANT, ORDERED):     # the plant, and last year's order of plant
+                    changes.append(Scale(name, factor, self.name))
+                    extra[name] = L.extra[name][src] * np.array(new_n) / L.n[src]
             changes.append(Found(np.array(new_n), None, L.h[src].copy(), L.d[src].copy(),
                                  np.array(new_ind, dtype=int), self.name, extra=extra,
                                  components=L.components_of(src)))

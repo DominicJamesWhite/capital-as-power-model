@@ -147,13 +147,13 @@ def make_tests():
              source="Bureau of Economic Analysis, series A922RC, A053RC and W255RC, in data/kept_and_borrowed.csv.",
              us=g[0], low=g[1], high=g[2], span="1960 to 2019", yearly=borrowed),
         dict(key="gross_building", label="What firms spend on plant", unit="share",
-             model="The equipment of new jobs plus the plant replaced, from the sales account, as a part of the wage bill.",
+             model="The equipment that firms bought for new jobs plus the plant replaced, from the sales account, as a part of the wage bill.",
              data="Private nonresidential fixed investment, as a part of the wages and salaries of private industries.",
              source="Bureau of Economic Analysis, fixed assets accounts (series i3ntotl1es00) and series A132RC, "
                     "in data/private_investment.csv.",
              us=gross[0], low=gross[1], high=gross[2], span="1951 to 2019", yearly=gross_building),
         dict(key="net_building", label="Net addition to plant", unit="share",
-             model="The equipment of new jobs less the wear of idle plant, which is not replaced, as a part of the wage bill.",
+             model="The equipment that firms bought for new jobs less the wear of idle plant, which is not replaced, as a part of the wage bill.",
              data="Private nonresidential fixed investment less the depreciation of the same assets at current cost, as a "
                   "part of the wages and salaries of private industries.",
              source="Bureau of Economic Analysis, fixed assets accounts (series i3ntotl1es00 and m1ntotl1es00) and series "
