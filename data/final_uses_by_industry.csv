@@ -1,0 +1,67 @@
+code,commodity,consumption,plant,government
+111CA,Farms,1245704,0,44430
+113FF,"Forestry, fishing, and related activities",132625,0,67907
+211,Oil and gas extraction,0,0,20286
+212,"Mining, except oil and gas",9543,4532,83338
+213,Support activities for mining,0,1973444,0
+22,Utilities,5149768,0,479129
+23,Construction,10255914,7793376,6700906
+321,Wood products,219632,8407,55330
+327,Nonmetallic mineral products,261604,0,40115
+331,Primary metals,29036,0,14313
+332,Fabricated metal products,305702,240054,277870
+333,Machinery,165357,4282204,255928
+334,Computer and electronic products,1658155,3929281,1243464
+335,"Electrical equipment, appliances, and components",892864,526043,158471
+3361MV,"Motor vehicles, bodies and trailers, and parts",4249730,4605116,638312
+3364OT,Other transportation equipment,434533,1044234,1338960
+337,Furniture and related products,952832,630167,53635
+339,Miscellaneous manufacturing,1904093,876073,148667
+311FT,Food and beverage and tobacco products,10502839,0,1059236
+313TT,Textile mills and textile product mills,518520,41584,75672
+315AL,Apparel and leather and allied products,3019787,0,68741
+322,Paper products,453581,0,294915
+323,Printing and related support activities,83942,0,331816
+324,Petroleum and coal products,3942274,0,1964407
+325,Chemical products,4715344,65979,621677
+326,Plastics and rubber products,677506,5049,228601
+42,Wholesale trade,8972248,3562295,1281921
+441,Motor vehicle and parts dealers,3217935,315057,0
+445,Food and beverage stores,3982592,3064,432
+452,General merchandise stores,4084235,37477,473
+4A0,Other retail,13494051,639768,12005
+481,Air transportation,2293414,8231,268300
+482,Rail transportation,140901,53027,62419
+483,Water transportation,339645,226,62582
+484,Truck transportation,1601670,445220,224372
+485,Transit and ground passenger transportation,711182,0,216828
+486,Pipeline transportation,41972,0,20580
+487OS,Other transportation and support activities,295823,0,18851
+493,Warehousing and storage,6530,0,90522
+511,"Publishing industries, except internet (includes software)",1643431,1440665,351561
+512,Motion picture and sound recording industries,700804,761099,35711
+513,Broadcasting and telecommunications,5827802,638949,1128403
+514,"Data processing, internet publishing, and other information services",479723,374366,551666
+521CI,"Federal Reserve banks, credit intermediation, and related activities",4399406,0,306834
+523,"Securities, commodity contracts, and investments",3658227,0,394215
+524,Insurance carriers and related activities,6726056,0,51631
+525,"Funds, trusts, and other financial vehicles",2706866,0,22778
+HS,Housing,34512962,0,0
+ORE,Other real estate,2223314,353867,883229
+532RL,Rental and leasing services and lessors of intangible assets,1744270,0,179034
+5411,Legal services,2450332,0,214414
+5415,Computer systems design and related services,0,3643773,1653565
+5412OP,"Miscellaneous professional, scientific, and technical services",1223907,7707498,4827441
+55,Management of companies and enterprises,0,0,19
+561,Administrative and support services,1036219,0,952381
+562,Waste management and remediation services,418419,0,376585
+61,Educational services,5888351,0,202911
+621,Ambulatory health care services,16810628,0,125431
+622,Hospitals,16139615,0,0
+623,Nursing and residential care facilities,4012921,0,57276
+624,Social assistance,3356764,0,17224
+711AS,"Performing arts, spectator sports, museums, and related activities",1270294,89131,39182
+713,"Amusements, gambling, and recreation industries",3319839,0,41967
+721,Accommodation,2435256,0,97387
+722,Food services and drinking places,11720964,0,192349
+81,"Other services, except government",10756682,0,524728

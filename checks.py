@@ -745,11 +745,11 @@ def check_sales_account():
     assert np.isclose(r2b["published"]["unsold"], 33.75 / 1420) and np.isclose(r2b["capital_share"], 146.25 / 1146.25)
     assert np.isclose(L.p[0], 1.18 + 0.24) and np.allclose(L.e, [0.18 * (1 - lost), 0.18 * (1 - lost)])
 
-    # The same year with the default split. The firm of dominant capital keeps the part x ** 0.81 of its priced
-    # earnings and the other firm x; together they lose the 33.75 unsold. The dominant firm holds back the unsold
-    # part of its own goods.
+    # The same year with the unsold amount shared out (`by_buyer` off). The firm of dominant capital keeps the part
+    # x ** 0.81 of its priced earnings and the other firm x; together they lose the 33.75 unsold. The dominant firm
+    # holds back the unsold part of its own goods. Sales firm by firm are tested in check_sales_by_buyer.
     L = Ledger(employees=[600.0, 400.0], epe=0.15, industry=[0, 0], sector_of_industry=[0])
-    m = Model(L, [Push(), Sales(top=1, replaced=0.0, job_cost=3.0)], top=1)
+    m = Model(L, [Push(), Sales(top=1, replaced=0.0, job_cost=3.0, by_buyer=False)], top=1)
     with np.errstate(divide="ignore"):
         m.step()
         r2 = m.step()
@@ -2071,6 +2071,64 @@ def check_own_pay():
           f"industry has half its employees organised pays {two[0] / two[1]:.3f} times the other.")
 
 
+def check_sales_by_buyer():
+    """Sales firm by firm: each buyer spends in the industries it buys from, buyers move from a firm whose price
+    rose against its industry, no firm sells more than it offers, and all sales add up to what buyers spent."""
+    from modules.sales import Sales, LAST_PRICE
+
+    def setup(industry, mix, switching=3.9):
+        L = Ledger(employees=[600.0, 400.0], epe=0.15, industry=industry, sector_of_industry=[0] * (max(industry) + 1))
+        s = Sales(replaced=0.0, switching=switching)
+        s.register(L)
+        s.mix = np.array(mix, dtype=float)
+        return L, s
+
+    def sell(L, s, **spent):
+        spent = {"consumption": 0.0, "plant": 0.0, "government": 0.0, "firms": 0.0, **spent}
+        unsold = 1150.0 - sum(spent.values())           # the two firms offer 690 and 460
+        out = s.sell(L, L.markup(), spent, unsold)
+        assert np.isclose(out["sold"].sum(), sum(spent.values())) and (out["sold"] <= out["offered"] + 1e-9).all()
+        return out
+
+    # 1. Two industries: the first sells only to consumers, the second only to buyers of plant. Consumers spend
+    #    1,100 and buyers of plant 15. Consumers find the first industry's 690 sold out and buy 410 from the second,
+    #    so the whole 35 unsold falls on the firm that sells plant. With 50 spent on plant and 1,065 by consumers
+    #    the same 35 falls on it. When the two industries sell to the same buyers, each firm loses in proportion to
+    #    what it offers, 21 and 14. When buyers spend all 1,150, every firm sells all it offers.
+    L, s = setup([0, 1], [[1, 0, 0], [0, 1, 0]])
+    plant = sell(L, s, consumption=1100.0, plant=15.0)
+    assert np.allclose(plant["loss"], [0.0, 35.0]) and np.allclose(plant["lost"], [0.0, 35.0 / 60.0])
+    assert np.allclose(sell(L, s, consumption=1065.0, plant=50.0)["loss"], [0.0, 35.0])
+    L2, s2 = setup([0, 1], [[1, 0, 0], [1, 0, 0]])
+    assert np.allclose(sell(L2, s2, consumption=1100.0, plant=15.0)["loss"], [21.0, 14.0])
+    all_sold = s.sell(L, L.markup(), {"consumption": 1150.0, "plant": 0.0, "government": 0.0, "firms": 0.0}, 0.0)
+    assert np.array_equal(all_sold["sold"], all_sold["offered"]) and not all_sold["loss"].any()
+
+    # 2. One industry. Over the year the second firm's price rose 2 per cent and the first firm's did not. Buyers
+    #    spend 1,050, so 100 is unsold. The second firm loses a larger part of what it offers than the first, as the
+    #    elasticity of 3.9 sets it; with an elasticity of 0 both lose the same part. A firm with no year behind it
+    #    is taken to have kept its price against the industry.
+    for switching in (3.9, 0.0):
+        L, s = setup([0, 0], [[1, 0, 0]], switching)
+        L.extra[LAST_PRICE][:] = [L.p[0], L.p[1] / 1.02]
+        out = sell(L, s, consumption=1050.0)
+        G = out["offered"]
+        mean = 0.4 * np.log(1.02)
+        w = G * np.exp(np.array([-mean, np.log(1.02) - mean])) ** (-switching)
+        assert np.allclose(out["sold"], 1050.0 * w / w.sum())
+        if switching:
+            part = out["loss"] / G
+            assert part[1] > part[0] > 0
+            moved = part
+    L, s = setup([0, 0], [[1, 0, 0]])
+    L.extra[LAST_PRICE][:] = [L.p[0], 0.0]
+    assert np.allclose(sell(L, s, consumption=1050.0)["loss"] / np.array([690.0, 460.0]), 100.0 / 1150.0)
+    print(f"31. Sales by buyer: when consumers spend 1,100 and buyers of plant 15 of the 1,150 offered, the firm that "
+          f"sells plant bears all 35 unsold and the firm that sells to consumers none; with the same buyers the two lose "
+          f"21 and 14. A firm whose price rose 2 per cent against its rival loses {moved[1]:.1%} of what it offers and "
+          f"the rival {moved[0]:.1%}, against 8.7% each with prices unchanged.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -2102,4 +2160,5 @@ if __name__ == "__main__":
     check_redistribution()
     check_plant_by_firm()
     check_own_pay()
-    print("All thirty checks passed.")
+    check_sales_by_buyer()
+    print("All thirty-one checks passed.")
