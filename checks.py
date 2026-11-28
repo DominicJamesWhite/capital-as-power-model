@@ -2319,6 +2319,34 @@ def check_markup_amounts():
           "cancel on a markup of a millionth leave every part finite.")
 
 
+def check_drift_as_amount():
+    """Cost cutting's drift back toward the industry adds to the year's other moves of the markup by an amount. Two
+    firms of one industry have markups of 0.10 and 0.000001, and the draws are 0."""
+    from modules.costcutting import CostCutting
+    def one_year(as_amount, rise):
+        L = Ledger(employees=[100.0, 100.0], epe=0.10, industry=[0, 0], sector_of_industry=[0])
+        L.components[BASE][1] = 1e-6
+        L.refresh()
+        level = float(L.stacking_markup().mean())
+        back = (level / L.markup()) ** 0.3
+        up = Fixed("up", lambda L: [MoveMarkup("up part", np.array([0.0, rise]), "up")], lambda L: L.add_component("up part", "up"))
+        Model(L, [CostCutting(whole_spread=False, gain=0.0, drift_as_amount=as_amount), up], top=1, netting=False).step()
+        return L.markup(), back
+    # With another module adding 0.05 to the low markup, the drift back as a ratio multiplies the new markup by about
+    # 26. As an amount it adds about 0.000026.
+    ratio, back = one_year(False, 0.05)
+    amount, _ = one_year(True, 0.05)
+    assert np.isclose(ratio[1], (1e-6 + 0.05) * back[1], rtol=1e-9) and ratio[1] > 1.0
+    assert np.isclose(amount[1], 1e-6 * back[1] + 0.05, rtol=1e-9)
+    # With no other move, the firm below its industry drifts up by the same ratio either way.
+    ratio_alone, _ = one_year(False, 0.0)
+    amount_alone, _ = one_year(True, 0.0)
+    assert np.isclose(ratio_alone[1], amount_alone[1], rtol=1e-9) and np.isclose(amount_alone[1], 1e-6 * back[1], rtol=1e-9)
+    print(f"36. Cost cutting's drift back: on a markup of 0.000001 that another module raises by 0.05 in the same year, "
+          f"the drift back as an amount gives {amount[1]:.4f}, where as a ratio it gives {ratio[1]:.2f}. With no other "
+          f"move, both give {amount_alone[1]:.2g}.")
+
+
 def check_held_by_firm():
     """Production held back firm by firm: each firm of dominant capital holds back the unsold part of its own goods, and
     seeks as many employees by buying firms. A firm outside dominant capital holds back nothing. With the setting off, the
@@ -2407,4 +2435,5 @@ if __name__ == "__main__":
     check_public_debt_holders()
     check_markup_amounts()
     check_held_by_firm()
-    print("All thirty-five checks passed.")
+    check_drift_as_amount()
+    print("All thirty-six checks passed.")

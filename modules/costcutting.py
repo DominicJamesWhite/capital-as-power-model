@@ -59,7 +59,7 @@ together. That the ratio holds for one firm's cut in one year is this model's ow
 equipment is bought for cuts and runs are the runs without this part.
 """
 import numpy as np
-from core import ScaleComponent, SetAttribute, SetComponent, squeeze
+from core import MoveMarkup, ScaleComponent, SetAttribute, SetComponent, squeeze
 
 # What still stands of a firm's edge over its industry from cutting costs, or of its lag behind
 # it. A markup component that multiplies with the base. The drift back toward the industry is proposed to this
@@ -92,7 +92,13 @@ class CostCutting:
     figures = {}           # nothing it supplies is a single yearly figure
 
     def __init__(self, gap=0.651, spread=0.3, size_scale=0.18, whole_spread=True, gain=0.18, wears_holds=False,
-                 deepening=0.83):
+                 deepening=0.83, drift_as_amount=True):
+        self.drift_as_amount = drift_as_amount   # on: the drift back is proposed as an amount added to the markup that
+                                                 # the firm's price asks (MoveMarkup), worked out on the markup at the
+                                                 # start of the year. The core adds it to the year's other amounts and
+                                                 # moves the markup once. The draw stays a ratio. Off, kept for
+                                                 # comparisons: the drift back is a ratio, which the core applies after
+                                                 # the year's amounts
         self.deepening = deepening   # rise of equipment for each employee, in logarithms, for each unit of rise of units per
                                      # employee: real buildings and equipment against real output, each for each employee, US business 1950 to 2019
         self.gap = gap          # how far apart the firms of one industry lie, in logarithms of their markups, between the
@@ -174,6 +180,14 @@ class CostCutting:
         # for each employee rises by `deepening` times that, in logarithms, from the equipment of a standard job.
         more_units = np.log(unit / (1.0 + cost - removed))
         cut = L.n * (np.exp(self.deepening * np.maximum(more_units, 0.0)) - 1.0)
-        return [ScaleComponent(EDGE, back * draw, self.name),
-                SetComponent(COST, cost - removed, self.name),
+        if self.drift_as_amount:
+            # A ratio worked out on the markup at the start of the year would act on the markup after the year's
+            # amounts. On a markup near zero that the amounts raise again, the ratio would multiply the new markup by
+            # as much as 1e27. Proposed as an amount, the drift back is what the ratio would add to the markup at the
+            # start of the year, and it adds to the other amounts.
+            priced = L.priced_markup()
+            moves = [MoveMarkup(EDGE, priced * (back - 1.0), self.name), ScaleComponent(EDGE, draw, self.name)]
+        else:
+            moves = [ScaleComponent(EDGE, back * draw, self.name)]
+        return moves + [SetComponent(COST, cost - removed, self.name),
                 SetAttribute(CUT, cut, self.name)]
