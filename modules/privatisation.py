@@ -42,7 +42,15 @@ is able to act in concert, and popular resistance holds the pool shut and adds t
   6. Public hiring under resistance. While popular resistance is above zero, government organs
      plan to hire, in the following year, a part of the people who are out of work. The part
      is a fixed rate times the level of popular resistance. Those people leave the working
-     population of the ledger and join the pool.
+     population of the ledger and join the pool. The module keeps count of them apart from the
+     rest of the pool.
+  6a. Public jobs won in a slump end as firms hire again. The people without work at firms are
+     those out of work and those in these public jobs. When their number falls from one year
+     to the next, the public jobs fall by the same proportion raised to a set power. For
+     example, if the number falls by 10 per cent and the power is 1.14, the public jobs fall
+     by 11 per cent. The people leave the pool the following year and join the working
+     population of the ledger, where they look for work at firms. These public jobs do not
+     grow with the working population. When their number does not fall, none end.
   7. Readouts. The module publishes the pool as a part of all working people, the door, the
      planned takeover and the planned public hiring as parts of the working population, and
      the part of the top hundred's employees that came from the pool.
@@ -127,8 +135,33 @@ minus twice the resistance is an addition. The yearly part of the pool that can 
 the limit on a year's takeover are additions. Giving each of the hundred largest firms a part
 in proportion to its employees is an addition. Part 6 is wholly an addition. The literature
 says that the welfare state was built after the Great Depression and does not say what built
-it. Part 6 gives the pool a source inside the model, and its rate can be set
-to zero. Letting the pool grow with the working population is an addition.
+it. Chapter 5, "Public management", says that "public-sector salaries were kept low" and that the
+maxim for the public sector in periods of "belt tightening" was "if in doubt, minimize". Part 6
+gives the pool a source inside the model, and its rate can be set to zero. Letting the pool
+grow with the working population is an addition.
+
+The sizes in parts 6 and 6a come from the US emergency work programmes of the 1930s (the Civil
+Works Administration, the work relief of the Federal Emergency Relief Administration, the Works
+Progress Administration, the Civilian Conservation Corps and the National Youth
+Administration). Darby, "Three-and-a-half million U.S. employees have been mislaid" (Journal of
+Political Economy, 1976), tables 1 and 2, counts them each year from 1933 to 1943.
+
+  - The rate of part 6, 0.16: emergency workers rose from 0.47 million in 1933 to 2.48 million
+    in 1934. The rise of 2.0 million is 0.16 of the 12.4 million out of work in 1933. It is the
+    fastest build-up in the record. Applying it at full popular resistance, and less at lower
+    resistance, is an addition.
+  - The power of part 6a, 1.14: from 1936 to 1942 the people without regular work fell from
+    9.03 to 2.66 million, and emergency workers from 3.65 to 0.91 million. The logarithm of the
+    second fall is 1.14 times the logarithm of the first. Single years where the number fell
+    give 0.64 to 2.6. The programmes were cut in 1937 and ended in 1943, when 1.9 per cent of
+    the labour force was out of work.
+  - What the module produces, to compare with the record: emergency workers were 0.34 of all
+    between 0.34 and 0.40 of all people without regular work in each year from 1936 to 1942. The module
+    publishes the same part as `public_relief_part`.
+
+Since 1945 US public employment has not been used in this way. Government payrolls were 13 to
+19 per cent of nonfarm employment from 1939 to 2019 (Bureau of Labor Statistics), and they
+fell by about 0.7 million from 2010 to 2013, while unemployment was still high.
 
 Part 8 is an addition. The book says that a government bond capitalizes "the power of
 government to tax" (chapter 13), and gives no rule for who pays the tax for public services.
@@ -149,7 +182,9 @@ WHAT IS MISSING
 Government organs pay the firms the wage of the employees taken over, not the price. The
 markup on those employees is paid by other buyers, as with every markup in the model. The
 organs buy from all firms through the sales account, not from the firms that took over the
-services. Public employees pay no tax on their own pay. The
+services. Public employees pay no tax on their own pay. Public jobs won in a slump are paid
+the wage of the firms; in the 1930s they paid 38 to 50 per cent of average earnings (Darby,
+table 1). The
 sale of state-owned firms as whole firms is not modelled, only the takeover of employment.
 The pool has no industries: privatised employees take the industry of the firm that receives
 them. The book places privatisation in a breadth phase, beside mergers, and this rule does not
@@ -173,11 +208,13 @@ class Privatisation:
     name = "privatisation"
     reads = ("cohesion", "resistance")
     supplies = ("privatisation_jobs", "public_workforce_change", "public_pool", "privatisation_door",
-                "privatisation_rate", "public_hiring_rate", "privatised_part_of_top",
+                "privatisation_rate", "public_hiring_rate", "public_release_rate", "public_relief_part", "privatised_part_of_top",
                 "privatisation_proceeds", "public_pay_tax", "services_bought")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "privatisation_jobs": ("Public jobs taken over", "number", "Takeover planned for the year, in employees."),
-        "public_workforce_change": ("Change in public employment", "number", "Planned takeover less planned public hiring, in employees."),
+        "public_workforce_change": ("Change in public employment", "number", "Planned takeover less planned public hiring plus planned return to firms, in employees."),
+        "public_release_rate": ("Return from public jobs", "rate", "People planned to leave public jobs won in a slump and look for work at firms, as a part of the working population."),
+        "public_relief_part": ("Public jobs won in a slump", "share", "People in public jobs won in a slump, as a part of everyone without work at firms (US 1936 to 1942: 0.34 to 0.40)."),
         "public_pool": ("Public employment", "share", "Publicly run employment as a part of all working people."),
         "privatisation_door": ("Door to privatisation", "index", "Cohesion of the top 100 times one minus the defence."),
         "privatisation_rate": ("Privatisation rate", "rate", "Planned takeover as a part of the working population."),
@@ -188,13 +225,22 @@ class Privatisation:
         "services_bought": ("Services taken over, bought by government", "share", "What government organs pay for the services that the top 100 took over, as a part of the wage bill."),
     }
 
-    def __init__(self, start_part=0.05, absorb=0.3, defend=2.0, max_growth=0.25, build=0.1,
+    def __init__(self, start_part=0.05, absorb=0.3, defend=2.0, max_growth=0.25, build=0.16, release=1.14,
                  floor=0.005, price_part=0.5, go_on_buying=True, top=100):
         self.start_part = start_part    # the pool at the start, as a part of the working population that the ledger counts
         self.absorb = absorb            # part of the pool that dominant capital takes over in a year when the door is fully open
         self.defend = defend            # part of the door that is shut per unit of popular resistance
         self.max_growth = max_growth    # the most that one year's takeover may add to the employees of the hundred largest firms, as a part of those employees
-        self.build = build              # part of the people out of work that government organs hire in a year at full popular resistance; 0 switches public hiring off
+        self.build = build              # part of the people out of work that government organs hire in a year at full popular resistance; 0 switches public hiring off.
+                                        # 0.16: the US emergency work programmes of 1933 to 1934 (Darby 1976, table 1 and 2): 2.0 million more emergency
+                                        # workers in 1934 than in 1933, against 12.4 million out of work in 1933. Applying it at full resistance is the model's own
+        self.release = release          # how fast public jobs won in a slump shrink as the people without work at firms fall: the jobs fall by that number's
+                                        # proportion raised to this power. 1.14: US emergency workers against everyone without regular work, 1936 to 1942
+                                        # (Darby 1976, table 2: 3.65 to 0.91 million, against 9.03 to 2.66 million); single years 0.64 to 2.6. 0 switches it off
+        self.relief = 0.0               # the part of the pool hired from the people out of work, in employees
+        self.planned_release = 0.0      # return to firms planned last year for this year, in employees
+        self.last_jobless = 0.0         # last year's people without work at firms: out of work, or in public jobs won in a slump
+        self.relief_part = 0.0
         self.floor = floor              # unemployment cannot fall below this (the same figure as in the green-field module)
         self.price_part = price_part    # part of the worth of a takeover that dominant capital pays to the government; a plain setting with no source: 0 gives the services away, 1 sells them at full worth
         self.go_on_buying = go_on_buying  # True: government organs go on buying the services taken over, at the wage of the employees who came with them (chapter 17, note: "government expenditures haven't fallen"); False: the government stops paying for them
@@ -213,11 +259,13 @@ class Privatisation:
     def readouts(self, L, held):
         W = L.shared["workforce"]
         out = {"privatisation_jobs": self.planned_take,                                  # read by the green-field module
-               "public_workforce_change": self.planned_take - self.planned_build,        # read by the green-field module
+               "public_workforce_change": self.planned_take - self.planned_build + self.planned_release,   # read by the green-field module
                "public_pool": self.pool / (self.pool + W),                               # the pool as a part of all working people
                "privatisation_door": self.door,
                "privatisation_rate": self.planned_take / W,
                "public_hiring_rate": self.planned_build / W,
+               "public_release_rate": self.planned_release / W,
+               "public_relief_part": self.relief_part,
                "privatised_part_of_top": min(1.0, self.taken / held) if held > 0 else 0.0,
                "privatisation_proceeds": self.proceeds,                                  # read by module 2, which retires government debt with it
                "public_pay_tax": self.rate,
@@ -242,7 +290,7 @@ class Privatisation:
         changes = []
 
         # Part 4: carry out the takeover planned and published last year.
-        take, built = min(self.planned_take, self.pool), self.planned_build
+        take, built, released = min(self.planned_take, self.pool), self.planned_build, self.planned_release
         if take > 0 and held > 0:
             factor = np.ones(len(L))
             factor[top] = 1 + take / held
@@ -251,7 +299,14 @@ class Privatisation:
             take = 0.0
         # Part 4a: the price is a part of the capitalization that the takeover adds to the hundred largest firms.
         self.proceeds = float(self.price_part * K[top].sum() * take / held) if held > 0 else 0.0
-        self.pool = self.pool * (1 + g) - take + built        # parts 1, 4 and 6
+        share = self.relief / self.pool if self.pool > 0 else 0.0     # part of the pool hired from the people out of work
+        if self.release > 0:                                  # parts 1, 4, 6 and 6a: public jobs won in a slump do not grow with the working population
+            regular = (self.pool - self.relief) * (1 + g) - take * (1 - share)
+            self.relief = max(self.relief - take * share - released, 0.0) + built
+            self.pool = regular + self.relief
+        else:                                                 # parts 1, 4 and 6
+            self.pool = self.pool * (1 + g) - take + built
+            self.relief = self.relief * (1 + g) - take * share + built
         self.taken = self.taken * (1 + g) + take
 
         # Part 2: the door.
@@ -265,6 +320,17 @@ class Privatisation:
         # Part 6: the plan for next year's public hiring, from the people out of work.
         idle = W * (1 - self.floor) - employed - built - A.get("force_hires", 0.0)
         self.planned_build = float(self.build * resistance * max(idle, 0.0))
+
+        # Part 6a: public jobs won in a slump shrink as firms hire again. The people without work at firms are those
+        # out of work and those in these public jobs. When their number falls, the public jobs fall by the same
+        # proportion raised to the power `release`, and the people go back to looking for work at firms next year.
+        jobless = W - employed - take + self.relief
+        self.planned_release = 0.0
+        if self.release > 0 and 0 < jobless < self.last_jobless:
+            left = self.relief - self.planned_take * (self.relief / self.pool if self.pool > 0 else 0.0)
+            self.planned_release = float(max(left, 0.0) * (1 - (jobless / self.last_jobless) ** self.release))
+        self.last_jobless = float(jobless)
+        self.relief_part = float(self.relief / jobless) if jobless > 0 else 0.0
 
         # Part 8: the pay of public employees and the tax that pays it. One rate is charged on the
         # wage bill and on each firm's earnings before this tax. The government pays it out as pay.
