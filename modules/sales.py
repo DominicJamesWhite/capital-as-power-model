@@ -30,9 +30,10 @@ firms sell.
      decide two outlays: what they pay out, which moves each year part of the way toward a
      part of what owners earned (`paid_out`), and the equipment of the year's new jobs, which
      they order whatever they have kept. With the capacity module on, a job needs equipment only
-     where the firm's plant did not already hold it. Owners are paid first. Firms buy plant only
-     with what is left after the payout (`plant_waits`), and the jobs whose plant they could not
-     buy stay on order. The capacity module counts them again the next year, so plant is counted
+     where the firm's plant did not already hold it. Firms also order the plant that goes with
+     last year's cost cuts (cost cutting and capacity modules). Owners are paid first. Firms buy
+     plant only with what is left after the payout (`plant_waits`), and the jobs whose plant they
+     could not buy stay on order. The capacity module counts them again the next year, so plant is counted
      only when it is paid for. What firms keep is not decided. It is worked out at the
      end of the year, as what owners earned less what was paid out to them, and published as a
      result. Owners here are the owners of the firms and every party that receives payments as
@@ -230,7 +231,7 @@ they are not among the goods offered; their pay is counted with what wage earner
 import numpy as np
 from core import (ScaleComponent, SetComponent, SetAttribute, Publish, Transfer, top_positions, lend_to_government,
                   WAGE_EARNERS, GOVERNMENT, ROUNDING)
-from modules.capacity import plant_held
+from modules.capacity import plant_held, cuts_held, cuts_ordered
 
 # The part of a firm's markup given up by cutting its price for want of sales, as far as no later
 # rise has restored it. A later rise of the firm's markup, from any rule, restores this component
@@ -361,7 +362,10 @@ class Sales:
         # A job whose plant owners had no money for last year is still on order (capacity module).
         held = plant_held(L)
         added = float(A.get("jobs_created", 0.0)) if held is None else float(np.maximum(n - held, 0.0).sum())
-        ordered = building = self.job_cost * wage * added
+        # The plant for last year's cost cuts, and the part of it still on order, in jobs of standard plant.
+        cuts = cuts_ordered(L)
+        for_cuts = 0.0 if cuts is None else float(cuts.sum())
+        ordered = building = self.job_cost * wage * (added + for_cuts)
         # The plant replaced, which firms priced for and bought from firms. Net building, as the national accounts
         # count it, is all building less the wear of all plant: idle plant wears out too and is not replaced.
         replacement = float((n * wage * L.components.get(REPLACED, 0.0)).sum())
@@ -385,7 +389,10 @@ class Sales:
             # Firms keep their payout and delay building: what owners had no money for is plant not bought,
             # and its jobs stay on order for next year.
             building = min(building, max(by_owners - min(outlay, by_owners), 0.0))
-        net_building = building - self.replaced * self.job_cost * wage * idle
+        # Plant bought for cuts wears out too and is not replaced (capacity module).
+        cut_plant = cuts_held(L)
+        worn = idle + (0.0 if cut_plant is None else float(cut_plant.sum()))
+        net_building = building - self.replaced * self.job_cost * wage * worn
         # The part of the unsold goods beyond what firms can book as a loss: their lenders lend it to them.
         beyond = max(unsold - (1.0 - ROUNDING) * priced, 0.0)
         income = priced - unsold + beyond + to_firms + holders     # owners' money income of the year
@@ -400,6 +407,7 @@ class Sales:
                 "owners_had": had, "owners_income": income, "owners_saved": had - by_owners,
                 "owners_short": max(outlay + ordered - by_owners, 0.0), "lent_to_firms": beyond,
                 "owners_outlay": outlay, "kept": income - outlay, "building": building, "building_ordered": ordered,
+                "building_for_cuts": self.job_cost * wage * for_cuts,
                 "replacement": replacement,
                 "net_building": net_building, "lent": lent, "repaid": repaid,
                 "borrowed_by_government": borrowed, "to_firms": to_firms,

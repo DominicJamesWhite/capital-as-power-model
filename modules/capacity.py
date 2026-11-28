@@ -20,10 +20,15 @@ business takes as standard. At the start of a run every firm holds plant for the
      orders owners had no money for (`plant_unpaid`). The module takes that part of each firm's
      order off its plant, so those jobs are ordered again. Plant is counted only when it is paid
      for.
+  6. A firm that cut its costs last year orders the plant that goes with the cut (cost cutting
+     module). This module keeps that plant apart from the plant for jobs, in jobs of standard
+     plant, and keeps the order. Owners buy it with the plant for jobs, and the part they had no
+     money for stays on order, in the same way. Plant bought for cuts wears out at `wear` and is
+     not replaced, because prices carry the replacement of standard plant only. It holds no jobs.
 
-The module publishes the part of all plant that stands idle beyond the standard, and the jobs
-ordered in the year as a part of employees. It changes no term of any firm other than its own
-record of plant and of orders.
+The module publishes the part of all plant that stands idle beyond the standard, the jobs
+ordered in the year as a part of employees, and the part of all plant that firms bought for
+cuts. It changes no term of any firm other than its own record of plant and of orders.
 
 WHAT IT RESTS ON
 
@@ -53,13 +58,18 @@ That plant is counted in jobs; that a run starts with no idle plant; that idle p
 replaced; that the plant of a closed firm is lost and not sold to the firms that take on its
 buyers; that people hired by any module other than the privatisation module need plant like
 any others; that an order that was not paid for is carried in full to the next year, and every
-firm's order loses the same part of itself.
+firm's order loses the same part of itself; that plant bought for cuts wears at the rate of all
+plant and is not replaced.
 """
 import numpy as np
 from core import Publish, SetAttribute, top_positions
+from modules.costcutting import CUT
 
 PLANT = "plant in place"     # each firm's plant, in the jobs it holds at the standard use, if every order last year was paid for
 ORDERED = "plant ordered"    # each firm's order of plant last year, in jobs; the sales module says what part was not paid for
+DEEP = "plant for cuts"      # each firm's plant bought for cost cuts, in jobs of standard plant, if every order last year was paid for
+DEEP_ORDERED = "plant for cuts ordered"   # each firm's order of plant for cuts last year, in jobs of standard plant
+SPLIT = (PLANT, ORDERED, DEEP, DEEP_ORDERED)   # the attributes that a part of a firm takes with it when it is sold
 
 
 def plant_held(L):
@@ -72,23 +82,49 @@ def plant_held(L):
     return held - unpaid * L.extra[ORDERED] if unpaid > 0 else held
 
 
+def cuts_held(L):
+    """Each firm's plant bought for cost cuts, in jobs of standard plant, less the part of last year's order that
+    owners had no money for. None without the capacity module."""
+    held = L.extra.get(DEEP)
+    if held is None:
+        return None
+    unpaid = float(L.accounts.get("plant_unpaid", 0.0))
+    return held - unpaid * L.extra[DEEP_ORDERED] if unpaid > 0 else held
+
+
+def cuts_ordered(L):
+    """Each firm's order of plant for cost cuts this year, in jobs of standard plant: the plant for last year's cut
+    (cost cutting module), and the part of last year's order that owners had no money for. None without the
+    capacity module."""
+    if DEEP not in L.extra:
+        return None
+    cut = L.extra.get(CUT)
+    order = np.zeros(len(L)) if cut is None else cut.copy()
+    unpaid = float(L.accounts.get("plant_unpaid", 0.0))
+    return order + unpaid * L.extra[DEEP_ORDERED] if unpaid > 0 else order
+
+
 class Capacity:
     name = "capacity"
-    reads = ()                    # it also reads privatisation_jobs and plant_unpaid when the privatisation and sales modules are on
-    supplies = ("idle_part", "places_built")
+    reads = ()                    # it also reads privatisation_jobs and plant_unpaid when the privatisation and sales modules are on,
+                                  # and the cost cutting module's record of the plant for each firm's cut
+    supplies = ("idle_part", "places_built", "cuts_part")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "idle_part": ("Idle plant", "share", "Part of all plant that stands idle beyond the standard use."),
         "places_built": ("Jobs ordered", "rate", "Jobs that plant did not hold, for which firms order plant this year, as a part of employees."),
+        "cuts_part": ("Plant for cost cuts", "share", "Part of all plant that firms bought to cut their costs."),
     }
 
     def __init__(self, wear=0.08, top=100):
-        self.wear = wear          # part of idle plant that wears out in a year (fixed assets of the United States)
+        self.wear = wear          # part of idle plant, and of plant for cuts, that wears out in a year (fixed assets of the United States)
         self.top = top            # the firms that take over public services, as in the privatisation module
 
     def start(self, L):
         L.add_attribute(PLANT, L.n.copy(), 0.0, adds=True, owner=self.name)
         L.add_attribute(ORDERED, 0.0, 0.0, adds=True, owner=self.name)
-        return {"idle_part": 0.0, "places_built": 0.0}
+        L.add_attribute(DEEP, 0.0, 0.0, adds=True, owner=self.name)
+        L.add_attribute(DEEP_ORDERED, 0.0, 0.0, adds=True, owner=self.name)
+        return {"idle_part": 0.0, "places_built": 0.0, "cuts_part": 0.0}
 
     def propose(self, L, rng):
         held, n = plant_held(L), L.n
@@ -102,6 +138,12 @@ class Capacity:
             top = top_positions(L.cap(), np.arange(len(L)), self.top)
             plant[top] += arriving * n[top] / max(float(n[top].sum()), 1e-300)
         whole = float(np.maximum(held, n).sum())
+        # Plant for cost cuts: what was paid for wears out, and this year's order is counted as built.
+        cuts, ordered = cuts_held(L), cuts_ordered(L)
+        deep = cuts * (1.0 - self.wear) + ordered
+        everything = whole + float(cuts.sum())
         return [SetAttribute(PLANT, plant, self.name), SetAttribute(ORDERED, built, self.name),
+                SetAttribute(DEEP, deep, self.name), SetAttribute(DEEP_ORDERED, ordered, self.name),
                 Publish("idle_part", float(idle.sum() / whole) if whole > 0 else 0.0, self.name),
-                Publish("places_built", float(built.sum() / max(n.sum(), 1e-300)), self.name)]
+                Publish("places_built", float(built.sum() / max(n.sum(), 1e-300)), self.name),
+                Publish("cuts_part", float(cuts.sum() / everything) if everything > 0 else 0.0, self.name)]

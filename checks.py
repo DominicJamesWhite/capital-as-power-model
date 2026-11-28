@@ -1621,6 +1621,16 @@ def check_markups_near_nothing():
     assert np.isclose(1.0 - unit[0], 0.1 * (np.exp(0.001) - 1.0), rtol=1e-3)   # a small saving is taken in full
     assert 0 < unit[1] < 0.01                                                # a large one never cuts the cost through nothing
     lowest = unit[1]
+    # The plant for a cut: units per employee rise by the fall of the cost, and plant for each employee by 0.83 times
+    # that, in logarithms. A firm whose cost rises orders none.
+    from modules.costcutting import CUT
+    from core import SetAttribute
+    cut = [c for c in changes if isinstance(c, SetAttribute) and c.name == CUT][0].values
+    assert np.allclose(cut, 1000.0 * (unit ** -0.83 - 1.0), rtol=1e-12)
+    rising = [c for c in cc.propose(m3.L, Draws([-0.1, -0.1])) if isinstance(c, SetAttribute) and c.name == CUT][0].values
+    assert np.all(rising == 0.0)
+    cc.deepening = 0.0
+    assert np.all([c for c in cc.propose(m3.L, Draws([0.001, 1.0])) if isinstance(c, SetAttribute)][0].values == 0.0)
     # A firm a thousand times the typical size draws a thousand to the power -0.18 of the typical firm's draw.
     L = Ledger(employees=[1000.0, 1000.0, 1e6], epe=0.10, industry=[0, 0, 0], sector_of_industry=[0])
     cc = CostCutting(spread=0.0)
@@ -1680,10 +1690,27 @@ def check_idle_plant():
     r4 = m.step()
     assert np.isclose(r4["published"]["places_built"], 10.0 / 310.0)
     assert np.allclose(m.L.extra[ORDERED], [0.0, 10.0, 0.0]) and np.isclose(m.L.extra[PLANT][1], 120.0)
+    # Plant for cost cuts. Firm 2 holds plant for 4 jobs bought for cuts, from an order of 4 that owners paid half
+    # of, and cut its costs last year by enough for 6 more. It orders 6 and the unpaid 2 again; the sales module
+    # counts 8 jobs of plant, and this module keeps 2 x 0.9 + 8.
+    from modules.costcutting import CUT
+    from modules.capacity import DEEP, DEEP_ORDERED
+    m.L.add_attribute(CUT, [0.0, 0.0, 6.0], 0.0, adds=True)
+    m.L.extra[DEEP], m.L.extra[DEEP_ORDERED] = np.array([0.0, 0.0, 4.0]), np.array([0.0, 0.0, 4.0])
+    m.L.extra[ORDERED] = np.zeros(3)
+    m.L.accounts["plant_unpaid"] = 0.5
+    a = Sales().reckon(m.L, m.L.markup())
+    assert np.isclose(a["building_for_cuts"], 3.0 * 8.0) and np.isclose(a["building_ordered"], 3.0 * 8.0)
+    whole = float(np.maximum(m.L.extra[PLANT], m.L.n).sum())
+    r5 = m.step()
+    assert np.allclose(m.L.extra[DEEP], [0.0, 0.0, 9.8]) and np.allclose(m.L.extra[DEEP_ORDERED], [0.0, 0.0, 8.0])
+    assert np.isclose(r5["published"]["cuts_part"], 2.0 / (whole + 2.0))
     print(f"24. Idle plant: a firm that dismisses half its people and takes some back on builds nothing, its idle "
           f"plant wears by a tenth a year, a buyer takes over its target's plant, and the sales module counts "
           f"equipment of {building:.0f} wages for the 20 jobs that plant did not hold. When owners had no money "
-          f"for half of an order of 20 jobs, the other 10 are ordered again the next year, for {again:.0f} wages.")
+          f"for half of an order of 20 jobs, the other 10 are ordered again the next year, for {again:.0f} wages. "
+          f"A firm that cut its costs orders the plant for the cut and the unpaid part of its last order, for "
+          f"{a['building_for_cuts']:.0f} wages, and its plant for cuts wears by a tenth.")
 
 
 def check_tax_cut():

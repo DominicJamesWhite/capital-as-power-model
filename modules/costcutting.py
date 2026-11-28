@@ -39,9 +39,26 @@ cost. It does so in two steps, and both are additions, because the book gives no
      its industry. This matters for a firm that stands above its industry for another reason,
      such as the lead from price rises: the wearing away of that lead is a fall of its price
      against the wage, and not a rise of its costs.
+
+A cut is paid for with plant. A firm whose cost of production falls in a year, by its draw or by
+copying the methods of its industry when it lags, sells more units for each employee at the same
+price. Chapter 16, "'Productivity' gains": "units per employee = sales per employee / unit price".
+The firm buys the plant that goes with those units: its plant for each employee rises by
+`deepening` times the rise of its units per employee, in logarithms. The module records that plant
+for each firm as an attribute, in jobs of standard plant. The capacity module adds it to the firm's
+plant the next year, and the sales module has owners buy it from firms with the plant for new jobs.
+A cost that rises buys nothing and sells nothing.
+
+`deepening`, 0.83. In US private business from 1950 to 2019, real plant for each employee rose 0.83
+per cent for each per cent that real output for each employee rose (Bureau of Economic Analysis: the
+real net stock of private nonresidential fixed assets, and the real value added of business;
+Bureau of Labor Statistics: private employment). It was 0.89 in 1950 to 1979 and 0.78 in 1979 to
+2019. The figure is a ratio of growth over decades: from one year to the next the two do not move
+together. That the ratio holds for one firm's cut in one year is our own reading. With 0, no plant
+is bought for cuts and runs are the runs without this part.
 """
 import numpy as np
-from core import ScaleComponent, SetComponent, squeeze
+from core import ScaleComponent, SetAttribute, SetComponent, squeeze
 
 # What still stands of a firm's edge over its industry from cutting costs, or of its lag behind
 # it. A markup component that stacks. The drift back toward the industry is proposed to this
@@ -52,6 +69,10 @@ EDGE = "cost-cutting edge"
 # cost stands above or below the wage as a result of its yearly draws. Below 0: the firm has cut
 # its costs and the saving still stands. Above 0: the firm lags. A cost component.
 COST = "cost difference"
+
+# The plant that each firm needs for the cut in its cost this year, in jobs of standard plant. The capacity
+# module adds it to the firm's plant the next year, and the sales module has owners buy it. An attribute.
+CUT = "plant for a cost cut"
 
 
 def normal_below(z):
@@ -69,7 +90,10 @@ class CostCutting:
     supplies = ()
     figures = {}           # nothing it supplies is a single yearly figure
 
-    def __init__(self, gap=0.651, spread=0.3, size_scale=0.18, whole_spread=True, gain=0.18, wears_holds=False):
+    def __init__(self, gap=0.651, spread=0.3, size_scale=0.18, whole_spread=True, gain=0.18, wears_holds=False,
+                 deepening=0.83):
+        self.deepening = deepening   # rise of plant for each employee, in logarithms, for each unit of rise of units per
+                                     # employee: real plant against real output, each for each employee, US business 1950 to 2019
         self.gap = gap          # how far apart the firms of one industry lie, in logarithms of their markups, between the
                                 # 90th and the 10th percentile: Syverson (2011) finds 0.651 between the plants of one industry
         self.spread = spread    # part of any difference from the industry that disappears each year: 1 less the
@@ -106,6 +130,7 @@ class CostCutting:
     def start(self, L):
         L.add_component(EDGE, self.name)
         L.add_component(COST, self.name, kind="cost")
+        L.add_attribute(CUT, 0.0, 0.0, adds=True, owner=self.name)
         return {}
 
     def propose(self, L, rng):
@@ -144,5 +169,10 @@ class CostCutting:
         # above 0). The rest of the drift moves the price, because the core adds markup and cost.
         removes = (drift * cost) > 0
         removed = np.where(removes, np.sign(drift) * np.minimum(np.abs(drift), np.abs(cost)), 0.0)
+        # A fall of the cost of production is a rise of units per employee at the same price. The firm's plant for
+        # each employee rises by `deepening` times that, in logarithms, from the plant of a standard job.
+        more_units = np.log(unit / (1.0 + cost - removed))
+        cut = L.n * (np.exp(self.deepening * np.maximum(more_units, 0.0)) - 1.0)
         return [ScaleComponent(EDGE, back * draw, self.name),
-                SetComponent(COST, cost - removed, self.name)]
+                SetComponent(COST, cost - removed, self.name),
+                SetAttribute(CUT, cut, self.name)]
