@@ -245,11 +245,12 @@ replaced), the government, and firms for their other outlays, such as advertisin
      of the United States, 1997 to 2019 (Bureau of Economic Analysis, summary tables before
      redefinitions, at producers' prices; data/final_uses_by_industry.csv). Consumers are personal
      consumption and housebuilding. Plant is nonresidential private fixed investment. The government is
-     what general government buys from firms, which is its intermediate inputs and its investment.
-     Exports, imports, inventories and the government's own output are left out. Of these purchases,
-     consumers made 0.75, buyers of plant 0.15 and the government 0.10. The model's 400 industries
-     are given the 66 commodities in proportion to what was bought of each. So 11 per cent of the
-     industries sell mostly plant, such as machinery and computer services, and 28 per cent, such as
+     what general government buys from firms, which is its intermediate inputs and its investment,
+     other than for defence: the armed forces buy through military orders (force module), so defence
+     is not counted twice. Exports, imports, inventories and the government's own output are left out.
+     Of these purchases, consumers made 0.77, buyers of plant 0.15 and the government 0.08. The model's
+     400 industries are given the 66 commodities in proportion to what was bought of each. So 10 per
+     cent of the industries sell mostly plant, such as machinery and computer services, and 30 per cent, such as
      housing, hospitals and food, sell only or almost only to consumers.
   2. Each buyer spends on each industry in proportion to what the industry offers, weighted by the
      industry's part of that buyer's purchases. Firms' other outlays are spread by what each industry

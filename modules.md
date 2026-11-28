@@ -1462,10 +1462,11 @@ Each of the model's 400 industries sells to consumers, buyers of plant and the g
 
 - **Consumers** are personal consumption and housebuilding.
 - **Buyers of plant** are nonresidential private fixed investment: structures, equipment and intellectual property.
-- **The government** is what general government buys from firms: the intermediate inputs of federal defense, federal nondefense and state and local government, plus government investment. Government consumption is left out, because most of it is the government's own output: its employees' pay and the wear of its plant.
+- **The government** is what general government buys from firms, other than for defence: the intermediate inputs of federal nondefense and state and local government, plus their investment. Government consumption is left out, because most of it is the government's own output: its employees' pay and the wear of its plant.
+- **Defence purchases are left out.** The armed forces buy through military orders (force module), so the government's mix does not count them a second time. They were 23 per cent of what general government bought from firms. Without them, other transportation equipment, such as aircraft and ships, sells 8 per cent of its output to the government, not 48 per cent. Professional and technical services sell 24 per cent, not 35.
 - Exports, imports, inventories, government enterprises and the government's own rows are left out.
 
-Of these purchases, consumers made 0.75, buyers of plant 0.15 and the government 0.10. The model's industries are given the commodities in proportion to what was bought of each, in the order of the file, so the mix is the same in every run. 11 per cent of the industries sell mostly plant, such as machinery and computer services. 28 per cent, such as housing, hospitals and food, sell only or almost only to consumers.
+Of these purchases, consumers made 0.77, buyers of plant 0.15 and the government 0.08. The model's industries are given the commodities in proportion to what was bought of each, in the order of the file, so the mix is the same in every run. 10 per cent of the industries sell mostly plant, such as machinery and computer services. 30 per cent, such as housing, hospitals and food, sell only or almost only to consumers.
 
 Firms' other outlays, such as advertising, are spread over industries by what each offers. The plant that firms replace is bought as plant. Wage earners and owners buy by the same mix (see "What is known to be wrong or untested").
 
