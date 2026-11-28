@@ -309,7 +309,7 @@ The book gives no rule for how large the government's debt is, and no figure for
 1. It reports the interest part of owners' income: the interest that firms owed last year as a part of their earnings, which the failure module publishes. Each firm owes interest on its own debt, at the rate at which the debt was lent, so when profit falls interest does not fall with it, and the part rises. Without the failure module the part stays at its first value, 20 per cent.
 2. It reports corporate debt: the debt that firms owed last year, which the failure module publishes. Without the failure module it is the interest part × the earnings of all firms ÷ the normal rate of return. Debt is a promised return, so it is given a risk of 1.
 3. It works out the government's debt. The government's interest payments are taken to be 2 per cent of all income, and the debt is their value: 2 per cent of all income ÷ the normal rate of return.
-4. It adds what the government borrowed for bailouts and what owners lent it, and takes off what it repaid them and what it received from selling public services. The risk shaping module publishes the bailouts and the privatisation module the sales. What owners lent and were repaid is in the core's record of transfers. The government has one account, which the core keeps: each module that taxes at a rate set in law (public debt, privatisation, organised force and sales), and step 5 of this module, reports how far its tax falls short of what it makes the government pay, or how much it has to spare. The module for spending in a slump (module 43) raises no tax, so all it spends is a shortfall. The core adds these up. The government first uses the money it holds, owners lend it the rest, and anything to spare repays its debt, no more than this module last reported it owes. What is left after that the government holds. With those modules off, all of these are zero. If sales ever brought in more than the whole debt, the module would report no debt and set the rest against later borrowing.
+4. It adds what the government borrowed for bailouts and what owners lent it, and takes off what it repaid them and what it received from selling public services. The risk shaping module publishes the bailouts and the privatisation module the sales. What owners lent and were repaid is in the core's record of transfers. The government has one account, which the core keeps: each module that taxes at a rate set in law (public debt, privatisation, organised force and sales), and step 5 of this module, reports how far its tax falls short of what it makes the government pay, or how much it has to spare. The module for spending in a slump (module 43) raises no tax, so all it spends is a shortfall. The redistribution module (module 44) pays out exactly what its tax asks, so it leaves no gap. The core adds these up. The government first uses the money it holds, owners lend it the rest, and anything to spare repays its debt, no more than this module last reported it owes. What is left after that the government holds. With those modules off, all of these are zero. If sales ever brought in more than the whole debt, the module would report no debt and set the rest against later borrowing.
 5. **The holders of the added debt press for repayment.** The added debt is what step 4 has added, less what it has taken off. In a lasting recovery, the module has the government tax one twentieth of it (`holders_press`), at one rate on all wages and on every firm's earnings. A recovery counts as lasting when unemployment has fallen in each of the last two years (`recovery_years`). In other years the holders press for nothing, as Hager says they resist cutting the debt sharply before a sustained recovery. The tax goes into the government's one account, so it first pays for whatever the other taxes do not cover, such as interest on the debt. What is left repays owners, each firm in proportion to its worth, as holdings of the debt are. Repayment is not income, so it raises no firm's earnings. With nothing added, there is no such tax.
 6. **The government never refuses to pay.** Hager writes that the first holders of the United States debt were a strong force against any refusal to pay it (*Public Debt, Inequality, and Power*, chapter 1). He reports the argument that a government can instead lower its debt quietly, by inflation (chapter 5). Here the debt is kept in money, so rising prices and wages make it smaller as a part of income. When the taxes do not reach, the core pays holders only what the government has. What it does not repay stays owed, and interest it does not pay is lost to them.
 7. It reports the part of the government's debt held by dominant capital. This is taken to be the same as the top 100's part of all capitalization.
@@ -735,7 +735,7 @@ It reads:
 It publishes:
 
 - `stagflation_intensity`, read by the stagflation module
-- `cohesion`, read by several modules
+- `cohesion`, read by several modules, among them the redistribution module (module 44), where it weakens the law
 
 When the proletarianization module is on, it also reads `breadth_cohesion`.
 
@@ -813,6 +813,7 @@ It publishes two numbers.
 | | Stagflation | Raises the part of each price rise that wages obtain |
 | | Compass | Lowers cohesion |
 | | Spending in a slump (module 43) | Presses government organs to buy from firms when unemployment is above 5 per cent |
+| | Redistribution (module 44) | Wins a law that taxes firms' earnings and pays wage earners, and slows owners in weakening it |
 | `roadblocks` | Mergers | Cuts how much each buyer seeks |
 | | Envelope | Keeps boundaries shut, and can close them |
 
@@ -2064,7 +2065,7 @@ These sources give no rule for when force is used or how much, and no rate for a
 
 The arms contractors are the top-100 firms in sectors 0 and 1, which stand for arms and oil. If the coalitions module is on, they are the top-100 firms that carry its conflict label. No other firm receives a military order.
 
-1. **The contractors carry out last year's plan.** They hire or dismiss the number of people that the module planned a year ago, each in proportion to its size. In a year of dismissals a contractor keeps at least 10 per cent of its employees.
+1. **The contractors carry out last year's plan.** They hire or dismiss the number of people that the module planned a year ago, each in proportion to its size. In a year of dismissals a contractor keeps at least 10 per cent of its employees. The military jobs are jobs of the contractors, so there are never more of them than the contractors employ. When other modules cut the contractors, or a contractor leaves the top 100, the jobs beyond what the contractors employ are gone. Otherwise the module would dismiss nine in ten of a contractor's employees every year, for jobs that no longer exist, until the contractor employed almost nobody.
 2. **The module works out the call for force.** This is the intensity of stagflation. If the coalitions module is on, it is the intensity of stagflation or that module's level of conflict, whichever is higher.
 3. **The level of force moves towards the call.** If the call is above the level, the level closes one third of the gap. If the call is below, the level closes 15 per cent of the gap. So force builds up over about three years and fades over ten to fifteen.
 4. **The module plans military jobs for next year.** At full force, military spending is 15 per cent of all income, and the contractors receive 67 per cent of it. The module counts that spending as jobs with the contractors, equal to the same part of the working population. At a lower level of force the number is in proportion. The plan is the difference between that number and the military jobs that exist. One year's hiring may take at most half of the people who are out of work.
@@ -3037,6 +3038,8 @@ When the public debt module is on, a smaller government debt means less interest
   | A trial with building of 3 per cent of the wage bill every year, whatever the hiring | 3.9 and 4.1 |
   | A trial in which people leaving the working population do not lower firms' hiring | 8.7 and 10.2 |
   | A trial in which the top 100 hire as fast as other firms | 9.7 and 9.8 |
+
+  The figures in both tables are from runs without the redistribution module (module 44). With it, every module and public hiring off give 4.0 and 4.3 per cent: the law pays wage earners what owners would have kept, so goods sell.
 - **Public hiring in a slump holds unemployment down, and the pool never shrinks back.** Step 7 hires from the people out of work while popular resistance is high, and nothing returns them to firms. Only a takeover empties the pool, and the door stays shut while resistance is above one half.
   In a mix that collapses (sales, price leaders, hype, risk shaping, protections, privatisation, barriers, labour, energy, the second country, cross-border and sovereign funds), resistance reaches 1 and the pool reaches 32 to 34 per cent of all working people. Public pay comes to more than all income in some years, unemployment swings between 0.5 and 79 per cent, and in some years more firms close than the run started with. The book does not say what moves people into or out of public employment, so `build` and the form of step 7 are ours.
 - **Public hiring and military hiring are counted apart.** The government hires only from people out of work whom the organised force module does not plan to hire.
@@ -5355,7 +5358,7 @@ It publishes three numbers. No module reads them.
 
 - **Resistance as the pressure is an addition.** The record gives what Congress did, not the pressure behind it. The module reads the record's response as the response at full resistance, so it is weaker than the record whenever resistance is below 1.
 - **The response is the same in every slump.** The record shows that it changed: in 1984 to 2003 a deficit cut outlays as fast as a gap raised them, and after 2004 neither moved them. With `withdraw` at 0.17, as in 1984 to 2003, the spending never builds up in the runs below.
-- **Other choices in a slump are missing.** The record shows rescues of banks and large firms, cuts in taxes on owners and military orders. The risk shaping module borrows for rescues, and the money is paid to nobody. The rule does not say for whom the organs buy, and it pays nothing to wage earners.
+- **Other choices in a slump are missing.** The record shows rescues of banks and large firms, cuts in taxes on owners and military orders. The risk shaping module borrows for rescues, and the money is paid to nobody. The rule does not say for whom the organs buy, and it pays nothing to wage earners. The redistribution module (module 44) pays wage earners at all times, not only in a slump.
 - **Several readings are additions.** A change averaged over five years is read as spending of which a fifth ends each year. Two half-years make a year. Last year's deficit stands for the surplus that was projected.
 - **The gap reads the unemployment of the core.** Public employees are outside the working population there. So public hiring lowers the gap only by taking people out of work into paid work, and it hides no one from the gap.
 
@@ -5365,3 +5368,80 @@ It publishes three numbers. No module reads them.
 - **The government still borrows less for each point of unemployment than in the record after 1945.** In the federal accounts (Office of Management and Budget), the deficit was 0.26 per cent of output for each point of unemployment above 5 per cent in 1931 to 1936, and 1.6 in the years after 1948 with unemployment of 7 per cent or more. That is about six times as much, not fourteen. In the runs with public hiring off, in years with unemployment of 7 per cent or more, the government borrowed 0.46 and 0.58 per cent of income for each point (seeds 0 and 1), against 0.35 and 0.46 without the module. In the 50 mixes it was 0.57 against 0.38.
 
 What should happen: in a slump, popular resistance rises and government organs buy more from firms with money that owners lend. This spending should lower unemployment, and the deficit should grow. When unemployment falls below 5 per cent, the spending should run out within a few years. When resistance is low, a slump should bring little spending.
+## 44. Redistribution
+
+Name in the model: `redistribution`
+
+### What it is about
+
+Popular resistance wins a law that taxes firms' earnings and pays what it collects to wage earners. Owners press to weaken the law. The law stays in force after resistance fades, until owners have weakened it.
+
+For example, with the law at half strength, firms pay 13 per cent of their earnings under it, and the government pays all of it to wage earners in the same year.
+
+The rule for the law is kept in its own file, `modules/laws.py`, so that other modules can use it for other laws. Each law publishes its strength as a number other modules can read.
+
+### What the theory says
+
+- Chapter 12, "The differential underpinnings of universal sabotage". The means of differential accumulation include "patent and copyright laws, industrial policies, financial regulations, preferential tax treatment, legal monopolies, labour legislation". A law is one of the instruments of power, so owners press against a law that takes from them.
+- Chapter 12, "The direction of industry". California mandated cleaner cars, and the owners of the automobile and oil companies "invested in an orchestrated attempt to defeat the California bill. When the regulation was finally overturned, every specimen of the EV1 was recalled and literally shredded." A law stays until owners have it overturned.
+- Chapter 4, "The culturalists: from criticism to postism": "Since the 1970s, the public autonomy of the welfare state, limited as it was to begin with, has been significantly diminished." Chapter 17, "Postscript, January 2009": dominant capital "had imposed its own private 'regulation' while undermining public institutions of welfare and government".
+- Chapter 13, "Government capitalized": "it is hard to think of a single aspect of modern government that does not bear on the distribution of income in general and of capitalist income in particular".
+- Sandy Brian Hager, *Public Debt, Inequality, and Power* (2016), chapter 4, "Fiscal Conflict". Social spending cuts "will be difficult to enact", and "Cuts to social programs ... are likely to encounter resistance". Austerity is "an ideal fiscal strategy for powerful interests", because spending cuts "relieve some of the pressures for tax hikes, which would fall more heavily on the incomes of the dominant owners of the public debt".
+
+The book gives no rule and no figure. The figures come from the United States record.
+
+- **How fast a law moves.** The top rate of the federal income tax is one law whose strength the record gives year by year: the part of the highest incomes that the law takes (Internal Revenue Service, Statistics of Income, Historical Table 23). From 1931 to 1936 it rose from 25 to 79 per cent, so what was not yet law fell by 0.25 a year in proportion. The rise of 1932 answered a deficit as well as resistance. From 1931 to 1944, with the war, the figure is 0.19. From 1963 to 1988 the top rate fell from 91 to 28 per cent, by 0.047 a year in proportion. The top rate of the corporate income tax fell from 52 to 34 per cent over the same years, by 0.017 a year (Tax Foundation, from the same Internal Revenue Service tables).
+- **How large the tax is.** In the 1950s federal taxes on corporate income took 40.9 per cent of corporate profits before tax. Federal personal taxes and contributions for social insurance took 17.4 per cent of the compensation of employees (Bureau of Economic Analysis, national accounts). So owners' earnings paid 0.236 more than wages. The top rate of the income tax then averaged 0.905. Reading 0.236 as the law at a strength of 0.905 gives 0.26 at full strength. By decade the excess was 0.24 in the 1940s, 0.15 in the 1960s and 0.02 in the 1970s. From the 1980s it was below 0: wages paid the higher rate.
+
+### What the module does each year
+
+1. **Resistance wins.** Last year's popular resistance wins `win` times its own level of what is not yet law.
+2. **Owners take away.** Owners take away `erode` times last year's cohesion of the top 100 times the part of resistance that is gone (one minus resistance) of what is law. When resistance falls to nothing, the law loses only what owners take away.
+3. **The tax.** Firms pay `full_rate` times the strength of the law of their earnings. Wages pay nothing to this tax. A firm with no earnings pays nothing.
+4. **Wage earners are paid.** The government pays wage earners all that the tax asks, in the same year. So the law leaves the government's one account as it was. What a firm that closes in the year does not pay, the core has owners lend, as for every tax.
+
+Wage earners spend all they receive (module 11), and owners spend only a part of their earnings. So the law moves spending from owners to wage earners, as well as income.
+
+Neither step 1 nor step 2 can take the strength above 1 or below 0 while `win` and `erode` are at most 1, so nothing holds it there.
+
+**An example.** Last year resistance was 0.2 and cohesion 0.3, and the law stood at 0.5. Resistance wins 0.25 × 0.2 × 0.5 = 0.025. Owners take away 0.047 × 0.3 × 0.8 × 0.5, about 0.006. The law now stands at about 0.519, and firms pay 0.26 × 0.519, about 13.5 per cent, of their earnings under it.
+
+### Settings
+
+| Name in the code | Default | What it means | Where the figure comes from |
+|---|---|---|---|
+| `full_rate` | 0.26 | The part of firms' earnings taken at full strength. 0 switches the module off. | United States federal accounts of the 1950s: taxes on corporate profits less taxes on compensation, 0.236, over the top rate of the income tax, 0.905 |
+| `win` | 0.25 | The part of what is not yet law that resistance wins in a year, at full resistance | The top rate of the federal income tax, 1931 to 1936. 1931 to 1944 gives 0.19. |
+| `erode` | 0.047 | The part of what is law that owners take away in a year, at full cohesion and no resistance left | The same rate, 1963 to 1988. The top rate of the corporate tax over the same years gives 0.017. |
+| `strength` | 0 | The strength of the law in the first year | The stated start has no resistance, so no law |
+
+### What it reads from other modules and what it gives them
+
+It reads `resistance` from the resistance module (module 8) and `cohesion` from the compass (modules 7 and 15).
+
+It records two transfers: from firms to the government, and from the government to wage earners, of the same amount.
+
+It publishes three numbers. No module reads them.
+
+| Name in the code | What it is |
+|---|---|
+| `redistribution_law` | The strength of the law, from 0 to 1 |
+| `redistribution_rate` | The part of firms' earnings that the law takes |
+| `redistribution_paid` | What the law pays wage earners, as a part of all income |
+
+### What is known to be wrong or untested
+
+- **The paces are read at full resistance and full cohesion.** The record gives what the law did, not the resistance and the cohesion behind it. In the model both are mostly between 0.05 and 0.2, so the law moves more slowly than in the record.
+- **Owners never weaken the law in a run.** In the record the top rate fell by two thirds from 1963 to 1988. In the model the cohesion of the top 100 stays low: its average over a run is 0.11 in the median run of 108 (100 random mixes of modules and the eight default runs), and at most 0.40. So the law only grows. In no run did it fall by more than 0.02 from its highest point. At the end of 60 years it stands at 0.63 in the median run, and between 0.31 and 1.
+- **Several readings are additions.** The forms of steps 1 and 2 are additions. So is reading the top rate of the income tax as the strength of this law, and paying all of the excess to wage earners: the record gives what owners paid beyond wage earners, not who received it.
+- **The size of the tax is rough.** Personal taxes fall on owners' dividends and interest as well as on wages, so the excess of the 1950s is too small. The corporate tax is not the only tax owners pay.
+- **The law cannot fall below 0.** From the 1980s wages paid the higher rate in the record. In the model the debt module has owners cut the rates on earnings in other taxes faster than on wages, which covers part of that.
+- **The starts from 1950 and the present begin with no law.** In 1950 the top rate was 84 per cent.
+- **What is missing.** The tax is on firms' earnings, not on owners' other income. The law pays all wage earners alike. Pay to people out of work, pensions and health care are separate programmes, and only the first is in the model (module 11).
+
+- **It ends the slump that remains in the full run.** With every module on, from 30,000 firms, unemployment over the last 20 of 60 years is 3.3 to 4.0 per cent over six seeds, against 3.4 to 4.1 without the module. With public hiring in the privatisation module switched off (`build` 0), it is 4.0 and 4.3 per cent (seeds 0 and 1), against 9.2 and 10.6. The worst year is 5.2 per cent, against 16.3 and 17.0. The cause of the slump is still there: firms pay for plant only for new jobs. But wage earners now spend what owners would have kept, so goods do not go unsold. In seed 0, unsold goods over years 50 to 60 are 0.3 per cent of what firms priced, against 18.4 per cent without the module. From 300,000 firms, unemployment over the last 20 years is 4.2 and 4.0 per cent, against 5.8 and 5.3.
+- **Owners' share of income falls.** Over the last 20 years the capitalist share is 0.13 over six seeds, against 0.15 without the module. By year 60 the law takes 0.17 of firms' earnings and pays wage earners 2.7 per cent of all income. From 300,000 firms the law is weaker, 0.55 at year 60, and the share is 0.13 against 0.14.
+- **More firms close, but still far too few.** About 0.04 per cent of firms close in a year, against 0.01 without the module and 8.9 per cent of US employer firms.
+- **Across mixes of modules.** In 100 random mixes (30,000 firms, seed 0), the median change in unemployment over the last 20 years is 0. Seventeen mixes change by more than 1 point. The largest falls are from 16.7 to 5.4, 10.5 to 4.0 and 19.5 to 14.7 per cent, and the largest rise is from 15.0 to 16.1. No mix stopped.
+
+What should happen: when resistance is high for some years, the law should grow, and it should stay after resistance falls. When owners act together and resistance is low, they should weaken it within a few decades, as from 1963 to 1988 in the record.

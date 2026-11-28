@@ -23,7 +23,10 @@ that number from outside. It follows the depth regime that dominant capital itse
      would bring those jobs to the number the level of force calls for. It publishes the plan.
      The contractors carry out the plan in the following year. Planned hiring is limited to a
      part of the people who are out of work. The contractors keep their markup while they
-     grow, because military orders are not won by cutting prices.
+     grow, because military orders are not won by cutting prices. The military jobs are jobs
+     of the contractors, so there are never more of them than the contractors employ. When
+     other modules cut the contractors, or a contractor leaves the top hundred, the jobs
+     beyond what the contractors employ are gone.
   5. Room for the hiring. The green-field module sets the planned military hiring aside
      before it lets other firms hire, so that employment cannot pass the working population.
   6. Repression. Organised force wears down popular resistance. The module publishes a
@@ -202,6 +205,8 @@ class Force:
         mine, top = self.contractors(L)
         employed, held = L.n.sum(), L.n[mine].sum()
         changes = []
+        # Part 4: the military jobs on the books are jobs of this year's contractors.
+        self.jobs = min(self.jobs, float(held))
 
         # Part 4, second half: the contractors carry out the plan published last year.
         done = 0.0

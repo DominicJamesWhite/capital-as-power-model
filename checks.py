@@ -21,6 +21,8 @@ Check 24 tests the capacity module: people taken back on into idle plant need no
 buyer takes over its target's plant.
 Check 6 also tests that the figures a module declares for the workbench are figures it supplies.
 Check 27 tests the scorecard: it reads the data it names and adds up a run's figures as it says.
+Check 28 tests a law (modules/laws.py) and the redistribution module: the government pays wage
+earners all that the law takes from firms.
 
 Run from the folder that holds this file:
     python checks.py
@@ -1808,6 +1810,49 @@ def check_scorecard():
           f"than the new firms of five years before ({got['survival']:.0%} in a short run).")
 
 
+def check_redistribution():
+    """A law moves as modules/laws.py says, and the law of redistribution pays wage earners all that it takes from firms."""
+    import registry
+    from stage2 import starting_ledger
+    from modules.laws import Law
+    from modules.redistribution import TAXED, PAID
+
+    # 1. By hand: resistance wins a part of what is not yet law, and owners take away a part of what is law.
+    law = Law(win=0.25, erode=0.047, strength=0.5)
+    assert np.isclose(law.step(0.2, 0.3), 0.5 + 0.25 * 0.2 * 0.5 - 0.047 * 0.3 * 0.8 * 0.5)
+    faded = Law(strength=0.5)
+    assert np.isclose(faded.step(0.0, 0.0), 0.5)                 # with no resistance and no cohesion the law stays
+    assert np.isclose(Law(strength=0.0).step(0.0, 1.0), 0.0) and np.isclose(Law(strength=1.0).step(1.0, 1.0), 1.0)
+
+    # 2. A run: what firms pay under the law is what the government pays wage earners, at the published rate.
+    def run(full_rate):
+        mods = registry.basic() + registry.make(["sales", "redistribution"])
+        next(x for x in mods if x.name == "redistribution").full_rate = full_rate
+        m = Model(starting_ledger(0, 3000), mods, seed=0)
+        rows = []
+        for _ in range(30):
+            r = m.step()
+            rows.append(r)
+            taken = sum(t["paid"] for t in r["transfers"] if t["label"] == TAXED)
+            given = sum(t["paid"] for t in r["transfers"] if t["label"] == PAID)
+            # firms that close in the year pay nothing, and the core counts what they were asked as not collected
+            short = given - taken
+            assert -1e-9 * given <= short <= r["government"].get("uncollected", 0.0) + 1e-9 * given
+            assert 0.0 <= r["published"]["redistribution_law"] <= 1.0
+        return rows
+    on, off = run(0.26), run(0.0)
+    plain = Model(starting_ledger(0, 3000), registry.basic() + registry.make(["sales"]), seed=0)
+    for a in off:                                                  # at a rate of 0 the module changes nothing
+        b = plain.step()
+        assert a["unemployment"] == b["unemployment"] and a["dk"] == b["dk"]
+    paid = on[-1]["published"]["redistribution_paid"]
+    assert paid > 0
+    print(f"28. Redistribution: a law gains {0.25 * 0.2 * 0.5:.3f} and loses {0.047 * 0.3 * 0.8 * 0.5:.4f} at resistance 0.2, "
+          f"cohesion 0.3 and strength 0.5, and stays where it is with neither; each year the government pays wage earners "
+          f"what firms pay under the law, plus only the tax of firms that close ({paid:.1%} of all income after 30 years), "
+          f"and at a rate of 0 the run is the run without the module.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -1836,4 +1881,5 @@ if __name__ == "__main__":
     check_tax_cut()
     check_starts()
     check_scorecard()
+    check_redistribution()
     print("All twenty-seven checks passed.")
