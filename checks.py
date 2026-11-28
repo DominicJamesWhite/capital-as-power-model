@@ -703,8 +703,9 @@ def check_sales_account():
 
     # Here both firms lose the same part (`top_sensitivity` 1); the uneven split is tested below.
     L = Ledger(employees=[600.0, 400.0], epe=0.15, industry=[0, 0], sector_of_industry=[0])
-    # The plant that firms replace is left out here (`replaced` 0) and tested below.
-    m = Model(L, [Push(), Sales(top=1, top_sensitivity=1.0, replaced=0.0)], top=1)
+    # The plant that firms replace is left out here (`replaced` 0) and tested below. Plant costs 3 wages a job
+    # in this check, in place of the default, so that the sums come out whole.
+    m = Model(L, [Push(), Sales(top=1, top_sensitivity=1.0, replaced=0.0, job_cost=3.0)], top=1)
     with np.errstate(divide="ignore"):      # with two firms the top group is half the list, which the division of the gain meets as a zero
         r1, r2 = m.step(), m.step()
     assert r1["published"]["unsold"] == 0.0 and r1["published"]["sold_part"] == 1.0     # the opening prices are all paid
@@ -730,11 +731,11 @@ def check_sales_account():
         r3 = m.step()                                               # the payout moves half of the way to three quarters of the 146.25 received
     assert np.isclose(r3["published"]["sales_account"]["owners_outlay"], 0.5 * 131.25 + 0.5 * 0.75 * 146.25)
 
-    # The same year with the plant replaced at its default. Every firm prices for 0.08 x 3 = 0.24 of the wage
+    # The same year with the plant replaced at its default rate. Every firm prices for 0.08 x 3 = 0.24 of the wage
     # for each employee and spends it on what firms sell: 240 more is offered and firms buy it. The 33.75
     # unsold, owners' income and every firm's earnings are as before; prices are 0.24 higher.
     L = Ledger(employees=[600.0, 400.0], epe=0.15, industry=[0, 0], sector_of_industry=[0])
-    m = Model(L, [Push(), Sales(top=1, top_sensitivity=1.0)], top=1)
+    m = Model(L, [Push(), Sales(top=1, top_sensitivity=1.0, job_cost=3.0)], top=1)
     with np.errstate(divide="ignore"):
         m.step()
         r2b = m.step()
@@ -748,7 +749,7 @@ def check_sales_account():
     # earnings and the other firm x; together they lose the 33.75 unsold. The dominant firm holds back the unsold
     # part of its own goods.
     L = Ledger(employees=[600.0, 400.0], epe=0.15, industry=[0, 0], sector_of_industry=[0])
-    m = Model(L, [Push(), Sales(top=1, replaced=0.0)], top=1)
+    m = Model(L, [Push(), Sales(top=1, replaced=0.0, job_cost=3.0)], top=1)
     with np.errstate(divide="ignore"):
         m.step()
         r2 = m.step()
@@ -770,7 +771,7 @@ def check_sales_account():
                 return [ScaleComponent("push", 1.2 if first else 1.0, self.name),
                         Publish("jobs_created", jobs if first else 0.0, self.name)]
         m = Model(Ledger(employees=[600.0, 400.0], epe=0.15, industry=[0, 0], sector_of_industry=[0]),
-                  [Jobs(), Sales(top=1, paid_out=paid_out, replaced=0.0)], top=1)
+                  [Jobs(), Sales(top=1, paid_out=paid_out, replaced=0.0, job_cost=3.0)], top=1)
         with np.errstate(divide="ignore"):
             m.step()
             r = m.step()["published"]
@@ -1674,7 +1675,8 @@ def check_idle_plant():
                shared={"workforce": 1000.0})
     m = Model(L, [Capacity(wear=0.1), Fixed("hand", hand)], top=1)
     m.step()                                      # firm 0 dismisses half its people, firm 1 hires a fifth more
-    building = Sales().reckon(m.L, m.L.markup())["building_ordered"]
+    # Plant costs 3 wages a job here, in place of the default, so that the sums come out whole.
+    building = Sales(job_cost=3.0).reckon(m.L, m.L.markup())["building_ordered"]
     assert np.isclose(building, 3.0 * 20.0)       # only firm 1's 20 new jobs need equipment
     r2 = m.step()                                 # firm 0 takes 30 back on into idle plant; firm 2 buys firm 3
     assert np.isclose(r2["published"]["places_built"], 20.0 / 280.0)
@@ -1685,7 +1687,7 @@ def check_idle_plant():
     # both the sales module and this module count them again.
     m.L.extra[ORDERED] = np.array([0.0, 20.0, 0.0])
     m.L.accounts["plant_unpaid"] = 0.5
-    again = Sales().reckon(m.L, m.L.markup())["building_ordered"]
+    again = Sales(job_cost=3.0).reckon(m.L, m.L.markup())["building_ordered"]
     assert np.isclose(again, 3.0 * 10.0)
     r4 = m.step()
     assert np.isclose(r4["published"]["places_built"], 10.0 / 310.0)
@@ -1699,7 +1701,7 @@ def check_idle_plant():
     m.L.extra[DEEP], m.L.extra[DEEP_ORDERED] = np.array([0.0, 0.0, 4.0]), np.array([0.0, 0.0, 4.0])
     m.L.extra[ORDERED] = np.zeros(3)
     m.L.accounts["plant_unpaid"] = 0.5
-    a = Sales().reckon(m.L, m.L.markup())
+    a = Sales(job_cost=3.0).reckon(m.L, m.L.markup())
     assert np.isclose(a["building_for_cuts"], 3.0 * 8.0) and np.isclose(a["building_ordered"], 3.0 * 8.0)
     whole = float(np.maximum(m.L.extra[PLANT], m.L.n).sum())
     r5 = m.step()

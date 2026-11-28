@@ -118,9 +118,10 @@ def run(count=300_000, years=119, seed=0, modules=None, every=5, quiet=False, ov
     if not quiet and m.card.years:
         print(f"Against US data, over the last {min(len(m.card.years), scorecard.WINDOW)} years (scorecard.py):")
         for t, got in zip(m.card.tests, m.card.results()):
-            run = "not measured" if got["value"] is None else f"{got['value']:.1%}"
-            us = "" if t["us"] is None else f"typical {t['us']:.1%}, "
-            print(f"  {t['label']}: run {run}; US {us}{t['low']:.1%} to {t['high']:.1%} "
+            f = (lambda x: f"{x:.2f}") if t["unit"] == "number" else (lambda x: f"{x:.1%}")
+            run = "not measured" if got["value"] is None else f(got["value"])
+            us = "" if t["us"] is None else f"typical {f(t['us'])}, "
+            print(f"  {t['label']}: run {run}; US {us}{f(t['low'])} to {f(t['high'])} "
                   f"({t.get('range', 'the middle half of the years')}, {t['span']})")
     return m
 

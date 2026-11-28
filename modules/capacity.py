@@ -49,8 +49,9 @@ FIGURES
     divided by the net stock at the end of the year before (Bureau of Economic Analysis, fixed
     assets, 1951 to 2019): median 0.081, all years between 0.064 and 0.092, 0.072 before 1980 and
     0.086 after it. That idle plant wears at the rate of all plant is our own reading.
-  - The cost of equipping a job that plant did not hold stays the sales module's `job_cost`, 3
-    years of the wage: the plant behind a job in the record.
+  - The cost of equipping a job that plant did not hold stays the sales module's `job_cost`, 1.6
+    years of the wage: the plant behind a job in the record, against the income that the model's
+    wage bill stands for.
 
 WHAT IS ADDED
 

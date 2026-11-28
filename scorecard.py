@@ -85,6 +85,24 @@ def net_building(year):
     return None if w is None else (account(year, "net_building"), w)
 
 
+def waiting(year):
+    bought, ordered = account(year, "building"), account(year, "building_ordered")
+    if bought is None or ordered is None:
+        return None
+    return ordered - bought, bought + account(year, "replacement")
+
+
+def against_other_income(name, first, last):
+    """A column of private_investment.csv as a part of national income less corporate profit and net interest:
+    the income that the model's wage bill stands for, since the model's capitalist share is profit and interest
+    as a part of national income."""
+    part = column("private_investment", name, first, last)
+    income = column("capitalist_share", "national_income_bn", first, last)
+    profit = column("capitalist_share", "corporate_profit_bn", first, last)
+    interest = column("capitalist_share", "net_interest_bn", first, last)
+    return [part[y] / (income[y] - profit[y] - interest[y]) for y in sorted(part) if y in income]
+
+
 def plant_in_use(year):
     if "idle_part" not in year["published"]:
         return None
@@ -118,8 +136,9 @@ def make_tests():
     g = spread(column("kept_and_borrowed", "government_borrowed_part", 1960, 2019).values())
     d = column("firm_deaths", "death_rate")
     s = column("firm_survival", "survival_5_years")
-    gross = spread(column("private_investment", "gross_part_of_wages", 1951, 2019).values())
-    net = spread(column("private_investment", "net_part_of_wages", 1951, 2019).values())
+    gross = spread(against_other_income("gross_investment_bn", 1951, 2019))
+    net = spread(against_other_income("net_investment_bn", 1951, 2019))
+    wait = spread(column("capital_goods_orders", "unfilled_in_years_of_shipments", 1992, 2019).values())
     use = column("capacity_utilisation", "manufacturing_utilisation_pct")
     use = spread(use.values(), 1.0 / float(np.mean(list(use.values()))))
     return [
@@ -148,17 +167,25 @@ def make_tests():
              us=g[0], low=g[1], high=g[2], span="1960 to 2019", yearly=borrowed),
         dict(key="gross_building", label="What firms spend on plant", unit="share",
              model="The equipment that firms bought for new jobs plus the plant replaced, from the sales account, as a part of the wage bill.",
-             data="Private nonresidential fixed investment, as a part of the wages and salaries of private industries.",
-             source="Bureau of Economic Analysis, fixed assets accounts (series i3ntotl1es00) and series A132RC, "
-                    "in data/private_investment.csv.",
+             data="Private nonresidential fixed investment, as a part of national income less corporate profit and net "
+                  "interest: the income that the model's wage bill stands for.",
+             source="Bureau of Economic Analysis, fixed assets accounts (series i3ntotl1es00) and series A051RC, W255RC "
+                    "and A032RC, in data/private_investment.csv and data/capitalist_share.csv.",
              us=gross[0], low=gross[1], high=gross[2], span="1951 to 2019", yearly=gross_building),
         dict(key="net_building", label="Net addition to plant", unit="share",
              model="The equipment that firms bought for new jobs less the wear of idle plant, which is not replaced, as a part of the wage bill.",
              data="Private nonresidential fixed investment less the depreciation of the same assets at current cost, as a "
-                  "part of the wages and salaries of private industries.",
+                  "part of national income less corporate profit and net interest.",
              source="Bureau of Economic Analysis, fixed assets accounts (series i3ntotl1es00 and m1ntotl1es00) and series "
-                    "A132RC, in data/private_investment.csv.",
+                    "A051RC, W255RC and A032RC, in data/private_investment.csv and data/capitalist_share.csv.",
              us=net[0], low=net[1], high=net[2], span="1951 to 2019", yearly=net_building),
+        dict(key="plant_waiting", label="Plant on order, in years of spending on plant", unit="number",
+             model="Plant that firms ordered and owners had no money for, in years of what firms spend on plant, from "
+                   "the sales account.",
+             data="Unfilled orders of nondefense capital goods other than aircraft, in years of shipments of the same goods.",
+             source="Census Bureau, Manufacturers' Shipments, Inventories, and Orders, series ANXAUO and ANXAVS, in "
+                    "data/capital_goods_orders.csv.",
+             us=wait[0], low=wait[1], high=wait[2], span="1992 to 2019", yearly=waiting),
         dict(key="plant_in_use", label="Plant in use", unit="share",
              model="Plant in use as a part of all plant, where plant is counted at the use that business takes as "
                    "standard (capacity module).",

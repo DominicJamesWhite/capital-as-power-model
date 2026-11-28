@@ -22,6 +22,7 @@ Each file is a small CSV table with one row for each year. A blank cell means th
 | `kept_and_borrowed.csv` | Corporate profit before tax plus net interest (owners' income); the net saving of domestic business; the net lending of government at all levels; and the saving and the government's net borrowing as parts of owners' income | billions of dollars; part of 1 | 1929 to 2025 | Bureau of Economic Analysis, series A053RC, W255RC, A127RC and A922RC, through FRED |
 | `federal_tax_rates.csv` | Federal taxes on corporate income as a part of corporate profits before tax; federal personal taxes and contributions for social insurance as a part of the compensation of employees; the first less the second; and the top rate of the federal income tax | per cent; points | 1929 to 2017 | Bureau of Economic Analysis, series A678RC (federal taxes on corporate income, which stops in 2017), A053RC, A074RC, FRSI and A033RC, through FRED; Internal Revenue Service, Statistics of Income, Historical Table 23 |
 | `private_investment.csv` | Private nonresidential fixed investment, its depreciation at current cost, the difference (net investment), the net stock at current cost, and the wages and salaries of private industries; each of the first four as a part of the wage bill, and depreciation as a part of the stock at the end of the year before | billions of dollars; part of 1 | 1929 to 2025 | Bureau of Economic Analysis, fixed assets accounts (series i3ntotl1es00, m1ntotl1es00 and k1ntotl1es00) and series A132RC, through FRED |
+| `capital_goods_orders.csv` | Unfilled orders of nondefense capital goods other than aircraft, mean of the months; shipments of the same goods in the year; and the orders in years of shipments | billions of dollars; years | 1992 to 2025 | Census Bureau, Manufacturers' Shipments, Inventories, and Orders (M3), series ANXAUO and ANXAVS, through FRED |
 | `capacity_utilisation.csv` | Capacity utilisation in manufacturing, mean of the months | per cent | 1948 to 2025 | Federal Reserve Board, release G.17, series CUMFNS, through FRED |
 | `firm_survival.csv` | New employer firms, the same firms five years later, and the part still there | number; part of 1 | firms founded 1978 to 2018 | US Census Bureau, Business Dynamics Statistics, 2023 release, table by firm age: firms aged 5 in a year, divided by firms aged 0 five years before |
 | `firm_deaths.csv` | Employer firms, the firms that closed all their establishments in the year, and these as a part of the firms of the year before | number; part of 1 | 1978 to 2023 (closures from 1979) | as above |
@@ -85,15 +86,18 @@ Figures that are results, to compare a run with:
 - unemployment
 - what firms keep of owners' income, and what the government borrows
 - the part of firms that close in a year, and the part of new firms still there after five years
-- what firms spend on plant, and the net addition to plant, as parts of the wage bill
+- what firms spend on plant, and the net addition to plant, as parts of all income other than profit and interest
+- plant on order and not yet delivered, in years of what firms spend on plant
 - the part of plant in use
 - the buy-to-build indicator
 - the 100 largest firms against the average
 - concentration in each sector and industry
 
-`scorecard.py` sets the first six lines of this list beside a run, with the count of firms kept alive by lenders from Banerjee and Hofmann (2018). A firm in the Census tables is a whole company with employees. A firm bought by another is not counted as closed, in the data or in the model.
+`scorecard.py` sets the first seven lines of this list beside a run, with the count of firms kept alive by lenders from Banerjee and Hofmann (2018). A firm in the Census tables is a whole company with employees. A firm bought by another is not counted as closed, in the data or in the model.
 
 ## Cautions
+
+- **The model has two incomes, so plant is measured against both.** The model divides all income between owners' earnings and the wage bill. Its capitalist share is set beside profit and interest as a part of national income. So the model's wage bill stands for all the rest of national income, not for private wages alone, which were 0.45 of national income in 1951 to 2019. The scorecard sets the model's spending on plant against national income less profit and interest. The net stock of plant was 1.6 years of that income (half of the years between 1.46 and 1.74), against 3.0 years of private wages.
 
 - **Investment includes software and research.** The fixed assets accounts count intellectual property products with buildings and equipment. Their shorter lives are one reason depreciation rose from 0.16 of private wages in 1951 to 0.30 in 2024.
 - **Capacity utilisation is an estimate, and only for manufacturing.** The Federal Reserve measures output against a "sustainable maximum". The scorecard divides it by its mean, 79.8 per cent, and takes that mean as the use business treats as standard. The model counts plant at that standard, so its figure cannot go above 1, and the data's can.

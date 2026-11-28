@@ -148,15 +148,20 @@ from the national accounts of the United States for 1947 to 2019 (Bureau of Econ
     they received: firms' keeping less their building moved with the government's borrowing
     (correlation 0.75 from year to year). The figures leave out what owners save out of the
     income paid to them, which the accounts do not separate from the saving of wage earners.
-  - `job_cost`, 3.0. The plant and equipment of private business, at what it would cost to
-    replace, came to 3.0 years of the wages and salaries that private business paid. In half
-    of the years it lay between 2.7 and 3.3, and in all of them between 2.5 and 3.6.
+  - `job_cost`, 1.6. The net stock of private nonresidential fixed assets at current cost, as
+    years of national income less corporate profit and net interest (Bureau of Economic
+    Analysis, 1951 to 2019): median 1.62, half of the years between 1.46 and 1.74
+    (data/private_investment.csv and data/capitalist_share.csv). The model has two incomes:
+    owners' earnings and the wage bill. Its capitalist share is set beside profit and interest
+    as a part of national income, so its wage bill stands for all the rest of national income.
+    Plant is measured against the same income. Against private wages alone, which were 0.45 of
+    national income, the same stock was 3.0 years.
   - `replaced`, 0.08. The depreciation of private nonresidential fixed assets at current cost,
     divided by the net stock at the end of the year before (Bureau of Economic Analysis, fixed
-    assets, 1951 to 2019): median 0.081. With `job_cost`, firms replace 0.24 of the wage bill a
-    year. In the record depreciation was 0.23 of private wages (0.18 to 0.27 in half of the
-    years), and private nonresidential investment 0.32 (0.29 to 0.36), of which 0.09 was net
-    (data/private_investment.csv). The record's gross investment did not move with hiring: a fit
+    assets, 1951 to 2019): median 0.081. With `job_cost`, firms replace 0.13 of the wage bill a
+    year. In the record depreciation was 0.13 of national income less profit and interest (0.10
+    to 0.14 in half of the years), and private nonresidential investment 0.17 (0.15 to 0.19), of
+    which 0.045 was net (data/private_investment.csv). The record's gross investment did not move with hiring: a fit
     on the growth of private employment explains none of its variation, while net investment
     stayed above nothing in all 13 years in which employment fell. Chapter 12, "In sum": owners
     price "toward earning a target rate of return at some standard capacity utilization", so the
@@ -286,7 +291,7 @@ class Sales:
         "plant_unpaid": ("Plant not paid for", "share", "Part of the plant that firms ordered last year that owners had no money for. It stays on order."),
     }
 
-    def __init__(self, job_cost=3.0, price_give=0.5, held_back=1.0, buy_instead=1.0, paid_out=0.75,
+    def __init__(self, job_cost=1.6, price_give=0.5, held_back=1.0, buy_instead=1.0, paid_out=0.75,
                  payout_follows=0.5, benefit=0.13, judged_over=5, significant=0.01, top=100, top_sensitivity=0.81,
                  replaced=0.08, plant_waits=True):
         self.job_cost = job_cost        # money spent on equipment for each new job, in years of the wage
