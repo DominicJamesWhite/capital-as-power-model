@@ -13,6 +13,10 @@ the buyer's risk a little. The module publishes which firms were bought and by w
 (`firms_bought`), so that other modules can tell a firm that was bought from one that closed. It also lowers hiring, because money spent on buying is not spent
 on building.
 
+The module does not know which firms close in the year. The core makes no purchase in which the
+buyer or the target closes, and takes such purchases off `firms_bought`, `merger_volume` and
+`hiring_drag` before other modules read them.
+
 With no source in the book: the base rate, the fall in risk, the drag on hiring, and the choice of
 targets at random.
 """

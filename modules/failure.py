@@ -189,8 +189,8 @@ That is why a firm is judged against the average as well as against the normal r
 
 A firm whose markup has fallen to almost nothing can still return more than the normal rate, when
 other income, such as interest on the public debt it holds, keeps its earnings and its worth up.
-Owners keep such a firm. Its markup no longer falls below what the computer can hold, because the
-sabotage module undercuts each firm in proportion to its own markup.
+Owners keep such a firm. Its markup does not fall below what the computer can hold while the
+sabotage module undercuts each firm in proportion to its own markup (setting undercut_by_margin).
 
 WHAT IS MISSING
 
