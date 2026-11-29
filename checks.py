@@ -1150,7 +1150,7 @@ def check_failure():
     from modules.privatisation import Privatisation
     from modules.public_debt import PublicDebt
     from modules.force import Force
-    # Owners keep every firm here, so that every closure is one by lenders (check 43 tests the firms owners give up).
+    # Owners keep every firm here, so that every closure is one by lenders (check 44 tests the firms owners give up).
     modules = registry.basic() + [Sales(), Proletarianization(), Privatisation(), PublicDebt(), Force()]
     for x in modules:
         if x.name == "failure":
