@@ -50,6 +50,7 @@ MODULES["privatisation"] = ("modules.privatisation", "Privatisation")
 MODULES["slump_spending"] = ("modules.slump_spending", "SlumpSpending")
 MODULES["redistribution"] = ("modules.redistribution", "Redistribution")
 MODULES["barriers"] = ("modules.barriers", "Barriers")
+MODULES["ages"] = ("modules.ages", "Ages")   # people of working age and retired people, and Social Security
 MODULES["proletarianization"] = ("modules.proletarianization", "Proletarianization")
 MODULES["labour"] = ("modules.labour", "Labour")
 MODULES["household_debt"] = ("modules.household_debt", "HouseholdDebt")

@@ -10,7 +10,8 @@ firms sell.
 
   1. Wage earners buy with all the money they have: the wage bill, plus the payments they
      received, less the taxes and interest they paid, plus what households borrowed, less what
-     they paid back.
+     they paid back. Retired people (ages module) buy with all they receive, and are counted with
+     wage earners.
   2. A government agency that a module names as a buyer, such as the armed forces, buys with
      all it received. Money that the government holds buys nothing: it keeps it and uses it
      before it borrows again.
@@ -383,7 +384,7 @@ import csv
 from pathlib import Path
 import numpy as np
 from core import (ScaleComponent, SetComponent, SetAttribute, Publish, Transfer, top_positions, dominant_positions, lend_to_government,
-                  WAGE_EARNERS, GOVERNMENT, OWNERS, ROUNDING, PAID_AS_PRICE, PAID_FOR_FIRMS)
+                  WAGE_EARNERS, GOVERNMENT, OWNERS, RETIRED, ROUNDING, PAID_AS_PRICE, PAID_FOR_FIRMS)
 from modules.capacity import plant_held, cuts_held, cuts_ordered
 
 # What consumers, buyers of equipment and the government bought of each private commodity, in the United States,
@@ -603,7 +604,7 @@ class Sales:
         # Holders of debt that are not firms: what they received as income, and what they lent the government less
         # what it repaid them. A repayment is no income.
         # A price, such as for shares, is no income either.
-        owning = [p for p in sorted(flows) if p not in (WAGE_EARNERS, GOVERNMENT, OWNERS) and p not in L.buyers]
+        owning = [p for p in sorted(flows) if p not in (WAGE_EARNERS, GOVERNMENT, OWNERS, RETIRED) and p not in L.buyers]
         holders = sum(flows[p]["received"] - flows[p].get("loans_received", 0.0) - flows[p].get("price_received", 0.0)
                       for p in owning)
         holders_lent = sum(flows[p].get("loans_paid", 0.0) - flows[p].get("loans_received", 0.0) for p in owning)
@@ -631,7 +632,9 @@ class Sales:
         sales_to_firms = sum(row.get("sales_to_firms", 0.0) for row in A.get("transfers", {}).values())
 
         # What each party had to spend.
-        has_wages = (max(wages + net.get(WAGE_EARNERS, 0.0) + lent - repaid, 0.0)
+        # Retired people (ages module) spend all they receive, as wage earners do, so they are counted with them.
+        retired = float(flows.get(RETIRED, {}).get("received", 0.0))
+        has_wages = (max(wages + net.get(WAGE_EARNERS, 0.0) + lent - repaid, 0.0) + retired
                      + self.carried[WAGE_EARNERS])
         # The government buys through the agencies that a module names as buyers. What it collects and does not
         # pay out it holds, and uses before it borrows: money held buys nothing.
@@ -912,6 +915,12 @@ class Sales:
         part = min(1.0, have / base.sum()) if base.sum() > 0 else 0.0
         money = part * base                             # each firm's own money for equipment, after its own price
         first = np.minimum(order, money)
+        # Firms buy no more equipment with their own money than the account found for building. The money for
+        # equipment and to lend can be more than that when owners received the price of firms and shares they sold.
+        if first.sum() > bought_all > 0:
+            first = first * (bought_all / first.sum())
+        elif bought_all <= 0:
+            first = np.zeros(len(L))
         # What a firm could not pay of its price, lenders lend it: first what firms and holders have and do not spend
         # on their own equipment. When that is too little, the firms that buy equipment with their own money buy less,
         # each in proportion to what it buys, and lend the rest. This rule is unsourced. Lenders lend no more than all

@@ -3520,7 +3520,7 @@ def check_sales_of_firms():
     by["second_country"].permeability = 1.0
     by["barriers"].sell_above = -1.0
     m = Model(starting_ledger(0, 3000), modules, seed=0)
-    seen, lent = {}, 0.0
+    seen, lent, unpaid = {}, 0.0, 0.0
     holds = dict(m.L.holds)
     for year in range(15):
         record = m.L.extra[PAID_AS_PRICE].copy() if PAID_AS_PRICE in m.L.extra else np.zeros(len(m.L))
@@ -3541,7 +3541,11 @@ def check_sales_of_firms():
         a, f = by["sales"].account, by["sales"].firm
         if year and f is not None:
             payers = record > 0
-            assert np.allclose((f["price_own"] + f["price_lent"])[payers], record[payers], rtol=1e-9, atol=1e-9)
+            # what a firm paid itself and was lent is its price, except what lenders had no money for (price_unpaid)
+            covered = (f["price_own"] + f["price_lent"])[payers]
+            assert (covered <= record[payers] * (1 + 1e-9) + 1e-9).all()
+            assert np.isclose((record[payers] - covered).sum(), a["price_unpaid"], rtol=1e-9, atol=1e-6)
+            unpaid += a["price_unpaid"]
             lent += a["lent_for_price"]
             owners = m.history[-2]["parties"][OWNERS]
             assert np.isclose(a["owners_sold_for"], owners["sale_received"])
@@ -3560,7 +3564,74 @@ def check_sales_of_firms():
           f"{seen['firms bought across the border']:,.0f}, shares bought by funds {seen['shares bought by funds']:,.0f}, and "
           f"insiders' trades {insiders:,.0f}. What firms paid less what they received is what the core records for each "
           f"firm, each party holds what it received less what it paid, and each firm that paid a price paid it out of its "
-          f"own money or with the {lent:,.0f} that lenders lent.")
+          f"own money or with the {lent:,.0f} that lenders lent; lenders had no money for {unpaid:,.0f}, which the "
+          f"account shows as unpaid.")
+
+
+def check_ages_and_funds():
+    """49. People move between working age and retirement, Social Security pays out what it takes in, and each fund's
+    money and holdings match the core's record."""
+    from core import RETIRED
+    from modules.ages import Ages
+    from modules.barriers import ID
+    from modules.owners import ATTRIBUTE, FUNDS, OF, INSIDERS
+    import registry
+    from stage2 import starting_ledger
+
+    modules = registry.make(registry.plan())
+    by = {x.name: x for x in modules}
+    ages, owners = by["ages"], by["owners"]
+    m = Model(starting_ledger(0, 3000), modules, seed=0)
+    holds = dict(m.L.holds)
+    people = paid_ss = moved_all = 0.0
+    proposed, propose = [], owners.propose
+    owners.propose = lambda L, rng: proposed.append(propose(L, rng)) or proposed[-1]    # keep what the module proposes
+    for year in range(20):
+        W, R = m.L.shared["workforce"], ages.retired
+        wage = m.L.shared["wage"]
+        numbers, d0, K0 = m.L.extra[ID].copy(), m.L.extra[ATTRIBUTE].copy(), m.L.cap()
+        r = m.step()
+        p = r["published"]
+        # people: those who retire leave the working age and join the retired, and retired people die
+        assert np.isclose(ages.retired, R + ages.retire * W - ages.death * R, rtol=1e-12)
+        assert np.isclose(p["ages_natural_increase"], ages.come_of_age + ages.other_change - ages.retire, rtol=1e-12)
+        people += ages.retire * W
+        # Social Security: wage earners pay this year's benefits in the same year, all of which retired people receive
+        (ss,) = [t for t in r["transfers"] if t["label"] == "Social Security"]
+        assert ss["payer"] == WAGE_EARNERS and ss["receiver"] == RETIRED
+        assert np.isclose(ss["paid"], ss["asked"], rtol=1e-12) and np.isclose(ss["asked"], ages.benefit * wage * R, rtol=1e-12)
+        to_retired = sum(t["paid"] for t in r["transfers"] if t["receiver"] == RETIRED)
+        assert np.isclose(r["parties"][RETIRED]["received"], to_retired, rtol=1e-12)
+        assert r["parties"][RETIRED]["paid"] == 0.0 and RETIRED not in m.L.holds    # retired people hold nothing
+        paid_ss += ss["paid"]
+        # each fund holds what it received less what it paid
+        for f in FUNDS + (INSIDERS,):
+            row = r["parties"][f]
+            assert np.isclose(m.L.holds[f], holds.get(f, 0.0) + row["received"] - row["paid"], rtol=1e-9, atol=1e-6)
+        holds = dict(m.L.holds)
+        # the funds' shares: for every firm that was in the list all year, what direct owners gained of it, at the start
+        # of the year's worth, is what the funds sold them less what they bought, less what insiders sold the owners' funds
+        sold = sum(t["paid"] for t in r["transfers"] if t["label"] == "shares sold by funds")
+        bought = sum(t["paid"] for t in r["transfers"] if t["label"] == "shares bought by funds")
+        insiders = (sum(t["paid"] for t in r["transfers"] if t["label"] == "shares bought by insiders")
+                    - sum(t["paid"] for t in r["transfers"] if t["label"] == "shares sold by insiders"))
+        (scale,) = [c for c in proposed[-1] if isinstance(c, Scale) and c.term == ATTRIBUTE] or [Scale(ATTRIBUTE, 1.0, "none")]
+        moved = float(((d0 * np.asarray(scale.factor) - d0) * K0).sum())
+        size = sold + bought + abs(insiders) + 1.0
+        assert abs(moved - (sold - bought + insiders)) <= 1e-9 * size, (year, moved, sold, bought, insiders)
+        # and the change shows in the list of firms for every firm that stayed in it all year
+        stay = np.isin(numbers, m.L.extra[ID]) & (numbers > 0)
+        where = {int(k): i for i, k in enumerate(m.L.extra[ID])}
+        after = np.array([m.L.extra[ATTRIBUTE][where[int(k)]] for k in numbers[stay]])
+        assert np.allclose(after, (d0 * np.asarray(scale.factor))[stay] if np.ndim(scale.factor) else d0[stay] * scale.factor, rtol=1e-9)
+        moved_all += abs(moved)
+    print(f"49. Ages and funds: over 20 years with every module, {people:,.0f} people retire, the retired people at the end "
+          f"of each year are those at the start plus those who retired less those who died, and the natural growth of the "
+          f"working population is those who come of age and other changes less those who retire. Wage earners pay "
+          f"{paid_ss:,.0f} of Social Security, each year what retired people receive for it in the same year. Each fund "
+          f"and the insiders hold what they received less what they paid. The shares that direct owners gained or lost, "
+          f"{moved_all:,.0f} at the start of each year's prices, are what the funds and insiders sold and bought in the "
+          f"core's record, and the change shows in every firm that stayed in the list.")
 
 
 if __name__ == "__main__":
@@ -3612,4 +3683,5 @@ if __name__ == "__main__":
     check_war_premium_near_nothing()
     check_prices_by_firm()
     check_sales_of_firms()
-    print("All forty-eight checks passed.")
+    check_ages_and_funds()
+    print("All forty-nine checks passed.")

@@ -13,8 +13,9 @@ inside the model: the people left to be drawn in.
   1. People outside wage work. They work for no firm, they are not in the list of firms, and
      they are not part of the working population that the list of firms counts. At the start
      of a run there is one such person for every person in the working population.
-  2. Natural increase. Both populations grow each year by the same rate of births over deaths.
-     This is the only part of the growth of the working population that is typed in.
+  2. Natural increase. Both populations grow each year by the same rate. With the ages module on,
+     the rate is the natural increase that module publishes: people coming of working age and
+     people from abroad, less people who retire or die. Without it, the rate is typed in.
   3. The drive. Each year the module compares unemployment with a threshold (`sufficient_reserve`,
      8 per cent by default). At or above it, employers have enough people out of work to hire,
      and nobody is drawn in. Below it, the drive is one minus unemployment divided by the
@@ -130,7 +131,7 @@ It gives no rule and no rate. Every number below is this model's own choice, and
 
 WHAT IS MISSING
 
-  - The model does not work out the natural increase. It is typed in.
+  - Without the ages module the model does not work out the natural increase. It is typed in.
   - The literature calls the drawn-in labour "cheap" and without "social rights". The model
     has one wage, so drawing people in does not weaken wages.
   - The literature describes confiscation of land, occupation and controlled immigration as
@@ -164,7 +165,7 @@ class Proletarianization:
     def __init__(self, start_outside=1.0, natural_increase=0.010, draw_rate=0.02, sufficient_reserve=0.08,
                  stall=2.0, falls_back=0.2, loosen=40.0):
         self.start_outside = start_outside            # people outside wage work at the start, for each person in the working population (this model's own choice; "half" is taken from two sentences about the world and South Africa near 2000, which say nothing about the country or the starting year of a run)
-        self.natural_increase = natural_increase      # yearly growth of both populations by births over deaths; the only part of growth typed in (no source)
+        self.natural_increase = natural_increase      # yearly growth of both populations by births over deaths, used only without the ages module (no source)
         self.draw_rate = draw_rate                    # part of the people outside wage work drawn in during a year when nobody is out of work and nothing slows the drawing (no source)
         self.sufficient_reserve = sufficient_reserve  # unemployment at which employers have enough people out of work to hire and draw nobody in (no source)
         self.stall = stall                            # part of the drawing stopped per unit of popular resistance (no source)
@@ -184,7 +185,9 @@ class Proletarianization:
     def propose(self, L, rng):
         A = L.accounts
         W, in_force, u = L.shared["workforce"], L.shared["workforce_growth"], A["unemployment"]
-        b = self.natural_increase
+        # natural increase: from the ages module (people coming of age, less people retiring, and other changes); the
+        # setting only without it
+        b = float(A.get("ages_natural_increase", self.natural_increase))
 
         # Parts 2 and 7: the rate in force this year was set last year (in the first year it is the
         # typed-in rate). The green-field module adds in_force * W people this year. Those beyond

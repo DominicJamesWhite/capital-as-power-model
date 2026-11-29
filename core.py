@@ -219,6 +219,7 @@ TERMS = {"employees": 1, "hype": 1, "risk": -1}
 ATTR = {"employees": "n", "hype": "h", "risk": "d"}
 
 WAGE_EARNERS = "wage earners"      # a party to transfers: it has the wage bill of the year
+RETIRED = "retired people"         # a party that a module registers: it receives pensions and spends all it receives on goods
 GOVERNMENT = "government"          # a party to transfers: it has what it holds and what it receives in the year
 LENT = "lent to the government"    # the loan that covers what the government is short of in a year (Model._government_loans)
 REPAID = "repaid by the government"

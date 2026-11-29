@@ -75,23 +75,14 @@ THE RULE IN PLAIN WORDS
      and the running sum of the insiders' part of that change. What insiders have gained by
      selling dearer than they bought is the money they hold, which the module also publishes.
   9. With the owners module on. The owners module keeps, for every firm, the part that the
-     firm's own large owners hold directly. Funds hold the rest. This module treats the
-     direct owners of dominant capital as the insiders and the funds as the outsiders.
-     Each purchase or sale in part 5 moves the same part of the firm between direct owners
-     and the funds. The money follows the shares that move: insiders pay the funds for what
-     direct holdings gain, and the funds pay insiders for what they lose. The funds pay out of
-     the money they hold that found no shares (owners module); when they hold too little, the
-     sales are cut in the same proportion and the rest waits, as insiders' purchases do. The
-     gains of part 8 move no shares: a gain on shares that direct owners
-     hold shows already in the worth of those shares. Direct holdings cannot go above the
-     whole firm or below the controlling block of the owners module. A purchase or sale that
-     these limits hold back waits, and shows in a later year when there is room for it. The
-     module keeps, on each firm, the part of the insiders' position that it has moved into
-     direct holdings. This record is nearly exact. In a year when the owners module also
-     changes a firm's direct holdings, the core multiplies the two modules' factors. So the
-     shares that this module moves are its own change times the owners module's factor,
-     which with the default settings is never below 0.95. The record counts its own change
-     alone. The difference builds up from year to year.
+     firm's own large owners hold directly, and funds hold the rest. The direct owners of
+     dominant capital are then the insiders, and the owners' funds the outsiders. The owners
+     module reads the insiders' position that this module records, and the next year moves
+     the part of it that has not yet moved into direct holdings, within the controlling block
+     and the whole firm. It books the money: insiders pay the owners' funds for what direct
+     holdings gain, and the funds pay insiders for what they lose, out of the money each holds.
+     What neither can pay waits, and moves in a later year. Without the owners module, this
+     module books the trades of part 5 with the owners of firms.
 
 HOW A SWING REVERSES
 
@@ -122,15 +113,9 @@ WHAT THE MODULE PUBLISHES
   hype_talk_insiders     the running sum of the insiders' part of that change, as a part of
                          all capitalization
   hype_insiders_money    the money insiders hold, as a part of all capitalization
-  hype_shift             with the owners module on, the running sum of the yearly parts of
-                         all capitalization that the trades of part 9 moved from the funds
-                         to direct owners, at each year's prices (below 0 when direct owners
-                         sold the funds more than they bought); 0 otherwise
 
-The module changes the hype term of firms through Scale. It keeps three numbers of its own on
-each firm: last year's earnings per employee, the insiders' position, and the part of that
-position that shows in direct holdings. With the owners module on, it also scales that
-module's number "held_directly".
+The module changes the hype term of firms through Scale. It keeps two numbers of its own on
+each firm: last year's earnings per employee and the insiders' position.
 
 THE LINKS TO SYSTEMIC FEAR
 
@@ -227,8 +212,6 @@ model's own choice, and none comes from a figure in the literature:
   - their position is at most 10 per cent of a firm in either direction
   - their yearly push at the largest position equals the cohesion of dominant capital
   - buyers seek 1 per cent more for each per cent of differential hype
-  - with the owners module on, direct holdings cannot fall below 10 per cent, which is the
-    controlling block of that module
 The forms are this model's own choices as well:
   - Insiders know the coming change exactly. The book says only that they know more than
     others.
@@ -240,19 +223,16 @@ The forms are this model's own choices as well:
     by merger.
   - Part 8 counts only the gains that come from changes in hype.
   - Part 8 measures what passes against a year in which insiders neither traded nor talked.
-  - In part 9, as in the owners module, a buyer's pattern of ownership covers the whole
-    merged firm, and so does the insiders' position.
+  - As in the owners module, a buyer's pattern of ownership covers the whole merged firm,
+    and so does the insiders' position.
   - Trades are paid at the worth of the shares at the start of the year, with no premium.
-  - In part 9 the module's record of what it has moved into direct holdings counts its own
-    change, not that change times the owners module's factor of the same year.
 
 WHAT IS MISSING
 
   - The insiders are one group, and the module does not say which owners belong to it.
   - Outsiders are one group, so the module cannot say which of them lose.
-  - The owners module does not learn of the trades in part 9 when it works out the mix of
-    the funds. The funds pay and receive for them in proportion to the money each holds and
-    to its part of fund holdings.
+  - With the owners module on, insiders trade only with the owners' funds, and their shares
+    move a year after their position.
   - Insiders hold the money they gain and never spend it.
   - The correction in part 2 comes one year after the error, because a module sees only the
     list of firms at the start of a year.
@@ -277,9 +257,7 @@ from core import Scale, SetAttribute, Publish, Transfer, dominant_positions, OWN
 SEEN = "hype_epe_seen"        # earnings per employee of each firm a year ago; negative means "none yet"
 BOOK = "hype_insider_book"    # one plus the part of a firm that insiders hold beyond their usual part (below one: sold, or sold short)
 OWNED = "held_directly"       # the number the owners module keeps on each firm, used only when that module is on
-SHOWN = "hype_shown"          # with the owners module on: the part of the insiders' position that shows in direct holdings
 INSIDERS = "insiders"         # a party that holds money: the insiders of part 5
-FUNDS = ("funds fed from wages", "funds fed from earnings")   # the owners module's two kinds of fund, the outsiders of part 9
 
 
 class Hype:
@@ -287,7 +265,7 @@ class Hype:
     reads = ("merger_volume", "cohesion")
     supplies = ("hype_average", "hype_dominant", "hype_revealed", "hype_insiders", "merger_hype",
                 "hype_passed_year", "hype_passed", "hype_passed_dominant", "hype_talk_year", "hype_talk_insiders",
-                "hype_shift", "hype_insiders_money")
+                "hype_insiders_money")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "hype_average": ("Average hype", "times", "Expected earnings divided by earnings, for all firms."),
         "hype_dominant": ("Hype of the top 100", "times", "Expected earnings divided by earnings, for the top 100."),
@@ -299,12 +277,11 @@ class Hype:
         'hype_passed_dominant': ('Capitalization passed to insiders, against the top 100', 'share', "Running sum, with each year measured against the top 100's capitalization."),
         "hype_talk_year": ("Capitalization added by insiders' talk", "rate", "Change in all capitalization that insiders' talk brought in the year. Every holder shares it and nobody pays it."),
         "hype_talk_insiders": ("Insiders' part of what their talk added, total", "share", "Running sum of the insiders' part of the change their talk brought, against all capitalization."),
-        "hype_shift": ("Moved into direct holdings", "share", "With the owners module on, running sum of the yearly parts of capitalization moved into direct holdings by the insiders' trades."),
         "hype_insiders_money": ("Money held by insiders", "share", "Money that insiders hold from their trades, as a part of all capitalization."),
     }
 
     def __init__(self, herd=0.5, own=0.2, trade=1.0, bound=0.10, lever=1.0, goodwill=0.5,
-                 takeover=1.0, block=0.10, top=100):
+                 takeover=1.0, top=100):
         self.herd = herd           # part of the common revealed error that all forecasters remove from every multiple each year (this model's own choice; "painfully lethargic")
         self.own = own             # part of a firm's own revealed error, beyond the common one, that the module removes each year (this model's own choice; forecasters attend to each other more than to the facts)
         self.trade = trade         # part of a firm that insiders buy in a year for each unit by which the logarithm of its revealed hype is below zero, and sell for each unit above (this model's own choice)
@@ -312,21 +289,18 @@ class Hype:
         self.lever = lever         # yearly push on a firm's multiple when insiders hold their largest position in it and dominant capital acts fully together (this model's own choice)
         self.goodwill = goodwill   # push on the multiples of dominant capital per unit of employees it bought last year, as a part of its own (this model's own choice)
         self.takeover = takeover   # per cent change in what buyers seek for each per cent by which the hype of dominant capital exceeds the hype of all firms (this model's own choice)
-        self.block = block         # with the owners module on: the part of a firm that direct owners never sell; the same 10 per cent as in that module
         self.top = top
         self.passed = 0.0          # running sum of the yearly parts of all capitalization that passed from outsiders to insiders
         self.passed_dominant = 0.0  # the same, with each year measured against the capitalization of dominant capital
         self.talk_insiders = 0.0   # running sum of the insiders' part of the change in capitalization that their talk brought
-        self.shift = 0.0           # with the owners module on: running sum of the yearly parts of all capitalization moved into direct holdings
 
     def start(self, L):
         L.add_attribute(SEEN, -1.0, -1.0)
         L.add_attribute(BOOK, 1.0, 1.0)
-        L.add_attribute(SHOWN, 0.0, 0.0, owner=self.name)
         L.add_party(INSIDERS, holds=True)
         return {"hype_insiders_money": 0.0, "hype_average": 1.0, "hype_dominant": 1.0, "hype_revealed": 1.0, "hype_insiders": 0.0,
                 "merger_hype": 1.0, "hype_passed_year": 0.0, "hype_passed": 0.0,
-                "hype_passed_dominant": 0.0, "hype_talk_year": 0.0, "hype_talk_insiders": 0.0, "hype_shift": 0.0}
+                "hype_passed_dominant": 0.0, "hype_talk_year": 0.0, "hype_talk_insiders": 0.0}
 
     def pay(self, net, outsiders, weights):
         """The year's one payment for the insiders' trades: insiders pay the outsiders `net` when it is above 0, and
@@ -378,9 +352,8 @@ class Hype:
         position = np.where(dominant, np.clip(held + self.trade * change, -self.bound, self.bound), 0.0)
         bought = position - held
         money = float(L.holds.get(INSIDERS, 0.0))
-        with_funds = OWNED in L.extra and all(p in L.holds for p in FUNDS)
         pays = []
-        if not with_funds:
+        if OWNED not in L.extra:
             # insiders trade with the owners of firms; they buy no more than their money and what they sell pay for
             buy, sell = float((np.maximum(bought, 0.0) * K).sum()), float((np.maximum(-bought, 0.0) * K).sum())
             if buy - sell > money:
@@ -411,29 +384,7 @@ class Hype:
                    Scale(SEEN, e / seen, self.name),                 # remember this year's earnings per employee
                    Scale(BOOK, (1.0 + position) / (1.0 + held), self.name)]
 
-        # part 9: with the owners module on, the trades show in who holds the firms
-        if OWNED in L.extra:
-            # (a gain on shares held shows in their worth and moves no shares; a purchase that the whole firm, or a sale
-            # that the controlling block, holds back shows in a later year, when there is room for it)
-            d, shown = L.extra[OWNED], L.extra[SHOWN]
-            wanted = d + position - shown
-            new = np.where(d > 0, np.minimum(1.0, np.maximum(wanted, np.minimum(d, self.block))), d)
-            if with_funds:
-                # the money follows the shares that move; each side pays no more than it holds
-                moved = (new - d) * K
-                buy, sell = float(np.maximum(moved, 0.0).sum()), float(np.maximum(-moved, 0.0).sum())
-                held_by_funds = np.array([max(L.holds[p], 0.0) for p in FUNDS])
-                if buy - sell > money:
-                    new = np.where(moved > 0, d + (new - d) * (sell + money) / buy, new)
-                    buy = sell + money
-                elif sell - buy > held_by_funds.sum():
-                    new = np.where(moved < 0, d + (new - d) * (buy + held_by_funds.sum()) / sell, new)
-                    sell = buy + float(held_by_funds.sum())
-                wide = float(L.accounts.get("owners_wide", 0.5))
-                pays = self.pay(buy - sell, FUNDS, held_by_funds if buy < sell else np.array([wide, 1.0 - wide]))
-            self.shift += float(((new - d) * K).sum() / K.sum())
-            changes.append(Scale(OWNED, np.where(d > 0, new / np.where(d > 0, d, 1.0), 1.0), self.name))
-            changes.append(SetAttribute(SHOWN, shown + new - d, self.name))
+        # part 9: with the owners module on, that module moves the shares and books the money, the next year
 
         return changes + pays + [
             Publish("hype_insiders_money", money / float(K.sum()), self.name),
@@ -447,5 +398,4 @@ class Hype:
             Publish("hype_passed", self.passed, self.name),
             Publish("hype_passed_dominant", self.passed_dominant, self.name),
             Publish("hype_talk_year", talk_year, self.name),
-            Publish("hype_talk_insiders", self.talk_insiders, self.name),
-            Publish("hype_shift", self.shift, self.name)]
+            Publish("hype_talk_insiders", self.talk_insiders, self.name)]

@@ -1,58 +1,117 @@
-"""Module 18: who owns the firms.
+"""Module 18: who owns the firms, and the pension and owners' funds.
 
 THE RULE IN PLAIN WORDS
 
 The model keeps a list of firms. Without this module the list says nothing about who owns
 them. This module gives every firm one more number: the part of the firm that its own large
-owners hold directly. Institutional investors hold the rest. These are funds that hold many
-firms at once. The module changes no price, earnings, employment or capitalization. It
-moves money: into the funds, and from the funds to the owners who sell them shares.
+owners hold directly. Three kinds of fund hold the rest. A fund is a party that holds money and
+shares. The module changes no price, earnings per employee, employment or capitalization. It
+moves money into and out of the funds, and shares between the funds and the direct owners.
 
-  1. At the start, each firm's own owners hold all of it directly. A new firm starts the
-     same way.
-  2. The listed firms are the largest by capitalization: 1 firm in every 500, and never
-     fewer than the top 100. Institutional investors can buy only listed firms.
-  3. Each year the direct owners of a listed firm offer for sale a fixed part of what they
-     hold above a controlling block. They never sell the controlling block.
-  4. Two kinds of institutional investor are paid money each year:
-       - wage earners pay a fixed part of the wage bill out of their wages into funds fed
-         from wages, which represent pension funds
-       - owners pay a fixed part of all earnings into funds fed from capitalist earnings,
-         which represent mutual funds, hedge funds and similar funds. They pay it out of
-         what firms pay out to them, so they lay out that much less on goods (sales module).
-     Each kind is a party that holds money. The two kinds buy the shares on offer in
-     proportion to the money each was paid in the year, and pay the direct owners the worth
-     of the shares they buy. These are sales in the core's record. If the money is less than
-     the value of the shares on offer, only that much is sold. Money that finds no shares
-     stays with the fund. A fund keeps it and does not spend it on goods. The hype module
-     pays for the shares that insiders trade with the funds out of this money.
-  5. In a merger, the buyer's pattern of ownership covers the whole merged firm. The buyer
-     pays for the bought firm (core.py, the part of the code that keeps the list of firms and
-     does the bookkeeping). The funds are paid for their part of it, split between the two
-     kinds by their parts of all fund holdings, and its direct owners for the rest.
-  6. The module traces each firm's capitalization and earnings from the firm to its direct
-     owners or to one of the two kinds of fund, and from there to two groups of households:
-     the richest 1 per cent, which represents the small minority that holds assets for
-     accumulation, and everyone else. Three settings from Sandy Brian Hager's tables give
-     the part of each kind of holding that the richest 1 per cent own: directly held
-     shares, pension funds and mutual funds.
-  7. The module publishes these readouts every year, measured at the start of the year:
-       owners_indirect            part of all capitalization held through institutional investors
-       owners_indirect_top        the same part for the top 100 firms
-       owners_wide                part of the institutional holdings that is in funds fed from wages
-       owners_income_direct       part of all capitalist earnings that goes to direct owners
-       owners_income_wage_funds   part that goes to funds fed from wages
-       owners_income_profit_funds part that goes to funds fed from capitalist earnings
-       owners_top_percent_cap     part of all capitalization that the richest 1 per cent own in the end
-       owners_top_percent_income  part of all income (wages and earnings) that reaches the richest 1 per cent as owners
-       owners_reach               part of all employees who work in firms where the institutional
-                                  investors together hold at least a controlling block
-       owners_placed              part of the funds' new money that found shares to buy
-       owners_fund_money          the money the two kinds of fund hold, as a part of all capitalization
+  1. The listed firms are the largest by capitalization: 1 firm in every 500, and never fewer
+     than the top 100. Funds buy only listed firms. A new firm is held wholly by its owners.
+  2. At the start each kind of fund holds the same part of every firm. A defined benefit fund holds
+     the part of what it owes to the retired people of the start that US plans held of what they
+     owed in 2025. Defined contribution accounts and owners' funds hold the part of all firms' worth
+     that US funds of their kind held of all US corporate equities in 2025.
+  3. Each year the direct owners of a listed firm offer for sale a fixed part of what they hold
+     above a controlling block. They never sell the controlling block.
+  4. Defined benefit pension funds. Wage earners and firms pay in a part of the wage bill. The
+     fund pays each retired person a pension that is a part of the wage. Firms make up a
+     shortfall as the US minimum funding rule asks: each year a seventh of what the fund lacks to
+     cover the pensions it owes to people already retired.
+  5. Defined contribution accounts. Wage earners pay in a part of the wage bill while they work.
+     The module keeps two pools: the accounts of people of working age and the accounts of
+     retired people. Each year the part of the working pool that belongs to the people who retire
+     (the ages module) moves to the retired pool. Retired people draw a part of the retired pool
+     each year and spend it.
+  6. Owners' funds, such as mutual funds, are owners' funds for accumulation. Each year owners pay
+     in a part of what the fund holds, and take out another part. Both are prices: the money is
+     no income, and owners do not spend it on goods. It comes out of, and goes back to, the money
+     owners have for equipment and to lend (sales module).
+  7. Every fund pays out first with the money it holds and what is paid in. When more comes in
+     than goes out, it buys shares on offer from the direct owners. When more goes out, it sells
+     shares to the direct owners. Each purchase and sale is paid as a sale in the core's record.
+     Money that finds no shares stays with the fund, which does not spend it. A defined benefit
+     fund that has sold all its shares and still cannot pay its pensions is made up by firms in
+     the same year. The other funds then pay out less.
+  8. Insiders (hype module) trade the shares of dominant capital with the owners' funds. Each
+     year the module moves into direct holdings the part of the insiders' position, as the hype
+     module last recorded it, that has not moved yet, within the controlling block and the whole
+     firm. Insiders pay the owners' funds for what they buy, and the funds pay insiders for what
+     they sell, out of the money each holds; what neither can pay waits.
+  9. In a merger, the buyer's pattern of ownership covers the whole merged firm. The buyer pays
+     for the bought firm (core.py). Each fund is paid for its part of the bought firm.
+ 10. The shares a pension fund holds give power to its managers, not to the wage earners whose pay
+     it holds. The model does not build their voting. Pensions are deferred pay, held for use.
+ 11. The module traces each firm's capitalization and earnings to its direct owners or to the
+     funds, and from there to two groups of households, the richest 1 per cent and everyone else.
+ 12. It publishes the readouts listed in `figures`, measured at the start of the year.
 
-No other module reads these numbers. Ownership is reported and does not change what firms do.
-This follows the literature (see chapter 13 below). The money paid into funds does change what
-is bought, because wage earners and owners do not spend it on goods.
+Ownership does not change what firms decide. This follows the literature (see chapter 13
+below). The money in and out of the funds does change what is bought: what wage earners pay into
+pensions they do not spend until it comes back to retired people.
+
+THE FIGURES
+
+The rates are for the United States. Each is a setting.
+
+  - `db_in`, 0.034: what defined benefit funds take in, as a part of the wage bill. State and local
+    plans took in $315.02 billion in 2025 (Census Bureau, 2025 Annual Survey of Public Pensions,
+    release of 14 May 2026), against $6.49 trillion of holdings. Private plans held about $3.0
+    trillion (Investment Company Institute, end of 2025). Their flows were not found in a form that
+    could be read, so they are taken at the state and local rates on holdings: the total is scaled
+    by 9.5 / 6.49. It is set against a wage bill of $13.6 trillion in 2024 (wages and salaries per
+    full-time employee, BEA table 6.6, times the employed labour force, BLS). Federal plans are left
+    out.
+  - `db_firms_part`, 0.752: the part of what defined benefit funds take in that employers pay. State
+    and local governments paid 75.17 per cent in 2025 and employees 24.83 per cent (Census Bureau).
+  - `db_pension`, 0.118: the pension for each retired person, as a part of the wage. State and local
+    plans paid $418.25 billion in 2025 (Census Bureau), scaled in the same way, against 61.2 million
+    people of 65 and over in 2024 (Census Bureau) and wages and salaries of $84,405 for each
+    full-time employee (BEA table 6.6, 2024).
+  - `db_years`, 7: the years over which firms make up a shortfall. The Pension Protection Act of
+    2006 has a plan's sponsor pay off a funding shortfall over seven years. The shortfall here is
+    what the fund lacks to pay the pensions of people already retired, valued at the normal rate of
+    return and the death rate of retired people; the rights of people still at work are left out.
+  - `dc_in`, 0.059: what wage earners pay into defined contribution accounts, as a part of the wage
+    bill. The average total contribution rate, employee and employer, was 12.1 per cent of pay in
+    plans that Vanguard keeps (How America Saves 2026, for 2025). In March 2025, 49 per cent of
+    private workers without a union, and 53 per cent with one, took part in such a plan (BLS,
+    National Compensation Survey). 0.121 times 0.49 is 0.059. The employer's part is booked as paid
+    by wage earners, because it is part of their pay.
+  - `dc_draw`, 0.027: the part of the retired pool that retired people draw in a year. It is the
+    required minimum distribution: the account divided by the IRS distribution period for the
+    owner's age (IRS Publication 590-B, Table III, Uniform Lifetime), from age 73, weighted by the
+    Census count of people at each age of 65 and over in 2024. People who draw more than the
+    minimum are not counted, so the figure is low.
+  - `dc_start_retired`: the part of the accounts that belongs to retired people at the start. No
+    source was found. It is set to retired people's part of all people of 16 and over at the start.
+  - `of_in`, 0.265, and `of_out`, 0.261: what owners pay into owners' funds and take out of them in a
+    year, each as a part of what the funds held at the end of the year before. They are new sales
+    and regular redemptions of US long-term mutual funds against total net assets, averaged over
+    2010 to 2019 (Investment Company Institute, 2026 Fact Book, data tables 17, 22 and 24). The net
+    flow over those years was 0.3 per cent of holdings a year; in a run it is a result.
+  - `db_funded`, 0.75: what private and state and local defined benefit plans held, less their
+    claims on their sponsors, against the pensions they owed, in the second quarter of 2025 (Federal
+    Reserve, Financial Accounts of the United States, release of 11 September 2026, tables L.118.b
+    and L.120.b: $9.46 trillion against $12.56 trillion; private plans 0.96, state and local 0.68).
+  - `start_dc`, 0.034: what private defined contribution plans held of all US corporate equities in
+    the second quarter of 2025 (Financial Accounts, tables L.118.c and L.224). Individual retirement
+    accounts hold shares mostly through mutual funds and are not counted here.
+  - `start_of`, 0.167: what mutual funds held of all US corporate equities in the second quarter of
+    2025 (Financial Accounts, table L.224). Part of it is held for retirement accounts.
+
+The model's firms are worth about one year of the wage bill at the start, while US corporate
+equities were worth about seven years of US wages and salaries in 2025. So the funds cannot start
+with US holdings against wages: the accounts of $33.4 trillion (Investment Company Institute,
+fourth quarter 2025) would be worth more than all the model's firms. They start with US parts of
+firms' worth instead, and the payments in and out follow US parts of wages.
+
+The share of firms' worth held through funds in a run is a result. Set it against the Financial
+Accounts: pension funds and mutual funds held 0.26 of US corporate equities at the end of 2024
+(private pension funds 0.045, federal 0.007, state and local 0.037, mutual funds 0.169), and 0.39 at
+the end of 2010. Their shares in equities are a narrower measure than the assets of the start.
 
 WHAT IT IS BASED ON
 
@@ -67,7 +126,7 @@ WHAT IT IS BASED ON
     extensive that they don't know exactly what they own." The chapter adds that "many of
     the largest direct investors" are "equally removed from any industrial dealings" and
     spend their energies on "cutting and pasting assets through endless deals of divestment
-    and merger". Parts 1 to 4 are based on this passage. Its "roughly half" is the figure to
+    and merger". Parts 1 to 7 are based on this passage. Its "roughly half" is the figure to
     compare with the readout owners_indirect.
   - Chapter 14, "The universe of owners". There are "two types of assets: those that are held
     for use and those that are held for accumulation. The vast majority of owners hold the
@@ -76,8 +135,9 @@ WHAT IT IS BASED ON
     importantly, these assets give their owners little or no control over other people."
     "A small minority of owners holds the second type of assets", which "give their owners
     direct and indirect control over other people". The same section says: "we focus not on
-    individual owners, but on groups of owners". The two kinds of fund in part 4 and the two
-    groups of households in part 6 are based on this.
+    individual owners, but on groups of owners". The pension funds of parts 4 and 5, held for
+    use, the owners' funds of part 6, held for accumulation, and the two groups of households in
+    part 11 are based on this.
   - Chapter 13, "Owners and technocrats". "The separation of ownership from control was never
     much more than a 'pseudofact'." "It is not the engineers and bureaucrats, but the
     capitalists who are in the driver seat." "And whether the capitalists are absent or
@@ -105,48 +165,48 @@ WHAT IT IS BASED ON
     to 10 percent ownership stakes". Index funds "have a reputation for passively following
     broad market indices". The paper finds that the three largest managers "much more often
     than not oppose rather than support" shareholder resolutions on the environment. Two
-    rules are based on this paper: the controlling block of 10 per cent in parts 3 and 7,
+    rules are based on this paper: the controlling block of 10 per cent in parts 3 and 8,
     and buying in proportion to what is on offer among the largest firms.
 
 RULES MADE FOR THIS MODEL
 
-The literature says who the owners are and how much they hold at certain dates. It gives no
-rule for how ownership passes from direct owners to institutional investors, so parts 2, 3
-and 4 are rules made for this model. Four numbers come from the literature: the controlling
-block of 10 per cent, and the three parts held by the richest 1 per cent (51.3, 15.3 and 47
-per cent in 2010). Hager shows that those three parts moved, so holding them fixed for the
-whole run is this model's own choice. These numbers have no source:
-  - 1 firm in 500 is listed
-  - direct owners offer 5 per cent a year
-  - wage earners pay 3 per cent of the wage bill into funds
-  - owners pay 20 per cent of earnings into funds
-That funds pay the worth of the shares, with no premium, is this model's own choice. In part 5
-the core books every merger as a purchase for money and none as an exchange of shares.
+The literature says who the owners are and how much they hold at certain dates. It gives no rule
+for how ownership passes from direct owners to funds. These are this model's own choices, with no
+source:
+  - 1 firm in 500 is listed, and funds hold only listed firms
+  - direct owners offer 5 per cent a year of what they hold above the block
+  - funds pay and are paid the worth of the shares, with no premium
+  - each fund's part of every listed firm is the same: the funds' holdings are one mix
+  - a fund buys only with money it held at the start of the year or that wage earners and owners
+    paid in during it, because what firms pay may fall short
+  - the start part of the defined contribution accounts held by retired people
+  - the funds' holdings at the start, the same part of every firm
+  - insiders trade with the owners' funds only
 
 WHAT IS MISSING
 
-  - The institutional investors are two running totals, not separate funds, so the module
-    cannot show 3 managers holding a fifth of every large firm.
-  - Funds never sell, and pension funds pay nothing out to pensioners. They receive no
-    part of what firms pay out on the shares they hold.
-  - Money that finds no shares stays with the fund and is never spent. In the literature,
-    money that chases shares raises their prices, which is hype. This module does not
-    move hype.
-  - Banks, insurance companies and corporations that hold other corporations are treated
-    like other funds.
-  - The module does not trace who owns the corporate debt or the government's debt of
-    module 2.
+  - Each kind of fund is one total, so the module cannot show 3 managers holding a fifth of every
+    large firm, and it builds no voting by fund managers.
+  - Funds receive no part of what firms pay out on the shares they hold.
+  - Private and federal defined benefit plans are sized at the rates of state and local plans.
+  - People of working age who take money out of their accounts early are left out.
+  - Banks, insurance companies and corporations that hold other corporations are left out, and so
+    are exchange-traded funds.
+  - The module does not trace who owns the corporate debt or the government's debt.
   - The richest 1 per cent also receive salaries, and the module counts those as wages.
-  - Jongchul Kim's paper on money market funds ("Propertization", 2018) gives nothing the
-    list of firms could hold.
 """
 import numpy as np
-from core import Scale, Publish, Transfer, top_positions, WAGE_EARNERS, OWNERS
+from core import Scale, SetAttribute, Publish, Transfer, top_positions, WAGE_EARNERS, OWNERS, RETIRED
 
 ATTRIBUTE = "held_directly"     # the part of a firm that its own large owners hold directly
-PENSION = "funds fed from wages"         # a party that holds money: pension funds
-PROFIT_FUNDS = "funds fed from earnings"  # a party that holds money: mutual funds, hedge funds and similar funds
-FUNDS = (PENSION, PROFIT_FUNDS)
+INSIDER = "held directly by insiders"   # the part of a firm that insiders' trades have moved into direct holdings
+DB = "defined benefit pension funds"    # parties that hold money and shares
+DC = "defined contribution accounts"
+OF = "owners' funds"
+FUNDS = (DB, DC, OF)
+INSIDERS = "insiders"           # the party of the hype module
+BOOK = "hype_insider_book"      # the hype module's record: one plus the part of a firm that insiders hold beyond their usual part
+FIRMS_PAY = "pension contributions by firms"   # the component that records what firms pay into defined benefit funds
 
 
 class Owners:
@@ -154,106 +214,241 @@ class Owners:
     reads = ()
     supplies = ("owners_indirect", "owners_indirect_top", "owners_wide", "owners_income_direct",
                 "owners_income_wage_funds", "owners_income_profit_funds", "owners_top_percent_cap",
-                "owners_top_percent_income", "owners_reach", "owners_placed", "owners_fund_money")
+                "owners_top_percent_income", "owners_reach", "owners_placed", "owners_fund_money",
+                "owners_pension_net", "owners_funds_net", "owners_pension_in", "owners_pension_out",
+                "owners_insider_shift", "owners_db_funded")
     figures = {                   # what the workbench calls each published number: label, unit, note
-        "owners_indirect": ("Held through funds", "share", "Part of all capitalization held through institutional investors."),
-        'owners_indirect_top': ('Top 100 held through funds', 'share', "Part of the top 100's capitalization held through institutional investors."),
-        "owners_wide": ("Fund holdings fed from wages", "share", "Part of institutional holdings in funds fed from wages."),
+        "owners_indirect": ("Held through funds", "share", "Part of all capitalization held through funds."),
+        'owners_indirect_top': ('Top 100 held through funds', 'share', "Part of the top 100's capitalization held through funds."),
+        "owners_wide": ("Fund holdings of pension funds", "share", "Part of the funds' shares held by pension funds and accounts."),
         "owners_income_direct": ("Earnings to direct owners", "share", "Part of all capitalist earnings that goes to direct owners."),
-        "owners_income_wage_funds": ("Earnings to funds fed from wages", "share", "Part of all capitalist earnings that goes to funds fed from wages."),
-        "owners_income_profit_funds": ("Earnings to funds fed from profits", "share", "Part of all capitalist earnings that goes to funds fed from capitalist earnings."),
+        "owners_income_wage_funds": ("Earnings to pension funds", "share", "Part of all capitalist earnings that goes to pension funds and accounts."),
+        "owners_income_profit_funds": ("Earnings to owners' funds", "share", "Part of all capitalist earnings that goes to owners' funds."),
         "owners_top_percent_cap": ("Capitalization owned by the richest 1%", "share", "Part of all capitalization that the richest 1% own in the end."),
         "owners_top_percent_income": ("Income to the richest 1% as owners", "share", "Part of all income that reaches the richest 1% as owners."),
         "owners_reach": ("Employees in fund-controlled firms", "share", "Part of all employees in firms where funds together hold a controlling block."),
-        'owners_placed': ('Fund money placed', 'share', "Part of the funds' new money that found shares to buy."),
-        'owners_fund_money': ('Money held by funds', 'share', "Money that the two kinds of fund hold, as a part of all capitalization."),
+        'owners_placed': ('Fund money placed', 'share', "Part of what the funds could buy with that found shares on offer."),
+        'owners_fund_money': ('Money held by funds', 'share', "Money that the funds hold, as a part of all capitalization."),
+        "owners_pension_net": ("Net flow into pension funds", "share", "What wage earners and firms pay into pension funds and accounts, less what they pay retired people, as a part of all income."),
+        "owners_funds_net": ("Net flow into owners' funds", "share", "What owners pay into owners' funds less what they take out, as a part of all income."),
+        "owners_pension_in": ("Paid into pension funds", "share", "As a part of all income."),
+        "owners_pension_out": ("Paid out by pension funds", "share", "As a part of all income."),
+        "owners_insider_shift": ("Moved into direct holdings by insiders", "share", "Running sum of the yearly parts of all capitalization that insiders' trades moved from the owners' funds into direct holdings."),
+        "owners_db_funded": ("Defined benefit funding", "times", "What defined benefit funds hold against the pensions they owe to people already retired."),
     }
 
-    def __init__(self, listed_one_in=500, sell_rate=0.05, control_block=0.10, save_wages=0.03,
-                 save_earnings=0.20, rich_direct=0.513, rich_wage_funds=0.153, rich_profit_funds=0.47,
-                 top=100):
-        self.listed_one_in = listed_one_in   # 1 firm in this many is listed and can be bought by funds (never fewer than the top 100)
+    def __init__(self, listed_one_in=500, sell_rate=0.05, control_block=0.10, db_in=0.034, db_firms_part=0.752,
+                 db_pension=0.118, db_years=7.0, dc_in=0.059, dc_draw=0.027, dc_start_retired=None, of_in=0.265,
+                 of_out=0.261, db_funded=0.75, start_dc=0.034, start_of=0.167, rich_direct=0.513, rich_wage_funds=0.153,
+                 rich_profit_funds=0.47, top=100):
+        self.listed_one_in = listed_one_in   # 1 firm in this many is listed and can be held by funds (never fewer than the top 100)
         self.sell_rate = sell_rate           # part of their holding above the controlling block that direct owners of a listed firm offer each year
         self.control_block = control_block   # the block that direct owners never sell; 10 per cent is the upper figure Baines and Hager report from Zeitlin
-        self.save_wages = save_wages         # part of the wage bill that wage earners pay into funds fed from wages (pension funds) each year
-        self.save_earnings = save_earnings   # part of all earnings that owners pay into funds fed from capitalist earnings (mutual funds and similar funds) each year
-        self.rich_direct = rich_direct              # part of directly held shares that the richest 1 per cent own (Hager 2013, Table 2, corporate stocks, 2010); holding one year's figure fixed for the whole run is this model's own choice, and the same table gives 76 per cent for 1953
-        self.rich_wage_funds = rich_wage_funds      # part of pension assets that the richest 1 per cent own (Hager 2013, Table 2, 2010); holding one year's figure fixed for the whole run is this model's own choice, and the same table gives 5.5 per cent for 1953
-        self.rich_profit_funds = rich_profit_funds  # part of mutual fund assets that the richest 1 per cent own (Hager 2015, for 2010); holding one year's figure fixed for the whole run is this model's own choice, and Hager gives 40 per cent for 1983
+        self.db_in = db_in                   # what defined benefit funds take in, as a part of the wage bill (Census 2025, scaled by ICI holdings)
+        self.db_firms_part = db_firms_part   # the part of it that employers pay (Census 2025)
+        self.db_pension = db_pension         # the pension for each retired person, as a part of the wage (Census 2025, scaled by ICI holdings)
+        self.db_years = db_years             # years over which firms make up a shortfall (Pension Protection Act of 2006)
+        self.dc_in = dc_in                   # what wage earners pay into accounts, as a part of the wage bill (Vanguard 2025 and BLS 2025)
+        self.dc_draw = dc_draw               # part of the retired pool drawn in a year (IRS Table III, weighted by Census ages, 2024)
+        self.dc_start_retired = dc_start_retired   # part of the accounts held by retired people at the start (no source; None: their part of all people)
+        self.of_in = of_in                   # what owners pay into owners' funds, as a part of their holdings (ICI, 2010 to 2019)
+        self.of_out = of_out                 # what owners take out, as a part of their holdings (ICI, 2010 to 2019)
+        self.db_funded = db_funded           # what defined benefit funds hold at the start, against what they owe (Financial Accounts, 2025)
+        self.start_parts = {DB: 0.0, DC: start_dc, OF: start_of}   # parts of all firms' worth held at the start (Financial Accounts, 2025)
+        self.rich_direct = rich_direct              # part of directly held shares that the richest 1 per cent own (Hager 2013, Table 2, corporate stocks, 2010); holding it fixed is this model's own choice
+        self.rich_wage_funds = rich_wage_funds      # part of pension assets that the richest 1 per cent own (Hager 2013, Table 2, 2010)
+        self.rich_profit_funds = rich_profit_funds  # part of mutual fund assets that the richest 1 per cent own (Hager 2015, for 2010)
         self.top = top
-        self.wide = 0.0                      # part of all institutional holdings that is in funds fed from wages
+        self.mix = {f: 0.0 for f in FUNDS}   # each fund's part of the shares that funds hold
+        self.dc_retired = 0.0                # the part of the accounts that belongs to retired people
+        self.shift = 0.0                     # running sum of what insiders' trades moved into direct holdings
+
+    def listed(self, L, K):
+        return top_positions(K, np.arange(len(L)), max(self.top, len(L) // self.listed_one_in))
 
     def measure(self, L):
         """The readouts, from the list of firms as it stands."""
         K, E, n, d = L.cap(), L.earnings(), L.n, L.extra[ATTRIBUTE]
         top = top_positions(K, np.arange(len(L)), self.top)
         through = 1.0 - d                                    # part of each firm held through funds
-        # part of each firm that the richest 1 per cent of households own in the end
-        rich = d * self.rich_direct + through * (self.wide * self.rich_wage_funds
-                                                 + (1.0 - self.wide) * self.rich_profit_funds)
+        wide = self.mix[DB] + self.mix[DC]
+        rich = d * self.rich_direct + through * (wide * self.rich_wage_funds + self.mix[OF] * self.rich_profit_funds)
         income = E.sum() + L.wage_bill()
         e_through = float((through * E).sum() / E.sum())
         return {"owners_indirect": float((through * K).sum() / K.sum()),
                 "owners_indirect_top": float((through[top] * K[top]).sum() / K[top].sum()),
-                "owners_wide": float(self.wide),
+                "owners_wide": float(wide),
                 "owners_income_direct": 1.0 - e_through,
-                "owners_income_wage_funds": e_through * self.wide,
-                "owners_income_profit_funds": e_through * (1.0 - self.wide),
+                "owners_income_wage_funds": e_through * wide,
+                "owners_income_profit_funds": e_through * self.mix[OF],
                 "owners_top_percent_cap": float((rich * K).sum() / K.sum()),
                 "owners_top_percent_income": float((rich * E).sum() / income),
                 "owners_reach": float(n[through >= self.control_block - 1e-12].sum() / n.sum())}
 
     def start(self, L):
-        L.add_attribute(ATTRIBUTE, 1.0, 1.0)     # every firm, old or new, starts wholly held by its own owners
+        K = L.cap()
+        # part 2: the funds' holdings at the start, the same part of every firm. A defined benefit fund holds its funded
+        # part of the pensions it owes to the retired people of the start.
+        owed = (self.db_pension * L.shared["wage"] * float(L.accounts.get("retired", 0.0))
+                / (float(L.accounts.get("retired_death", 0.0424)) + L.shared["nrr"]))
+        self.start_parts[DB] = self.db_funded * owed / K.sum() if K.sum() > 0 else 0.0
+        d = np.full(len(L), 1.0 - sum(self.start_parts.values()))
+        L.add_attribute(ATTRIBUTE, d, 1.0)       # a new firm is wholly held by its own owners
+        L.add_attribute(INSIDER, 0.0, 0.0, owner=self.name)
+        total = sum(self.start_parts.values())
+        self.mix = {f: (v / total if total > 0 else 0.0) for f, v in self.start_parts.items()}
         for party in FUNDS:
             L.add_party(party, holds=True)
         L.add_stakes(self.name, self.stakes)
+        L.add_component(FIRMS_PAY, self.name, kind="income", transfers=True)
+        R, W = float(L.accounts.get("retired", 0.0)), L.shared["workforce"]
+        self.dc_retired = R / (R + W) if self.dc_start_retired is None else self.dc_start_retired
         out = self.measure(L)
-        out["owners_placed"] = out["owners_fund_money"] = 0.0
+        out.update(owners_placed=0.0, owners_fund_money=0.0, owners_pension_net=0.0, owners_funds_net=0.0,
+                   owners_pension_in=0.0, owners_pension_out=0.0, owners_insider_shift=0.0, owners_db_funded=1.0)
         return out
 
     def stakes(self, L):
-        """The part of each firm that each kind of fund holds, for the core to pay them when a firm is sold."""
+        """The part of each firm that each fund holds, for the core to pay them when a firm is sold."""
         through = np.clip(1.0 - L.extra[ATTRIBUTE], 0.0, 1.0)
-        return {PENSION: through * self.wide, PROFIT_FUNDS: through * (1.0 - self.wide)}
+        return {f: through * self.mix[f] for f in FUNDS}
 
     def propose(self, L, rng):
+        A = L.accounts
         K, E, d = L.cap(), L.earnings(), L.extra[ATTRIBUTE]
-        count = len(L)
+        count, wage = len(L), L.shared["wage"]
+        bill = L.wage_bill()
+        by_firm = L.n * wage * (L.own_pay() if L.pays_own() else 1.0)    # each firm's wage bill
         out = self.measure(L)
+        income = float(E.sum() + bill)
+        R = float(A.get("retired", 0.0))
+        through = 1.0 - d
+        held = float((through * K).sum())
+        shares = {f: self.mix[f] * held for f in FUNDS}
+        cash = {f: max(float(L.holds.get(f, 0.0)), 0.0) for f in FUNDS}
+        value = {f: shares[f] + cash[f] for f in FUNDS}
+        pays, firm_pay = [], 0.0
 
-        # part 2: the listed firms
-        listed = top_positions(K, np.arange(count), max(self.top, count // self.listed_one_in))
-        # part 3: what direct owners offer this year, in money
+        # part 4: defined benefit funds
+        in_wages = self.db_in * bill * (1.0 - self.db_firms_part)
+        in_firms = self.db_in * bill * self.db_firms_part
+        pension = self.db_pension * wage * R
+        years = 1.0 / (float(A.get("retired_death", 0.0424)) + L.shared["nrr"])   # what a pension of 1 a year is worth
+        owed = pension * years
+        funding = max(owed - value[DB], 0.0) / self.db_years
+        # part 5: defined contribution accounts; those who retire take their part of the working pool with them
+        dc_in = self.dc_in * bill
+        retired_pool = self.dc_retired * value[DC]
+        retired_pool += (value[DC] - retired_pool) * float(A.get("retiring_part", 0.0))
+        draw = self.dc_draw * retired_pool
+        # part 6: owners' funds
+        of_in, of_out = self.of_in * value[OF], self.of_out * value[OF]
+
+        # part 7: each fund pays out with what it holds and what wage earners and owners pay in, then sells shares
+        certain = {DB: in_wages, DC: dc_in, OF: of_in}
+        paid_out = {DB: pension, DC: draw, OF: of_out}
+        sell, spare = {}, {}
+        for f in FUNDS:
+            need = paid_out[f] - cash[f] - certain[f]
+            sell[f] = min(max(need, 0.0), shares[f])
+            short = max(need, 0.0) - sell[f]
+            if f == DB:
+                firm_pay += short                  # firms make up what the fund cannot pay this year
+            else:
+                paid_out[f] -= short               # the other funds pay out less
+            spare[f] = max(-need, 0.0)
+        # buying: shares on offer, with what each fund has to spare
+        listed = self.listed(L, K)
         offer = np.zeros(count)
         offer[listed] = self.sell_rate * np.maximum(d[listed] - self.control_block, 0.0) * K[listed]
-        # part 4: the money the two kinds of fund bring
-        from_wages = (self.save_wages * L.shared["wage"] * L.n.sum() if not L.pays_own()
-                      else self.save_wages * L.wage_bill())
-        from_earnings = self.save_earnings * E.sum()
-        money = from_wages + from_earnings
-        offered = offer.sum()
-        sold = offer * min(1.0, money / offered) if offered > 0 else offer
-        spent = sold.sum()
-        out["owners_placed"] = float(spent / money) if money > 0 else 0.0
-        out["owners_fund_money"] = float(sum(L.holds.get(p, 0.0) for p in FUNDS) / K.sum())
-        # wage earners and owners pay into the funds; each fund pays the direct owners for its part of the shares bought
-        pays = [Transfer("paid into funds from wages", payer=WAGE_EARNERS, receiver=PENSION, source=self.name,
-                         amount=float(from_wages), price=True),
-                Transfer("paid into funds from earnings", payer=OWNERS, receiver=PROFIT_FUNDS, source=self.name,
-                         amount=float(from_earnings), price=True)]
-        if spent > 0:
-            for party, part in (PENSION, from_wages / money), (PROFIT_FUNDS, from_earnings / money):
-                if part > 0:
-                    pays.append(Transfer("shares bought by funds", payer=party, receiver=OWNERS, source=self.name,
-                                         amount=float(spent * part), sale=True))
+        offered, wanted = float(offer.sum()), sum(spare.values())
+        took = min(1.0, wanted / offered) if offered > 0 else 0.0
+        bought_firm = offer * took
+        bought = {f: (float(bought_firm.sum()) * spare[f] / wanted if wanted > 0 else 0.0) for f in FUNDS}
+        out["owners_placed"] = float(bought_firm.sum() / wanted) if wanted > 0 else 0.0
+        # the direct owners buy what the funds sell, in proportion to what the funds hold of each firm
+        sold = sum(sell.values())
+        d1 = d - np.where(K > 0, bought_firm / np.where(K > 0, K, 1.0), 0.0)
+        if sold > 0 and held > 0:
+            d1 = d1 + through * (sold / held)
 
-        # the mix of the institutional holdings after this year's purchases
-        held = ((1.0 - d) * K).sum()
-        if held + spent > 0 and money > 0:
-            self.wide = float((self.wide * held + spent * from_wages / money) / (held + spent))
+        # part 8: insiders' trades with the owners' funds (hype module)
+        trade = np.zeros(count)
+        if BOOK in L.extra and INSIDERS in L.holds:
+            position = L.extra[BOOK] - 1.0
+            current = L.extra[INSIDER]
+            low = np.minimum(d1, self.control_block)
+            trade = np.where(d1 > 0, np.clip(position - current, low - d1, 1.0 - d1), 0.0)
+            buy = float((np.maximum(trade, 0.0) * K).sum())
+            sell_i = float((np.maximum(-trade, 0.0) * K).sum())
+            money = max(float(L.holds[INSIDERS]), 0.0)
+            of_cash = max(cash[OF] + certain[OF] - paid_out[OF] - bought[OF], 0.0)
+            of_shares = shares[OF] - sell[OF] + bought[OF]
+            if buy - sell_i > min(money, of_shares):          # insiders pay out of their money, for shares the funds hold
+                limit = sell_i + min(money, of_shares)
+                trade = np.where(trade > 0, trade * (limit / buy if buy > 0 else 0.0), trade)
+                buy = limit
+            elif sell_i - buy > of_cash:                      # the funds pay out of the money they have left
+                limit = buy + of_cash
+                trade = np.where(trade < 0, trade * (limit / sell_i if sell_i > 0 else 0.0), trade)
+                sell_i = limit
+            net = buy - sell_i
+            if net > 0:
+                pays.append(Transfer("shares bought by insiders", payer=INSIDERS, receiver=OF, source=self.name,
+                                     amount=float(net), sale=True))
+            elif net < 0:
+                pays.append(Transfer("shares sold by insiders", payer=OF, receiver=INSIDERS, source=self.name,
+                                     amount=float(-net), sale=True))
+            self.shift += float((trade * K).sum() / K.sum())
+            shares[OF] -= net
+        d_new = d1 + trade
 
-        changes = [Publish(key, value, self.name) for key, value in out.items()] + pays
-        if spent > 0:
-            changes.append(Scale(ATTRIBUTE, (d - sold / K) / d, self.name))
+        # the payments
+        if in_wages > 0:
+            pays.append(Transfer("paid into defined benefit funds by wage earners", payer=WAGE_EARNERS, receiver=DB,
+                                 source=self.name, amount=float(in_wages)))
+        firms = in_firms + funding + firm_pay
+        if firms > 0 and by_firm.sum() > 0:
+            pays.append(Transfer("paid into defined benefit funds by firms", payer=firms * by_firm / by_firm.sum(),
+                                 receiver=DB, source=self.name))
+        if dc_in > 0:
+            pays.append(Transfer("paid into defined contribution accounts", payer=WAGE_EARNERS, receiver=DC,
+                                 source=self.name, amount=float(dc_in)))
+        if of_in > 0:
+            pays.append(Transfer("paid into owners' funds", payer=OWNERS, receiver=OF, source=self.name,
+                                 amount=float(of_in), sale=True))
+        for f, label in (DB, "pensions paid"), (DC, "drawn from defined contribution accounts"):
+            if paid_out[f] > 0:
+                pays.append(Transfer(label, payer=f, receiver=RETIRED, source=self.name, amount=float(paid_out[f])))
+        if paid_out[OF] > 0:
+            pays.append(Transfer("taken out of owners' funds", payer=OF, receiver=OWNERS, source=self.name,
+                                 amount=float(paid_out[OF]), sale=True))
+        for f in FUNDS:
+            if bought[f] > 0:
+                pays.append(Transfer("shares bought by funds", payer=f, receiver=OWNERS, source=self.name,
+                                     amount=float(bought[f]), sale=True))
+            if sell[f] > 0:
+                pays.append(Transfer("shares sold by funds", payer=OWNERS, receiver=f, source=self.name,
+                                     amount=float(sell[f]), sale=True))
+
+        # the funds' holdings after the year's moves: the mix, and the retired part of the accounts
+        for f in FUNDS:
+            shares[f] += bought[f] - sell[f]
+        total = sum(max(v, 0.0) for v in shares.values())
+        if total > 0:
+            self.mix = {f: max(shares[f], 0.0) / total for f in FUNDS}
+        dc_after = value[DC] + dc_in - paid_out[DC]
+        self.dc_retired = float(np.clip((retired_pool - paid_out[DC]) / dc_after, 0.0, 1.0)) if dc_after > 0 else 0.0
+
+        pension_in = in_wages + in_firms + funding + firm_pay + dc_in
+        pension_out = paid_out[DB] + paid_out[DC]
+        out.update(owners_fund_money=float(sum(cash.values()) / K.sum()),
+                   owners_pension_in=pension_in / income, owners_pension_out=pension_out / income,
+                   owners_pension_net=(pension_in - pension_out) / income,
+                   owners_funds_net=(of_in - paid_out[OF]) / income,
+                   owners_insider_shift=self.shift, owners_db_funded=value[DB] / owed if owed > 0 else 1.0)
+        changes = [Publish(key, value_, self.name) for key, value_ in out.items()] + pays
+        changes.append(SetAttribute(INSIDER, L.extra[INSIDER] + trade, self.name))
+        if (d_new != d).any():
+            changes.append(Scale(ATTRIBUTE, np.where(d > 0, d_new / np.where(d > 0, d, 1.0), 1.0), self.name))
         return changes
