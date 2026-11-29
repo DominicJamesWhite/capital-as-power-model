@@ -925,7 +925,7 @@ class Sales:
         # on their own equipment. When that is too little, the firms that buy equipment with their own money buy less,
         # each in proportion to what it buys, and lend the rest. This rule is unsourced. Lenders lend no more than all
         # the money for equipment. What they cannot lend would be a price that nobody paid; the account shows it as
-        # `price_unpaid`, and check 47 finds none in the default run.
+        # `price_unpaid`. In the default run it is above 0 in some years, when funds keep the price of their part of firms sold.
         price_lent = short * min(1.0, have / short.sum()) if short.sum() > 0 else short
         lend = float(price_lent.sum())
         spare = have - float(first.sum())

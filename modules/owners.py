@@ -237,10 +237,10 @@ class Owners:
         "owners_db_funded": ("Defined benefit funding", "times", "What defined benefit funds hold against the pensions they owe to people already retired."),
     }
 
-    def __init__(self, listed_one_in=500, sell_rate=0.05, control_block=0.10, db_in=0.034, db_firms_part=0.752,
-                 db_pension=0.118, db_years=7.0, dc_in=0.059, dc_draw=0.027, dc_start_retired=None, of_in=0.265,
-                 of_out=0.261, db_funded=0.75, start_dc=0.034, start_of=0.167, rich_direct=0.513, rich_wage_funds=0.153,
-                 rich_profit_funds=0.47, top=100):
+    def __init__(self, listed_one_in=500, sell_rate=0.05, control_block=0.10, db_in=0.0077, db_firms_part=0.970,
+                 db_pension=0.0645, db_years=7.0, dc_in=0.0613, dc_draw=0.0886, dc_start_retired=None, of_in=0.265,
+                 of_out=0.261, start_db=0.280, db_shares=0.25, start_dc=0.776, dc_shares=0.24, start_of=0.167,
+                 rich_direct=0.513, rich_wage_funds=0.153, rich_profit_funds=0.47, top=100):
         self.listed_one_in = listed_one_in   # 1 firm in this many is listed and can be held by funds (never fewer than the top 100)
         self.sell_rate = sell_rate           # part of their holding above the controlling block that direct owners of a listed firm offer each year
         self.control_block = control_block   # the block that direct owners never sell; 10 per cent is the upper figure Baines and Hager report from Zeitlin
@@ -253,8 +253,11 @@ class Owners:
         self.dc_start_retired = dc_start_retired   # part of the accounts held by retired people at the start (no source; None: their part of all people)
         self.of_in = of_in                   # what owners pay into owners' funds, as a part of their holdings (ICI, 2010 to 2019)
         self.of_out = of_out                 # what owners take out, as a part of their holdings (ICI, 2010 to 2019)
-        self.db_funded = db_funded           # what defined benefit funds hold at the start, against what they owe (Financial Accounts, 2025)
-        self.start_parts = {DB: 0.0, DC: start_dc, OF: start_of}   # parts of all firms' worth held at the start (Financial Accounts, 2025)
+        # what each pension fund holds at the start, as a part of the wage bill (Form 5500, 2022), and the part of it in
+        # shares (Financial Accounts, 2019); the rest is money. Owners' funds start with a part of all firms' worth.
+        self.start_money = {DB: start_db * (1.0 - db_shares), DC: start_dc * (1.0 - dc_shares), OF: 0.0}
+        self.start_wage_shares = {DB: start_db * db_shares, DC: start_dc * dc_shares}
+        self.start_parts = {DB: 0.0, DC: 0.0, OF: start_of}
         self.rich_direct = rich_direct              # part of directly held shares that the richest 1 per cent own (Hager 2013, Table 2, corporate stocks, 2010); holding it fixed is this model's own choice
         self.rich_wage_funds = rich_wage_funds      # part of pension assets that the richest 1 per cent own (Hager 2013, Table 2, 2010)
         self.rich_profit_funds = rich_profit_funds  # part of mutual fund assets that the richest 1 per cent own (Hager 2015, for 2010)
@@ -262,6 +265,7 @@ class Owners:
         self.mix = {f: 0.0 for f in FUNDS}   # each fund's part of the shares that funds hold
         self.dc_retired = 0.0                # the part of the accounts that belongs to retired people
         self.shift = 0.0                     # running sum of what insiders' trades moved into direct holdings
+        self.expected = None                 # the money each fund would hold now from its own payments of last year
 
     def listed(self, L, K):
         return top_positions(K, np.arange(len(L)), max(self.top, len(L) // self.listed_one_in))
@@ -287,11 +291,10 @@ class Owners:
 
     def start(self, L):
         K = L.cap()
-        # part 2: the funds' holdings at the start, the same part of every firm. A defined benefit fund holds its funded
-        # part of the pensions it owes to the retired people of the start.
-        owed = (self.db_pension * L.shared["wage"] * float(L.accounts.get("retired", 0.0))
-                / (float(L.accounts.get("retired_death", 0.0424)) + L.shared["nrr"]))
-        self.start_parts[DB] = self.db_funded * owed / K.sum() if K.sum() > 0 else 0.0
+        # part 2: the funds' holdings at the start, the same part of every firm, and the pension funds' money
+        bill = L.wage_bill()
+        for f, v in self.start_wage_shares.items():
+            self.start_parts[f] = v * bill / K.sum() if K.sum() > 0 else 0.0
         d = np.full(len(L), 1.0 - sum(self.start_parts.values()))
         L.add_attribute(ATTRIBUTE, d, 1.0)       # a new firm is wholly held by its own owners
         L.add_attribute(INSIDER, 0.0, 0.0, owner=self.name)
@@ -299,6 +302,7 @@ class Owners:
         self.mix = {f: (v / total if total > 0 else 0.0) for f, v in self.start_parts.items()}
         for party in FUNDS:
             L.add_party(party, holds=True)
+            L.holds[party] = self.start_money[party] * bill        # the opening stock: what the fund holds in money
         L.add_stakes(self.name, self.stakes)
         L.add_component(FIRMS_PAY, self.name, kind="income", transfers=True)
         R, W = float(L.accounts.get("retired", 0.0)), L.shared["workforce"]
@@ -336,11 +340,12 @@ class Owners:
         years = 1.0 / (float(A.get("retired_death", 0.0424)) + L.shared["nrr"])   # what a pension of 1 a year is worth
         owed = pension * years
         funding = max(owed - value[DB], 0.0) / self.db_years
-        # part 5: defined contribution accounts; those who retire take their part of the working pool with them
+        # part 5: defined contribution accounts; those who retire take their part of the working pool with them. Both
+        # pools are drawn at the measured rate: retired people draw from theirs, and people of working age from theirs.
         dc_in = self.dc_in * bill
         retired_pool = self.dc_retired * value[DC]
         retired_pool += (value[DC] - retired_pool) * float(A.get("retiring_part", 0.0))
-        draw = self.dc_draw * retired_pool
+        draw = self.dc_draw * value[DC]
         # part 6: owners' funds
         of_in, of_out = self.of_in * value[OF], self.of_out * value[OF]
 
@@ -356,7 +361,10 @@ class Owners:
                 firm_pay += short                  # firms make up what the fund cannot pay this year
             else:
                 paid_out[f] -= short               # the other funds pay out less
-            spare[f] = max(-need, 0.0)
+            # What came in beyond what went out buys shares: this year's payments in, less what the fund pays out, and
+            # what came in last year beyond the fund's own plan (what firms paid, and its part of firms that were sold).
+            extra = max(cash[f] - self.expected[f], 0.0) if self.expected else 0.0
+            spare[f] = max(min(-need, certain[f] - paid_out[f] + extra), 0.0)
         # buying: shares on offer, with what each fund has to spare
         listed = self.listed(L, K)
         offer = np.zeros(count)
@@ -374,6 +382,7 @@ class Owners:
 
         # part 8: insiders' trades with the owners' funds (hype module)
         trade = np.zeros(count)
+        net = 0.0                            # what insiders pay the owners' funds, net
         if BOOK in L.extra and INSIDERS in L.holds:
             position = L.extra[BOOK] - 1.0
             current = L.extra[INSIDER]
@@ -417,9 +426,12 @@ class Owners:
         if of_in > 0:
             pays.append(Transfer("paid into owners' funds", payer=OWNERS, receiver=OF, source=self.name,
                                  amount=float(of_in), sale=True))
-        for f, label in (DB, "pensions paid"), (DC, "drawn from defined contribution accounts"):
-            if paid_out[f] > 0:
-                pays.append(Transfer(label, payer=f, receiver=RETIRED, source=self.name, amount=float(paid_out[f])))
+        retired_part = retired_pool / value[DC] if value[DC] > 0 else 0.0
+        for f, label, who, part in ((DB, "pensions paid", RETIRED, 1.0),
+                                    (DC, "drawn from defined contribution accounts by retired people", RETIRED, retired_part),
+                                    (DC, "drawn from defined contribution accounts at working age", WAGE_EARNERS, 1.0 - retired_part)):
+            if paid_out[f] * part > 0:
+                pays.append(Transfer(label, payer=f, receiver=who, source=self.name, amount=float(paid_out[f] * part)))
         if paid_out[OF] > 0:
             pays.append(Transfer("taken out of owners' funds", payer=OF, receiver=OWNERS, source=self.name,
                                  amount=float(paid_out[OF]), sale=True))
@@ -431,6 +443,9 @@ class Owners:
                 pays.append(Transfer("shares sold by funds", payer=OWNERS, receiver=f, source=self.name,
                                      amount=float(sell[f]), sale=True))
 
+        # the money each fund will hold from this year's own plan, to find next year what came in beyond it
+        self.expected = {f: cash[f] + certain[f] + sell[f] - paid_out[f] - bought[f] for f in FUNDS}
+        self.expected[OF] += net
         # the funds' holdings after the year's moves: the mix, and the retired part of the accounts
         for f in FUNDS:
             shares[f] += bought[f] - sell[f]
@@ -438,7 +453,7 @@ class Owners:
         if total > 0:
             self.mix = {f: max(shares[f], 0.0) / total for f in FUNDS}
         dc_after = value[DC] + dc_in - paid_out[DC]
-        self.dc_retired = float(np.clip((retired_pool - paid_out[DC]) / dc_after, 0.0, 1.0)) if dc_after > 0 else 0.0
+        self.dc_retired = float(np.clip((retired_pool - paid_out[DC] * retired_part) / dc_after, 0.0, 1.0)) if dc_after > 0 else 0.0
 
         pension_in = in_wages + in_firms + funding + firm_pay + dc_in
         pension_out = paid_out[DB] + paid_out[DC]
