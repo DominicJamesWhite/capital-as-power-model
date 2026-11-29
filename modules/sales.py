@@ -145,7 +145,8 @@ from the national accounts of the United States for 1947 to 2019 (Bureau of Econ
     net saving of domestic business), as a part of private wages, set against its own value a
     year before and the income of a year before, 1948 to 2019: it kept 0.49 of its earlier
     value, give or take 0.12, and in the long run paid out 0.75 of the income (0.73 in 1948 to
-    1979, 0.77 in 1980 to 2019). With firms' net investment of the year before added to the
+    1979, 0.77 in 1980 to 2019, from a fit with no constant term, as the rule has none; with a
+    constant term the halves give 0.71 and 0.62). With firms' net investment of the year before added to the
     fit, 1961 to 2019, the payout moves by 0.02 for each unit built: firms do not pay out less
     in order to build. What firms kept, 0.25 of owners' income in the same accounts (0.20 to
     0.29 in half of the years), is the result that this module publishes as `kept_part`, and

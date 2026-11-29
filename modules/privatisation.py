@@ -199,7 +199,7 @@ part 8 come from US data:
   - `wage_tax`, 1: federal taxes on labour income against those on capital income, 1951 to 2017,
     with personal income tax shared between the two by the incomes it is charged on (national
     accounts tables 1.12, 2.1 and 3.2). The yearly ratios have a median of 1.00 and an average of
-    0.94, and range from 0.45 in the early 1950s to 1.47 in 2010.
+    0.94, and range from 0.45 in the early 1950s to 1.47 in 2009.
 
 The rate on wages in those accounts is charged on all pay, public pay among it. That is why
 public employees pay the taxes on wages here. Setting the rates in law by the first year's pay

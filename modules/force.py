@@ -155,7 +155,7 @@ Every other number is this model's own choice. The book gives no rule for these:
     for arms is divided. `wage_tax` is 1 from US data: federal taxes on labour income against those
     on capital income, 1951 to 2017, with personal income tax shared between the two by the incomes
     it is charged on (NIPA tables 1.12, 2.1 and 3.2). The yearly ratios have a median of 1.00 and
-    an average of 0.94, and range from 0.45 in the early 1950s to 1.47 in 2010. Setting the rate in
+    an average of 0.94, and range from 0.45 in the early 1950s to 1.47 in 2009. Setting the rate in
     law by the first year's orders has no source.
   - The speed at which force fades, the limit on yearly hiring and the rate of repression.
   - The choice of arms sectors. It copies the sectors that the coalitions module gives to its
