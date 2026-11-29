@@ -234,8 +234,14 @@ changes is which firms pay out and which firms' equipment is bought.
     are still unpaid. They lend for prices first, then for equipment, in proportion to what each firm
     lacks. All they lend, for prices and equipment together, is no more than they kept. When what they
     kept after their own equipment is less than the prices need, the firms that buy equipment with
-    their own money buy less, all in the same proportion, and lend the rest. So all firms' money pays
-    for no more equipment than owners could buy. Of the money
+    their own money buy less, all in the same proportion, and lend the rest. This rule is unsourced,
+    and it is decided on one shortfall over all firms. Firms that paid no price bear it, in
+    proportion to the equipment each buys with its own money. The firm that could not pay its price
+    buys no equipment that year. Nothing else of it can give: its payout is already paid, and the
+    account fixes what owners had. The firms that buy less hold no named debt of the firm they lend
+    to. The rule keeps the equipment that firms buy with their own money within the equipment that
+    owners could buy. In the default run from 30,000 firms (seeds 0 to 5, 60 years) it applies in 17
+    of 360 years. In 14 of them goods left nothing for equipment, so no firm bought any. Of the money
     from others for equipment a part is lent and the rest is owners' money put in. The failure module
     adds the part lent to the firm's debt.
   - A firm founded the year before, buying its first equipment, borrows `debt_part`, 0.54. This is the
@@ -870,11 +876,19 @@ class Sales:
         first = np.minimum(order, np.maximum(money, 0.0))
         # Lenders lend for prices out of what they kept and did not spend on their own equipment. When that is less
         # than the firms' prices need, the firms that buy equipment with their own money buy less, all in the same
-        # proportion, and lend what they did not spend. All firms' money together pays for no more equipment than
-        # owners could buy.
+        # proportion, and lend what they did not spend. This rule is unsourced, and it is decided on one shortfall
+        # over all firms. Firms that paid no price bear it, in proportion to the equipment each buys with its own
+        # money. The firm that could not pay its price buys no equipment that year: its own money is below nothing,
+        # and lenders then have nothing left to lend for equipment. Nothing else of it can give, because its payout
+        # of the year is already paid and the account fixes what owners had. The firms that buy less hold no named
+        # debt of the firm they lend to. The rule keeps the equipment that firms buy with their own money within the
+        # equipment owners could buy. In the default run from 30,000 firms (seeds 0 to 5) it applies in 17 of 360
+        # years. In 14 of them goods left nothing for equipment.
         spare = float(np.maximum(money - first, 0.0).sum()) + max(have - float((part * own).sum()), 0.0)
         short = float(price_lent.sum()) - spare
+        cut = 0.0
         if short > 0 and first.sum() > 0:
+            cut = min(short, float(first.sum()))
             first = first * max(1.0 - short / float(first.sum()), 0.0)
         lack = order - first
         lent = max(bought_all - float(first.sum()), 0.0)
@@ -885,6 +899,7 @@ class Sales:
         lenders_had = float(np.maximum(money - first, 0.0).sum()) + max(have - float((part * own).sum()), 0.0)
         a["lent_for_price"], a["lenders_had"] = float(price_lent.sum()), lenders_had
         f["share"], f["own_money"], f["first"], f["loans"], f["price_lent"] = part * own, money, first, loans, price_lent
+        f["kept_own"], f["cut"] = own, cut
         with np.errstate(divide="ignore", invalid="ignore"):
             unpaid = np.where(order > 0, np.clip(1.0 - bought / order, 0.0, 1.0), 0.0)
         # Of the money that others put into a firm's equipment, a part is lent and the rest is owners' money put in.
