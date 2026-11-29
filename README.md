@@ -68,7 +68,7 @@ Each firm pays its employees an average that depends on its size. A larger firm 
 
 Each firm sells to its own buyers. Every industry sells to consumers, to firms that buy equipment and to the government in a fixed mix, taken from the US input-output tables. For example, an industry that makes machinery sells mostly equipment, so it loses most when firms build less. Within an industry, a firm whose price rises against its rivals' loses buyers to them. When buyers spend less than firms offer, each firm loses what its own buyers did not buy.
 
-Debts are kept separately. Each firm owes its own debt. Each firm also holds its own part of the government's debt: what it lent the government and was not repaid. The government repays each firm, and pays it interest, by what it holds. The government's debt and household debt are each also one running total. Firms' own debt is held by the owners of firms as a class, not by any firm in the list.
+Debts are kept separately. Each firm owes its own debt. Each firm also holds its own part of the government's debt: what it lent the government and was not repaid. The government repays each firm, and pays it interest, by what it holds. Firms in finance industries, such as banks and insurers, lend to households. Each holds its own part of household debt and receives the interest on it. The government's debt and household debt are each also one running total. Firms' own debt is held by the owners of firms as a class, not by any firm in the list.
 
 ### The main result
 

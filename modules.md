@@ -3723,7 +3723,7 @@ This module lets wage earners borrow, and makes them pay interest out of their w
 
 For example, a family's pay buys less each year because prices have risen faster than wages. It takes out a loan to keep up. From then on a part of every pay packet goes to the lender. Households borrow most when wages fall behind prices. The model produces such years by itself, when the largest firms raise prices together.
 
-The module keeps the household debt as one running total for the whole economy. It is not a firm and it is not in the list of firms.
+The module keeps the household debt as one running total for the whole economy. Households as a whole owe it. Firms in finance industries lend it, and the module records what households owe each of them.
 
 ### What the theory says
 
@@ -3756,7 +3756,20 @@ Hager says what the borrowing does to resistance:
 
 Chapter 16 says that inflation in the United States "has been associated with a systematic redistribution of income from workers to firms". The basic modules (1 to 10) produce that lag of wages behind prices, and this module measures it.
 
-These sources give no rule for how fast households borrow, what they pay, or which lenders receive it. They give no rates.
+Chapter 13, "Government capitalized", says who gains from lending: of "financial 'intermediaries' such as Deutsche Bank", "The differential earnings of this group depend, among other things, on interest rate differentials and credit volumes".
+
+US data say who the lenders are. The Federal Reserve's Financial Accounts (Z.1, release of 11 September 2026) list who holds home mortgages (table L.218) and consumer credit (table L.222). Finance firms held this part of the two together at the end of each year:
+
+| Year | Finance firms | Government | Firms outside finance | Households and charities |
+|---|---|---|---|---|
+| 1955 | 0.82 | 0.03 | 0.09 | 0.07 |
+| 1970 | 0.88 | 0.03 | 0.04 | 0.05 |
+| 2006 | 0.96 | 0.02 | 0.01 | 0.01 |
+| 2025 | 0.90 | 0.09 | 0.003 | 0.003 |
+
+Finance firms here are banks, credit unions, insurers, pension funds, finance companies, the mortgage enterprises and pools that the government sponsors, and issuers of securities backed by loans. The government's part in 2025 is mostly student loans.
+
+These sources give no rule for how fast households borrow, what they pay, or how lenders share the lending among themselves. They give no rates.
 
 ### What the module does each year
 
@@ -3768,7 +3781,14 @@ The wage bill is the wage times the number of people employed. The module measur
 4. **Households repay.** They repay one tenth of the money owed at the start of the year.
 5. **Lenders charge interest.** Household loans carry twice the normal rate of return, which is 10 per cent when the normal rate is 5 per cent. The interest of the year is that rate times the money owed.
 6. **The module writes off debt that households cannot pay interest on.** Interest cannot take more than 15 per cent of the wage bill. If it would, the module cancels the debt above the amount at which interest is exactly 15 per cent. When firms lay people off, the wage bill shrinks, and this limit comes nearer.
-7. **The module divides the interest among the industries.** Each industry receives interest in proportion to its earnings before this interest, multiplied by a weight. The weight is 1 in an industry where the 100 largest firms employ nobody. It is 5 in an industry where they employ everybody, and it rises in proportion in between. Every firm of an industry receives the same proportion of its other earnings.
+7. **Finance firms lend, and hold the debt.** This is the setting `finance_holds`, on by default.
+   - The lenders are the firms in finance industries. These are the 24 of the 400 industries whose commodity in the US input-output tables is finance or insurance: banks and other lenders, dealers in securities, insurance carriers, and funds and trusts.
+   - Each lender's part of the year's new loans is its part of the lenders' capitalization.
+   - The module then values every holding at one price, so that together the holdings come to the money owed. Repayments and write-offs fall on each holder by what it holds. The loans of a lender that closes pass to the other holders.
+   - A firm that buys a lender takes over its loans, so a firm outside finance can hold some.
+   - Each firm receives the interest on what households owe it, whatever its other earnings.
+
+   With `finance_holds` off, each industry receives interest in proportion to its earnings before this interest, multiplied by a weight. The weight is 1 in an industry where the 100 largest firms employ nobody. It is 5 in an industry where they employ everybody, and it rises in proportion in between. Every firm of an industry receives the same proportion of its other earnings. A firm whose earnings are below 0 receives nothing.
 8. **Wage earners pay and firms receive.** The module proposes one payment each year: wage earners pay the interest, and the firms receive it in the proportions of step 7. The core settles it, as the section "The record of transfers" describes. The core is the part of the code in `core.py` that keeps the list of firms and does the bookkeeping. Wage earners cannot pay more than the wage bill, counting every payment asked of them. The core records what each firm receives as an income named "household interest". It is kept apart from the firm's markup and does not enter its price. Lending takes nothing from the earnings of the lenders.
 9. **Borrowing lowers resistance.** Popular resistance is a number between 0 and 1 for how strongly the population pushes back. The module publishes twice the year's new borrowing, measured as a part of the wage bill. The resistance module (module 8) lowers popular resistance by the published number times its own level.
 10. **It puts a price on the debt and reports.** The price of the debt is the year's interest, divided by the normal rate of return and by a risk of 1 plus the rate of unemployment. The module publishes it with the other numbers listed below.
@@ -3782,7 +3802,7 @@ The wage itself does not change. Because the module names wage earners as the pa
 - New borrowing is 0.5 × 0.328 × 0.10 × 1,000 = 16.4.
 - Households repay 10 and then owe 100 − 10 + 16.4 = 106.4.
 - The interest is 10 per cent of 106.4, which is 10.64. That is 1.06 per cent of the wage bill, far below the limit of 15 per cent.
-- Two industries each earn 50 before this interest. In the first the 100 largest firms employ nobody, so its weight is 1. In the second they employ half the employees, so its weight is 3. The first receives a quarter of the interest, 2.66, and the second three quarters, 7.98.
+- Two finance firms are worth 3,000 and 1,000. Of the new loans of 16.4 they lend 12.3 and 4.1. Each firm's holdings are then valued so that all holdings come to 106.4. If they now hold 79.8 and 26.6, they receive 7.98 and 2.66 of the interest.
 - The number of step 9 is 2 × 16.4 ÷ 1,000 = 0.033. If popular resistance is 0.30, it falls by 0.033 × 0.30 = 0.01.
 - The price of the debt is 10.64 ÷ (0.05 × 1.06) = 201.
 
@@ -3797,7 +3817,8 @@ The wage itself does not change. Because the module names wage earners as the pa
 | `repay` | 0.10 | The part of the money owed that is repaid each year | This model's own choice |
 | `rate_multiple` | 2.0 | The rate on household loans as a multiple of the normal rate of return | This model's own choice |
 | `ceiling` | 0.15 | The largest part of the wage bill that interest can take. Debt above it is written off. | A plain limit with no source |
-| `lender_weight` | 5.0 | The interest an industry receives for each unit of its other earnings when the top 100 employ all its employees, as a multiple of an industry where they employ nobody | This model's own choice |
+| `finance_holds` | on | Firms in finance industries lend to households and hold the debt. Each receives the interest on what it holds. | Who lends is from US data: the Federal Reserve's Financial Accounts, tables L.218 and L.222. Sharing the new loans by capitalization is this model's own choice. |
+| `lender_weight` | 5.0 | With `finance_holds` off: the interest an industry receives for each unit of its other earnings when the top 100 employ all its employees, as a multiple of an industry where they employ nobody | This model's own choice |
 | `placate` | 2.0 | The fall in popular resistance, as a part of its level, for each unit of new borrowing measured as a part of the wage bill. 0 switches this off. | This model's own choice |
 | `layoff_risk` | 1.0 | The rise in the risk used to price the debt for each unit of unemployment. It affects only the reported price of the debt. | This model's own choice |
 | `start_principal` | 0.0 | The money owed at the start, as a part of the yearly wage bill | This model's own choice |
@@ -3808,7 +3829,9 @@ The wage itself does not change. Because the module names wage earners as the pa
 It reads:
 
 - `unemployment` and `concentration`, which the core publishes. `concentration` is the part of all employees who work for the 100 largest firms.
-- the wage, the normal rate of return, and each firm's employees, industry, earnings and price
+- the wage, the normal rate of return, and each firm's employees, industry, earnings, price and capitalization
+
+It keeps, for each firm, the money that households owe it, under the name "household debt held". No other module reads it.
 
 It publishes thirteen numbers.
 
@@ -3840,7 +3863,9 @@ The module owns the income named "household interest". The core fills it in from
   - The worth of the loan depends on the risk of lay-off.
 
   The form of every step and every number are this model's own choice.
-- **The model has no banks.** So step 7 sends most of the interest to the industries where the largest firms are. Every firm of such an industry gains, including the small ones.
+- **Lenders do not choose.** Each finance firm lends households by its capitalization. No lender decides for itself how much to lend, to whom, or when to stop.
+- **The government lends households nothing.** In US data it held 0.09 of household debt in 2025, mostly student loans.
+- **Finance firms do not lend the government what households pay them.** The core lets a firm pay this year only out of its earnings without this year's transfers, and household interest is a transfer. So finance firms hold a smaller part of the public debt than of all capitalization. Hager finds that finance firms held 0.98 of what US firms held of the public debt in 2000 to 2010.
 - **Households stop borrowing 10 years after a fall in the wage,** even if the wage never recovers. The module measures the shortfall against the best level of the last 10 years.
 - **Di Muzio and Robbins are not Nitzan and Bichler.** The module uses their account of money created as debt only to say that lending costs the lender nothing.
 - **Only the sales module spends what households borrow.** Borrowing and repayment change no income here. The module publishes the money lent and the money repaid, and the sales module counts both in what wage earners have to spend. With that module off, nothing follows from them.
@@ -3854,7 +3879,7 @@ The module owns the income named "household interest". The core fills it in from
 - **How the module acts together with the others has not been studied.**
 - **What trial runs show.** These trials started with 60,000 firms, a fifth of 300,000, and ran for 60 and 119 years, so they show direction and not size.
   - Before the first period of stagflation, interest took less than 0.2 per cent of the wage bill, and the figures were nearly the same as without the module.
-  - In that period the wage that households kept fell 22 per cent below its best level. New borrowing reached 7 per cent of the wage bill in one year. Interest rose to 2.6 per cent of the wage bill, and 57 to 64 per cent of it went to the top 100.
+  - In that period the wage that households kept fell 22 per cent below its best level. New borrowing reached 7 per cent of the wage bill in one year. Interest rose to 2.6 per cent of the wage bill.
   - The borrowing held popular resistance down: it was 0.21, against 0.43 without the module. The capitalist share of income stayed higher for longer.
   - A trial with step 9 switched off showed that the interest itself added about one point to the capitalist share. The slower recovery of wages came from the lower resistance.
   - Over the 15 years of that period the module was credited with a gain of 0.09 in differential capitalization, measured as a logarithm. Differential capitalization is the average capitalization of the 100 largest firms divided by the average of all firms. The module was credited with a loss of 0.05 over the 15 years of repayment.
@@ -3862,19 +3887,24 @@ The module owns the income named "household interest". The core fills it in from
   - After the first period, the runs with and without the module differ in the timing of small later periods. Part of that difference comes from which firms happen to be among the 100 largest, and not from any stated effect of the debt.
 - **In a run from 300,000 firms.** In one run of 60 years, the figures were nearly the same as without the module until the first period of stagflation.
   - In that period the wage that households kept fell 22 per cent below its best level. New borrowing reached 7.3 per cent of the wage bill in one year. Interest rose to 2.5 per cent of the wage bill, which means that households owed a quarter of a year's wages.
-  - From the year labelled 1935 on, between 58 and 69 per cent of the interest went to the top 100.
   - Popular resistance was 0.34 in 1940 against 0.46 without the module, and 0.16 in 1950 against 0.30.
   - The capitalist share of income was 30.2 per cent in 1940 against 28.2 per cent, 21.7 per cent in 1945 against 17.6 per cent, and 16.3 per cent in 1950 against 12.0 per cent.
   - Differential capitalization was 1,362 in 1920 against 1,351, 3,140 in 1935 against 3,077, and 7,974 in 1950 against 8,121.
   - No debt was written off.
 - **The order in which modules are listed makes no difference.** Two trial runs with the modules listed in opposite orders agreed to 15 significant figures.
+- **Who receives the interest, in default runs.** These runs had every module, from 30,000 firms (seeds 0 to 5) and from 300,000 firms (seeds 0 and 1), over the last 20 of 60 years.
+  - Finance firms hold 0.94 to 0.97 of household debt. The rest passed to firms outside finance that bought lenders.
+  - Finance firms receive 0.11 to 0.12 of all firms' earnings from 30,000 firms, and 0.10 from 300,000. With `finance_holds` off they receive 0.04 to 0.06.
+  - The top 100 receive 0.16 to 0.57 of the interest. With `finance_holds` off they receive 0.57 to 0.68.
+  - Finance firms hold 0.04 to 0.07 of firms' holdings of the public debt, about as much as with `finance_holds` off. Hager finds 0.98 for US finance firms in 2000 to 2010.
+  - Unemployment over the last 20 years is 4.8 to 5.0 per cent, as with `finance_holds` off. Differential capitalization at year 60 is 227 to 282, against 232 to 309 with it off.
 
 What should happen:
 
 - While mergers go on and prices are steady, wages should slip only slightly against prices, and the debt should stay very small.
 - Lenders should reach more wage earners as the 100 largest firms come to employ more people.
 - When the largest firms turn to raising prices, the wage that households keep should fall and households should borrow. Interest should take a growing part of the wage bill for as long as that period of stagflation lasts.
-- The capitalist share of income should then be higher than without the module. Most of the interest should go to the industries of the largest firms, so differential capitalization should be higher too.
+- The capitalist share of income should then be higher than without the module. The interest should go to the lenders, and most of it to the largest of them.
 - The borrowing should hold popular resistance down, so wages should recover more slowly and the period should last longer.
 - After the period, households should repay the debt over about 10 years, and the largest firms should give back their gain from interest.
 - The limit of step 6 should be reached only in a long period of stagflation with high unemployment.

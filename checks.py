@@ -40,6 +40,9 @@ firm's. Each check builds a small list of firms or a short run and tests one thi
 - 32: in the sabotage module, each firm moving its own markup from its own position in its industry.
 - 33: each firm holds the public debt it lent, and is repaid and paid interest by what it holds.
 - 34: two modules that move one firm's markup by an amount in the same year add their amounts.
+- 35: each firm of dominant capital holds back production by the unsold part of its own goods.
+- 36: cost cutting's drift back toward the industry adds to the year's other moves of the markup by an amount.
+- 37: firms in finance industries hold household debt, and are paid its interest by what they hold.
 
 Check 6 also tests that the figures a module declares for the workbench are figures it supplies.
 
@@ -2410,6 +2413,45 @@ def check_held_by_firm():
           "sold 80 per cent. With the setting off, both dominant firms hold back 8 per cent together.")
 
 
+def check_household_debt_holders():
+    """Firms in finance industries lend to households and hold the debt. Each lender's part of the year's new loans is
+    its part of the lenders' capitalization, and wage earners pay each holder the interest on what it holds. With the
+    setting off, the interest goes to every firm by its earnings, weighted towards industries dominant capital holds."""
+    from modules.household_debt import HouseholdDebt, HOLDS, INCOME
+    from modules.sales import finance_industries
+    fin = finance_industries(400)
+    a, b = int(np.flatnonzero(fin)[0]), int(np.flatnonzero(~fin)[0])
+
+    class Fixed:              # stands in for the modules that publish unemployment and concentration
+        name, supplies = "fixed", ("unemployment", "concentration")
+
+        def start(self, L):
+            return {"unemployment": 0.05, "concentration": 0.0}
+
+        def propose(self, L, rng):
+            return [Publish("unemployment", 0.05, self.name), Publish("concentration", 0.0, self.name)]
+
+    def run(on):
+        # Two finance firms, of 300 and 100 employees, and one firm of 600 outside finance, all with the same markup.
+        L = Ledger(employees=[300.0, 100.0, 600.0], epe=0.5, industry=[a, a, b], sector_of_industry=np.arange(400) % 20)
+        h = HouseholdDebt(start_principal=0.5, finance_holds=on, placate=0.0)
+        m = Model(L, [h, Fixed()], top=1)
+        m.step()
+        return L, h
+
+    L, h = run(True)
+    held = L.extra[HOLDS]
+    assert np.isclose(held.sum(), h.principal) and held[2] == 0.0 and np.isclose(held[0], 3.0 * held[1])
+    got = L.n * L.components[INCOME]
+    assert np.isclose(got.sum(), 2.0 * L.shared["nrr"] * h.principal) and got[2] == 0.0 and np.isclose(got[0], 3.0 * got[1])
+    L_off, _ = run(False)
+    got_off = L_off.n * L_off.components[INCOME]
+    assert HOLDS not in L_off.extra and got_off[2] > 0.0
+    print(f"37. Holders of household debt: households owe {h.principal:.1f}. Finance firms of 300 and 100 employees hold "
+          f"{held[0]:.1f} and {held[1]:.1f} of it and receive {got[0]:.2f} and {got[1]:.2f} in interest, and a firm outside "
+          f"finance holds and receives nothing. With the setting off, that firm receives {got_off[2]:.2f} of the interest.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -2447,4 +2489,5 @@ if __name__ == "__main__":
     check_markup_amounts()
     check_held_by_firm()
     check_drift_as_amount()
-    print("All thirty-six checks passed.")
+    check_household_debt_holders()
+    print("All thirty-seven checks passed.")

@@ -24,11 +24,22 @@ and employment come from the other modules, and the debt grows out of them.
   6. The limit and default. Interest cannot take more than a set part of the wage bill. When it
      would, the module writes off the principal above the limit. A fall in employment shrinks
      the wage bill, so lay-offs bring write-offs once the limit is near.
-  7. Who receives the interest. Each industry receives interest in proportion to its earnings
+  7. Who lends and who receives the interest (`finance_holds`, on by default). Firms in finance
+     industries lend to households: the 24 of the 400 industries whose commodity in the US
+     input-output tables is finance or insurance (banks and other lenders, dealers in
+     securities, insurance carriers, and funds and trusts). The module keeps a record of what
+     households owe each firm. Each finance firm's part of the year's new loans is its part of
+     the finance firms' capitalization. Then every holding is valued at one price, so that
+     together they come to the principal. So repayments and write-offs fall on each holder by
+     what it holds, and the loans of a lender that closes pass to the other holders. A bought
+     firm's loans pass to its buyer, so a firm outside finance can hold some. Each firm
+     receives the interest on what households owe it, whatever its other earnings. For example,
+     two finance firms worth 300 and 100 that lend 40 in the year hold 30 and 10 of it.
+     With `finance_holds` off, each industry receives interest in proportion to its earnings
      before interest, multiplied by a weight. The weight is 1 in an industry where dominant
-     capital holds nothing. It rises in proportion to a set multiple in an industry that the
+     capital holds nothing. It rises in proportion to `lender_weight` in an industry that the
      100 largest firms hold entirely. Every firm in an industry receives the same proportion of
-     its other earnings.
+     its other earnings, and a firm whose earnings are below zero receives nothing.
   8. The payment. The module proposes one transfer: wage earners pay the year's interest, and
      the firms receive it in the proportions of part 7. The core (the part of the code in
      core.py that keeps the list of firms and does the bookkeeping) settles it (see "The record
@@ -64,7 +75,8 @@ WHAT IT IS BASED ON
     institution happily discounts as an asset. Now, to settle their debt the workers need to
     work (or beg) for an income. In other words, they need to devote part of their life to the
     bank. And it is this part of the worker's life that the bank capitalizes as an asset on its
-    balance sheet." Parts 5, 7 and 8 are based on this. The footnote to the passage: "For the
+    balance sheet." Parts 5, 7 and 8 are based on this: the lender holds the debt and receives
+    its interest. The footnote to the passage: "For the
     moment, these options are available only to a minority of the world's workers, although
     'micro-credit' banks and similar innovations gradually extend the Bernoullian principle even
     to the most wretched." Part 1 is based on this.
@@ -101,6 +113,17 @@ WHAT IT IS BASED ON
     of the domestic tensions associated with growing wealth and income inequality". Parts 2, 3
     and 9 are based on this. Hager reports ratios of debt to income for the lower half of
     United States households of 0.61 in 1989 and 1.37 in 2007.
+  - Capital as Power, chapter 13, "Government capitalized": of "financial 'intermediaries' such
+    as Deutsche Bank", "The differential earnings of this group depend, among other things, on
+    interest rate differentials and credit volumes". Part 7 gives finance firms the interest.
+  - Who holds household debt in the United States: the Federal Reserve's Financial Accounts
+    (Z.1, release of 11 September 2026), tables L.218 (one-to-four-family mortgages) and L.222
+    (consumer credit), fourth quarters. Banks, credit unions, insurers, pension funds, finance
+    companies, the mortgage enterprises and pools that the government sponsors, and issuers of
+    securities backed by loans held 0.82 of the two together in 1955, 0.88 in 1970, 0.96 in
+    2006 and 0.90 in 2025. The government held 0.03 in 1955 and 0.09 in 2025, mostly student
+    loans. Firms outside finance held 0.09 in 1955 and 0.003 in 2025. Part 7 has finance firms
+    hold it all; the figures are something to compare a run with, not settings.
   - Capital as Power, chapter 16: inflation in the United States "has been associated with a
     systematic redistribution of income from workers to firms". The other modules produce the
     lag of wages behind prices that part 2 measures.
@@ -118,9 +141,11 @@ The literature says that:
 It gives no rule and no rate. The form of every part and every number below is this model's
 own choice. Three choices matter most:
 
-  - The model has no banks, so part 7 places lending in the industries that dominant capital
-    holds. Every firm in such an industry gains, including the small ones. The sabotage module
-    treats the markup in the same way.
+  - Part 7 shares each year's new loans among finance firms by their capitalization. Who lends
+    is from US data; the share by capitalization is this model's own choice. A lender does not
+    yet choose for itself how much to lend, or to whom. With `finance_holds` off, part 7 places
+    lending in the industries that dominant capital holds, by `lender_weight`, which has no
+    source.
   - The module measures the lag of wages against the best level of the last 10 years. So
     households forget a lower level as a grievance after 10 years.
   - Di Muzio and Robbins are not Nitzan and Bichler. They use the theory of capital as power
@@ -139,12 +164,20 @@ WHAT IS MISSING
   - The discipline that debt imposes on a worker in debt does not reach the module for
     organised labour.
   - The module does not tell mortgages, student loans and card debt apart.
+  - The government holds none of the debt, though in US data it held 0.09 in 2025.
+  - Interest from households is a transfer, and the core lets a firm pay this year only out of
+    earnings without this year's transfers. So finance firms lend the government only out of
+    their other earnings, and they hold a smaller part of the public debt than of all
+    capitalization. Hager finds that finance firms held 0.98 of what US firms held of it in
+    2000 to 2010.
 """
 import numpy as np
-from core import Transfer, Publish, top_positions, WAGE_EARNERS
+from core import Transfer, Publish, SetAttribute, top_positions, WAGE_EARNERS
+from modules.sales import finance_industries
 
 INCOME = "household interest"   # interest from households, for each employee of the firm; the core (core.py, which keeps the list of firms and does the bookkeeping) sets it from the transfer below
 INTEREST = "interest on household debt"
+HOLDS = "household debt held"   # an added attribute: the money that households owe each firm (with `finance_holds`)
 
 
 class HouseholdDebt:
@@ -172,7 +205,8 @@ class HouseholdDebt:
 
     def __init__(self, start_reach=0.10, extend=0.20, memory=10, cover=0.5, repay=0.10,
                  rate_multiple=2.0, ceiling=0.15, lender_weight=5.0, placate=2.0,
-                 layoff_risk=1.0, start_principal=0.0, top=100):
+                 layoff_risk=1.0, start_principal=0.0, top=100, finance_holds=True):
+        self.finance_holds = finance_holds    # firms in finance industries lend to households and hold the debt; interest goes to each by what it holds (Federal Reserve, Financial Accounts, tables L.218 and L.222)
         self.start_reach = start_reach        # part of wage earners to whom credit is extended at the start; the book says "a minority" (no source for the number)
         self.extend = extend                  # yearly shrinking of the part not yet reached, per unit of the top 100's part of all employees (no source)
         self.memory = memory                  # years over which the best level of the wage that households keep is remembered (no source)
@@ -180,7 +214,7 @@ class HouseholdDebt:
         self.repay = repay                    # part of the outstanding principal that is repaid each year (no source)
         self.rate_multiple = rate_multiple    # the rate on household loans as a multiple of the normal rate of return (no source)
         self.ceiling = ceiling                # the largest part of the wage bill that interest can take; principal above it is written off (no source)
-        self.lender_weight = lender_weight    # interest received per unit of other earnings in an industry wholly held by dominant capital, as a multiple of an industry it does not hold (no source)
+        self.lender_weight = lender_weight    # with `finance_holds` off: interest received per unit of other earnings in an industry wholly held by dominant capital, as a multiple of an industry it does not hold (no source)
         self.placate = placate                # fall in popular resistance, as a part of its level, per unit of new borrowing measured as a part of the wage bill (no source); 0 switches it off
         self.layoff_risk = layoff_risk        # rise in the risk of household debt as a whole per unit of unemployment (no source); used in a readout only
         self.start_principal = start_principal   # principal at the start, as a part of the yearly wage bill (no source)
@@ -199,7 +233,35 @@ class HouseholdDebt:
         out["household_debt_markup_part"] = np.ones(k)
         out["household_debt_reach"] = self.reach
         out["household_debt_principal"] = self.principal
+        if self.finance_holds:
+            # The firms in finance industries lend to households. A bought firm's loans pass to its buyer.
+            self.finance = finance_industries(k)
+            L.add_attribute(HOLDS, 0.0, 0.0, adds=True, owner=self.name)
         return out
+
+    def lenders(self, L):
+        """What each firm counts for in the year's new loans to households: its capitalization if it is in a
+        finance industry, and nothing otherwise. With no finance firm worth anything, every firm by its
+        capitalization."""
+        K = np.maximum(L.cap(), 0.0)
+        weight = np.where(self.finance[L.ind], K, 0.0)
+        return weight if weight.sum() > 0 else K
+
+    def holdings(self, L, borrowing):
+        """Each firm's holdings of household debt this year. Each lender's part of the new loans is its part of
+        the lenders' capitalization. Then every holding is valued at one price, so that together they come to
+        the principal: repayments and write-offs fall on every holder by what it holds, and the loans of a
+        lender that closed pass to the others."""
+        held = np.maximum(L.extra[HOLDS], 0.0)
+        weight = self.lenders(L)
+        if weight.sum() > 0:
+            new = borrowing * weight / weight.sum()
+            if held.sum() + new.sum() <= 0:         # a debt at the start, held by nobody yet
+                new = self.principal * weight / weight.sum()
+            held = held + new
+        if held.sum() > 0:
+            held = held * self.principal / held.sum()
+        return held
 
     def propose(self, L, rng):
         A = L.accounts
@@ -234,12 +296,26 @@ class HouseholdDebt:
         held = np.bincount(L.ind[dominant], L.n[dominant], k) / np.maximum(n, 1e-12)
         base_firm = L.earnings() - L.n * L.components[INCOME]                        # each firm's earnings before household interest
         base = np.bincount(L.ind, base_firm, k)                                      # the same for each industry
-        weight = 1 + (self.lender_weight - 1) * held
-        new = 1 + interest / (base * weight).sum() * weight
+        if self.finance_holds:
+            # Each firm receives the interest on what households owe it.
+            holding = self.holdings(L, borrowing)
+            changes = [SetAttribute(HOLDS, holding, self.name)]
+            parts = holding
+            got = interest * holding / holding.sum() if holding.sum() > 0 else np.zeros(len(L))
+            to_top = float(got[dominant].sum())
+            with np.errstate(divide="ignore", invalid="ignore"):
+                new = np.where(base > 0, 1 + np.bincount(L.ind, got, k) / base, 1.0)
+        else:
+            # Each industry by its earnings, weighted towards the industries that dominant capital holds.
+            weight = 1 + (self.lender_weight - 1) * held
+            new = 1 + interest / (base * weight).sum() * weight
+            # A firm whose earnings are below zero, which its lenders may still carry, receives no part.
+            parts = (new[L.ind] - 1) * np.maximum(base_firm, 0.0)
+            to_top = (base_firm[dominant] * (new[L.ind[dominant]] - 1)).sum()
+            changes = []
 
         # part 10: readouts
         risk = 1 + self.layoff_risk * A["unemployment"]
-        to_top = (base_firm[dominant] * (new[L.ind[dominant]] - 1)).sum()
         out = {
             "household_debt": interest / (risk * L.shared["nrr"]),                    # the price put on the future interest of all household debt
             "household_debt_principal": self.principal,                               # the money owed
@@ -255,11 +331,9 @@ class HouseholdDebt:
             "household_debt_lent": borrowing,                                         # the money that lenders handed to wage earners this year
             "household_debt_repaid": repaid,                                          # the money that wage earners paid back to lenders this year
         }
-        changes = [Publish(key, value, self.name) for key, value in out.items()]
+        changes += [Publish(key, value, self.name) for key, value in out.items()]
 
         # part 8: wage earners pay this year's interest, and the firms receive it
-        # A firm whose earnings are below zero, which its lenders may still carry, receives no part.
-        parts = (new[L.ind] - 1) * np.maximum(base_firm, 0.0)
         if interest > 0 and parts.sum() > 0:
             changes.append(Transfer(INTEREST, payer=WAGE_EARNERS, receiver=parts,
                                     source=self.name, amount=interest))
