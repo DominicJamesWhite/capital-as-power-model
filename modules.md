@@ -145,6 +145,14 @@ The 1950 start begins with the law of redistribution at 0.94. With the law at 0,
 
 The present start falls into a slump from year 2. By year 10, 10 to 25 per cent of people are out of work, and up to 10,000 firms close in one year. No run stops.
 
+The cause is the largest firms of the Census draw, not the many small ones. Runs from 30,000 firms with the stated conditions and the Census sizes of 2023, every module, seeds 0 and 2:
+
+- With the Census sizes, unemployment reaches 22.8 and 27.5 per cent.
+- With the firms of 500 or more employees left out of the draw, unemployment over the last 20 years is 4.8 and 4.5 per cent, and 67 and 68 per cent of firms have fewer than 20 employees after 60 years.
+- With every firm drawn around 4 employees, as the stated start draws around 100, unemployment is 4.9 and 5.2 per cent.
+
+With 30,000 firms, the 100 largest of a Census draw stand for the largest 0.3 per cent of US firms. In the first year they employ 38 and 76 per cent of all employees (seeds 0 and 2). Each buys firms in proportion to its own size, and most of the firms it buys are small. New firms come only from the hiring of the other firms. In the basic set from Census sizes (seed 0), 800 to 1,250 firms are bought in each of the first 8 years, 3 to 4 per cent of all firms, and 650 to 780 are founded. From the stated start, 140 to 270 are bought and 1,150 to 1,350 founded. So the number of firms falls year after year, from 30,000 to about 4,000 after 60 years. In US data, 8 to 14 per cent of employer firms are founded in a year (`data/new_firm_sizes.csv` against `data/firm_sizes.csv`).
+
 ## What happens in one year
 
 The list of firms does nothing by itself. Every change comes from a module. The part of the program that keeps the list and applies the changes is called the core (`core.py`).
@@ -412,7 +420,7 @@ Chapter 14, Table 14.2, "External Breadth". Chapter 15, "Green-field", "Running 
 - For a large firm, hiring faster than everyone else is "suicidal", because it lowers prices and so loses more in depth than it gains in breadth.
 - The upper limit on green-field growth is "the extent of proletarianization", the book's term for how much of the population works for a wage. Growth of this kind is "a double-edged sword".
 
-The book gives no figure for how much hiring goes to new firms, how large a new firm is, or what markup it starts with.
+The book gives no figure for how much hiring goes to new firms, how large a new firm is, or what markup it starts with. The sizes of new firms come from US data.
 
 ### What the module does each year
 
@@ -420,18 +428,26 @@ The book gives no figure for how much hiring goes to new firms, how large a new 
 2. **Each firm gets a hiring rate.** It is the rate that the sabotage module published for the firm's industry: one rate for top-100 firms and one for small firms. To it the module adds the buyers of firms that closed the year before. The failure module publishes, for each industry, the part of its employees whose firms closed. The firms left in the industry take on those buyers and hire for them, each in proportion to its size (`taken_on`). The book says that "the number of firms in operation" is bounded "by what can be sold at a 'reasonable' profit" (chapter 12): a firm that closes takes a seller away, not what can be sold. If the stagflation module has published a cut in hiring, which this file calls the crisis, the module takes it off every firm's rate. A rate below zero means the firm lets people go. If the sales module has recorded that a top-100 firm left part of its own goods unsold, the firm holds back that part of the employees it would otherwise have. For example, a firm whose rate is −0.5 and that holds back 0.9 keeps 0.5 × 0.1 = 0.05 of its employees. So no firm can be left with fewer than nobody.
 3. **Mergers slow hiring.** The mergers module publishes a number called the hiring drag. The module cuts all hiring by that proportion, because money spent on buying firms is not spent on building.
 4. **Hiring cannot outrun the working population.** If the firms together want more people than are available, every firm's hiring is cut in the same proportion. Unemployment cannot fall below 0.5 per cent.
-5. **Part of small firms' hiring founds new firms.** In each industry, 35 per cent of the hiring by small firms goes to new firms. Where dominant capital holds part of the industry, less does: the 35 per cent is multiplied by the part that dominant capital does not hold. Each new firm has 15 per cent of the working population for each firm, which is what the average firm would employ if everybody had work. The measure is not the people whom existing firms employ now, because what it takes to enter an industry does not shrink when the firms in it dismiss people. In a slump a new firm is therefore larger beside the emptied firms, and the same hiring founds fewer firms.
-6. **The number of new firms is rounded.** The sum rarely comes out whole, so the module rounds it up or down by chance. An industry never founds more firms than its small firms' hiring that year can staff. The people who are left over stay with the firms that hired them. Founding a firm takes nobody from an existing firm.
-7. **A new firm starts plain.** It gets the average markup of its industry, counting only the parts of the markup that any firm can have (see "How modules share a quantity"). It gets no part of a premium that depends on something it does not hold, such as a patent. Its hype is 1 and its risk is the average risk.
+5. **Part of small firms' hiring founds new firms.** In each industry, 35 per cent of the hiring by small firms goes to new firms. Where dominant capital holds part of the industry, less does: the 35 per cent is multiplied by the part that dominant capital does not hold.
+6. **New firms differ in size as new US firms do** (`census_sizes`, on by default). The Census Bureau counts the firms in their first year by size class (`data/new_firm_sizes.csv`). Summed over 1978 to 2023:
+   - 75 per cent of new firms have 1 to 4 employees, with 1.8 on average
+   - 14 per cent have 5 to 9, and 7 per cent have 10 to 19
+   - 4 per cent have 20 to 99, and 0.4 per cent have 100 or more
+   - the average new firm has 5.5 employees, 0.25 of the 22.2 of the average firm of all ages (`data/firm_sizes.csv`, same years)
 
-**An example.** The small firms of an industry hire 1,000 people in a year. Dominant capital holds 30 per cent of the industry. So 1,000 × 0.35 × 0.7 = 245 people go to new firms. There are 100 people in the working population for each firm, so a new firm has 15. That makes 16.3 new firms. The module founds 16, or 17 with a chance of one in three. If it founds 16, they take 240 people and the other 5 stay where they were hired.
+   The module draws each new firm's class with these parts, and gives it the average employees of its class. It keeps the ratio to the average firm: one employee in the Census table counts as the working population for each firm divided by 22.2. The measure is the working population, not the people whom existing firms employ now, because what it takes to enter an industry does not shrink when the firms in it dismiss people. In a slump a new firm is therefore larger beside the emptied firms, and the same hiring founds fewer firms. The module draws firms one after another until the next one would take more people than go to new firms in the industry. It founds that last firm with the chance that the people left over are of its size, so that on average the new firms take what goes to them. With `census_sizes` off, every new firm has 15 per cent of the working population for each firm (`new_firm_size`), and the number of firms is rounded up or down by chance.
+7. **Founding takes nobody from an existing firm.** An industry never founds a firm that its small firms' hiring that year cannot staff. The people who are left over stay with the firms that hired them.
+8. **A new firm starts plain.** It gets the average markup of its industry, counting only the parts of the markup that any firm can have (see "How modules share a quantity"). It gets no part of a premium that depends on something it does not hold, such as a patent. Its hype is 1 and its risk is the average risk.
+
+**An example.** The small firms of an industry hire 1,000 people in a year. Dominant capital holds 30 per cent of the industry. So 1,000 × 0.35 × 0.7 = 245 people go to new firms. There are 111 people in the working population for each firm, so one Census employee counts as 111 ÷ 22.2 = 5 people. A new firm of the smallest class has 1.8 × 5 = 9 employees, and one of the class of 20 to 99 has 36.8 × 5 = 184. The module draws, for example, firms of 9, 184, 9 and 33 employees, 235 in all. The next draw is a firm of 66, which would pass 245. The module founds it with a chance of (245 − 235) ÷ 66, about 1 in 7. If it does not, the 10 people left over stay where they were hired. With `census_sizes` off, a new firm has 0.15 × 100 = 15 employees when 100 people are in the working population for each firm. That makes 16.3 new firms. The module founds 16, or 17 with a chance of one in three.
 
 ### Settings
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
 | `new_firm_share` | 0.35 | The part of small firms' hiring that goes to new firms. | No source |
-| `new_firm_size` | 0.15 | The size of a new firm, as a part of the working population for each firm | This model's own choice. The book says only that new firms are smaller than the average |
+| `census_sizes` | on | Each new firm's size is drawn from the Census table of new firms, as above. Off, every new firm has `new_firm_size` | Census Bureau, Business Dynamics Statistics, 2023 release, firms aged 0 by size in their first year (`data/new_firm_sizes.csv`), and firms of every age by size (`data/firm_sizes.csv`), both 1978 to 2023. Cells the Census hides, 45 of 460, are left out |
+| `new_firm_size` | 0.15 | The size of a new firm with `census_sizes` off, as a part of the working population for each firm | This model's own choice. The book says only that new firms are smaller than the average |
 | `taken_on` | 1.0 | The part of the buyers of firms that closed whom the firms left in the industry serve and hire for, the year after | This model's own choice, from the passage in step 2: all of them. No measurement was found. At 0 the module hires for none of them |
 | `taken_by_top` | on | Whether top-100 firms take on their part of those buyers. Off, only the other firms of the industry do | The book, chapter 15: large firms grow with the rest, "letting employment expand in tandem with the business sector as a whole". Off, unemployment over the last 20 years was higher in all four runs tried (the basic set, and the basic set with the sales module, 30,000 firms, two seeds) |
 | `floor` | 0.005 | The lowest unemployment the module allows | A plain limit with no source |
@@ -461,7 +477,7 @@ It also reads, from other modules, each firm's record of the jobs it held back f
 
 - **A new firm starts with gains that other firms made.** The average it is given includes what top-100 firms gained from their own price rises, and some premiums of other modules. A new firm made none of those gains.
 - **A new firm's markup is a little low in a year when wages rise.** Its earnings are fixed in money at the start of the year and it is entered at the end. If the wage rises 3 per cent in between, its markup is 3 per cent lower than its industry's.
-- **An industry that hires very little founds no firms.** If the small firms of an industry hire fewer people in a year than one new firm employs, no firm is founded that year, however long this lasts. It happens only in industries that dominant capital holds almost wholly, and at 300,000 firms it stops a handful of foundings out of millions.
+- **An industry that hires very little founds no firms.** If the small firms of an industry hire fewer people in a year than the smallest new firm employs, no firm is founded that year, however long this lasts. It happens only in industries that dominant capital holds almost wholly, and at 300,000 firms it stops a handful of foundings out of millions.
 - **The lowest unemployment of 0.5 per cent has no source.**
 - **The markup of a new firm has no source.** The book gives no rule for it. Chapter 16 says only that final goods "can often be protected through patents, copyrights and other exclusionary threats", which makes a protection something its holder has and a newcomer does not.
 
@@ -1399,7 +1415,7 @@ The message gives the year, how many firms are affected, and which modules chang
 | 7. Overlap | The worked example of the three premiums above comes out at 1.35, 1.485 and 1.62. |
 | 8. Attribution with overlap | With two modules in the group of three premiums, the gain still divides with nothing left over, in either order of listing. |
 | 9. Guard | A change that makes employee counts negative stops the run. A merger that names one firm as the target of two mergers, a firm as both buyer and target, or a firm that another merger of the year has bought is refused before any change of the year, with a message that names the module. |
-| 10. Founding | The green-field module takes no employee from an existing firm, and a new firm starts without a premium it does not hold. |
+| 10. Founding | The green-field module takes no employee from an existing firm, and a new firm starts without a premium it does not hold. Both hold with new firms of one size and with sizes drawn from the Census table. |
 | 11. Levels | With the basic set and every other module that does not do the job of one in it, for 60 years, no firm ends a year with a gain standing beside a loss, and no base lies above the highest markup seen in the run. A stop by the core's guard, or a markup that is not a number, fails the check. If fewer than 1 in 20 people still have work, the years before that one are tested. With the netting of the record switched off, a component stands at least 10 times further from 1 than any does with it on. |
 | 12. Price | A firm with a wage of 2, a base of 0.1, premiums of 1.5 and 1.2 in the group of three premiums and a cost component of 0.03 has a price of 2.36. The core refuses a direct change to a price. Every price equals the formula in every year. |
 | 13. Transfers | The worked examples of transfers above come out as stated. Owners who lend the government keep their earnings, and so do owners who are repaid. Once owners have lent the government 1,000, the debt module has it tax and repay 50 the next year and 47.5 the year after; with nothing lent it proposes nothing. No transfer is paid above what was asked or above what its payer had. Runs with modules listed in opposite orders give identical figures. |
@@ -1413,6 +1429,7 @@ The message gives the year, how many firms are affected, and which modules chang
 | 24. Idle equipment | A firm with equipment for 100 jobs that dismisses 50 people and takes 30 back on builds nothing, and the equipment of its 50 idle jobs wears to 45 in a year. A buyer takes over its target's equipment. When another firm hires 20 people beyond its equipment, the sales module counts equipment of 60 wages. |
 | 32. Own markups | With step 7 of the sabotage module on, the one top-100 firm of an industry goes from a markup of 0.1000 to 0.1183, a small firm beside it to 0.1002, and a firm with a tenth of an industry that nobody holds to 0.1020. With the step off, all ten firms of the first industry go to 0.1183 and the second industry does not move. |
 | 35. Production held back firm by firm | When buyers of equipment spend 460 of the 575 that their industry offers, the top-100 firm in it keeps 80 per cent of its employees and seeks the other 20 per cent by buying firms. The top-100 firm that sold everything keeps all of its employees, and so does the small firm that sold 80 per cent. With `held_by_firm` off, both top-100 firms hold back 8 per cent together. |
+| 38. Sizes of new firms | Of about 200,000 new firms drawn by the green-field module, the part in each Census size class lies within 0.01 of the part in the Census table, and the new firms employ what was put into them, within 1 per cent. The average new firm is 0.25 of the average firm. |
 
 ---
 

@@ -345,13 +345,32 @@ def check_guard():
 def check_founding():
     """The green-field module, with its rounding forced upward in every industry. Industry 0 holds a
     single small firm, which hires less in a year than one new firm employs. Half of all firms
-    hold a premium of 1.5 among the markup parts that hold the same buyers."""
+    hold a premium of 1.5 among the markup parts that hold the same buyers. The check is made with
+    every new firm of one size (census_sizes off) and with sizes drawn from the Census table (on)."""
     from modules.sabotage import Sabotage
     from modules.greenfield import Greenfield
 
     class RoundUp:                       # stands in for the module's random stream
-        def random(self, k):
-            return np.full(k, 1.0 - 1e-12)
+        def __init__(self):
+            self.draws = np.random.default_rng(5)   # the size classes are drawn as usual
+
+        def random(self, k=None):
+            return 1.0 - 1e-12 if k is None else np.full(k, 1.0 - 1e-12)
+
+        def integers(self, *args, **kwargs):
+            return self.draws.integers(*args, **kwargs)
+
+    for census in False, True:
+        stacking, whole = founding_once(Greenfield, Sabotage, RoundUp, census)
+    print(f"10. Founding: with the rounding forced upward, the green-field module takes no employee from an "
+          f"existing firm and founds nothing in an industry whose hiring cannot staff one new firm, with new firms "
+          f"of one size and with sizes drawn from the Census table. A new firm "
+          f"in an industry where half the firms hold a premium of 1.5 starts at the product of the markup parts that "
+          f"multiply together, {stacking[1]:.3f}, and not at the average markup of {whole[1]:.3f}.")
+
+
+def founding_once(Greenfield, Sabotage, RoundUp, census):
+    """One founding year of check 10."""
 
     rng = np.random.default_rng(3)
     count = 3000
@@ -364,7 +383,7 @@ def check_founding():
     holder = Fixed("holder", lambda L: [],
                    begin=lambda L: L.add_component("holder premium", "holder", group=HOLD_ON_BUYERS,
                                                    values=np.where(np.arange(count) % 2 == 0, 1.5, 1.0)))
-    green = Greenfield()
+    green = Greenfield(census_sizes=census)
     m = Model(L, [Sabotage(), green, holder])
     changes = green.propose(m.L, RoundUp())
     scale = [c for c in changes if isinstance(c, Scale) and c.term == "employees"][0]
@@ -372,6 +391,9 @@ def check_founding():
     assert (scale.factor >= 1.0 - 1e-9).all(), "a founding took employees from an existing firm"
     assert not (found.industry == 0).any(), "a firm was founded that its industry's hiring could not staff"
     assert green.withheld >= 1
+    if census:
+        assert (found.employees > 0).all() and np.unique(np.round(found.employees, 9)).size > 1, \
+            "with census_sizes on, every new firm has the same size"
     k = L.sector_of.size
     stacking = np.bincount(L.ind, L.n * L.stacking_markup(), k) / np.bincount(L.ind, L.n, k)
     whole = np.bincount(L.ind, L.n * L.markup(), k) / np.bincount(L.ind, L.n, k)
@@ -381,10 +403,7 @@ def check_founding():
     assert len(new) > 0 and (L.n > 0).all()
     assert (L.components["holder premium"][new] == 1.0).all()
     assert np.allclose(L.components["base"][new], stacking[L.ind[new]], rtol=1e-12)
-    print(f"10. Founding: with the rounding forced upward, the green-field module takes no employee from an "
-          f"existing firm and founds nothing in an industry whose hiring cannot staff one new firm. A new firm "
-          f"in an industry where half the firms hold a premium of 1.5 starts at the product of the markup parts that "
-          f"multiply together, {stacking[1]:.3f}, and not at the average markup of {whole[1]:.3f}.")
+    return stacking, whole
 
 
 def check_levels():
@@ -2452,6 +2471,29 @@ def check_household_debt_holders():
           f"finance holds and receives nothing. With the setting off, that firm receives {got_off[2]:.2f} of the interest.")
 
 
+def check_new_firm_sizes():
+    """The green-field module's sizes of new firms (census_sizes on), drawn for 400 industries that each put
+    500 times the mean new firm into new firms. The part of new firms in each size class must lie within
+    0.01 of the Census part, and the new firms must employ what was put into them, within 1 per cent. The
+    average new firm must be the Census average new firm against the average firm of all ages, both summed
+    over 1978 to 2023, as a part of the working population for each firm."""
+    from modules.greenfield import Greenfield, census_new_firms
+    part, size, per_firm = census_new_firms()
+    g = Greenfield()
+    unit = 3.0                                    # the model's employees for one Census employee
+    mean = float(part @ size) * unit
+    given = np.full(400, 500 * mean)
+    sizes, where = g.draw_sizes(given, given * 3, unit, np.random.default_rng(11))
+    got = np.array([(np.isclose(sizes, s * unit)).sum() for s in size]) / sizes.size
+    assert np.abs(got - part).max() < 0.01, (got, part)
+    assert abs(sizes.sum() / given.sum() - 1) < 0.01
+    assert np.array_equal(np.bincount(where, minlength=400) > 0, given > 0)
+    small = part[size < 5].sum()
+    print(f"38. Sizes of new firms: {sizes.size:,} new firms drawn from the Census table. {got[size < 5].sum():.3f} have "
+          f"the size of the smallest class, against {small:.3f} in the table; they employ {sizes.sum() / given.sum():.4f} "
+          f"of what was put into them. The average new firm is {part @ size / per_firm:.3f} of the average firm.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -2490,4 +2532,5 @@ if __name__ == "__main__":
     check_held_by_firm()
     check_drift_as_amount()
     check_household_debt_holders()
-    print("All thirty-seven checks passed.")
+    check_new_firm_sizes()
+    print("All thirty-eight checks passed.")
