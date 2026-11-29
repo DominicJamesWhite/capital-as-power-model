@@ -169,7 +169,7 @@ WHAT IS MISSING
     no place for that.
 """
 import numpy as np
-from core import Transfer, Publish, top_positions, lend_to_government, WAGE_EARNERS, GOVERNMENT, HELD
+from core import Transfer, Publish, dominant_positions, lend_to_government, WAGE_EARNERS, GOVERNMENT, HELD
 
 INCOME = "public debt income"   # this module's part of income: interest received less tax paid, for each employee; the core sets it from the transfers below
 RICH = "richest households"                             # a party that only receives: the richest 1 per cent of households
@@ -256,7 +256,7 @@ class PublicDebt:
         base = np.maximum(E - L.n * L.components[INCOME], 0.0)
         K = np.maximum(K, 0.0)                               # a firm worth less than 0 holds no public debt
         wages = L.wages_taxed()                              # the pay of firms' employees and of public employees
-        top = top_positions(K, np.arange(count), self.top)
+        top = dominant_positions(L, self.top)
         dominant = np.zeros(count, dtype=bool)
         dominant[top] = True
 

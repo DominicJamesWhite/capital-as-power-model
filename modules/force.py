@@ -181,7 +181,7 @@ WHAT IS MISSING
   - The module has no resistance to war itself.
 """
 import numpy as np
-from core import Scale, Publish, SetAttribute, Transfer, top_positions, lend_to_government, WAGE_EARNERS, GOVERNMENT
+from core import Scale, Publish, SetAttribute, Transfer, dominant_positions, lend_to_government, WAGE_EARNERS, GOVERNMENT
 
 CONFLICT_LABEL, UNSET_LABEL = 1, -1     # the codes the coalitions module uses for its labels
 
@@ -249,7 +249,7 @@ class Force:
 
     def contractors(self, L):
         """Positions of the arms contractors, and of the top 100."""
-        top = top_positions(L.cap(), np.arange(len(L)), self.top)
+        top = dominant_positions(L, self.top)
         return top[self.in_arms(L, top)], top
 
     def smaller(self, L, top):

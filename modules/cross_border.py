@@ -114,7 +114,7 @@ Without the second_country module the border has no controls behind it and no se
 settings, and the module then shows only what a change of owners does by itself.
 """
 import numpy as np
-from core import Scale, Publish
+from core import Scale, Publish, in_group
 
 ATTRIBUTE = "owned_abroad"      # 1 when a firm is owned in the country where it sits, 2 when the other country's dominant capital owns it
 LOCAL, ABROAD = 1.0, 2.0
@@ -197,7 +197,8 @@ class CrossBorder:
         tops, owned = {}, {}
         for c, most in (1, self.top_home), (2, self.top_second):
             cand = np.flatnonzero(sits[c] & ~abroad)
-            tops[c] = cand[np.argsort(K[cand])[::-1][:most]]
+            group = in_group(L, most, cand) if c == 1 else None   # None except in a test of which firms the rules treat as dominant (core.py)
+            tops[c] = cand[np.argsort(K[cand])[::-1][:most]] if group is None else group
             owned[c] = np.flatnonzero(sits[3 - c] & abroad)
         dominant = np.zeros(len(L), dtype=bool)
         dominant[tops[1]] = True

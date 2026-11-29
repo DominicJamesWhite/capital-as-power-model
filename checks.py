@@ -1,4 +1,4 @@
-"""Forty-three checks of the model's bookkeeping. They test the arithmetic, not the theory.
+"""Forty-five checks of the model's bookkeeping. They test the arithmetic, not the theory.
 
 The core is the part of the code in core.py that keeps the list of firms and does the bookkeeping.
 Differential capitalization is the average capitalization of the largest firms against the average
@@ -50,8 +50,11 @@ firm's. Each check builds a small list of firms or a short run and tests one thi
   A firm that closes adds to nobody's holdings.
 - 41: the core's check of the books at the end of each year stops a run with debt that nobody lent or
   money that nobody paid, and lets rounding by the computer pass.
+- 42: the public debt as a record of who lent it, held by firms, households and holders outside the list of firms.
 - 43: public employees are paid a part of firms' average pay and pay the tax on wages on it, and military orders
   are a part of all income at the contractors' prices.
+- 44: owners shut down a firm whose return to them fell short for 5 years in a row, whatever its size.
+- 45: the measures of spread over all firms, and the test that gives the privileges of the top 100 to another group.
 
 Check 6 also tests that the figures a module declares for the workbench are figures it supplies.
 
@@ -3185,6 +3188,68 @@ def check_owners_give_up():
           "of a levy that year.")
 
 
+def check_privileged_group():
+    """The measures of spread over all firms add up as their definitions say. By default the rules treat the 100
+    largest firms of the year as dominant capital. In the test of `privileges` the core holds a group fixed from
+    the start: a firm keeps its place while it exists, a firm it buys brings none, and a new firm has none. Readouts
+    still measure the 100 largest firms of the year."""
+    from core import spread, dominant_positions, GROUP
+
+    even, one = spread([1.0, 1.0, 1.0, 1.0]), spread([0.0, 0.0, 0.0, 4.0])
+    assert np.isclose(even["gini"], 0.0) and np.isclose(even["hh"], 0.25) and np.isclose(even["percent"], 0.25)
+    assert np.isclose(one["gini"], 0.75) and np.isclose(one["hh"], 1.0) and np.isclose(one["tenth_percent"], 1.0)
+    many = spread(np.r_[np.full(990, 1.0), np.full(10, 101.0)])          # 10 firms of 1,000 hold 1,010 of 2,000
+    assert np.isclose(many["percent"], 0.505) and np.isclose(many["tenth_percent"], 0.0505)
+
+    def ledger():
+        n = np.r_[np.full(300, 10.0), np.full(100, 1000.0)]               # firms 300 to 399 are the 100 largest
+        return Ledger(employees=n, epe=0.10, industry=np.arange(400) % 20, sector_of_industry=np.repeat(np.arange(5), 4),
+                      shared={"workforce": float(n.sum())})
+
+    L = ledger()
+    assert set(dominant_positions(L, 100)) == set(top_positions(L.cap(), np.arange(400), 100))
+    assert GROUP not in Model(ledger(), []).L.extra                     # by default the core keeps no group
+
+    # Firm 399, in the group, buys firm 0. Firm 1, outside it, buys firm 398, in the group. A new firm is founded.
+    def changes(L):
+        if len(L) < 400:
+            return []
+        return [Merge(np.array([399, 1]), np.array([0, 398]), "buyer", 1.0),
+                Found(employees=np.array([5000.0]), epe=np.array([0.10]), hype=np.ones(1), risk=np.ones(1),
+                      industry=np.zeros(1, dtype=int), source="buyer")]
+
+    m = Model(ledger(), [Fixed("buyer", changes)], privileges="first_year")
+    flag = m.L.extra[GROUP].copy()
+    assert flag.sum() == 100 and flag[300:].all()
+    r = m.step()
+    L = m.L
+    flag = L.extra[GROUP]
+    assert len(L) == 399 and flag.sum() == 99                            # firm 398 left the list with its place
+    assert flag[0] == 0.0                                                # firm 1, now first, bought a group firm and has no place
+    assert flag[-2] == 1.0 and flag[-1] == 0.0                           # firm 399 keeps its place; the new firm has none
+    group = dominant_positions(L, 100)
+    assert group.size == 99 and set(group) == set(np.flatnonzero(flag))
+    largest = top_positions(L.cap(), np.arange(len(L)), 100)
+    assert len(L) - 1 in largest and len(L) - 1 not in group             # the new firm is among the largest, not in the group
+    assert np.isclose(r["dk"], readouts(L, group=largest)["dk"])        # the readout measures the largest firms
+    assert set(dominant_positions(L, 5)) == set(top_positions(L.cap(), np.arange(len(L)), 5))   # another count keeps the rank
+
+    picks = [np.flatnonzero(Model(ledger(), [], seed=s, privileges="random").L.extra[GROUP]) for s in (0, 0, 1)]
+    assert picks[0].size == 100 and np.array_equal(picks[0], picks[1]) and not np.array_equal(picks[0], picks[2])
+    try:
+        Model(ledger(), [], privileges="largest")
+        raise AssertionError("an unknown setting of privileges was accepted")
+    except ValueError:
+        pass
+
+    print("45. Spread over all firms: 4 firms of the same size give a Gini index of 0 and a Herfindahl-Hirschman index "
+          "of 0.25, and 1 firm with everything gives 0.75 and 1. By default the rules treat the 100 largest firms as "
+          "dominant capital. In the test that holds the group of the first year fixed, a firm of the group keeps its place "
+          "after a purchase, a group firm that is bought takes its place out of the list, and the firm that bought it and a new "
+          "firm get none. Differential capitalization still measures the 100 largest firms of the year. A group picked at random "
+          "is the same for the same seed.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -3230,4 +3295,5 @@ if __name__ == "__main__":
     check_books()
     check_public_pay()
     check_owners_give_up()
-    print("All forty-four checks passed.")
+    check_privileged_group()
+    print("All forty-five checks passed.")

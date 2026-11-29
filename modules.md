@@ -37,7 +37,7 @@ A firm with 1,000 employees that earns 2 for each of them, with hype of 1, risk 
 
 **Normal rate of return.** The rate of return that owners feel sure they can get. It is one number for the whole economy, 5 per cent, and only the policy rate module (module 22) changes it.
 
-**Dominant capital.** The book's name for the largest firms and the government agencies allied with them: "the leading corporate–government coalitions" (chapter 14, "Dominant capital"). The book measures it with "the top 100 corporations", which it uses "as a proxy for dominant capital" (chapter 14). The model does the same. In this file, dominant capital means the 100 firms with the highest capitalization in that year, and "small firms" means all the others. The list of 100 is drawn up afresh every year.
+**Dominant capital.** The book's name for the largest firms and the government agencies allied with them: "the leading corporate–government coalitions" (chapter 14, "Dominant capital"). The book measures it with "the top 100 corporations", which it uses "as a proxy for dominant capital" (chapter 14). The model does the same. In this file, dominant capital means the 100 firms with the highest capitalization in that year, and "small firms" means all the others. The list of 100 is drawn up afresh every year. The book uses the top 100 to measure the winners after the fact: "those who beat the average rise in the ranking" (chapter 14, "Differential accumulation and dominant capital"). Many rules of the model instead give the top 100 things that other firms do not get. "Where rules use the rank of the top 100" below lists them and says what that does to the results.
 
 **Differential capitalization.** The main result of the model. It is the average capitalization of the 100 largest firms divided by the average capitalization of all firms. A figure of 500 means that a typical top-100 firm is worth 500 times a typical firm.
 
@@ -212,6 +212,62 @@ Each year the model reports how much of the change in differential capitalizatio
 For example, differential capitalization rises by about 5 per cent in a year, which is a change of 0.049. The report might read: mergers +0.060, green-field growth −0.015, stagflation +0.010, turnover −0.006. The four add up to 0.049 exactly. They always do, with nothing left over.
 
 Two entries in such a report are not modules. "Turnover" is the effect of firms entering and leaving the top 100 when the list is redrawn. When some firms are bought and others close in the same year, the core first works out the list without the firms that were bought and then without the closed firms, so each kind of change is credited with its own part. "Risk floor" is the effect of the rule that no firm's risk can go below 1.
+
+### What the core reports about the spread of firms
+
+Differential capitalization is the top 100's part of all capitalization times the number of firms divided by 100. So it grows with the number of firms by arithmetic alone. After 60 years of the default run with seed 0 it is 500 from 100,000 firms and 187 from 30,000. Use it to compare a run with the book's figures, and compare only runs with the same number of firms.
+
+The book uses a count of 100 because full data on firms are rare: "The most elegant solution is to not delineate it all, and instead use an integral index such as Gini or Herfindahl-Hirschman (HH)" (chapter 14, "Differential accumulation and dominant capital"). The model has every firm. So the core also reports, every year and for capitalization, earnings and employees:
+
+| Name in the code | What it is |
+|---|---|
+| `gini_cap`, `gini_earnings`, `gini_employees` | The Gini index over all firms. It is 0 if every firm has the same and close to 1 if one firm has everything. |
+| `hh_cap`, `hh_earnings`, `hh_employees` | The Herfindahl-Hirschman index over all firms: the sum of the square of each firm's part of the whole. For firms of equal size it is 1 divided by their number, so it also falls as the number of firms grows. |
+| `cap_top_percent`, `earnings_top_percent`, `employees_top_percent` | The part held by the 1 per cent of firms with the most of it |
+| `cap_top_tenth_percent`, `earnings_top_tenth_percent`, `employees_top_tenth_percent` | The part held by the 0.1 per cent of firms with the most of it |
+
+The Gini index and the parts of the largest 1 and 0.1 per cent do not grow with the number of firms by arithmetic, as differential capitalization does. After 60 years of the default run from 30,000 firms, with seeds 0 to 5, the Gini index of capitalization is 0.80 to 0.83. The largest 1 per cent of firms hold 0.45 to 0.51 of all capitalization, and the largest 0.1 per cent 0.22 to 0.27. From 100,000 firms (seed 0) the first two are almost the same: 0.81 and 0.50. The largest 0.1 per cent hold 0.43. That part does change with the number of firms, because about 40 firms make up 0.1 per cent of a run from 30,000 firms and about 120 of a run from 100,000. The rules give their privileges to exactly 100 firms (see the next section), so the largest 0.1 per cent of the larger run hold nearly all of that group.
+
+### Where rules use the rank of the top 100
+
+A firm should gain power from what it does or holds, and grow from that. Its size is a result. Many rules instead give the 100 largest firms by capitalization something that other firms do not get. The firms that rank highest then gain most, and rise further.
+
+**What the rank gives.** These rules treat the 100 largest firms of the year differently from the rest:
+
+| Module | What the top 100 get, or lose, that other firms do not |
+|---|---|
+| Sabotage (1) | A top-100 firm sets its price with the whole part of its industry that the top 100 hold, so it is little undercut and holds its markup towards 0.30 against 0.10. That part also bars entry to the industry. |
+| Green-field growth (3) | The top 100 hire at their own rate. Only other firms' hiring founds new firms. |
+| Mergers (4) and the second country (35) | Only the top 100 buy firms. Each purchase cuts the buyer's risk. A top-100 firm of the first country buys the second country's largest firms. |
+| Cross-border ownership (36) | Only the first country's top 100 and the second country's 5 largest firms buy across the border. |
+| Stagflation (6) | The top 100 raise prices by the full rise, other firms by 0.6 of it. Their risk rises with it. |
+| Resistance (8) | Resistance raises the risk of the top 100 alone. |
+| Failure (10) | Lenders restructure a top-100 firm that owes more than it is worth. They close any other firm. |
+| Sales (11) | A top-100 firm keeps its price when goods go unsold and holds back production. Other firms cut their price. |
+| Boundary contest (14) | When a boundary opens, the top 100 alone lose some markup to new rivals. The sway over government agencies is the top 100's part of the public debt (debt module, 2). |
+| Coalitions (16) | Top-100 firms in oil and arms gain a premium in war. |
+| Organised force (17) | Arms makers in the top 100 receive military orders first. |
+| Investors' hype (19) | The top 100 get a rise in hype from their purchases, and insiders trade only their shares. |
+| Risk shaping (20) | Routine protection and bailouts cut the risk of the top 100 alone, by more as their part of all capitalization grows. |
+| Public debt (21) | The tax advantage of the top 100 grows with their part of all capitalization. |
+| Privatisation (24) and idle equipment (12) | The top 100 take over public services, with their employees and equipment. |
+| Barriers (25) | The top 100 alone must sell holdings outside their line. |
+| Labour (27) | Unions are weaker where the top 100 hold the industry. |
+| Household debt (28) | With `finance_holds` off, interest goes more to industries that the top 100 hold. By default finance firms hold the debt and the top 100 only appear in a readout. |
+
+Other rules use size itself rather than the group: price leaders (13) rank firms in size groups scaled to the smallest top-100 firm; protections (23) give a larger firm a stronger tie to government agencies, so a better chance of a grant and a renewal; costs shifted onto others (33) go with a firm's capitalization against the top 100's average; owners (18) let funds buy only the largest firms; and the sovereign fund (38) buys an index of the 100 largest. The fear module (40) and the policy rate module (22) read an index of the top 100's capitalization, and several modules read the top 100's part of all employees (`concentration`).
+
+Readouts that only measure the top 100, such as differential capitalization, breadth and depth, change nothing in a run.
+
+**How much of the lead the rank builds in.** A test hands every privilege in the first table to another group of 100 firms, and leaves the rules that use size as they are. Readouts still measure the 100 largest firms of each year. `python full.py 30000 60 0 --privileges random` picks the group at random at the start. `--privileges first_year` holds the 100 largest firms of the first year. A firm keeps its place in such a group while it exists. A firm it buys does not bring one, and a new firm has none. Six seeds of the default run from 30,000 firms give:
+
+| Firms given the privileges | Differential capitalization of the top 100 after 60 years | Differential capitalization of the group after 60 years | Firms of the group among the top 100 after 60 years |
+|---|---|---|---|
+| The 100 largest of each year (default) | 149 to 187 | the same | 100 |
+| The 100 largest of the first year | 175 to 247 | 188 to 265 | 80 to 91 |
+| 100 picked at random | 174 to 242 | 150 to 207 | 77 to 89 |
+
+The 100 firms picked at random start as average firms, with a differential capitalization of about 1. After 60 years 77 to 89 of them are among the 100 largest, and as a group they lead the average firm by as much as the default top 100 do. So in the model the privileges make dominant capital, whatever firms receive them. The lead of the top 100 tells nothing about whether power produces it. Each privilege needs a cause that the firm wins through a process the model runs and can lose, such as its share of its industry, the firms it has bought, the public debt it holds, the government's orders or the protections it has won.
 
 ---
 
@@ -5700,6 +5756,8 @@ What should happen: the ratio should leave 1 and not return to it, because nothi
 Name in the model: `concentration_measures`
 
 It only measures. No module reads its numbers, and a run with it gives exactly the figures of a run without it. The table that `full.py` prints has no column for them. To print them every five years, run the module's own file: `python modules/concentration_measures.py 60000 119`, where the numbers are the number of firms at the start, the number of years and, if you add a third, the seed.
+
+The core reports the Gini and Herfindahl-Hirschman indices of capitalization, earnings and employees every year as well, with the same formulas, in every run (see "What the core reports about the spread of firms"). This module adds the comparison of those indices with the top 100's share and with differential capitalization.
 
 ### What it is about
 

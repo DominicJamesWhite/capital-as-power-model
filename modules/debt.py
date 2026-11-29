@@ -176,7 +176,7 @@ holders of the added debt and its single rate on all income, the number of years
 unemployment before they press, the first year's holdings in proportion to capitalization, and the form of the rise as a part of what is kept.
 """
 import numpy as np
-from core import Publish, Transfer, lend_to_government, WAGE_EARNERS, GOVERNMENT, HELD
+from core import Publish, Transfer, lend_to_government, in_group, WAGE_EARNERS, GOVERNMENT, HELD
 
 PRESSED = "tax pressed by the holders of the public debt"   # this module's income component; the core sets it
 PRESSED_EARNINGS = "tax on earnings pressed by the holders of the public debt"
@@ -237,7 +237,8 @@ class Debt:
         held = L.extra.get(HELD)
         if held is not None:              # the record: the debt is what firms and other holders lent and were not repaid
             government = float(held.sum()) + sum(L.public_debt_of_parties.values())
-            dominant = float(held[np.argsort(K)[-100:]].sum())
+            group = in_group(L, 100)        # None except in a test of which firms the rules treat as dominant (core.py)
+            dominant = float(held[np.argsort(K)[-100:] if group is None else group].sum())
         else:                             # without the record: the government's interest capitalized, and what was borrowed since
             government = self.government_part * income / nrr + self.added
             dominant = top * government

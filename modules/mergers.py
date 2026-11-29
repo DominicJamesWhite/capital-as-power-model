@@ -21,7 +21,7 @@ With no source in the book: the base rate, the fall in risk, the drag on hiring,
 targets at random.
 """
 import numpy as np
-from core import Merge, Publish
+from core import Merge, Publish, in_group
 from modules.sales import sought_by_buying
 
 
@@ -50,7 +50,8 @@ class Mergers:
     def propose(self, L, rng):
         K, n, ind, sec = L.cap(), L.n, L.ind, L.sector
         count = len(L)
-        top = np.argsort(K)[::-1][:self.top]
+        top = in_group(L, self.top)          # None except in a test of which firms the rules treat as dominant (core.py)
+        top = np.argsort(K)[::-1][:self.top] if top is None else top
         dominant = np.zeros(count, dtype=bool)
         dominant[top] = True
         open_sector = L.shared.get("perm_sector", 0.0)

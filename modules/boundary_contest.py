@@ -88,7 +88,7 @@ boundary. So this module cannot make dominant capital sell what a closed boundar
 closing only stops further buying across the boundary.
 """
 import numpy as np
-from core import ScaleComponent, Set, Publish, top_positions
+from core import ScaleComponent, Set, Publish, dominant_positions
 
 COST = "rival cost"    # this module's part of the markup: the markup lost to new rivals when a boundary opens. It multiplies the other parts
 
@@ -156,7 +156,7 @@ class BoundaryContest:
                 changes.append(Set("perm_sector", max(0.0, sector - back), self.name))
         if opened > 0 and self.rival_cost > 0:             # the wider field brings new rivals to dominant capital's margins
             dominant = np.zeros(len(L), dtype=bool)
-            dominant[top_positions(L.cap(), np.arange(len(L)), self.top)] = True
+            dominant[dominant_positions(L, self.top)] = True
             f = np.where(dominant, 1.0 - self.rival_cost * opened, 1.0)
             changes.append(ScaleComponent(COST, f, self.name))   # the price falls with the markup. The core (core.py, which keeps the list of firms) works it out
         return changes

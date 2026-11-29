@@ -11,7 +11,7 @@ With no source in the book: the size of the price rises, the parts obtained by s
 by wages, the cut in hiring, and the rise in risk.
 """
 import numpy as np
-from core import Scale, MoveMarkup, Set, Publish, top_positions
+from core import Scale, MoveMarkup, Set, Publish, dominant_positions
 
 # The part of what a firm's price rises gained it over wages that still stands. The book says the
 # gains "last only as long as the underlying bout of inflation continues" (chapter 16,
@@ -55,7 +55,7 @@ class Stagflation:
         if x <= 0:
             return changes
         dominant = np.zeros(len(L), dtype=bool)
-        dominant[top_positions(L.cap(), np.arange(len(L)), self.top)] = True
+        dominant[dominant_positions(L, self.top)] = True
         push = self.max_rise * x
         # The strength of organised labour (another module) takes the place of popular resistance here.
         resistance = min(1.0, L.accounts.get("labour_strength", L.accounts.get("resistance", 0.0)))

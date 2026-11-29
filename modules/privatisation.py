@@ -228,7 +228,7 @@ WHAT IS MISSING
     population is "impartial to breadth", and may be too kind.
 """
 import numpy as np
-from core import Scale, Publish, SetAttribute, Transfer, top_positions, lend_to_government, WAGE_EARNERS, GOVERNMENT
+from core import Scale, Publish, SetAttribute, Transfer, dominant_positions, lend_to_government, WAGE_EARNERS, GOVERNMENT
 from modules.debt import PROCEEDS
 
 TAX = "tax for public employment"       # what each firm pays, for each employee; the core (the part of the code in core.py that keeps the list of firms and does the bookkeeping) sets it
@@ -334,14 +334,14 @@ class Privatisation:
             L.add_attribute(TAKEN, 0.0, 0.0, adds=True, owner=self.name)
             L.add_party(SERVICES, buys=True, orders=TAKEN)
         self.pool = self.start_part * L.shared["workforce"]                              # part 1
-        top = top_positions(L.cap(), np.arange(len(L)), self.top)
+        top = dominant_positions(L, self.top)
         return {c.key: c.value for c in self.readouts(L, L.n[top].sum())}
 
     def propose(self, L, rng):
         A = L.accounts
         W, g = L.shared["workforce"], L.shared["workforce_growth"]
         K = L.cap()
-        top = top_positions(K, np.arange(len(L)), self.top)
+        top = dominant_positions(L, self.top)
         employed, held = L.n.sum(), L.n[top].sum()
         changes = []
 

@@ -125,7 +125,7 @@ WHAT IS MISSING
   - The sold firms are not handed to particular new owners.
 """
 import numpy as np
-from core import Scale, Found, Publish, top_positions
+from core import Scale, Found, Publish, dominant_positions
 from modules.capacity import PLANT, SPLIT
 from modules.costcutting import CUT
 from modules.sales import PARTS
@@ -233,7 +233,7 @@ class Barriers:
 
         self.update_record(L, numbers)                                          # part 1
 
-        top = top_positions(L.cap(), np.arange(count), self.top)
+        top = dominant_positions(L, self.top)
         dominant = np.zeros(count, dtype=bool)
         dominant[top] = True
         sec_top, n_top = L.sector[top], L.n[top]

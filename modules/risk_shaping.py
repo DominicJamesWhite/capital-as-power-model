@@ -171,7 +171,7 @@ WHAT IS MISSING
     variation of earnings, which is what Figure 13.1 measures.
 """
 import numpy as np
-from core import Scale, Publish, top_positions
+from core import Scale, Publish, dominant_positions
 
 
 class RiskShaping:
@@ -211,7 +211,7 @@ class RiskShaping:
     def propose(self, L, rng):
         A = L.accounts
         K, d = L.cap(), L.d
-        top = top_positions(K, np.arange(len(L)), self.top)
+        top = dominant_positions(L, self.top)
         EH = L.earnings() * L.h
 
         # part 1: the tie is dominant capital's part of all capitalization

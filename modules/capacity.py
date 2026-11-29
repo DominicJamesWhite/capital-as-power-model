@@ -74,7 +74,7 @@ The book gives no rule for these:
   - Equipment bought for cuts wears out at the rate of all equipment and is not replaced.
 """
 import numpy as np
-from core import Publish, SetAttribute, top_positions
+from core import Publish, SetAttribute, dominant_positions
 from modules.costcutting import CUT
 
 PLANT = "plant in place"     # each firm's equipment, in the jobs it holds at the standard use, if every order last year was paid for
@@ -159,7 +159,7 @@ class Capacity:
         # because a takeover creates no new capacity. The module shares them among the top 100 by employees.
         arriving = float(L.accounts.get("privatisation_jobs", 0.0))
         if arriving > 0:
-            top = top_positions(L.cap(), np.arange(len(L)), self.top)
+            top = dominant_positions(L, self.top)
             plant[top] += arriving * n[top] / max(float(n[top].sum()), 1e-300)
         whole = float(np.maximum(held, n).sum())
         # Equipment for cost cuts: what was paid for wears out, and the module counts this year's order as built.

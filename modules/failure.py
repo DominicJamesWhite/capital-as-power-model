@@ -211,7 +211,7 @@ with the firm. Borrowing against sales buys nothing: that debt follows the firm'
 do not follow its debt. Only a loan for equipment (sales module) pays for something.
 """
 import numpy as np
-from core import Dissolve, Scale, Publish, SetAttribute, WriteOff, OWNERS, top_positions
+from core import Dissolve, Scale, Publish, SetAttribute, WriteOff, OWNERS, dominant_positions
 from modules.sales import UNCOVERED, PLANT_LENT
 
 DEBT = "debt"            # each firm's debt, in money
@@ -368,7 +368,7 @@ class Failure:
         interest, debt, owed, short = self.year(L)
         K = L.cap()
         dominant = np.zeros(len(L), dtype=bool)
-        dominant[top_positions(K, np.arange(len(L)), self.top)] = True
+        dominant[dominant_positions(L, self.top)] = True
         under = np.where(debt > K, L.extra[UNDER] + 1.0, 0.0)   # the firm owes more than it is worth, this year too
         refused = (under >= self.patience) & (n > 0)
         # The return to owners on what each firm was worth a year before, and the firms owners give up.

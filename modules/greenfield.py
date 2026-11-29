@@ -31,7 +31,7 @@ firm has no source when census_sizes is off.
 import csv
 from pathlib import Path
 import numpy as np
-from core import Scale, Found, Set, Publish, top_positions
+from core import Scale, Found, Set, Publish, dominant_positions
 from modules.sales import held_back
 
 DATA = Path(__file__).resolve().parent.parent / "data"
@@ -90,7 +90,7 @@ class Greenfield:
         workforce = L.shared["workforce"] * (1 + L.shared["workforce_growth"])
         workforce = workforce + L.accounts.get("public_workforce_change", 0.0)   # people entering from, or leaving for, publicly run employment (another module); 0 without it
         dominant = np.zeros(len(L), dtype=bool)
-        dominant[top_positions(L.cap(), np.arange(len(L)), self.top)] = True
+        dominant[dominant_positions(L, self.top)] = True
         A = L.accounts
         rate = np.where(dominant, A["hire_dominant"][ind], A["hire_small"][ind])
         # The buyers of a firm that closed last year turn to the firms that are left in its industry, and those

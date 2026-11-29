@@ -138,7 +138,7 @@ WHAT IS MISSING
     that a module for boundaries or for the armed forces would need to read the coalitions.
 """
 import numpy as np
-from core import Scale, MoveMarkup, Publish, top_positions
+from core import Scale, MoveMarkup, Publish, dominant_positions
 
 PREMIUM = "war premium"    # this module's part of the markup. It multiplies the other parts
 
@@ -196,7 +196,7 @@ class Coalitions:
     def measure(self, L):
         K, E, n = L.cap(), L.earnings(), L.n
         lab = self.labels(L)
-        top = top_positions(K, np.arange(len(L)), self.top)
+        top = dominant_positions(L, self.top)
         out = {"lab": lab, "top": top}
         for key, code in ("conflict", CONFLICT), ("takeover", TAKEOVER):
             out[key + "_share"] = float(K[lab == code].sum() / K.sum())

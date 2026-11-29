@@ -161,7 +161,7 @@ WHAT IS MISSING
   - Co-option is a fixed discount. It does not change over time.
 """
 import numpy as np
-from core import Scale, Publish, top_positions
+from core import Scale, Publish, dominant_positions
 
 PREMIUM = "labour_strike_premium"     # a number for each firm: the rise in risk from strikes that is in the firm's risk this year
 
@@ -204,7 +204,7 @@ class Labour:
     def held(self, L):
         """Employees in each industry, and the part of them that dominant capital holds."""
         k = L.sector_of.size
-        dominant = top_positions(L.cap(), np.arange(len(L)), self.top)
+        dominant = dominant_positions(L, self.top)
         n = np.bincount(L.ind, L.n, k)
         return n, np.bincount(L.ind[dominant], L.n[dominant], k) / np.maximum(n, 1e-12)
 

@@ -13,7 +13,7 @@ mergers and hold boundaries closed. Both fade when their causes are absent.
 Two numbers for a whole society is the largest simplification in the model. No rate has a source.
 """
 import numpy as np
-from core import Scale, Publish, top_positions
+from core import Scale, Publish, dominant_positions
 
 
 class Resistance:
@@ -60,7 +60,7 @@ class Resistance:
         changes = [Publish("resistance", new, self.name), Publish("roadblocks", self.roadblocks, self.name)]
         if new > self.level:
             dominant = np.zeros(len(L), dtype=bool)
-            dominant[top_positions(L.cap(), np.arange(len(L)), self.top)] = True
+            dominant[dominant_positions(L, self.top)] = True
             changes.append(Scale("risk", np.where(dominant, 1 + self.risk * (new - self.level), 1.0), self.name))
         self.level = new
         return changes

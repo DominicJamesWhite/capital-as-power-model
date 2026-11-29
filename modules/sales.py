@@ -352,7 +352,7 @@ they are not among the goods offered; their pay is counted with what wage earner
 import csv
 from pathlib import Path
 import numpy as np
-from core import (ScaleComponent, SetComponent, SetAttribute, Publish, Transfer, top_positions, lend_to_government,
+from core import (ScaleComponent, SetComponent, SetAttribute, Publish, Transfer, top_positions, dominant_positions, lend_to_government,
                   WAGE_EARNERS, GOVERNMENT, ROUNDING)
 from modules.capacity import plant_held, cuts_held, cuts_ordered
 
@@ -759,7 +759,7 @@ class Sales:
         return differential, share
 
     def propose(self, L, rng):
-        top = top_positions(L.cap(), np.arange(len(L)), self.top)
+        top = dominant_positions(L, self.top)
         dominant = np.zeros(len(L), dtype=bool)
         dominant[top] = True
         asked = L.markup_without(SHORTFALL)               # each firm's markup as priced, before any shortfall

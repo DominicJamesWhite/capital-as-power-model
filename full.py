@@ -21,6 +21,10 @@ Run from the folder that holds this file:
                              means only the largest premium counts. 1 means the premiums multiply together
         [--discounts-overlap] for comparisons only: discounts from a hold on the same buyers overlap in
                              the same way as the premiums. Without it, every discount counts in full
+        [--privileges which] for a test only: the firms that the rules treat as dominant capital. worth,
+                             the default, is the 100 largest firms by capitalization each year. first_year
+                             holds the 100 largest firms of the first year, and random 100 firms picked at
+                             random at the start. Readouts always measure the 100 largest firms of the year
 For example:
     python full.py 30000 60 0 --with envelope
 """
@@ -53,12 +57,12 @@ def describe(c):
 
 
 def run(count=300_000, years=119, seed=0, modules=None, every=5, quiet=False, overlap=None, discounts_overlap=(),
-        start="stated", draws=False):
+        start="stated", draws=False, privileges="worth"):
     c = starts.conditions(start, seed, draws)
     modules = modules or all_modules()
     starts.apply(c, modules)
     m = Model(starts.starting_ledger(seed, count, start=c), modules, seed=seed, overlap=overlap,
-              discounts_overlap=discounts_overlap)
+              discounts_overlap=discounts_overlap, privileges=privileges)
     m.start = c
     if not quiet and (c["name"] != "stated" or draws):
         print(describe(c))
@@ -157,6 +161,11 @@ if __name__ == "__main__":
     if "--discounts-overlap" in argv:          # see the top of this file
         argv.remove("--discounts-overlap")
         discounts_overlap = (HOLD_ON_BUYERS,)
+    privileges = "worth"
+    if "--privileges" in argv:                 # see the top of this file
+        i = argv.index("--privileges")
+        privileges = argv[i + 1]
+        argv = argv[:i] + argv[i + 2:]
     count, years, seed = ([int(a) for a in argv] + [300_000, 119, 0][len(argv):])[:3]
     try:
         names = registry.plan(swap, without, start)
@@ -167,4 +176,4 @@ if __name__ == "__main__":
     except ValueError as e:
         sys.exit(str(e))
     run(count, years, seed, modules=registry.make(names), overlap=overlap, discounts_overlap=discounts_overlap,
-        start=begin[0] if begin else "stated", draws=draws)
+        start=begin[0] if begin else "stated", draws=draws, privileges=privileges)

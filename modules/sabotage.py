@@ -45,7 +45,7 @@ The rule has six parts, each tied to a passage of the book (see modules.md):
 Every other rate below is this model's own choice, with no source.
 """
 import numpy as np
-from core import ScaleComponent, MoveMarkup, Publish, top_positions, squeeze, BASE
+from core import ScaleComponent, MoveMarkup, Publish, dominant_positions, squeeze, BASE
 
 
 class Sabotage:
@@ -79,7 +79,7 @@ class Sabotage:
         """Employees, share held by dominant capital, and markup, for each industry."""
         k = L.sector_of.size
         dominant = np.zeros(len(L), dtype=bool)
-        dominant[top_positions(L.cap(), np.arange(len(L)), self.top)] = True
+        dominant[dominant_positions(L, self.top)] = True
         n = np.bincount(L.ind, L.n, k)
         held = np.bincount(L.ind[dominant], L.n[dominant], k)
         priced = L.markup_earnings()          # earnings from the markup alone: interest and other income are left out
@@ -112,7 +112,7 @@ class Sabotage:
         firm of a second country's dominant group (the second_country module). Without those modules only
         the 100 largest count."""
         group = np.zeros(len(L), dtype=bool)
-        group[top_positions(L.cap(), np.arange(len(L)), self.top)] = True
+        group[dominant_positions(L, self.top)] = True
         if "owned_abroad" in L.extra:
             group |= L.extra["owned_abroad"] > 1.5
         if "second_country_group" in L.extra:
@@ -223,7 +223,7 @@ class Sabotage:
         # The industry's new markup, read by the hiring rates. The top 100 give up hiring for their own rise.
         markup = np.where(n > 0, np.bincount(ind, L.n * new, k) / safe, self.normal_markup)
         top = np.zeros(len(L), dtype=bool)
-        top[top_positions(L.cap(), np.arange(len(L)), self.top)] = True
+        top[dominant_positions(L, self.top)] = True
         n_top = np.bincount(ind[top], L.n[top], k)
         top_safe = np.maximum(n_top, 1e-12)
         top_rise = np.bincount(ind[top], L.n[top] * np.maximum(held_rise[top], 0.0), k) / top_safe

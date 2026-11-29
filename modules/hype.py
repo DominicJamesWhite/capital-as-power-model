@@ -258,7 +258,7 @@ WHAT THE RULE LEAVES OUT ON PURPOSE
     and systemic fear measures that.
 """
 import numpy as np
-from core import Scale, SetAttribute, Publish, top_positions
+from core import Scale, SetAttribute, Publish, dominant_positions
 
 SEEN = "hype_epe_seen"        # earnings per employee of each firm a year ago; negative means "none yet"
 BOOK = "hype_insider_book"    # one plus the part of a firm that insiders hold beyond their usual part (below one: sold, or sold short)
@@ -315,7 +315,7 @@ class Hype:
         E, h, e, n, seen = L.earnings(), L.h, L.e, L.n, L.extra[SEEN]
         held = L.extra[BOOK] - 1.0
         K = L.cap()
-        top = top_positions(K, np.arange(len(L)), self.top)
+        top = dominant_positions(L, self.top)
         dominant = np.zeros(len(L), dtype=bool)
         dominant[top] = True
 

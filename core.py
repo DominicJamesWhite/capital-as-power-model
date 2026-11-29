@@ -214,6 +214,9 @@ BOOKS_ROUNDING = 1e-9
 
 BASE = "base"                      # the markup of the industry; always present; multiplies with the others
 HOLD_ON_BUYERS = "hold on buyers"  # the group of premiums that come from a hold on the same buyers (a rule made for this model)
+GROUP = "in the group given privileges"   # an added attribute, kept only for a test of how much of the top 100's lead is
+                                   # built in (Model, `privileges`): 1 for a firm of the group fixed at the start, 0 otherwise
+GROUP_SIZE = "size of the group given privileges"   # a shared number kept with GROUP: the count the group stands for
 
 
 class LedgerError(RuntimeError):
@@ -761,6 +764,28 @@ def top_positions(K, members, top):
     return members[part]
 
 
+def dominant_positions(L, top=100):
+    """Positions of the firms that a rule treats as dominant capital: the `top` largest by capitalization.
+
+    Readouts that measure the top 100 use top_positions. A rule that gives the top 100 something the
+    other firms do not get calls this function, so that a test can give the same things to another
+    group of firms (Model, `privileges`). In that test the core keeps the group in the attribute GROUP,
+    and this function returns the firms of the group wherever a rule asks for as many firms as the
+    group stands for. Other counts, such as the 5 largest firms of a second country, keep the rank."""
+    group = in_group(L, top)
+    return top_positions(L.cap(), np.arange(len(L)), top) if group is None else group
+
+
+def in_group(L, top, members=None):
+    """In the test of `privileges` (Model), the positions of the firms of the group among `members` (default:
+    all firms), if a rule asks for as many firms as the group stands for. Otherwise None, and the rule ranks
+    the firms by capitalization as usual."""
+    if GROUP not in L.extra or L.shared.get(GROUP_SIZE) != top:
+        return None
+    flagged = L.extra[GROUP] > 0.5
+    return np.flatnonzero(flagged) if members is None else members[flagged[members]]
+
+
 def squeeze(markup, change):
     """A markup after a rule has moved it by an amount (a rule made for this model).
 
@@ -802,6 +827,22 @@ CORE_FIGURES = {
                               "Employees of the 1 per cent of firms with the most employees, as a part of all employees."),
     "cap_top_percent": ("Largest 1 per cent of firms: share of capitalization", "share",
                         "Capitalization of the 1 per cent of firms worth the most, as a part of all capitalization."),
+    "earnings_top_percent": ("Largest 1 per cent of firms: share of earnings", "share",
+                             "Earnings of the 1 per cent of firms that earn the most, as a part of all earnings."),
+    "cap_top_tenth_percent": ("Largest 0.1 per cent of firms: share of capitalization", "share",
+                              "Capitalization of the 0.1 per cent of firms worth the most, as a part of all capitalization."),
+    "earnings_top_tenth_percent": ("Largest 0.1 per cent of firms: share of earnings", "share",
+                                   "Earnings of the 0.1 per cent of firms that earn the most, as a part of all earnings."),
+    "employees_top_tenth_percent": ("Largest 0.1 per cent of firms: share of employees", "share",
+                                    "Employees of the 0.1 per cent of firms with the most employees, as a part of all employees."),
+    "gini_cap": ("Gini index of capitalization", "index",
+                 "How unevenly capitalization is spread over all firms: 0 if every firm is worth the same, close to 1 if one firm is worth everything."),
+    "gini_earnings": ("Gini index of earnings", "index", "The same, for earnings."),
+    "gini_employees": ("Gini index of employees", "index", "The same, for employees."),
+    "hh_cap": ("Herfindahl-Hirschman index of capitalization", "index",
+               "The sum over all firms of the square of each firm's part of all capitalization."),
+    "hh_earnings": ("Herfindahl-Hirschman index of earnings", "index", "The same, for earnings."),
+    "hh_employees": ("Herfindahl-Hirschman index of employees", "index", "The same, for employees."),
     "capital_share": ("Capitalist share of income", "share", "Part of all income that goes to owners, each income counted once."),
     "unemployment": ("Unemployment", "share", "Part of the working population without paid work."),
     "price_level": ("Price level", "number", "Average price, weighted by employees. The wage at the start is 1."),
@@ -830,6 +871,25 @@ CORE_FIGURES_ELSEWHERE = {"inflation": "workbench", "mergers_against_hiring": "w
                           "workforce": "shared", "workforce_growth": "shared", "nrr": "shared",
                           "perm_sector": "shared", "perm_nation": "shared"}
 FIGURE_UNITS = ("share", "rate", "times", "index", "number")
+
+
+def spread(x):
+    """How unevenly an amount is spread over firms, measured over every firm: the Gini index, the
+    Herfindahl-Hirschman index, and the parts held by the largest 1 per cent and 0.1 per cent of firms.
+    These measures do not pick out a fixed number of firms. Chapter 14, "Differential accumulation and
+    dominant capital": "The most elegant solution is to not delineate it all, and instead use an integral
+    index such as Gini or Herfindahl-Hirschman (HH)". The Herfindahl-Hirschman index of firms that are all
+    the same size is 1 divided by their number, so it falls as the number of firms grows. The Gini index and
+    the parts of the largest 1 and 0.1 per cent do not depend on the number of firms in that way."""
+    x = np.sort(np.asarray(x, dtype=float))
+    count, total = x.size, float(x.sum())
+    if count == 0 or total <= 0:
+        return {"gini": 0.0, "hh": 0.0, "percent": 0.0, "tenth_percent": 0.0}
+    rank = np.arange(1, count + 1)
+    largest = lambda part: float(x[count - max(1, round(part * count)):].sum() / total)
+    return {"gini": float(2.0 * (rank * x).sum() / (count * total) - (count + 1.0) / count),
+            "hh": float(((x / total) ** 2).sum()),
+            "percent": largest(0.01), "tenth_percent": largest(0.001)}
 
 
 def readouts(L, top=100, mask=None, group=None):
@@ -866,6 +926,7 @@ def readouts(L, top=100, mask=None, group=None):
     else:
         total_income = E[members].sum() + (wage * emp if not L.pays_own() else L.wage_bill(members))
         other_part = other_part_top = 0.0
+    S = {"cap": spread(K[members]), "earnings": spread(E[members]), "employees": spread(n[members])}
     return {
         "firms": members.size,
         "dk": D["cap"] / A["cap"],                       # differential capitalization
@@ -878,6 +939,14 @@ def readouts(L, top=100, mask=None, group=None):
         "top_share_cap": K[g].sum() / K[members].sum(),
         "employees_top_percent": np.partition(n[members], members.size - top_count)[-top_count:].sum() / emp,
         "cap_top_percent": np.partition(K[members], members.size - top_count)[-top_count:].sum() / K[members].sum(),
+        # The spread over all firms (see spread). Differential capitalization above is the top 100's part of all
+        # capitalization times the number of firms divided by 100, so it grows with the number of firms.
+        "earnings_top_percent": S["earnings"]["percent"],
+        "cap_top_tenth_percent": S["cap"]["tenth_percent"],
+        "earnings_top_tenth_percent": S["earnings"]["tenth_percent"],
+        "employees_top_tenth_percent": S["employees"]["tenth_percent"],
+        "gini_cap": S["cap"]["gini"], "gini_earnings": S["earnings"]["gini"], "gini_employees": S["employees"]["gini"],
+        "hh_cap": S["cap"]["hh"], "hh_earnings": S["earnings"]["hh"], "hh_employees": S["employees"]["hh"],
         "capital_share": E[members].sum() / total_income,   # capitalist income as a part of all income, each income counted once
         "unemployment": 1.0 - emp / L.shared["workforce"],
         "price_level": (L.p[members] * n[members]).sum() / emp,   # average price, weighted by employees
@@ -921,8 +990,18 @@ class Model:
     """
     CORE_SUPPLIES = ("unemployment", "capital_share", "concentration", "transfers", "wage_earners_net", "party_flows", "government")
 
-    def __init__(self, ledger, modules=(), top=100, seed=0, overlap=None, netting=True, discounts_overlap=()):
+    def __init__(self, ledger, modules=(), top=100, seed=0, overlap=None, netting=True, discounts_overlap=(),
+                 privileges="worth"):
         self.L = ledger
+        # privileges: which firms the rules treat as dominant capital. "worth", the default, is the `top` largest
+        # firms by capitalization each year. Two settings are for a test only, to measure how much of the top
+        # 100's lead their rank gives them: "first_year" holds the group of the `top` largest firms at the start
+        # fixed, and "random" holds a group of `top` firms picked at random at the start. A firm keeps its place
+        # in such a group for as long as it exists, a firm it buys does not bring one, and a new firm has none.
+        # Readouts such as differential capitalization always measure the `top` largest firms of the year.
+        if privileges not in ("worth", "first_year", "random"):
+            raise ValueError(f"privileges is 'worth', 'first_year' or 'random', not '{privileges}'")
+        self.privileges = privileges
         self.modules = list(modules)
         self.top = top
         self.netting = netting      # False keeps every module's moves without cancelling them; for comparisons only
@@ -960,6 +1039,16 @@ class Model:
         self.L.discounts_overlap = set(discounts_overlap)
         self.L.opened = True
         self.L.refresh()
+        if privileges != "worth":
+            count = len(self.L)
+            group = np.zeros(count)
+            if privileges == "first_year":
+                group[top_positions(self.L.cap(), np.arange(count), top)] = 1.0
+            else:
+                pick = np.random.default_rng([seed, zlib.crc32(b"privileges")]).choice(count, min(top, count), replace=False)
+                group[pick] = 1.0
+            self.L.add_attribute(GROUP, group, 0.0, owner="core")
+            self.L.shared[GROUP_SIZE] = top
 
     def _core_accounts(self):
         r = readouts(self.L, self.top)

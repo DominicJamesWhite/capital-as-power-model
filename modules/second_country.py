@@ -71,7 +71,7 @@ their hundred largest firms from both countries together. Employees of a firm bo
 the border are counted in the buyer's industry afterwards, because a firm has one industry.
 """
 import numpy as np
-from core import Merge, Scale, Publish, SetAttribute, readouts
+from core import Merge, Scale, Publish, SetAttribute, readouts, in_group
 from modules.mergers import Mergers, bought_record
 from modules.sales import sought_by_buying
 
@@ -206,7 +206,8 @@ class SecondCountry:
             changes.append(Scale("country", np.where(wrong, SECOND / HOME, 1.0), self.name))
 
         p, c = self.permeability, self.conglomerate
-        top1 = home_pos[np.argsort(K[home_pos])[::-1][:self.home.top]]
+        top1 = in_group(L, self.home.top, home_pos)   # None except in a test of which firms the rules treat as dominant (core.py)
+        top1 = home_pos[np.argsort(K[home_pos])[::-1][:self.home.top]] if top1 is None else top1
         top2 = sec_pos[np.argsort(K[sec_pos])[::-1][:self.top]]
 
         # part 5, first half: "a takeover of the latter by the former"
