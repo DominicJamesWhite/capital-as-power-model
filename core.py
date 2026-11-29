@@ -2133,11 +2133,15 @@ class Model:
                     give(row, row["asked"] * able_p)
             waiting = [row for row in waiting if row["paid"] is None]
         # 4. the owners of firms pay prices last, out of the money they received in the year for firms and shares they
-        # sold, as the account of sales counts it. What they lack, they pay in shares or they buy less (Transfer.if_short).
+        # sold, as the account of sales counts it, less what firms paid them in cash for firms. What they lack, they pay in shares or they buy less (Transfer.if_short).
         owed = [row for row in rows if row["paid"] is None and isinstance(row["t"].payer, str) and row["t"].payer == OWNERS]
         swaps = []
         if owed:
-            has = received[OWNERS]
+            # What firms paid them in cash for firms they bought, lenders may have to lend back to those firms (the account
+            # of sales), so owners do not pay with it.
+            lendable = sum(row["paid"] for row in rows if row["t"].sale and row["ask"] is not None and row["parts"] is None
+                           and row["t"].receiver == OWNERS and row["paid"] is not None)
+            has = max(received[OWNERS] - lendable, 0.0)
             asked = sum(row["asked"] for row in owed)
             able_o = min(1.0, has / asked) if asked > 0 else 1.0
             for row in owed:
