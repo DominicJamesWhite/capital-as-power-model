@@ -2076,7 +2076,7 @@ It keeps five numbers for each firm. The sales module reads the first four.
 - "plant ordered": the jobs it ordered equipment for last year
 - "plant for cuts": the equipment it bought for cost cuts
 - "plant for cuts ordered": its order of that equipment last year
-- "employees when plant was counted": the people it employed last year, with any public employees who arrived with their equipment
+- "employees when equipment was counted": the people it employed last year, with any public employees who arrived with their equipment
 
 | Name in the code | What it is | Who reads it |
 |---|---|---|

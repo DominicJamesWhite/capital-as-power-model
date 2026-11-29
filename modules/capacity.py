@@ -96,7 +96,7 @@ DEEP = "plant for cuts"      # each firm's equipment bought for cost cuts, in jo
 DEEP_ORDERED = "plant for cuts ordered"   # each firm's order of equipment for cuts last year, in jobs of standard equipment
 # Each firm's employees in the year that the module last counted its equipment, with the public employees who arrived
 # with their equipment. The module reads it the next year, when it knows what part of that year's order was paid for.
-EMPLOYED = "employees when plant was counted"
+EMPLOYED = "employees when equipment was counted"
 SPLIT = (PLANT, ORDERED, DEEP, DEEP_ORDERED, EMPLOYED)   # the attributes that a part of a firm takes with it when it is sold
 # The jobs of each firm's order last year, and of its equipment for cuts, that nobody paid for. The sales module sets
 # them when it keeps an account for each firm. Without them every firm's order loses the same part (`plant_unpaid`).
