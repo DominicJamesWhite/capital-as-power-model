@@ -783,7 +783,7 @@ function gainRunList(shownG, cur) {
 // ================================================ map tab
 const FIGNAME = { unemployment: "Unemployment", concentration: "Top 100's share of employees", industry_growth: "Growth of each industry",
   hire_small: "Hiring rate of small firms", hire_dominant: "Hiring rate of the top 100", entry_open: "Room for new firms",
-  new_hires: "New hires", merger_volume: "Merger volume", hiring_drag: "Cut in hiring caused by mergers", pool_open: "Firms the top 100 can still buy",
+  new_hires: "New hires", merger_volume: "Merger volume", pool_open: "Firms the top 100 can still buy",
   stagflation_intensity: "Intensity of stagflation", cohesion: "Cohesion of the top 100", crisis: "Crisis level", inflation_push: "Price rise pushed by the top 100",
   resistance: "Resistance", roadblocks: "Roadblocks against mergers", pressure: "Pressure on boundaries", government_debt: "Government debt",
   interest_share: "Interest terms", corporate_debt: "Corporate debt", government_debt_dominant: "Government debt held by the top 100" };

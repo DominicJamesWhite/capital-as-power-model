@@ -51,7 +51,10 @@ Rule.
   6. The module publishes, for the sabotage module, the part of each industry of the second
      country that its five largest firms hold, and a shift in the strength of labour in the
      second country. It publishes differential capitalization for each country and for both.
-  7. The core makes no purchase in which the buyer or the target closes that year. Each year the
+  7. Every purchase is a sale that the core books (core.py): the buyer pays the target's owners
+     its worth times one plus the premium of the merger rule. The module publishes the money paid
+     for purchases across the border each way, which the currencies module reads.
+  8. The core makes no purchase in which the buyer or the target closes that year. Each year the
      module reads the core's record of last year's purchases and takes those the core left out off
      its counts of employees bought across the border and off last year's rise in its roadblocks.
 
@@ -71,7 +74,7 @@ their hundred largest firms from both countries together. Employees of a firm bo
 the border are counted in the buyer's industry afterwards, because a firm has one industry.
 """
 import numpy as np
-from core import Merge, Scale, Publish, SetAttribute, readouts, in_group
+from core import Merge, Scale, Publish, SetAttribute, readouts, in_group, ACQUISITION_PREMIUM
 from modules.mergers import Mergers, bought_record
 from modules.sales import sought_by_buying
 
@@ -102,12 +105,11 @@ class SecondCountry:
     name = "second_country"
     replaces = ("mergers",)      # this module applies the merger rule to each country, so only one of them runs
     reads = ()
-    supplies = ("merger_volume", "hiring_drag", "pool_open", "firms_bought",
+    supplies = ("merger_volume", "pool_open", "firms_bought", "second_money_inward", "second_money_outward",
                 "second_country_held", "second_country_labour", "border_open", "second_conglomerate",
                 "second_roadblocks", "dk_home", "dk_second", "dk_both")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "merger_volume": ("Merger volume", "rate", "Employees bought in the year in both countries, as a part of all employees."),
-        "hiring_drag": ("Cut in hiring caused by mergers", "rate", "Fall in the hiring rate, because money spent on buying is not spent on building."),
         'pool_open': ('Reach not yet held', 'share', "Part of the first country's top 100's reach that it does not yet hold."),
         "border_open": ("Opening of the border", "index", ""),
         'second_conglomerate': ("Second country's internal boundary", 'index', ''),
@@ -119,7 +121,7 @@ class SecondCountry:
 
     def __init__(self, sectors=2, top=5, base_rate=0.15, risk_cut=0.99, counterforce=1.0,
                  from_mergers=3.0, fade=0.08, threshold=0.5, speed=0.2, close_margin=0.3,
-                 start_permeability=0.0, takeover=0.05, labour_shift=0.0, home=None):
+                 start_permeability=0.0, takeover=0.05, labour_shift=0.0, home=None, premium=ACQUISITION_PREMIUM):
         self.sectors = sectors              # how many sectors (the last ones) form the second country
         self.top = top                      # the second country's dominant capital: "the five largest corporate groups" (Israel book)
         self.from_mergers = from_mergers    # rise in the second country's roadblocks per unit of its own merger volume
@@ -132,7 +134,7 @@ class SecondCountry:
         self.labour_shift = labour_shift    # added to the unemployment level at which wages keep pace with prices, in the second country only
         self.home = home or Mergers()       # the first country's merger settings
         # the second country's own merger settings: employees a buyer seeks each year, fall in risk after a merger, effect of roadblocks
-        self.local = Mergers(base_rate=base_rate, risk_cut=risk_cut, counterforce=counterforce, top=top)
+        self.local = Mergers(base_rate=base_rate, risk_cut=risk_cut, counterforce=counterforce, top=top, premium=premium)
         self.conglomerate = 0.0             # openness of the boundary between industries inside the second country
         self.roadblocks = 0.0               # the second country's own roadblocks to mergers
         self.bought_in = self.bought_out = 0.0   # employees acquired across the border so far, inward and outward
@@ -150,7 +152,8 @@ class SecondCountry:
         L.add_attribute(GROUP, 0.0, 0.0, owner=self.name)   # the sabotage module reads which firms hold an industry with the five
         out = dict(self.home.start(L))
         out.update(second_country_held=np.zeros(second.size), second_country_labour=self.labour_shift * second,
-                   border_open=self.permeability, second_conglomerate=0.0, second_roadblocks=0.0)
+                   border_open=self.permeability, second_conglomerate=0.0, second_roadblocks=0.0,
+                   second_money_inward=0.0, second_money_outward=0.0)
         return out
 
     @staticmethod
@@ -240,9 +243,9 @@ class SecondCountry:
         if stay.size:                                    # nothing to do once every firm of the country has been bought
             pub2, b2, t2 = apply(self.local, stay, {"perm_sector": c, "perm_nation": c}, own)
         if t1.size:
-            changes.append(Merge(b1, t1, "mergers", self.home.risk_cut))
+            changes.append(Merge(b1, t1, "mergers", self.home.risk_cut, self.home.premium))
         if t2.size:
-            changes.append(Merge(b2, t2, "mergers", self.local.risk_cut))
+            changes.append(Merge(b2, t2, "mergers", self.local.risk_cut, self.local.premium))
 
         # part 5, second half: small firms change owners across the border
         n_home, n_second = n[home_pos].sum(), n[sec_pos].sum()
@@ -273,9 +276,12 @@ class SecondCountry:
             want2 = self.local.base_rate * n[buyers2] * p * n[free1].sum() / n_home * mood
             ob, ot, outward = self._buy(buyers2, want2, free1, n, rng, self.local.max_targets)
             if ot:
-                changes.append(Merge(np.array(ob), np.array(ot), "mergers", self.local.risk_cut))
+                changes.append(Merge(np.array(ob), np.array(ot), "mergers", self.local.risk_cut, self.local.premium))
         if cross_t:
-            changes.append(Merge(np.array(cross_b), np.array(cross_t), "mergers", self.home.risk_cut))
+            changes.append(Merge(np.array(cross_b), np.array(cross_t), "mergers", self.home.risk_cut, self.home.premium))
+        # the money that crossed the border for these purchases, as the core books it (core.py, Model._merger_sales)
+        money_in = float(K[np.asarray(cross_t, dtype=int)].sum()) * (1.0 + self.home.premium)
+        money_out = float(K[np.asarray(ot, dtype=int)].sum()) * (1.0 + self.local.premium)
         inward += absorbed_n
         # employees whose firms changed owners across the border without a merger (another module); 0 without it
         inward += A.get("cross_border_inward", 0.0) * n.sum()
@@ -322,7 +328,8 @@ class SecondCountry:
         both = readouts(L, self.home.top)
         for key, value in (
                 ("merger_volume", volume),
-                ("hiring_drag", self.home.drag * volume),
+                ("second_money_inward", money_in),                    # paid by the first country's buyers for firms of the second
+                ("second_money_outward", money_out),                  # paid by the second country's buyers for firms of the first
                 ("pool_open", pub1.get("pool_open", 0.0)),            # the part of its reach that the first country's top 100 do not yet hold; module 9 moves its boundaries
                 ("second_country_held", held),                        # the sabotage module holds these industries toward the target markup
                 ("second_country_labour", self.labour_shift * ind_second),

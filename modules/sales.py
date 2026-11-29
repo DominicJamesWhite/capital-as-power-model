@@ -271,6 +271,22 @@ not make size count apart from income, because the study covers listed firms onl
 nothing on how firms pay for equipment. With `by_firm` off, all firms are one: every firm pays out, and
 the equipment of all firms shares what is left, with no loan recorded.
 
+SALES OF FIRMS AND SHARES
+
+A firm, a part of a firm or shares in one can be sold. The core records each sale as a price with a
+payer and a receiver, paid in full in the year of the sale (core.py). This module books the money.
+
+  - A firm that pays for a firm or shares pays from what it kept, and lenders lend it the rest, as for any
+    price (FIRM BY FIRM). Unlike other prices, a sale does not cut the firm's payout. Brav, Graham, Harvey
+    and Michaely (above) find that managers keep dividends and raise outside money or delay investment.
+  - The owners of firms, as a class, receive the price of the firms and shares they sell. It is no income:
+    they do not spend it on goods. It adds to the money that owners have for equipment and to lend. What
+    they pay for firms and shares comes out of that money. A firm that sells a part of itself has the
+    price as its own money.
+  - What owners pay into funds (owners module) comes out of what firms pay out to them, so they lay out
+    that much less on goods. What wage earners pay into funds comes out of what they have, as a tax does.
+  - A fund or other party that holds money keeps what it is paid and does not spend it on goods.
+
 WHO BUYS FROM WHOM
 
 Each firm's sales come from what buyers spent with it. Four buyers spend: consumers
@@ -354,9 +370,9 @@ US data shows the rate of tax falling a little in a slump, through taxes on inco
 faster than income and through cuts. Here a rate set in law does not fall. Only the holders of
 the debt (the debt module) move what is collected.
 
-Money paid for firms that are bought, and money that dominant capital pays for public
-services, pass from owners to owners (the government retires debt with it), so they buy no
-goods and take none away. Two costs in prices are not payments to anybody and are left out:
+Money paid for firms and shares, and money that dominant capital pays for public services,
+pass from owners to owners (the government retires debt with it), so they buy no goods and
+take none away (see SALES OF FIRMS AND SHARES). Two costs in prices are not payments to anybody and are left out:
 the difference that cost cutting makes to a firm's costs, which is a saving or a lag against
 the wage, and this module's own entry for goods left unsold. The part of the gain from burdens
 off the books (another module) that falls on later years is an entry in a firm's accounts
@@ -367,7 +383,7 @@ import csv
 from pathlib import Path
 import numpy as np
 from core import (ScaleComponent, SetComponent, SetAttribute, Publish, Transfer, top_positions, dominant_positions, lend_to_government,
-                  WAGE_EARNERS, GOVERNMENT, ROUNDING, PAID_AS_PRICE)
+                  WAGE_EARNERS, GOVERNMENT, OWNERS, ROUNDING, PAID_AS_PRICE, PAID_FOR_FIRMS)
 from modules.capacity import plant_held, cuts_held, cuts_ordered
 
 # What consumers, buyers of equipment and the government bought of each private commodity, in the United States,
@@ -586,8 +602,10 @@ class Sales:
         organs = sum(flows[p]["received"] for p in sorted(flows) if p in L.buyers)     # parties that spend all they receive
         # Holders of debt that are not firms: what they received as income, and what they lent the government less
         # what it repaid them. A repayment is no income.
-        owning = [p for p in sorted(flows) if p not in (WAGE_EARNERS, GOVERNMENT) and p not in L.buyers]
-        holders = sum(flows[p]["received"] - flows[p].get("loans_received", 0.0) for p in owning)
+        # A price, such as for shares, is no income either.
+        owning = [p for p in sorted(flows) if p not in (WAGE_EARNERS, GOVERNMENT, OWNERS) and p not in L.buyers]
+        holders = sum(flows[p]["received"] - flows[p].get("loans_received", 0.0) - flows[p].get("price_received", 0.0)
+                      for p in owning)
         holders_lent = sum(flows[p].get("loans_paid", 0.0) - flows[p].get("loans_received", 0.0) for p in owning)
         # What firms received less what they paid, from the core's record of transfers. A firm that closed in the
         # year took no part in them, so this is also the total of the firms' components that record them.
@@ -599,7 +617,18 @@ class Sales:
         # through firms and as holders that are not firms. It is part of what the government received, and owners
         # do not spend it. Nor do they spend what firms paid as a price, such as for public services taken over.
         borrowed = sum(row.get("lent_to_government", 0.0) for row in A.get("transfers", {}).values()) + holders_lent
-        as_price = sum(row.get("paid_as_price", 0.0) for row in A.get("transfers", {}).values())
+        as_price = sum(row.get("paid_as_price", 0.0) - row.get("received_as_price", 0.0)
+                       for row in A.get("transfers", {}).values())
+        # The owners of firms as a class (see SALES OF FIRMS AND SHARES): what they received as the price of firms and
+        # shares they sold, what they paid for firms and shares, and what they paid into funds out of what firms paid
+        # out to them. The first two add to and take from the money they have for equipment and to lend; the third
+        # comes out of what they lay out on goods.
+        mine = flows.get(OWNERS, {})
+        sold_for = float(mine.get("sale_received", 0.0))
+        bought_for = float(mine.get("sale_paid", 0.0))
+        into_funds = float(mine.get("price_paid", 0.0)) - bought_for
+        as_price -= float(mine.get("price_received", 0.0)) - float(mine.get("price_paid", 0.0))
+        sales_to_firms = sum(row.get("sales_to_firms", 0.0) for row in A.get("transfers", {}).values())
 
         # What each party had to spend.
         has_wages = (max(wages + net.get(WAGE_EARNERS, 0.0) + lent - repaid, 0.0)
@@ -638,7 +667,10 @@ class Sales:
             earned = np.maximum(L.earnings(), 0.0)
             pays = order <= self.pays_below * earned
             paid = np.where(pays, 1.0, self.growing_pays) * usual * wage
+            # The price of firms and shares does not cut the payout (see SALES OF FIRMS AND SHARES).
             price = L.extra[PAID_AS_PRICE] if PAID_AS_PRICE in L.extra else np.zeros(len(L))
+            if PAID_FOR_FIRMS in L.extra:
+                price = price - L.extra[PAID_FOR_FIRMS]
             paid = np.where(price > 0, np.minimum(paid, np.maximum(earned - price, 0.0)), paid)
             outlay = float(paid.sum()) + max(self.payout_holders, 0.0) * wage
             self.firm = {"jobs": jobs, "cut_jobs": cut_jobs, "order": order, "usual": usual, "paid": paid, "pays": pays,
@@ -651,16 +683,19 @@ class Sales:
         by_wages, by_government = has_wages * part, has_government * part
         self.carried = {WAGE_EARNERS: has_wages - by_wages, GOVERNMENT: has_government - by_government}
         rest = max(goods - by_wages - by_government, 0.0)
-        by_owners = min(outlay + building, rest)
+        on_goods = max(outlay - into_funds, 0.0)          # owners lay out what they did not pay into funds
+        by_owners = min(on_goods + building, rest)
         unsold = rest - by_owners
         if unsold < 1e-12 * offered:                      # a rounding error is not unsold goods
             by_owners, unsold = rest, 0.0
-        if self.firm is not None:                         # what owners had left for equipment after the payout
-            self.firm["money"] = max(rest - min(outlay, rest), 0.0)
+        if self.firm is not None:
+            # What owners had left for equipment and to lend after the payout, with what they received for firms and
+            # shares they sold, less what they paid for others, and what firms received for parts they sold.
+            self.firm["money"] = max(rest - min(outlay, rest) + sold_for - bought_for + sales_to_firms, 0.0)
         if self.plant_waits:
             # Firms keep their payout and delay building: what owners had no money for is equipment not bought,
             # and its jobs stay on order for next year.
-            building = min(building, max(by_owners - min(outlay, by_owners), 0.0))
+            building = min(building, max(by_owners - min(on_goods, by_owners), 0.0))
         # Equipment bought for cuts wears out too and is not replaced (capacity module).
         cut_plant = cuts_held(L)
         worn = idle + (0.0 if cut_plant is None else float(cut_plant.sum()))
@@ -691,7 +726,8 @@ class Sales:
                 "bought_by_owners": by_owners, "bought_by_firms": outlays, "unsold": unsold,
                 "wage_earners_had": has_wages, "government_had": has_government,
                 "owners_had": had, "owners_income": income, "owners_saved": had - by_owners,
-                "owners_short": max(outlay + ordered - by_owners, 0.0), "lent_to_firms": beyond,
+                "owners_short": max(on_goods + ordered - by_owners, 0.0), "lent_to_firms": beyond,
+                "paid_into_funds": into_funds, "owners_sold_for": sold_for, "owners_bought_for": bought_for,
                 "owners_outlay": outlay, "kept": income - outlay, "building": building, "building_ordered": ordered,
                 "building_for_cuts": self.job_cost * wage * for_cuts,
                 "replacement": replacement,

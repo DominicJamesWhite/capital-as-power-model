@@ -573,18 +573,17 @@ The book gives no figure for how much hiring goes to new firms, how large a new 
 
 1. **The working population grows** by 1.7 per cent.
 2. **Each firm gets a hiring rate.** It is the rate that the sabotage module published for the firm's industry: one rate for top-100 firms and one for small firms. To it the module adds the buyers of firms that closed the year before. The failure module publishes, for each industry, the part of its employees whose firms closed. The firms left in the industry take on those buyers and hire for them, each in proportion to its size (`taken_on`). The book says that "the number of firms in operation" is bounded "by what can be sold at a 'reasonable' profit" (chapter 12): a firm that closes takes a seller away, not what can be sold. If the stagflation module has published a cut in hiring, which this file calls the crisis, the module takes it off every firm's rate. A rate below zero means the firm lets people go. If the sales module has recorded that a top-100 firm left part of its own goods unsold, the firm holds back that part of the employees it would otherwise have. For example, a firm whose rate is −0.5 and that holds back 0.9 keeps 0.5 × 0.1 = 0.05 of its employees. So no firm can be left with fewer than nobody.
-3. **Mergers slow hiring.** The mergers module publishes a number called the hiring drag. The module cuts all hiring by that proportion, because money spent on buying firms is not spent on building.
-4. **Hiring cannot outrun the working population.** If the firms together want more people than are available, every firm's hiring is cut in the same proportion. Unemployment cannot fall below 0.5 per cent.
-5. **Part of small firms' hiring founds new firms.** In each industry, 35 per cent of the hiring by small firms goes to new firms. Where dominant capital holds part of the industry, less does: the 35 per cent is multiplied by the part that dominant capital does not hold.
-6. **New firms differ in size as new US firms do** (`census_sizes`, on by default). The Census Bureau counts the firms in their first year by size class (`data/new_firm_sizes.csv`). Summed over 1978 to 2023:
+3. **Hiring cannot outrun the working population.** If the firms together want more people than are available, every firm's hiring is cut in the same proportion. Unemployment cannot fall below 0.5 per cent.
+4. **Part of small firms' hiring founds new firms.** In each industry, 35 per cent of the hiring by small firms goes to new firms. Where dominant capital holds part of the industry, less does: the 35 per cent is multiplied by the part that dominant capital does not hold.
+5. **New firms differ in size as new US firms do** (`census_sizes`, on by default). The Census Bureau counts the firms in their first year by size class (`data/new_firm_sizes.csv`). Summed over 1978 to 2023:
    - 75 per cent of new firms have 1 to 4 employees, with 1.8 on average
    - 14 per cent have 5 to 9, and 7 per cent have 10 to 19
    - 4 per cent have 20 to 99, and 0.4 per cent have 100 or more
    - the average new firm has 5.5 employees, 0.25 of the 22.2 of the average firm of all ages (`data/firm_sizes.csv`, same years)
 
    The module draws each new firm's class with these parts, and gives it the average employees of its class. It keeps the ratio to the average firm: one employee in the Census table counts as the working population for each firm divided by 22.2. The measure is the working population, not the people whom existing firms employ now, because what it takes to enter an industry does not shrink when the firms in it dismiss people. In a slump a new firm is therefore larger beside the emptied firms, and the same hiring founds fewer firms. The module draws firms one after another until the next one would take more people than go to new firms in the industry. It founds that last firm with the chance that the people left over are of its size, so that on average the new firms take what goes to them. With `census_sizes` off, every new firm has 15 per cent of the working population for each firm (`new_firm_size`), and the number of firms is rounded up or down by chance.
-7. **Founding takes nobody from an existing firm.** An industry never founds a firm that its small firms' hiring that year cannot staff. The people who are left over stay with the firms that hired them.
-8. **A new firm starts plain.** It gets the average markup of its industry, counting only the parts of the markup that any firm can have (see "How modules share a quantity"). It gets no part of a premium that depends on something it does not hold, such as a patent. Its hype is 1 and its risk is the average risk.
+6. **Founding takes nobody from an existing firm.** An industry never founds a firm that its small firms' hiring that year cannot staff. The people who are left over stay with the firms that hired them.
+7. **A new firm starts plain.** It gets the average markup of its industry, counting only the parts of the markup that any firm can have (see "How modules share a quantity"). It gets no part of a premium that depends on something it does not hold, such as a patent. Its hype is 1 and its risk is the average risk.
 
 **An example.** The small firms of an industry hire 1,000 people in a year. Dominant capital holds 30 per cent of the industry. So 1,000 × 0.35 × 0.7 = 245 people go to new firms. There are 111 people in the working population for each firm, so one Census employee counts as 111 ÷ 22.2 = 5 people. A new firm of the smallest class has 1.8 × 5 = 9 employees, and one of the class of 20 to 99 has 36.8 × 5 = 184. The module draws, for example, firms of 9, 184, 9 and 33 employees, 235 in all. The next draw is a firm of 66, which would pass 245. The module founds it with a chance of (245 − 235) ÷ 66, about 1 in 7. If it does not, the 10 people left over stay where they were hired. With `census_sizes` off, a new firm has 0.15 × 100 = 15 employees when 100 people are in the working population for each firm. That makes 16.3 new firms. The module founds 16, or 17 with a chance of one in three.
 
@@ -608,7 +607,6 @@ It reads:
 
 - `hire_small`, `hire_dominant` and `entry_open`, from the sabotage module
 - `crisis`, from the stagflation module: the cut in every hiring rate
-- `hiring_drag`, from the mergers module
 - `failed_by_industry`, from the failure module
 
 It publishes:
@@ -664,9 +662,10 @@ The book gives no rate of buying and no rule for which firms are bought.
 3. **Each buyer decides how much to buy.** It seeks employees equal to 15 per cent of its own, multiplied by the free part of its reach. Roadblocks, a number between 0 and 1 from the resistance module, cut this in proportion.
 4. **It buys free firms picked at random within its reach** until it has what it sought. A buyer takes at most 200 firms in a year.
 5. **Buyer and bought firm become one firm.** Their employees add and their earnings add. The new firm's capitalization is the sum of the two. Then the buyer's risk is multiplied by 0.99.
-6. **The module publishes four numbers:** the year's merger volume (employees bought as a part of all employees), the hiring drag (twice the merger volume), the part of dominant capital's reach that is still free, and the list of which firms were bought and by whom.
+6. **The buyer pays for the firm it buys, in the same year.** It pays the bought firm's owners its capitalization at the start of the year times 1.45. The 0.45 is the premium paid in acquisitions (see Settings). The core books the payment as a sale: the buyer pays from what it has, and lenders lend it the rest. The sales module books the loan, and the failure module adds it to the buyer's debt. So money spent on buying is money the buyer does not have for its own equipment. A fund that holds part of the bought firm is paid for its part (module 18).
+7. **The module publishes three numbers:** the year's merger volume (employees bought as a part of all employees), the part of dominant capital's reach that is still free, and the list of which firms were bought and by whom.
 
-**An example.** A buyer has 10,000 employees. Both boundaries are closed. In its industry, 30,000 people work for free firms and 20,000 for top-100 firms, itself included. The free part of its reach is 0.6. Roadblocks stand at 0.2. It seeks 0.15 × 10,000 × 0.6 × 0.8 = 720 employees. If all buyers together take 1 per cent of all employees, the merger volume is 0.01 and the hiring drag is 0.02, so the green-field module cuts all hiring by 2 per cent next year.
+**An example.** A buyer has 10,000 employees. Both boundaries are closed. In its industry, 30,000 people work for free firms and 20,000 for top-100 firms, itself included. The free part of its reach is 0.6. Roadblocks stand at 0.2. It seeks 0.15 × 10,000 × 0.6 × 0.8 = 720 employees. It buys a firm of 700 employees worth 20,000 and pays its owners 29,000. If the buyer kept 9,000 of its income that year, lenders lend it the other 20,000.
 
 The run report prints the ratio of employees bought to employees hired. It takes the place of the book's "buy-to-build" indicator, which is measured in money.
 
@@ -676,7 +675,7 @@ The run report prints the ratio of employees bought to employees hired. It takes
 |---|---|---|---|
 | `base_rate` | 0.15 | The employees a buyer seeks in a year, as a part of its own, when everything in its reach is free | No source |
 | `risk_cut` | 0.99 | What the buyer's risk is multiplied by after a merger | No source |
-| `drag` | 2.0 | The cut in hiring for each unit of merger volume | No source |
+| `premium` | 0.45 | What a buyer pays above the worth of the firm it buys, as a part of that worth | The offer premium for US public targets averages 45 per cent of the target's share price 42 trading days before the offer, in 6,150 bids from 1980 to 2008 (Betton, Eckbo, Thompson and Thorburn 2014, as reported by Eckbo, Malenko and Thorburn, "Corporate Takeovers: Theory and Evidence", ECGI working paper 1030/2025, section 7.2). For firms that are not listed, Officer (2007) finds prices 15 to 30 per cent below those of comparable listed firms, and later work finds no such gap, so the evidence supports 0 to 0.45 for them. The book gives no figure. The setting is `ACQUISITION_PREMIUM` in core.py |
 | `counterforce` | 1.0 | How strongly roadblocks slow buying | No source |
 | `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
 
@@ -689,7 +688,6 @@ It reads `roadblocks` from the resistance module and the openness of the two bou
 It publishes:
 
 - `merger_volume`, read by module 7 and the resistance module
-- `hiring_drag`, read by the green-field module
 - `pool_open`, the free part of dominant capital's reach, read by module 9
 - `firms_bought`, which firms were bought in the year and by whom, read by the barriers module (module 25). It has two rows: the buyers, then the firms they bought, as positions in the list of firms at the start of the year. The core removes from it any purchase whose buyer or target closes in the year, because it does not make that purchase.
 
@@ -707,7 +705,9 @@ It does not run by default. Run in place of `second_country` (`--with mergers`),
 - **Firms to buy are picked at random.** A real buyer chooses. The rule for picking has no source.
 - **A merger can leave an odd record.** The part of the buyer's markup called the base can end up lower than the base of either firm before the merger. "How modules share a quantity" explains the base. No earnings are wrong; only the record is odd.
 - **Hype does not respond.** A merger leaves hype alone unless the hype module is on.
-- **The module plans purchases of firms that close in the same year.** A firm that closes in a year neither buys nor is bought in it. The module does not know which firms will close, so it plans some such purchases. The core leaves them out of the mergers, out of the record `firms_bought` and out of `merger_volume`, and cuts `hiring_drag` in the same proportion. So the next year other modules read only the purchases the core made. In the default run from 30,000 firms (seed 0), the core left out 584 planned purchases over 60 years and made 22,290: 560 left out because the target closed, and 24 because the buyer closed.
+- **The premium is measured on listed firms.** Most firms that the model's buyers buy would not be listed, and for those the evidence ranges from no premium to 0.45.
+- **Every purchase is paid in money.** The model has no purchases paid in the buyer's shares.
+- **The module plans purchases of firms that close in the same year.** A firm that closes in a year neither buys nor is bought in it. The module does not know which firms will close, so it plans some such purchases. The core leaves them out of the mergers, out of the record `firms_bought` and out of `merger_volume`, and nobody pays for them. So the next year other modules read only the purchases the core made. In the default run from 30,000 firms (seed 0), the core left out 584 planned purchases over 60 years and made 22,290: 560 left out because the target closed, and 24 because the buyer closed.
 
 What should happen: inside closed boundaries, buying raises differential capitalization quickly and then slows as the free firms are used up. It picks up again when a boundary opens. If no boundary ever opened, buying would end. The book describes this for South Africa under exchange controls.
 
@@ -1534,7 +1534,7 @@ Four things are still doubtful.
 
 ### Mergers, new firms and dissolved firms
 
-**In a merger,** the employees and the earnings of the two firms add, and the capitalization of the new firm is the sum of the two.
+**In a merger,** the employees and the earnings of the two firms add, and the capitalization of the new firm is the sum of the two. The buyer pays for what it buys: see "Sales of firms and shares" below.
 
 - Each income component and each cost component becomes the sum of the two firms' amounts, spread over the employees of both. The value of what the two firms sell is therefore the same before and after.
 - Each markup component other than the base becomes the average of the two firms' values, weighted by what each firm earns from its markup. A buyer that earns 300 from its markup with a lead of 1.5, and a bought firm that earns 100 with a lead of 1.0, give a lead of (300 × 1.5 + 100 × 1.0) ÷ 400 = 1.375.
@@ -1542,9 +1542,9 @@ Four things are still doubtful.
 
 **A new firm** takes the average base of its industry and the no-change value of every other component, unless the module that founds it says otherwise. The green-field module does say otherwise: it gives a new firm the average of the part of its industry's markup that any firm can have, and that goes into the new firm's base. A new firm has no cost component unless the module that founds it gives one.
 
-**A firm that closes in a year neither buys nor is bought in it.** Modules propose purchases and closures at the same time, from the list of firms at the start of the year. The core leaves out of the year's mergers every purchase whose buyer or target closes. It also leaves them out of the published record of purchases, `firms_bought`. It takes the employees of the firms left out off the published merger volume, `merger_volume`, which counts employees bought as a part of all employees at the start of the year. It cuts the drag on hiring, `hiring_drag`, in the same proportion. A firm that a closing firm planned to buy stays in the list with its own employees and its own debt. A firm that closes as another firm planned to buy it ends with its own debt, which the module that closed it writes off, and its employees count among those of the closed firms. So no debt is both kept by a buyer and written off, and no debt leaves the list without a record.
+**A firm that closes in a year neither buys nor is bought in it.** Modules propose purchases and closures at the same time, from the list of firms at the start of the year. The core leaves out of the year's mergers every purchase whose buyer or target closes. It also leaves them out of the published record of purchases, `firms_bought`. It takes the employees of the firms left out off the published merger volume, `merger_volume`, which counts employees bought as a part of all employees at the start of the year. Nobody pays for a purchase left out. A firm that a closing firm planned to buy stays in the list with its own employees and its own debt. A firm that closes as another firm planned to buy it ends with its own debt, which the module that closed it writes off, and its employees count among those of the closed firms. So no debt is both kept by a buyer and written off, and no debt leaves the list without a record.
 
-**A dissolved firm** takes its components with it. A holding that the barriers module forces a firm to sell keeps every component of the seller, and so it keeps the seller's price. The exception is the components that record transfers: the seller received and paid the year's transfers, so the holding starts with none.
+**A dissolved firm** takes its components with it. A holding that the barriers module forces a firm to sell keeps every component of the seller, and so it keeps the seller's price. The exception is the components that record transfers: the seller received and paid the year's transfers, so the holding starts with none. The holding takes the part of the seller's debt that goes with its employees, as the seller's debt stands after the year's other changes, and the seller keeps the rest.
 
 ### How the gain from the three premiums is divided among modules
 
@@ -1627,6 +1627,28 @@ In the basic set only the debt module proposes transfers, and only once the gove
 
 **A loan is a transfer that is no income.** When owners lend the government money, each firm pays its part out of its earnings of the year, and its earnings do not fall: its owners have bought a bond, not lost income. When the government repays them, the firms receive the money and their earnings do not rise. The core settles a loan as it settles any transfer, and the record of the year shows what was lent and repaid. For example, three firms earn 50, 50 and 40. They lend the government 10 each, and the government pays the 30 to wage earners. The firms still earn 50, 50 and 40.
 
+### Sales of firms and shares
+
+**A sale is a price that is paid in full.** When a firm, a part of a firm or shares in one change hands, the buyer pays the seller in the year of the sale. The core records the payment with its payer and its receiver, as it records any price. Like any price, it is no income to anybody.
+
+- **A firm that buys** pays whatever its earnings of the year. It pays from what it kept, and lenders lend it what it lacks. The sales module books that loan the next year, and the failure module adds it to the firm's debt. A sale does not cut what the firm pays out to its owners, as other prices do. Brav, Graham, Harvey and Michaely (2005) find that managers keep dividends and raise outside money or delay investment instead.
+- **The owners of firms**, as a class, are a party to sales. They receive the price of the firms and shares they sell, and they pay out of the money they have. The core does not hold their money. The sales module adds what they received to the money owners have for equipment and to lend, and takes off what they paid. They do not spend it on goods.
+- **A party that holds money**, such as a fund, pays out of what it holds. If it cannot pay a sale in full, the core stops the run.
+- **A party that holds part of a firm that is sold** is paid for its part. A module that keeps such holdings declares them to the core. The owners module does so for its two kinds of fund, and the cross-border ownership module for the foreign groups. The owners of firms receive the rest.
+
+**What is sold, and who pays.**
+
+| Event | Buyer | Seller | Price |
+|---|---|---|---|
+| A merger (core, for the mergers and second country modules) | The buying firm | The owners of the bought firm, and any fund for its part | Its worth at the start of the year times 1.45 |
+| A forced sale (barriers module) | The owners of the new firm, out of money they put in | The selling firm | The part's worth, by employees, times 1.45 |
+| A purchase across the border (cross-border ownership module) | The firms of the buying group, by their employees, in the buyer's currency | The firm's owners, and any fund for its part | Its worth times 1.45, at the year's exchange rate |
+| A sale back across the border | The local owners of firms, in their own currency | The firms of the foreign group, by their employees | Its worth times 1.45 |
+| Shares bought by funds (owners module) | The two kinds of fund, out of what was paid into them | The direct owners | The worth of the shares |
+| Insiders' trades (hype module) | Insiders for what they buy, outsiders for what insiders sell; the core books the difference | The other side | The worth of the shares |
+
+The premium of 0.45 is the average offer premium for US public targets (module 4 gives the source). The core's check of the books at the end of each year finds that every sale was paid in full and that what the payer paid is what the receivers received.
+
 **A write-off is not a transfer.** When lenders write off a firm's debt, no money moves and nobody receives anything. The core still records who bore the loss. A module proposes a write-off with the debt written off for each firm and names the holder: the owners of firms, or a party that a module has named. The core records the holder, the amount, the part owed by firms that close in the year, and what those firms were worth at the start of the year. Only the failure module writes off debt this way.
 
 Owners hold firms' debt as they hold their shares. Chapter 12, "Equity versus debt", says the absentee owner "views both equity and debt as undifferentiated, self-expanding claims on the asset side of the balance sheet". A firm's capitalization prices all its earnings, the interest with the rest, so it is the worth of both claims together. When a firm closes, its holders lose what it was worth. The debt beyond that was never counted as anybody's worth. For example, a firm owes 100 and is worth 84. When it closes, total capitalization falls by 84, and the record shows 100 written off against owners, 84 of it worth.
@@ -1671,6 +1693,12 @@ The wage itself is not changed by a transfer. The government in this record is t
 | externalisation | One transfer: wage earners pay firms for the burdens that firms have shifted onto employees and communities. |
 | risk shaping | No transfer. A bailout lowers the top 100's risk, which raises their worth. No money moves, so it adds nothing to the government's debt. |
 | privatisation | For a takeover, the 100 largest firms pay the government a part of what it is worth. The payment is a price: it is no income to anybody and gives nobody a holding. The government repays the holders of its debt with it in the same year. |
+| barriers | The owners of each new firm pay the firm that was forced to sell it, as a sale. |
+| cross-border ownership | The firms of a group pay for each firm they buy across the border, and local owners pay the group for each firm sold back, as sales. |
+| owners | Wage earners and the owners of firms pay into the two kinds of fund, and the funds pay the direct owners for the shares they buy, as sales. |
+| hype | Insiders and outsiders pay each other for the shares that insiders trade, as a sale. |
+
+The core itself books each merger as a sale (see "Sales of firms and shares").
 
 A bailout does not appear as a transfer. It is a guarantee: in the Israeli case the bonds took the place of the shares, so the owners' worth was counted once. The model books it once, as the fall in risk, and adds no debt that nobody lent. The price of a takeover goes to the government, which repays the holders of its debt with it. What the government owes is then paid for, year after year, by the tax for its interest, and the public debt module records that tax and that interest.
 
@@ -2858,14 +2886,14 @@ At the start of a run every firm is held wholly and directly by its own owners. 
 
 1. **It picks the listed firms.** These are the firms that funds can buy. One firm in every 500 is listed, taking the largest by capitalization first. The top 100 are always listed.
 2. **Direct owners offer shares.** The direct owners of a listed firm never sell a controlling block of 10 per cent. Each year they offer 5 per cent of what they hold above that block.
-3. **Two kinds of fund bring money.** Funds of the first kind are fed from wages and represent pension funds. They bring 3 per cent of all wages. Funds of the second kind are fed from owners' earnings and represent mutual funds and hedge funds. They bring 20 per cent of the earnings of all firms.
-4. **The funds buy.** The two kinds buy the shares on offer in proportion to the money each brings. If the money is less than the value of the shares on offer, only that much is sold.
+3. **Money is paid into two kinds of fund.** Funds of the first kind are fed from wages and represent pension funds. Wage earners pay 3 per cent of all wages into them. Funds of the second kind are fed from owners' earnings and represent mutual funds and hedge funds. The owners of firms pay into them 20 per cent of the earnings of all firms, out of what firms pay out to them. So wage earners and owners spend that much less on goods. Each kind of fund is a party that holds money.
+4. **The funds buy.** The two kinds buy the shares on offer in proportion to the money paid into each in the year. They pay the direct owners the worth of the shares. If the money is less than the value of the shares on offer, only that much is sold. Money that finds no shares stays with the fund. The fund keeps it and does not spend it. The hype module pays for the shares that insiders trade with the funds out of it.
 5. **It traces everything back to households.** There are two groups of households: the richest one per cent, and everybody else. The richest one per cent hold 51.3 per cent of directly held shares, 15.3 per cent of the funds fed from wages and 47 per cent of the funds fed from earnings.
-6. **It reports ten numbers,** which are listed below.
+6. **It reports eleven numbers,** which are listed below.
 
-When one firm buys another, the merged firm has the buyer's pattern of ownership. The owners of the bought firm are paid in money and hold nothing in the merged firm.
+When one firm buys another, the merged firm has the buyer's pattern of ownership. The buyer pays for the bought firm. The funds are paid for their part of it, split between the two kinds by their parts of all fund holdings, and the direct owners for the rest. They hold nothing in the merged firm.
 
-**An example.** A listed firm has a capitalization of 1,000, and its own owners hold 70 per cent of it. They offer 5 per cent of the 60 points they hold above the controlling block. That is 3 per cent of the firm, worth 30. All wages are 10,000 and all earnings 1,500, so each kind of fund brings 300. The funds have more than enough, so they buy all 30, half each. The direct owners now hold 67 per cent.
+**An example.** A listed firm has a capitalization of 1,000, and its own owners hold 70 per cent of it. They offer 5 per cent of the 60 points they hold above the controlling block. That is 3 per cent of the firm, worth 30. All wages are 10,000 and all earnings 1,500, so 300 is paid into each kind of fund. The funds have more than enough, so they buy all 30, half each, and pay the direct owners 30. The direct owners now hold 67 per cent. The funds keep the other 570.
 
 If the funds' holdings are half in each kind, the richest one per cent of households own 0.67 × 51.3 + 0.33 × (0.5 × 15.3 + 0.5 × 47) = 44.7 per cent of this firm.
 
@@ -2876,8 +2904,8 @@ If the funds' holdings are half in each kind, the richest one per cent of househ
 | `listed_one_in` | 500 | One firm in this many is listed and can be bought by funds | This model's own choice |
 | `sell_rate` | 0.05 | The part of their holding above the controlling block that direct owners offer each year | This model's own choice |
 | `control_block` | 0.10 | The block that direct owners never sell | The upper end of the "five to 10 percent" that Baines and Hager report from Zeitlin |
-| `save_wages` | 0.03 | The part of all wages that funds fed from wages bring each year | This model's own choice |
-| `save_earnings` | 0.20 | The part of all earnings that funds fed from owners' earnings bring each year | This model's own choice |
+| `save_wages` | 0.03 | The part of all wages that wage earners pay into funds fed from wages each year | This model's own choice |
+| `save_earnings` | 0.20 | The part of all earnings that owners pay into funds fed from owners' earnings each year | This model's own choice |
 | `rich_direct` | 0.513 | The part of directly held shares that belongs to the richest one per cent of households | Hager 2013, Table 2, corporate stocks in 2010 |
 | `rich_wage_funds` | 0.153 | The part of funds fed from wages that belongs to the richest one per cent | Hager 2013, Table 2, pension assets in 2010 |
 | `rich_profit_funds` | 0.47 | The part of funds fed from earnings that belongs to the richest one per cent | Hager 2015, mutual funds in 2010 |
@@ -2889,7 +2917,7 @@ The three figures from Hager are readings for the single year 2010. The module h
 
 It reads nothing that another module publishes.
 
-It publishes ten numbers, measured at the start of each year. No other module reads them.
+It publishes eleven numbers, measured at the start of each year. No other module reads them.
 
 | Name in the code | What it is |
 |---|---|
@@ -2903,12 +2931,13 @@ It publishes ten numbers, measured at the start of each year. No other module re
 | `owners_top_percent_income` | The part of all income, wages and earnings together, that reaches the richest one per cent as owners |
 | `owners_reach` | The part of all employees who work in firms where the funds together hold at least a controlling block |
 | `owners_placed` | The part of the funds' new money that found shares to buy |
+| `owners_fund_money` | The money that the two kinds of fund hold, as a part of all capitalization |
 
 The hype module changes the number this module keeps for each firm. With both on, the direct owners of top-100 firms are treated as insiders who trade shares with the funds.
 
 ### What it changes in the default run
 
-Leaving it out gives the same run in every seed, as intended. It records who owns the firms and changes no firm's terms.
+It changes no firm's terms, but the money paid into funds is not spent on goods. In the default run from 30,000 firms, seeds 0 to 3, unemployment over the last 20 years is about 10 per cent with the payments into funds, and 4.6 to 4.9 per cent with both set to 0, as before the payments were made real. Each payment alone gives about 5.5 to 5.8 per cent (seed 0).
 
 Its own figures, averaged over the last 20 years and the six seeds: held through funds 36.7 per cent; top 100 held through funds 77.3 per cent; capitalization owned by the richest 1% 43.6 per cent.
 
@@ -2916,11 +2945,12 @@ Its own figures, averaged over the last 20 years and the six seeds: held through
 
 ### What is known to be wrong or untested
 
-- **Money that finds no shares disappears.** In the sources, money chasing shares would raise their prices. That rise is hype, which stays at 1 unless the hype module is on.
+- **Money that finds no shares is never spent.** The funds keep it. In the sources, money chasing shares would raise their prices. That rise is hype, and this module does not move it.
+- **The payments into funds have no source, and they now move the whole model.** They take 3 per cent of wages and 20 per cent of earnings out of spending every year, and nothing comes back: the funds pay nothing out and receive nothing of what firms pay out.
 - **The rule for how ownership passes to funds is this model's own choice.** Steps 1 to 4 have no source.
 - **Each kind of fund is one total, with no separate funds inside it.** The module cannot show three managers holding a fifth of every large firm.
 - **Funds never sell, and pension funds pay nothing out.**
-- **A merger is always a purchase for money.** The model has no mergers by exchange of shares, so the owners of a bought firm never become owners of the buyer.
+- **A merger is always a purchase for money.** The model has no mergers paid in shares, so the owners of a bought firm never become owners of the buyer.
 - **Several kinds of owner are not held apart:** banks, insurance companies, government funds, and firms that hold shares in other firms.
 - **Debts are not traced.** The module does not say who owns corporate debt or the government's debt.
 - **The salaries of the richest one per cent are counted as wages.**
@@ -2998,7 +3028,7 @@ In this module, insiders are owners who know what is about to happen to the mult
 2. **Forecasters as a group correct part of the common error.** All multiples are revised by one common amount. It removes half of the error that the arrived earnings revealed for all firms together.
 3. **Each firm's own error is corrected more slowly.** A firm's multiple is also corrected for 20 per cent of the amount by which its own error differs from the common one.
 4. **Acquisitions push the multiples of the top 100 up.** The push is half of the employees that the top 100 acquired in the year before, as a part of their own employees.
-5. **Insiders trade ahead of the change.** They know the change that steps 2, 3 and 4 are about to bring to each top-100 firm. They buy 1 per cent of a firm for each per cent of rise that is coming and sell 1 per cent for each per cent of fall. Their position in a firm cannot be more than 10 per cent of the firm in either direction. They close their position in a firm that has dropped out of the top 100.
+5. **Insiders trade ahead of the change.** They know the change that steps 2, 3 and 4 are about to bring to each top-100 firm. They buy 1 per cent of a firm for each per cent of rise that is coming and sell 1 per cent for each per cent of fall. Their position in a firm cannot be more than 10 per cent of the firm in either direction. They close their position in a firm that has dropped out of the top 100. Every trade is paid at the firm's worth at the start of the year. Insiders are a party that holds money. They pay outsiders for what they buy, and outsiders pay them for what they sell. The core books the difference as one sale. Insiders pay out of the money they hold. When it is too little, all their purchases of the year are cut in the same proportion. Outsiders here are the owners of firms, who pay out of the money they have.
 6. **Insiders push the multiple their way.** They talk up firms they hold and talk down firms they have sold short. The push is the cohesion of the top 100 times the insiders' position as a part of the largest position allowed. Cohesion is a number between 0 and 1 that says how far the top 100 can act together. The module that chooses between buying firms and raising prices publishes it.
 7. **Hype feeds mergers.** The module publishes the hype of the top 100 divided by the hype of all firms. The mergers module multiplies the amount each buyer seeks by this number.
 8. **It counts what insiders gain, in two parts.**
@@ -3006,7 +3036,7 @@ In this module, insiders are owners who know what is about to happen to the mult
    - The change that the insiders' talk of step 6 brings is paid by nobody. It raises or lowers the capitalization of the firm for every holder, outsiders included, in proportion to what each holds. A short position counts as a negative holding. The insiders' part of this change is their position times it.
 
    The module reports both parts as a part of all capitalization, each year and as a running total. This follows the book: "a rise in hype inflates the fortunes of outsiders who unknowingly happened to ride the bandwagon".
-9. **With the owners module also on, the trades show in who owns the firms.** The direct owners of top-100 firms are the insiders and the funds are the outsiders. Each trade of step 5 moves the same part of the firm between the two. The gains of step 8 move no shares, because a gain on shares that direct owners hold shows already in what those shares are worth. Direct holdings cannot go above the whole firm and are not pushed below a controlling block of 10 per cent. A trade that these limits hold back shows in a later year, when there is room for it. For example, a position of 4 per cent does not show in a firm that its direct owners hold whole. If the funds later buy 10 per cent of the firm, the direct owners buy 4 per cent back from them the next year. The module keeps a record, on each firm, of the part of the insiders' position that it has moved into direct holdings. This record is nearly exact, as the list of what is known to be wrong says.
+9. **With the owners module also on, the trades show in who owns the firms.** The direct owners of top-100 firms are the insiders and the funds are the outsiders. Each trade of step 5 moves the same part of the firm between the two. The money follows the shares that move. The funds pay out of the money they hold that found no shares. When either side holds too little, its side of the trades is cut in the same proportion, and the rest waits. The gains of step 8 move no shares, because a gain on shares that direct owners hold shows already in what those shares are worth. Direct holdings cannot go above the whole firm and are not pushed below a controlling block of 10 per cent. A trade that these limits hold back shows in a later year, when there is room for it. For example, a position of 4 per cent does not show in a firm that its direct owners hold whole. If the funds later buy 10 per cent of the firm, the direct owners buy 4 per cent back from them the next year. The module keeps a record, on each firm, of the part of the insiders' position that it has moved into direct holdings. This record is nearly exact, as the list of what is known to be wrong says.
 
 No step tells hype when to turn. A rise in the multiples of the top 100 is followed a year later by earnings that fall short of what was expected. Steps 2 and 3 then pull the multiples down, and the pull grows with the error. When the fall that is coming outweighs the rise, insiders sell. Their push weakens as they sell and turns downward when they are short. When the multiples have fallen below what earnings bear out, the same steps work in the other direction.
 
@@ -3047,7 +3077,7 @@ It reads:
 
 It publishes `merger_hype`, the number of step 7. The mergers module reads it, and so do the modules for a second country and for cross-border ownership. It counts as 1 when this module is off.
 
-It also publishes ten numbers for reporting:
+It also publishes eleven numbers for reporting:
 
 | Name in the code | What it is |
 |---|---|
@@ -3060,6 +3090,7 @@ It also publishes ten numbers for reporting:
 | `hype_passed_dominant` | The same running total, with each year's gain measured against the capitalization of the top 100 alone |
 | `hype_talk_year` | The change in all capitalization that the insiders' talk brought in the year, as a part of all capitalization. Every holder shares it and nobody pays it. |
 | `hype_talk_insiders` | The running total of the insiders' part of that change, as a part of all capitalization |
+| `hype_insiders_money` | The money insiders hold from their trades, as a part of all capitalization. It is what they have gained by selling dearer than they bought. |
 | `hype_shift` | With the owners module on, the running total of what the trades of step 9 moved from the funds into direct holdings, as a part of all capitalization, at each year's prices. It is below 0 when direct owners sold the funds more than they bought from them. Otherwise 0. |
 
 ### What it changes in the default run
@@ -3089,7 +3120,8 @@ Its own figures, averaged over the last 20 years and the six seeds: hype of the 
 - **Insiders trade only top-100 firms.** They are one group, and the module does not say which owners belong to it. Outsiders are not divided either, so the module cannot say which of them lose.
 - **Forecasters are taken to foresee mergers.** They forecast earnings for each employee, so they are taken to know how many employees a firm will gain by buying.
 - **The correction arrives a year late.** A module sees only the list of firms as it stood at the start of a year.
-- **Only gains from changes in hype are counted.** With the owners module on, the module keeps no account of the money paid for the shares that change hands.
+- **Only gains from changes in hype are counted in step 8.** The money paid for shares is booked as well, and insiders hold what they gained by it. They never spend it.
+- **Insiders start with no money.** In their first years they can buy only as much as they sell.
 - **What passes is measured against a year without insiders.** That year is this model's own choice of comparison. The book does not say against what the outsiders' loss is measured.
 - **The owners module does not learn of the trades of step 9** when it works out the mix of the two kinds of fund.
 - **The record of what step 9 has moved can drift.** In a year when both the owners module and this module change a firm's direct holdings, the core multiplies their two factors. The shares this module moves are then its own change times the owners module's factor. With the default settings that factor is never below 0.95, because direct owners offer at most 5 per cent a year of what they hold above the controlling block. The record counts this module's own change alone, so it can drift from the shares moved, and the difference builds up from year to year.
@@ -3928,6 +3960,8 @@ These sources give no rule for which group a barrier falls on, how fast it rises
    - A firm never sells more than nine tenths of itself.
 
    Each sold holding becomes a new firm in the industry where it was bought. The new firm takes the seller's markup, other income, costs, price, hype and risk. So the sale changes who holds the employees and leaves total capitalization unchanged. Any top-100 firm that no barrier holds back can buy the new firm again.
+
+   The new firm's owners pay the seller in the same year: the part of the seller's worth at the start of the year that goes with the employees sold, times 1.45 (`premium`, the premium paid in acquisitions). They pay with money they put in, out of the money owners have. The new firm takes the same part of the seller's debt and interest, and the seller keeps the rest.
 5. **The top 100 wear barriers down.** Each year a barrier falls by 5 per cent of its own height, times how hard the top 100 press on their boundaries. Module 14 (the contest over a boundary) publishes that number. Without module 14 it is the part of the firms within their reach that the top 100 already hold, which module 9 (the boundaries between industries, sectors and countries) publishes. A barrier does not fade by itself.
 6. **Forced sales are traded for openings.** The module keeps a running level of forced sales, measured as a part of the top 100's employees. Each year it keeps four fifths of last year's level and adds this year's sales. It publishes the level as the bargain. Module 14 weakens, in that proportion, what keeps the next boundary shut.
 7. **It reports** the numbers listed below.
@@ -3944,6 +3978,7 @@ These sources give no rule for which group a barrier falls on, how fast it rises
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
 | `raise_rate` | 0.3 | The yearly rise of a barrier at full counter-force and full exposure | This model's own choice |
+| `premium` | 0.45 | What the new owners pay above the worth of the part sold, as a part of it | The premium paid in acquisitions; module 4 gives the source |
 | `full_exposure` | 0.01 | A sector's exposure is complete when the outside holdings of its top-100 firms reach this part of all employees | This model's own choice. It is loosely based on the words "antitrust thresholds" and "stranglehold over the economy". |
 | `popular_part` | 0.5 | How much of popular resistance counts toward the counter-force beside roadblocks. 0 leaves roadblocks alone. | This model's own choice |
 | `wear_rate` | 0.05 | The part of a barrier that the top 100 wear away in a year when the top 100 press on their boundaries as hard as they can | This model's own choice |
@@ -4014,7 +4049,8 @@ Its own figures, averaged over the last 20 years and the six seeds: average barr
 - **A barrier does not stop outsiders from buying into a sector,** although the separation of banking from industry worked in both directions.
 - **An occupying power dismantled the Zaibatsu.** The rule has no place for one.
 - **The Israeli unbundling made room for foreign buyers.** The model has one country.
-- **The module does not hand the sold firms to particular new owners.**
+- **The new owners are owners as a class, not particular owners.** They put in all the money, and the new firm borrows nothing for its price.
+- **A forced sale is priced like a purchase,** with the premium paid in acquisitions. No source gives the price of a forced sale.
 - **Barriers arise in every sector that has a top-100 firm.** They are less specific than the title promises.
 - **Barriers do not rise and then fall.** In the default run from 30,000 firms, seeds 0 to 5, the average barrier passes 0.5 in year 27 or 28. Over the last 20 years it stays between 0.79 and 0.94, and at least 17 of the 20 sectors are under forced sale in every year. The wearing down is too weak to bring a barrier down for long, so the barriers do not relax as the footnote reports.
 - **What the default run shows.** From 30,000 firms, seeds 0 to 5, over 60 years:
@@ -5495,7 +5531,7 @@ It publishes 22 numbers.
 | Name in the code | What it is | Who reads it |
 |---|---|---|
 | `merger_volume` | The employees bought in the year in both countries and across the border, as a part of all employees | The modules that read it from the merger module |
-| `hiring_drag` | The fall in hiring that follows from the year's mergers | The same |
+| `second_money_inward`, `second_money_outward` | What the hundred paid for firms of the second country in the year, and what the five paid for firms of the first, as the core books it | The currencies module, when the cross-border ownership module is off |
 | `pool_open` | The part of their reach that the hundred do not yet hold | The same |
 | `firms_bought` | Which firms were bought in the year, in either country or across the border, and by whom | The barriers module (module 25) |
 | `second_country_held` | For each industry, the part of its employees who work for the five | The sabotage module (module 1) |
@@ -5530,7 +5566,7 @@ Its own figures, averaged over the last 20 years and the six seeds: opening of t
 - **The order of the boundaries is based on one footnote.** Conglomeration comes before the border because the South Africa footnote says so.
 - **The second country is not a full country.** It has its own firms, its own largest firms, its own merger settings, its own roadblocks, its own border and its own strength of labour. It does not have its own wage, working population, unemployment, currency, choice between buying firms and raising prices (module 7), stagflation or popular resistance. Those are single numbers for both countries.
 - **The other modules still choose their 100 largest firms from both countries together.**
-- **The drag of mergers on hiring is one number for both countries.**
+- **The core counts every payment in one unit.** A purchase across the border by merger is not converted into the other currency.
 - **Employees move when ownership does.** A firm has one industry, so the employees of a firm that is bought across the border are counted in the buyer's country afterwards. That contradicts the book's statement that employees do not move. Part of any fall in the second country's part of all employees comes from this fault in how the model counts employees.
 - **The two levels of differential capitalization cannot be compared.** The second country's figure compares five firms with their country's average, and the first country's compares a hundred with theirs.
 - **All mergers are credited to one name.** The module tags every merger "mergers", so the model's yearly division of the gain does not show the second country apart.
@@ -5592,8 +5628,8 @@ In the steps below, "the hundred" are the 100 firms of the first country with th
 1. **It records who owns each firm.** Every firm carries a number: 1 if owners of its own country hold it, and 2 if the largest firms of the other country hold it. Every firm starts at 1, and so does every newly founded firm.
 2. **It works out how open the border is.** It starts from the openness of the border that the second country module publishes, which runs from 0 for full capital controls to 1 for none. Without that module it uses 1. Resistance to mergers, which the model calls roadblocks, lowers the figure: the module multiplies it by one minus the roadblocks of the first country, and again by one minus the roadblocks of the second country. If the hype module is on, the figure is also multiplied by that module's mood for mergers. If the eruptions module reports an eruption, buying stops.
 3. **The hundred buy in the second country, and the five buy in the first.** A group seeks firms whose employees add up to 2 per cent of the group's own employees, times the openness from step 2, times the free part of the other country. The free part is the part of that country's employees who work for firms that are still locally owned and are not among its own largest firms. The module draws targets at random from those firms until the amount is reached. The last firm drawn usually does not fit whole. It is bought with a chance equal to the part of it that fits.
-4. **A purchase changes the owner and nothing else.** The firm's number changes from 1 to 2. It keeps its employees, its industry, its price and its earnings. No firm is merged and no employee moves.
-5. **Foreign owners also sell back.** Each year each foreign-owned firm returns to local owners with a chance of 5 per cent, times one minus the openness from step 2. At a fully open border with no roadblocks nothing is sold back. A foreign-owned firm also returns to local owners when a local firm buys it in a merger.
+4. **A purchase changes the owner and nothing else.** The firm's number changes from 1 to 2. It keeps its employees, its industry, its price and its earnings. No firm is merged and no employee moves. The buying group pays for it in the same year: its worth at the start of the year times 1.45 (`premium`), in the group's own currency at the year's exchange rate. Each firm of the group pays in proportion to its employees, from what it has, and lenders lend it the rest. A fund that held part of the firm is paid for its part, and the group then holds all of it.
+5. **Foreign owners also sell back.** Each year each foreign-owned firm returns to local owners with a chance of 5 per cent, times one minus the openness from step 2. At a fully open border with no roadblocks nothing is sold back. The local owners pay the group the same price in their own currency, and the group's firms receive it in proportion to their employees. A foreign-owned firm also returns to local owners when a local firm buys it in a merger. The buyer then pays the owners from abroad.
 6. **It tells the sabotage module where foreign owners are.** For each industry it publishes the part of the employees who work for foreign-owned firms. The sabotage module (module 1) adds that part to the part held by the largest firms. It therefore bars entry there and pulls the industry's markup toward its target for held industries, as it does where the hundred are strong.
 7. **It takes over the second country module's purchases across the border.** That module would otherwise merge small firms across the border, which moves their employees into the buyer's country. With this module on it does not. It still raises its roadblocks by the employees of the firms that changed owners, and it still lets one of the five be bought whole by a larger foreign firm.
 8. **It reports.** The list under "What it reads from other modules and what it gives them" shows every number.
@@ -5646,6 +5682,8 @@ It publishes 22 numbers. In the names, "home" means the first country and "secon
 | `cb_dk_home`, `cb_dk_second` | Differential capitalization of the hundred, or of the five, against the locally owned firms of their country, without their holdings abroad. Differential capitalization is the average capitalization of the largest firms divided by the average of all. | Nobody |
 | `cb_dk_home_with_foreign`, `cb_dk_second_with_foreign` | The same with their holdings abroad counted in | Nobody |
 | `cb_open` | The openness worked out in step 2 | Nobody |
+| `cb_money_into_second` | What the hundred paid for firms of the second country in the year, less what they received for firms sold back, in the first country's currency | The currencies module |
+| `cb_money_into_home` | The same for the five in the first country, in the second country's currency | The currencies module |
 
 The sabotage module reads 0 for `foreign_held` when this module is off, and the second country module reads 0 for its three numbers.
 
@@ -5664,11 +5702,13 @@ Its own figures, averaged over the last 20 years and the six seeds: foreign-owne
 - **The rule for selling back is this model's own.** The book says that assets are sold back and that foreign holdings fell in the first half of the twentieth century. It gives no rule.
 - **Roadblocks make foreign owners sell.** The chance of a sale depends on the openness from step 2, which roadblocks lower. Resistance to mergers in either country therefore makes foreign owners sell, even at a border with no capital controls. Nothing in the sources says so.
 - **Step 6 is this model's own.** The sources say that foreign ownership changes power on both sides of the border. They do not say how markups respond.
-- **Flows are counted in employees.** The book counts them in money. The model already measures mergers in employees against new hiring, and this module does the same.
+- **The flows it reports are counted in employees.** The book counts them in money. The money that crossed the border is published as well, and the currencies module reads it.
+- **The buying group's firms pay for what they buy abroad and receive none of its earnings,** because foreign earnings are added to no firm.
+- **What a local buyer pays for a foreign-owned firm goes to the owners from abroad as one party.** It does not reach the group's firms or the count of money that crossed the border.
 - **A firm is owned wholly at home or wholly abroad.** The purchase of a part of a firm cannot be shown.
 - **Foreign earnings are not added to any firm.** The model's own differential capitalization therefore leaves them out, and only the two figures that this module reports with holdings abroad include them. Adding them to the buyer's earnings for each employee would not last, because the cost cutting module (module 5) pulls each firm's earnings for each employee back toward the level of its industry.
 - **The merger modules do not know who owns a firm.** A local firm of the hundred or the five can buy a foreign-owned firm like any other. The flow counted for such a purchase is an estimate, the number of firms lost times the average size of the firms still held, and it is reported a year late.
-- **Debt does not cross the border, and there is one currency** unless the currencies module is on.
+- **Debt does not cross the border.** The core counts every payment in one unit, and only what the currencies module reads is converted.
 - **Without the second country module the border has nothing behind it.** There are no capital controls and no second set of merger settings. The run then shows only what a change of owners does by itself.
 - **Every change to the rest of the model comes through step 6.** With step 6 switched off, the model's own figures were identical to a run without the module. With it on, differential capitalization in 1950 was 1,406 against 1,564, and the capitalist share of income was 11.3 per cent against 12.2.
 
@@ -5723,7 +5763,7 @@ The module keeps one number: the value of the second country's currency, counted
 
 The module changes no firm. It works by publishing numbers that two other modules act on in the following year: the cross-border ownership module, which keeps track of who owns each firm, and the sabotage module (module 1), which sets markups. In the steps below, "the hundred" are the 100 largest firms of the first country and "the five" are the five largest of the second.
 
-1. **It moves the currency as owners enter and leave.** It takes the employees of the firms that the hundred bought in the second country in the past year, less those they sold back. It subtracts the same figure for the five in the first country. It divides the result by the number of employees in the second country. The currency rises by 2 per cent for each 1 per cent that results, and falls in the same way when the result is negative. Nothing else moves the currency. It cannot move by more than about 65 per cent up or 40 per cent down in one year.
+1. **It moves the currency as owners enter and leave.** It takes the money that the hundred paid for firms in the second country in the past year, less what they received for firms they sold back, counted in the second country's currency. It subtracts the same figure for the five in the first country. It divides the result by the worth of all firms in the second country. The cross-border ownership module publishes the money; without it, the second country module does. The currency rises by 2 per cent for each 1 per cent that results, and falls in the same way when the result is negative. Nothing else moves the currency. It cannot move by more than about 65 per cent up or 40 per cent down in one year.
 2. **It measures earnings growth.** It works out earnings for each employee in the second country, in the first country, and in the two together. The second country's earnings are counted at the current value of its currency. It takes the yearly growth of each over the last three years. A country's shortfall is the growth of the two together less its own growth, or zero if its own growth is the higher.
 3. **Foreign owners sell where earnings growth falls short.** Each foreign-owned firm in a country gets an added yearly chance of being sold back to local owners. The chance is ten times that country's shortfall, and never more than 50 per cent. The cross-border ownership module carries out the sales.
 4. **A cheap currency draws buyers, and owners who are selling buy less.** The cross-border ownership module multiplies the employees that a group seeks across the border by a number from this module. For the hundred the number is 1 divided by the value of the second country's currency, and never more than 3. For the five it is the value of that currency itself, with the same limit. The number is then lowered in proportion to the added chance of sale from step 3. When that chance is at its limit of 50 per cent, the group buys nothing.
@@ -5775,7 +5815,7 @@ It publishes 13 numbers.
 | `currency_markup` | For each industry, the amount from step 5 | The sabotage module (module 1) |
 | `currency_second` | The value of the second country's currency | Nobody |
 | `currency_change` | The year's change of that value, as a change of its logarithm | Nobody |
-| `currency_inflow` | The net entry of owners from step 1 | Nobody |
+| `currency_inflow` | The net money paid for firms in the second country from step 1, as a part of the worth of its firms | Nobody |
 | `currency_shortfall_second`, `currency_shortfall_home` | The shortfall of each country from step 2 | Nobody |
 | `currency_dk_common` | Differential capitalization of the 100 largest firms of both countries together, with the second country's firms counted in the first country's currency. Differential capitalization is the average capitalization of the largest firms divided by the average of all. | Nobody |
 | `currency_second_cap_part` | The second country's part of all capitalization, counted in the first country's currency | Nobody |
@@ -5804,7 +5844,7 @@ Its own figures, averaged over the last 20 years and the six seeds: value of the
 - **Risk and unrest do not respond.** The paper says that risk rises after a fall, and this module changes no firm's risk. The paper says that unrest follows. The model has one number for popular resistance in both countries, and this module does not raise it.
 - **Nobody defends the currency.** No government agency does so, and there are no reserves.
 - **The model's own capitalization is not converted.** Only the three figures named in step 6 are counted in the first country's currency.
-- **Flows are counted in employees,** because that is what the cross-border ownership module publishes.
+- **Money is converted only here.** The core counts every payment in one unit, so a payment across the border is converted only in what this module reads.
 - **The collapse does not come from step 5.** It came in the same year with step 5 switched off.
 
 What should happen: while the hundred are buying into the second country, its currency should rise. The rise itself counts as earnings growth for the foreign owners, because they count earnings in their own currency. A dearer currency should slow their buying. When the buying slows, the currency should stop rising, the country's earnings growth should fall below that of the two countries together, and the foreign owners should start to sell. Their sales should lower the currency, the lower currency should lower the earnings they count, and the selling should feed itself until little is left to sell. The cheap currency should then draw buyers back. A fall of the currency should raise markups and prices in the second country.
@@ -5918,7 +5958,7 @@ Its own figures, averaged over the last 20 years and the six seeds: fund's share
 - **There is one government agency.** The funds of different governments cannot be judged against each other.
 - **The fund does not cross a border** when the second country module is on.
 - **This module and the module on who owns the firms do not know of each other.**
-- **A merger gives the fund a stake in the bought firm without payment.** It does the same for every owner of the buyer.
+- **A merger gives the fund a stake in the bought firm without payment.** It does the same for every owner of the buyer. The buyer pays the bought firm's owners, but the fund is not paid for its own stake in the firm bought, because its reserve is not a party in the core's record.
 - **The reserve is not set against the government's debt** that the debt module (module 2) reports.
 - **That difference may not be the rule's doing.** It all grows from a few years of lower roadblocks around 1930. Module 7, which chooses between buying firms and raising prices, remembers twenty years, and a difference that grows so much from so small a cause may owe more to that memory than to this rule.
 - **The sector boundary opened no further** than without the module.

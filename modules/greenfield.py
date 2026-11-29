@@ -114,8 +114,6 @@ class Greenfield:
         rate = rate - cut * (1 + rate)
         jobs = rate * n
         up = jobs > 0
-        kept_on = np.where(up, 1 - min(1.0, A.get("hiring_drag", 0.0)), 1.0)
-        jobs = jobs * kept_on                                    # money spent on buying is not spent on building
         # What the firms of each industry set out to hire, before the size of the working population limits it.
         # The sabotage module reads it: firms that seek more people than there are bid against each other.
         # It also takes off the part of the industry's employees whose firms closed, as capacity that left. The
@@ -123,7 +121,7 @@ class Greenfield:
         # moved from one firm to another counts as no growth.
         safe = np.maximum(here, 1e-12)
         hired = np.bincount(ind, taken * n, k)
-        served = np.bincount(ind, taken * kept_on * n, k)
+        served = hired
         sought = (np.bincount(ind, jobs, k) - served) / safe + closed * served / np.maximum(hired, 1e-300)
         room = workforce * (1 - self.floor) - employed - jobs[~up].sum()
         room = room - A.get("force_hires", 0.0)                  # military hiring planned for this year (another module)

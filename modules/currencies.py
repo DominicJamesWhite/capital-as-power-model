@@ -10,11 +10,12 @@ units of the first. With two countries there is only one such number, and a fall
 currency is a rise of the other. The number starts at 1.
 
   1. The currency moves only as owners enter and leave. Each year the module takes the
-     employees of the firms that owners of the first country bought in the second country,
-     less those they sold back, and subtracts the same figure for the second country's owners
-     in the first country. It divides the result by the employees of the second country. The
-     currency rises by a set multiple of that number when it is positive and falls when it is
-     negative. Nothing else moves the currency.
+     money that owners of the first country paid for firms in the second country, less what
+     they received for firms they sold back, counted in the second country's currency, and
+     subtracts the same figure for the second country's owners in the first country. It
+     divides the result by the worth of all firms in the second country. The currency rises by
+     a set multiple of that number when it is positive and falls when it is negative. Nothing
+     else moves the currency.
   2. Each year the module measures earnings per employee in each country and in both together,
      with the second country's earnings counted in the first country's currency. It takes the
      yearly growth of each over the last few years. The shortfall of a country is the growth of
@@ -39,7 +40,9 @@ currency is a rise of the other. The number starts at 1.
      the second country as a part of the capitalization of the first country's hundred.
 
 The module itself returns no change to any firm. It acts only through three numbers that the
-cross_border module reads and one that the sabotage module reads, all one year late. Without
+cross_border module reads and one that the sabotage module reads, all one year late. It reads the
+money that crossed the border from the cross_border module, or from the second_country module when
+the cross_border module is off. Without
 the cross_border module (or a second_country module whose border has opened) no owner crosses
 the border, the currency stays at 1, and a run is identical to a run without this module.
 
@@ -87,7 +90,8 @@ no rate for any of this. These are this model's own choices:
   - every number below
   - measuring "earnings growth" as earnings per employee over three years (the 1998 paper uses
     earnings per share)
-  - making the currency move in proportion to the net change of owners
+  - making the currency move in proportion to the net money paid for firms, against the worth of
+    the second country's firms
   - the form of part 4 (the 1998 paper calls the fall "a short-term buying opportunity" and
     warns against it in the same sentence)
   - the form of part 5, given to "wage reductions and rising prices". The weights by each
@@ -105,8 +109,8 @@ module does not change any firm's risk. It says "social unrest" follows; the mod
 number for popular resistance in both countries, and this module does not raise it. No
 government agency defends the currency, and there are no reserves and no interest-rate spread.
 The model's own capitalization is not converted: only the three published readouts are
-counted in the first country's currency. Flows are counted in employees, because that is what
-the cross_border module publishes.
+counted in the first country's currency. The core counts all money in one unit, so a payment
+across the border is converted only in what this module reads.
 """
 import numpy as np
 from core import Publish, top_positions
@@ -123,7 +127,7 @@ class Currencies:
     figures = {                   # what the workbench calls each published number: label, unit, note
         "currency_second": ("Value of the second currency", "number", "In units of the first currency. It starts at 1."),
         "currency_change": ("Change in the second currency", "rate", "Yearly change, on a log scale."),
-        "currency_inflow": ("Net inflow of owners", "number", "Net buying into the second country, divided by its employees."),
+        "currency_inflow": ("Net inflow of owners", "number", "Net money paid for firms in the second country, divided by the worth of its firms."),
         "currency_shortfall_second": ("Earnings shortfall, second country", "rate", "Growth of both countries together less growth of the second, when positive."),
         "currency_shortfall_home": ("Earnings shortfall, first country", "rate", "Growth of both countries together less growth of the first, when positive."),
         'currency_flight_1': ("Added chance of sale, first country's owners", 'share', ''),
@@ -138,7 +142,7 @@ class Currencies:
     def __init__(self, sectors=2, sensitivity=2.0, max_move=0.5, window=3, flight_rate=10.0,
                  max_flight=0.5, cheapness=1.0, max_buying=3.0, pass_through=0.1, top=100):
         self.sectors = sectors            # how many sectors (the last ones) lie in the second country; must match the second_country and cross_border modules
-        self.sensitivity = sensitivity    # proportional rise of the currency when owners from abroad buy firms holding 1 per cent of the country's employees, per 1 per cent (part 1)
+        self.sensitivity = sensitivity    # proportional rise of the currency when owners from abroad pay 1 per cent of the worth of the country's firms, per 1 per cent (part 1)
         self.max_move = max_move          # the largest change of the currency in one year, as a change of its logarithm
         self.window = window              # years over which earnings growth is measured (part 2)
         self.flight_rate = flight_rate    # added yearly chance that a foreign-owned firm is sold, per unit of shortfall in yearly earnings growth (part 3)
@@ -149,7 +153,6 @@ class Currencies:
         self.top = top                    # dominant capital: the hundred largest firms, as in the book
         self.value = 1.0                  # value of the second country's currency in units of the first
         self.levels = []                  # past earnings per employee (logarithms): second country, first country, both, in the first country's currency
-        self.last_bought = (0.0, 0.0)     # the second_country module's running totals, used only when cross_border is off
 
     def industries(self, L):
         """True for each industry that lies in the second country."""
@@ -192,14 +195,15 @@ class Currencies:
         buying1 = min(self.max_buying, x ** -self.cheapness) * (1.0 - flight1 / self.max_flight)
         buying2 = min(self.max_buying, x ** self.cheapness) * (1.0 - flight2 / self.max_flight)
 
-        # part 1: owners who entered and left during the last year, in employees as a part of all employees
+        # part 1: the money that owners paid for firms across the border during the last year, net of what they received
+        # for firms sold back, in the second country's currency, as a part of the worth of the second country's firms
         if A.get("cross_border_on", 0.0):
-            into_second, into_home = float(A.get("cb_flow_from_home", 0.0)), float(A.get("cb_flow_from_second", 0.0))
+            into_second = float(A.get("cb_money_into_second", 0.0)) / x     # paid in the first currency
+            into_home = float(A.get("cb_money_into_home", 0.0))             # paid in the second currency
         else:                                            # the second_country module's own purchases; 0 without it
-            now = (float(A.get("bought_inward", 0.0)), float(A.get("bought_outward", 0.0)))
-            into_second, into_home = now[0] - self.last_bought[0], now[1] - self.last_bought[1]
-            self.last_bought = now
-        inflow = (into_second - into_home) / part2 if part2 > 0 else 0.0
+            into_second, into_home = float(A.get("second_money_inward", 0.0)), float(A.get("second_money_outward", 0.0))
+        worth2 = float(K[second].sum())
+        inflow = (into_second - into_home) / worth2 if worth2 > 0 else 0.0
         move = float(np.clip(self.sensitivity * inflow, -self.max_move, self.max_move))
         self.value = x * float(np.exp(move))
 

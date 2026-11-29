@@ -30,6 +30,17 @@ industry, its price and its earnings per employee. No firm is merged and no empl
   5. A foreign-owned firm is a part of dominant capital inside the industry where it sits. The
      sabotage module therefore counts the foreign-owned part of each industry as held by
      dominant capital: entry is barred there and the markup is held toward the target.
+  5a. Every purchase and every sale back is paid for, in the year it happens. The buying group's
+     firms pay the firm's owners its worth at the start of the year times one plus the premium paid
+     in acquisitions (`premium`; core.py, ACQUISITION_PREMIUM), in the buyer's own currency at the
+     year's exchange rate (the currencies module; 1 without it). Each firm of the group pays in
+     proportion to its employees, from what it has, and lenders lend it the rest (sales module). A
+     fund that holds part of the firm is paid for its part, and the foreign group then holds all of
+     it. In a sale back, the local owners pay the foreign group the same price in their own
+     currency, and the group's firms receive it in proportion to their employees. When a local
+     buyer absorbs a foreign-owned firm in a merger, the core pays the price to the owners from
+     abroad. The module publishes the money that crossed the border each way, and the currencies
+     module reads it.
   6. The module reports the flow each way in employees. The flow from a country is what its
      dominant group bought across the border less what it sold back or lost to local buyers.
      The gross flow is the sum of the two flows. The net flow is their difference. Both are
@@ -104,20 +115,26 @@ WHAT IS MISSING
 
 A firm is owned wholly at home or wholly abroad, so portfolio holdings of a part of a firm
 are not shown. Foreign earnings are not credited to any single firm, so the model's own
-differential capitalization does not include them; only the published readouts do. A direct
+differential capitalization does not include them; only the published readouts do. So the firms
+of a group pay for what they buy abroad and receive none of its earnings. A direct
 credit is not made, because the cost-cutting module pulls each firm's
 earnings per employee back toward its industry and would erase it. The merger modules do not
 know about ownership: a local dominant firm can absorb a foreign-owned firm like any other.
 The flow counted for such absorptions is the number of firms lost times their present average
-size, and it is reported a year late. Debt does not cross the border. There is one currency.
+size, and it is reported a year late. The price paid for such a firm goes to the owners from
+abroad as one party, which holds nothing, so it does not reach the group's firms or the count of
+money that crossed the border. Debt does not cross the border. The core counts every payment in
+one unit and does not convert it.
 Without the second_country module the border has no controls behind it and no second set of
 settings, and the module then shows only what a change of owners does by itself.
 """
 import numpy as np
-from core import Scale, Publish, in_group
+from core import Scale, Publish, Transfer, in_group, sale_of_firms, OWNERS, ACQUISITION_PREMIUM
 
 ATTRIBUTE = "owned_abroad"      # 1 when a firm is owned in the country where it sits, 2 when the other country's dominant capital owns it
 LOCAL, ABROAD = 1.0, 2.0
+FOREIGN = "owners from abroad"  # a party: the foreign groups as owners of the firms they hold abroad, paid when a local buyer absorbs one
+DIRECT = "held_directly"        # the owners module's number on each firm: the part that its own owners hold directly
 
 
 class CrossBorder:
@@ -130,7 +147,7 @@ class CrossBorder:
                 "cb_foreign_earnings_home", "cb_foreign_earnings_second",
                 "cb_foreign_earnings_top_home", "cb_foreign_earnings_top_second",
                 "cb_dk_home", "cb_dk_home_with_foreign", "cb_dk_second", "cb_dk_second_with_foreign",
-                "cb_open")
+                "cb_open", "cb_money_into_second", "cb_money_into_home")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "cross_border_on": ("Cross-border buying on", "number", "1 while the module is on."),
         "cross_border_inward": ("Buying into the second country", "rate", "Employees of second-country firms bought by foreign owners, as a part of all employees."),
@@ -153,10 +170,13 @@ class CrossBorder:
         "cb_dk_second": ("Differential capitalization, second country", "times", ""),
         "cb_dk_second_with_foreign": ("Differential capitalization with foreign holdings, second country", "times", ""),
         "cb_open": ("Openness of the border", "index", ""),
+        "cb_money_into_second": ("Money paid into the second country", "number", "What the first country's group paid for firms in the second country, less what it received for firms sold back, in the first country's currency."),
+        "cb_money_into_home": ("Money paid into the first country", "number", "What the second country's group paid for firms in the first country, less what it received for firms sold back, in the second country's currency."),
     }
 
     def __init__(self, sectors=2, top_home=100, top_second=5, rate=0.02, retreat=0.05,
-                 counterforce=1.0, open_alone=1.0):
+                 counterforce=1.0, open_alone=1.0, premium=ACQUISITION_PREMIUM):
+        self.premium = premium            # what a buyer pays above the worth of a firm it buys, as a part of it (core.py)
         self.sectors = sectors            # how many sectors (the last ones) lie in the second country; must match the second_country module
         self.top_home = top_home          # the first country's dominant capital: its hundred largest firms, as in the book
         self.top_second = top_second      # the second country's dominant capital: its five largest firms, as in the second_country module
@@ -173,6 +193,8 @@ class CrossBorder:
 
     def start(self, L):
         L.add_attribute(ATTRIBUTE, LOCAL, LOCAL)     # every firm, old or new, begins in the hands of owners of its own country
+        L.add_party(FOREIGN)
+        L.add_stakes(self.name, lambda L: {FOREIGN: (L.extra[ATTRIBUTE] > 1.5).astype(float)})
         out = {key: 0.0 for key in self.supplies}
         out["cross_border_on"] = 1.0
         out["foreign_held"] = np.zeros(L.sector_of.size)
@@ -207,6 +229,8 @@ class CrossBorder:
         factor = np.ones(len(L))
         flow, bought_n = {}, {}
         expected = {}
+        x = float(A.get("currency_second", 1.0))       # the second currency in units of the first (the currencies module)
+        pays, money = [], {}
         for c in (1, 2):
             other = 3 - c
             # firms this group held abroad last year that are no longer there: absorbed by local buyers
@@ -231,6 +255,26 @@ class CrossBorder:
             # owners liquidate where earnings growth falls short of the world average (the currencies module); 0 without it
             sell = owned[c][rng.random(owned[c].size) < self.retreat * (1.0 - openness) + A.get("currency_flight_%d" % c, 0.0)]
             factor[sell] = LOCAL / ABROAD
+            # part 5a: the price of what was bought and sold back, in the buyer's currency: a firm's worth is in the
+            # currency of the country where it sits
+            into_other = x if c == 1 else 1.0 / x       # one unit of the other country's currency, in this group's
+            weights = n[tops[c]] / max(float(n[tops[c]].sum()), 1e-300)
+            prices = np.zeros(len(L))
+            prices[buy] = K[buy] * (1.0 + self.premium) * into_other
+
+            def by_group(amounts, group=tops[c], weights=weights):
+                asked = np.zeros(len(L))
+                asked[group] = weights * float(amounts.sum())
+                return asked
+            if buy.size and tops[c].size:
+                pays += sale_of_firms(L, "firms bought across the border", self.name, prices, by_group)
+            back = float(K[sell].sum()) * (1.0 + self.premium)      # paid by local owners in their own currency
+            if back > 0 and tops[c].size:
+                to_group = np.zeros(len(L))
+                to_group[tops[c]] = weights
+                pays.append(Transfer("firms sold back across the border", payer=OWNERS, receiver=to_group,
+                                     source=self.name, amount=back, sale=True))
+            money[c] = float(prices.sum()) - back * into_other if tops[c].size else 0.0
             bought_n[c] = float(n[buy].sum())
             flow[c] = bought_n[c] - float(n[sell].sum()) - lost
             expected[c] = owned[c].size + buy.size - sell.size
@@ -267,9 +311,16 @@ class CrossBorder:
             cb_gross_flow=gross / total, cb_net_flow=net / total,
             cb_gross_to_hiring=part(gross, hires), cb_net_to_hiring=part(net, hires),
             cb_foreign_share=part(K[abroad].sum(), K.sum()),
-            cb_open=openness)
+            cb_open=openness,
+            cb_money_into_second=money[1],                 # in the first country's currency
+            cb_money_into_home=money[2])                   # in the second country's currency
 
         changes = [Publish(key, value, self.name) for key, value in out.items()]
         if (factor != 1.0).any():
             changes.append(Scale(ATTRIBUTE, factor, self.name))
-        return changes
+            # the funds were paid for their part of each firm bought, so its new owners hold all of it (owners module)
+            if DIRECT in L.extra:
+                d = L.extra[DIRECT]
+                changes.append(Scale(DIRECT, np.where((factor > 1.0) & (d > 0), 1.0 / np.where(d > 0, d, 1.0), 1.0),
+                                     self.name))
+        return changes + pays

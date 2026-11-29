@@ -10,18 +10,24 @@ it can reach, so a merger wave inside closed boundaries runs out by itself.
 
 A merger adds employees and earnings and leaves total capitalization unchanged, then lowers
 the buyer's risk a little. The module publishes which firms were bought and by whom
-(`firms_bought`), so that other modules can tell a firm that was bought from one that closed. It also lowers hiring, because money spent on buying is not spent
-on building.
+(`firms_bought`), so that other modules can tell a firm that was bought from one that closed.
+
+The buyer pays for each firm it buys, in the year of the purchase. The core books the payment as a
+sale (core.py): the buyer pays the target's owners the target's worth at the start of the year
+times one plus a premium (`premium`). It pays from what it has, and lenders lend it the rest. The
+sales module books that loan, and the failure module adds it to the buyer's debt. So money spent
+on buying is not spent on the buyer's own equipment. A fund that holds part of the target is paid
+for its part. The premium is 0.45, the average offer premium for US public targets (core.py,
+ACQUISITION_PREMIUM, which gives the source and the range for firms that are not listed).
 
 The module does not know which firms close in the year. The core makes no purchase in which the
-buyer or the target closes, and takes such purchases off `firms_bought`, `merger_volume` and
-`hiring_drag` before other modules read them.
+buyer or the target closes, and takes such purchases off `firms_bought` and `merger_volume` before
+other modules read them. Nobody pays for a purchase that was not made.
 
-With no source in the book: the base rate, the fall in risk, the drag on hiring, and the choice of
-targets at random.
+With no source in the book: the base rate, the fall in risk, and the choice of targets at random.
 """
 import numpy as np
-from core import Merge, Publish, in_group
+from core import Merge, Publish, in_group, ACQUISITION_PREMIUM
 from modules.sales import sought_by_buying
 
 
@@ -29,23 +35,22 @@ class Mergers:
     name = "mergers"
     replaces = ("second_country",)   # that module applies this rule to each country, so only one of them runs
     reads = ()
-    supplies = ("merger_volume", "hiring_drag", "pool_open", "firms_bought")
+    supplies = ("merger_volume", "pool_open", "firms_bought")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "merger_volume": ("Merger volume", "rate", "Employees bought by the top 100 in the year, as a part of all employees."),
-        "hiring_drag": ("Cut in hiring caused by mergers", "rate", "Fall in the hiring rate, because money spent on buying is not spent on building."),
         'pool_open': ('Reach not yet held', 'share', "Part of the top 100's reach that it does not yet hold."),
     }
 
-    def __init__(self, base_rate=0.15, risk_cut=0.99, drag=2.0, counterforce=1.0, top=100):
+    def __init__(self, base_rate=0.15, risk_cut=0.99, premium=ACQUISITION_PREMIUM, counterforce=1.0, top=100):
         self.base_rate = base_rate    # employees a buyer seeks each year, as a fraction of its own, when targets are plentiful
         self.risk_cut = risk_cut      # the buyer's risk is multiplied by this after a merger
-        self.drag = drag              # fall in the hiring rate per unit of merger volume
+        self.premium = premium        # what a buyer pays above the target's worth, as a part of it (core.py, ACQUISITION_PREMIUM)
         self.counterforce = counterforce   # how strongly resistance slows mergers
         self.top = top
         self.max_targets = 200        # the most firms one buyer can absorb in a year
 
     def start(self, L):
-        return {"merger_volume": 0.0, "hiring_drag": 0.0, "pool_open": 1.0}
+        return {"merger_volume": 0.0, "pool_open": 1.0}
 
     def propose(self, L, rng):
         K, n, ind, sec = L.cap(), L.n, L.ind, L.sector
@@ -113,12 +118,11 @@ class Mergers:
             acquired += got
         volume = acquired / n.sum()
         changes = [Publish("merger_volume", volume, self.name),
-                   Publish("hiring_drag", self.drag * volume, self.name),
                    # the part of dominant capital's reach that it does not yet hold
                    Publish("pool_open", open_sum / weight_sum if weight_sum else 0.0, self.name)]
         changes.append(bought_record([(buyers, targets)], self.name))
         if targets:
-            changes.append(Merge(np.array(buyers), np.array(targets), self.name, self.risk_cut))
+            changes.append(Merge(np.array(buyers), np.array(targets), self.name, self.risk_cut, self.premium))
         return changes
 
 

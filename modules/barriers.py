@@ -33,6 +33,12 @@ one barrier for each sector, a number between 0 and 1.
      the seller's earnings per employee, price, hype and risk. So the sale changes who holds
      the employees and does not change total capitalization. Dominant firms under no barrier
      are free to buy the new firms again.
+     The new firm's owners pay the seller for the part sold, in the year of the sale: its part
+     of the seller's worth at the start of the year, by employees, times one plus the premium
+     paid in acquisitions (`premium`; core.py, ACQUISITION_PREMIUM). They pay with money they
+     put in, out of the money owners have. The core books it as a sale. The new firm takes the
+     part of the seller's debt, and of its interest, that goes with the employees it takes, and
+     the seller keeps the rest.
   5. What wears a barrier down. Each year a barrier falls by a rate, times its own height,
      times the push of dominant capital on its boundaries. The push is the number that the
      boundary contest module publishes. Without that module it is the part of its reach that
@@ -122,10 +128,13 @@ WHAT IS MISSING
     industry worked in both directions.
   - An occupying power dismantled the Zaibatsu, and the rule has no place for one.
   - The Brodet Report made room for foreign buyers, and the model has one country.
-  - The sold firms are not handed to particular new owners.
+  - The new owners of a sold firm are owners as a class, not particular owners. They put in all
+    the money: the new firm borrows nothing for its price.
 """
 import numpy as np
-from core import Scale, Found, Publish, dominant_positions
+from core import Scale, Found, Publish, Transfer, dominant_positions, OWNERS, ACQUISITION_PREMIUM
+from modules.failure import DEBT, INTEREST, WORTH_BEFORE
+from modules.sales import UNCOVERED, PLANT_LENT, PRICE_LENT
 from modules.capacity import PLANT, SPLIT
 from modules.costcutting import CUT
 from modules.sales import PARTS
@@ -149,7 +158,8 @@ class Barriers:
     }
 
     def __init__(self, raise_rate=0.3, full_exposure=0.01, popular_part=0.5, wear_rate=0.05, sell_above=0.5,
-                 sell_part=0.25, bargain_rate=1.0, bargain_keep=0.8, top=100):
+                 sell_part=0.25, bargain_rate=1.0, bargain_keep=0.8, top=100, premium=ACQUISITION_PREMIUM):
+        self.premium = premium            # what the new owners pay above the worth of the part sold, as a part of it (core.py)
         self.raise_rate = raise_rate      # yearly rise of a barrier at full counter-force and full exposure
         self.full_exposure = full_exposure   # a sector's exposure is complete when the outside holdings of its dominant firms reach this part of all employees
         self.popular_part = popular_part  # how much of popular resistance counts toward the counter-force beside roadblocks; 0 leaves roadblocks alone
@@ -280,9 +290,18 @@ class Barriers:
                 for name in SPLIT + tuple(x for x in (CUT,) + PARTS if x in L.extra):
                     changes.append(Scale(name, factor, self.name))
                     extra[name] = L.extra[name][src] * np.array(new_n) / L.n[src]
+            # The new firm takes the debt, the interest and last year's loans that go with its employees (failure and
+            # sales modules), and its part of the seller's worth a year before, for the return to its owners.
+            part = np.array(new_n) / L.n[src]
+            split = tuple(x for x in (DEBT, INTEREST, WORTH_BEFORE, UNCOVERED, PLANT_LENT, PRICE_LENT) if x in L.extra)
             changes.append(Found(np.array(new_n), None, L.h[src].copy(), L.d[src].copy(),
                                  np.array(new_ind, dtype=int), self.name, extra=extra,
-                                 components=L.components_of(src)))
+                                 components=L.components_of(src), parent=src, part=part, split=split))
+            # The new firm's owners pay the seller its part of the seller's worth, with the premium.
+            price = np.zeros(count)
+            np.add.at(price, src, part * L.cap()[src] * (1.0 + self.premium))
+            changes.append(Transfer("parts of firms sold under a barrier", payer=OWNERS, receiver=price, source=self.name,
+                                    amount=float(price.sum()), sale=True))
 
         # Part 2: the counter-force and each sector's exposure raise its barrier.
         counter = min(1.0, A["roadblocks"] + self.popular_part * A["resistance"])

@@ -58,6 +58,9 @@ firm's. Each check builds a small list of firms or a short run and tests one thi
 - 46: the coalitions module keeps a markup far below 1e-16 when it works out the war premium.
 - 47: a firm that pays a price pays all of it itself, before it pays its owners, and what each firm paid itself
   and was lent adds up to the price in the core's record.
+- 48: every sale of a firm, a part of a firm or shares is paid in full, with a payer and a receiver, in mergers,
+  forced sales, purchases across the border, purchases by funds and insiders' trades; a forced sale moves its
+  part of the debt.
 
 Check 6 also tests that the figures a module declares for the workbench are figures it supplies.
 
@@ -917,10 +920,13 @@ def check_sales_account():
                     net = {p: row["received"] - row["paid"] for p, row in parties.items()}
                     to_firms = sum(t["paid"] * ((t["receiver"] == "firms") - (t["payer"] == "firms"))
                                    for t in last["transfers"] if not (t["loan"] or t["price"]))   # a loan or a price is no income
-                    as_price = sum(t["paid"] for t in last["transfers"] if t["price"] and t["payer"] == "firms")
+                    # what firms and the owners of firms paid as prices, less what they received as prices
+                    as_price = sum(t["paid"] * ((t["payer"] in ("firms", OWNERS)) - (t["receiver"] in ("firms", OWNERS)))
+                                   for t in last["transfers"] if t["price"])
                     organs = sum(row["received"] for p, row in parties.items() if p in m.L.buyers)
-                    owning = [p for p in parties if p not in (WAGE_EARNERS, GOVERNMENT) and p not in m.L.buyers]
-                    holders = sum(parties[p]["received"] - parties[p]["loans_received"] for p in owning)
+                    owning = [p for p in parties if p not in (WAGE_EARNERS, GOVERNMENT, OWNERS) and p not in m.L.buyers]
+                    holders = sum(parties[p]["received"] - parties[p]["loans_received"] - parties[p]["price_received"]
+                                  for p in owning)
                     lent, repaid = pub.get("household_debt_lent", 0.0), pub.get("household_debt_repaid", 0.0)
                     assert a["bought_by_wage_earners"] <= max(a["wages"] + net.get(WAGE_EARNERS, 0.0) + lent - repaid, 0.0) + kept + tol
                     assert a["bought_by_government"] <= organs + kept + tol      # money the government holds buys nothing
@@ -3114,7 +3120,7 @@ def check_owners_give_up():
     falling = np.r_[np.arange(50), 399]
     # In the sixth year, with owners giving firms up, firm 399 proposes to buy firms 300 and 301, firm 398 proposes to
     # buy firms 0 and 302, and every firm owes a levy of 0.01. No firm has left the list before then, so positions are
-    # numbers. The buyer publishes its merger volume and a drag on hiring of 2 times it, as the merger module does.
+    # numbers. The buyer publishes its merger volume, as the merger module does.
     from modules.mergers import bought_record
 
     def levy_begin(L):
@@ -3128,7 +3134,7 @@ def check_owners_give_up():
     def buy(L):
         volume = L.n[targets].sum() / L.n.sum()
         return [Merge(buyers, targets, "buyer"), bought_record([(buyers, targets)], "buyer"),
-                Publish("merger_volume", volume, "buyer"), Publish("hiring_drag", 2.0 * volume, "buyer")]
+                Publish("merger_volume", volume, "buyer")]
 
     stand_ins = [Fixed("buyer", sixth(buy)),
                  Fixed("levy", sixth(lambda L: [Transfer("levy", payer=np.full(len(L), 0.01), receiver=GOVERNMENT, source="levy")]),
@@ -3161,11 +3167,11 @@ def check_owners_give_up():
     assert after["n"].size == 348 and set(numbers.tolist()) - set(after["numbers"].tolist()) == set(falling.tolist()) | {302}
     assert np.isclose(r["published"]["given_up_employees"], (50 * 10.0 + 5000.0) / (200 * 10.0 + 160 * 100.0 + 40 * 5000.0))
     # The core records their whole debt as written off against the owners of firms, with what they were worth, more
-    # than they owed. No money moved for it: the year's one transfer is the levy.
+    # than they owed. No money moved for it: the year's transfers are the levy and the price of the one purchase made.
     (w,) = r["written_off"]
     assert w["holder"] == OWNERS and np.isclose(w["amount"], debt[gone].sum(), rtol=1e-12)
     assert np.isclose(w["of_closing"], w["amount"], rtol=1e-12) and np.isclose(w["worth_of_closing"], worth[gone].sum(), rtol=1e-12)
-    assert w["worth_of_closing"] > w["of_closing"] > 0 and [t["label"] for t in r["transfers"]] == ["levy"]
+    assert w["worth_of_closing"] > w["of_closing"] > 0 and [t["label"] for t in r["transfers"] if not t["sale"]] == ["levy"]
     assert np.isclose(r["published"]["debt_owed"], after["debt"].sum())
     assert not np.isin(after["numbers"], falling).any() and np.isin(np.arange(50, 100), after["numbers"]).all()
     # A firm that closes neither buys nor is bought. Firms 300 and 301 stay with their own employees and debt, firm 398
@@ -3179,13 +3185,14 @@ def check_owners_give_up():
     assert np.isclose(r["published"]["closed_employees"].sum(), 50 * 10.0 + 5000.0)
     assert r["published"]["firms_bought"].tolist() == [[398], [302]]
     # The merger volume the next year's modules read counts only the purchase made: firm 302's 100 employees, not the
-    # 310 proposed. The drag on hiring falls in the same proportion.
+    # 310 proposed. Only firm 398 pays, and only for firm 302.
     whole = 200 * 10.0 + 160 * 100.0 + 40 * 5000.0
     assert np.isclose(r["published"]["merger_volume"], 100.0 / whole, rtol=1e-12)
-    assert np.isclose(r["published"]["hiring_drag"], 2.0 * 100.0 / whole, rtol=1e-12)
+    (sale,) = [t for t in r["transfers"] if t["sale"]]
+    assert np.isclose(sale["paid"], worth[302] * 1.45, rtol=1e-12) and sale["receiver"] == OWNERS
     # The firms that close pay no part of the levy: the 349 that do not close pay it all, and their income shows what
     # they paid.
-    (t,) = r["transfers"]
+    (t,) = [t for t in r["transfers"] if not t["sale"]]
     assert np.isclose(t["paid"], 0.01 * 349) and np.isclose(t["paid"], -(after["n"] * after["levy"]).sum())
     assert years[6][0]["published"]["given_up"] == 0
     # With owners_give_up off, owners keep every firm, and nobody closes.
@@ -3210,7 +3217,7 @@ def check_prices_by_firm():
     from modules.capacity import Capacity
     from modules.sales import Sales, PRICE_LENT
     from modules.failure import Failure
-    from core import PAID_AS_PRICE
+    from core import PAID_AS_PRICE, PAID_FOR_FIRMS
     BUYER = "agency"
 
     def run(price, grow=1.0, recorded=None):
@@ -3316,6 +3323,8 @@ def check_prices_by_firm():
     prices = lent = cut = 0.0
     for _ in range(12):
         record = m.L.extra[PAID_AS_PRICE].copy() if PAID_AS_PRICE in m.L.extra else np.zeros(len(m.L))
+        # the price of firms and shares does not cut the payout
+        other = record - (m.L.extra[PAID_FOR_FIRMS] if PAID_FOR_FIRMS in m.L.extra else 0.0)
         earned = np.maximum(m.L.earnings(), 0.0)
         m.step()
         a, s = sales.account, sales.firm
@@ -3327,7 +3336,7 @@ def check_prices_by_firm():
         payers = record > 0
         assert np.allclose((s["price_own"] + s["price_lent"])[payers], record[payers], rtol=1e-9, atol=1e-9)
         assert a["price_unpaid"] == 0.0
-        assert (s["paid"][payers] <= np.maximum(earned - record, 0.0)[payers] * (1 + 1e-12) + 1e-12).all()
+        assert (s["paid"][other > 0] <= np.maximum(earned - other, 0.0)[other > 0] * (1 + 1e-12) + 1e-12).all()
         assert (s["first"] <= np.maximum(s["kept_own"] - record, 0.0) * (1 + 1e-9) + 1e-9).all()
         assert (s["price_lent"][~payers] == 0).all()
         assert a["lent_for_price"] + a["lent_for_plant"] + a["put_in_for_plant"] + float(s["first"].sum()) \
@@ -3445,6 +3454,115 @@ def check_war_premium_near_nothing():
           "violence its markup rises by 0.06, and a firm with a markup of 5 moves as before.")
 
 
+def check_sales_of_firms():
+    """48. Every sale of a firm, a part of a firm or shares is a payment with a payer and a receiver."""
+    from core import PAID_AS_PRICE, PAID_FOR_FIRMS
+    from modules.barriers import Barriers, ID
+    from modules.failure import Failure, DEBT
+    from modules.mergers import bought_record
+    import registry
+    from stage2 import starting_ledger
+
+    # 1. A forced sale. In year 1 the largest firm buys three firms of other industries. In year 2 the barriers module
+    #    makes it sell parts of them (for the test, a barrier above -1 counts as high). The new firms' owners pay the
+    #    seller what the core records, and the new firms take the seller's debt in proportion to their employees.
+    class Stand:
+        name = "stand-in"
+        supplies = ("pressure", "roadblocks", "resistance", "interest_share")
+
+        def __init__(self, plan):
+            self.plan, self.year = plan, 0
+
+        def start(self, L):
+            return {"pressure": 0.0, "roadblocks": 1.0, "resistance": 0.0, "interest_share": 0.2}
+
+        def propose(self, L, rng):
+            self.year += 1
+            buyers, targets = self.plan(L, self.year)
+            changes = [bought_record([(buyers, targets)], self.name)]
+            if len(targets):
+                changes.append(Merge(np.array(buyers), np.array(targets), self.name))
+            return changes
+
+    L = make_ledger(3000, seed=5)
+    c = int(np.argmax(L.cap()))
+    others = [int(p) for p in np.argsort(L.n)[2000:2900] if L.ind[p] != L.ind[c]][-3:]
+    barriers, failure = Barriers(sell_above=-1.0), Failure(owners_give_up=False)
+    m = Model(L, [Stand(lambda L, year: ([c] * 3, others) if year == 1 else ([], [])), barriers, failure])
+    m.step()
+    number = m.L.extra[ID][np.argmax(m.L.cap())]
+    seller = int(np.flatnonzero(m.L.extra[ID] == number)[0])
+    debt = failure.year(m.L)[1]          # what each firm owes this year, before the sale
+    n_before = m.L.n[seller]
+    r = m.step()
+    (sale,) = [t for t in r["transfers"] if t["sale"]]
+    rows = [(t, asked, paid, got) for t, asked, paid, got in m.settlement["check"]["rows"] if t.sale]
+    assert sale["payer"] == OWNERS and sale["receiver"] == "firms" and sale["paid"] > 0
+    assert all(np.isclose(paid, asked, rtol=1e-12) and np.isclose(got, paid, rtol=1e-12) for _, asked, paid, got in rows)
+    seller = int(np.flatnonzero(m.L.extra[ID] == number)[0])
+    new = np.flatnonzero(m.L.extra[ID] < 0)            # the new firms, numbered next year
+    assert new.size > 0 and np.isclose(-m.L.extra[PAID_FOR_FIRMS][seller], sale["paid"], rtol=1e-12)
+    assert np.isclose(m.L.extra[PAID_AS_PRICE][seller], -sale["paid"], rtol=1e-12)
+    moved = m.L.extra[DEBT][new]
+    assert np.isclose(moved.sum() + m.L.extra[DEBT][seller], debt[seller], rtol=1e-12) and moved.sum() > 0
+    per_employee = debt[seller] / n_before
+    assert np.allclose(moved / m.L.n[new], per_employee, rtol=1e-9)
+    assert np.isclose(m.L.extra[DEBT][seller] / m.L.n[seller], per_employee, rtol=1e-9)
+    forced = (sale["paid"], moved.sum() / debt[seller])
+
+    # 2. Every module for 15 years from 3,000 firms, with the border open from the start and every barrier counting
+    #    as high. Each year every sale is paid in full and received in full. What firms paid in sales, less what they
+    #    received, is what the core records for each firm. Each party that holds money holds what it received less
+    #    what it paid. The next year, each firm that paid a price paid it out of its own money or with what lenders
+    #    lent it, and the account of sales shows what the owners of firms paid and received.
+    modules = registry.make(registry.plan())
+    by = {x.name: x for x in modules}
+    by["second_country"].permeability = 1.0
+    by["barriers"].sell_above = -1.0
+    m = Model(starting_ledger(0, 3000), modules, seed=0)
+    seen, lent = {}, 0.0
+    holds = dict(m.L.holds)
+    for year in range(15):
+        record = m.L.extra[PAID_AS_PRICE].copy() if PAID_AS_PRICE in m.L.extra else np.zeros(len(m.L))
+        r = m.step()
+        rows = [(t, asked, paid, got) for t, asked, paid, got in m.settlement["check"]["rows"] if t.sale]
+        for t, asked, paid, got in rows:
+            assert np.isclose(paid, asked, rtol=1e-9, atol=1e-9) and np.isclose(got, paid, rtol=1e-9, atol=1e-9), t.label
+            seen[t.label] = seen.get(t.label, 0.0) + paid
+        by_firms = sum(t["paid"] * ((t["payer"] == "firms") - (t["receiver"] == "firms")) for t in r["transfers"] if t["sale"])
+        if PAID_FOR_FIRMS in m.L.extra:
+            size = sum(t["paid"] for t in r["transfers"] if t["sale"]) + 1.0
+            assert abs(m.L.extra[PAID_FOR_FIRMS].sum() - by_firms) <= 1e-9 * size
+        for p in m.L.holds:
+            row = r["parties"].get(p)
+            if row:
+                assert np.isclose(m.L.holds[p], holds.get(p, 0.0) + row["received"] - row["paid"], rtol=1e-9, atol=1e-6)
+        holds = dict(m.L.holds)
+        a, f = by["sales"].account, by["sales"].firm
+        if year and f is not None:
+            payers = record > 0
+            assert np.allclose((f["price_own"] + f["price_lent"])[payers], record[payers], rtol=1e-9, atol=1e-9)
+            lent += a["lent_for_price"]
+            owners = m.history[-2]["parties"][OWNERS]
+            assert np.isclose(a["owners_sold_for"], owners["sale_received"])
+            assert np.isclose(a["owners_bought_for"], owners["sale_paid"])
+            assert np.isclose(a["paid_into_funds"], owners["price_paid"] - owners["sale_paid"])
+    labels = ("firms bought in mergers", "parts of firms sold under a barrier", "firms bought across the border",
+              "shares bought by funds")
+    assert all(seen.get(x, 0.0) > 0 for x in labels), seen
+    insiders = seen.get("shares bought by insiders", 0.0) + seen.get("shares sold by insiders", 0.0)
+    assert insiders > 0 and lent > 0, seen
+    print(f"48. Sales of firms and shares: a firm forced to sell parts of what it bought is paid {forced[0]:,.0f} by the new "
+          f"firms' owners, as the core records, and the new firms take {forced[1]:.3f} of its debt, the same debt for each "
+          f"employee as it keeps. With every module for 15 years, the border open and every barrier high, every sale is "
+          f"paid and received in full: mergers {seen['firms bought in mergers']:,.0f}, forced sales "
+          f"{seen['parts of firms sold under a barrier']:,.0f}, purchases across the border "
+          f"{seen['firms bought across the border']:,.0f}, shares bought by funds {seen['shares bought by funds']:,.0f}, and "
+          f"insiders' trades {insiders:,.0f}. What firms paid less what they received is what the core records for each "
+          f"firm, each party holds what it received less what it paid, and each firm that paid a price paid it out of its "
+          f"own money or with the {lent:,.0f} that lenders lent.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -3493,4 +3611,5 @@ if __name__ == "__main__":
     check_privileged_group()
     check_war_premium_near_nothing()
     check_prices_by_firm()
-    print("All forty-seven checks passed.")
+    check_sales_of_firms()
+    print("All forty-eight checks passed.")

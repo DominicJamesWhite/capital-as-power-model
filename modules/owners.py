@@ -5,8 +5,8 @@ THE RULE IN PLAIN WORDS
 The model keeps a list of firms. Without this module the list says nothing about who owns
 them. This module gives every firm one more number: the part of the firm that its own large
 owners hold directly. Institutional investors hold the rest. These are funds that hold many
-firms at once. The module changes only this number. It changes no price, earnings,
-employment or capitalization, so every other figure of a run stays the same.
+firms at once. The module changes no price, earnings, employment or capitalization. It
+moves money: into the funds, and from the funds to the owners who sell them shares.
 
   1. At the start, each firm's own owners hold all of it directly. A new firm starts the
      same way.
@@ -14,17 +14,22 @@ employment or capitalization, so every other figure of a run stays the same.
      fewer than the top 100. Institutional investors can buy only listed firms.
   3. Each year the direct owners of a listed firm offer for sale a fixed part of what they
      hold above a controlling block. They never sell the controlling block.
-  4. Two kinds of institutional investor bring money each year:
-       - funds fed from wages, which represent pension funds, bring a fixed part of the
-         wage bill
-       - funds fed from capitalist earnings, which represent mutual funds, hedge funds and
-         similar funds, bring a fixed part of all earnings
-     The two kinds buy the shares on offer in proportion to the money each brings. If the
-     money is less than the value of the shares on offer, only that much is sold.
-  5. In a merger, the buyer's pattern of ownership covers the whole merged firm. The owners
-     of the bought firm are paid off and hold nothing in it afterwards. (core.py, the part of
-     the code that keeps the list of firms and does the bookkeeping, treats every added
-     number on a firm this way.)
+  4. Two kinds of institutional investor are paid money each year:
+       - wage earners pay a fixed part of the wage bill out of their wages into funds fed
+         from wages, which represent pension funds
+       - owners pay a fixed part of all earnings into funds fed from capitalist earnings,
+         which represent mutual funds, hedge funds and similar funds. They pay it out of
+         what firms pay out to them, so they lay out that much less on goods (sales module).
+     Each kind is a party that holds money. The two kinds buy the shares on offer in
+     proportion to the money each was paid in the year, and pay the direct owners the worth
+     of the shares they buy. These are sales in the core's record. If the money is less than
+     the value of the shares on offer, only that much is sold. Money that finds no shares
+     stays with the fund. A fund keeps it and does not spend it on goods. The hype module
+     pays for the shares that insiders trade with the funds out of this money.
+  5. In a merger, the buyer's pattern of ownership covers the whole merged firm. The buyer
+     pays for the bought firm (core.py, the part of the code that keeps the list of firms and
+     does the bookkeeping). The funds are paid for their part of it, split between the two
+     kinds by their parts of all fund holdings, and its direct owners for the rest.
   6. The module traces each firm's capitalization and earnings from the firm to its direct
      owners or to one of the two kinds of fund, and from there to two groups of households:
      the richest 1 per cent, which represents the small minority that holds assets for
@@ -43,9 +48,11 @@ employment or capitalization, so every other figure of a run stays the same.
        owners_reach               part of all employees who work in firms where the institutional
                                   investors together hold at least a controlling block
        owners_placed              part of the funds' new money that found shares to buy
+       owners_fund_money          the money the two kinds of fund hold, as a part of all capitalization
 
 No other module reads these numbers. Ownership is reported and does not change what firms do.
-This follows the literature (see chapter 13 below).
+This follows the literature (see chapter 13 below). The money paid into funds does change what
+is bought, because wage earners and owners do not spend it on goods.
 
 WHAT IT IS BASED ON
 
@@ -111,18 +118,20 @@ per cent in 2010). Hager shows that those three parts moved, so holding them fix
 whole run is this model's own choice. These numbers have no source:
   - 1 firm in 500 is listed
   - direct owners offer 5 per cent a year
-  - funds fed from wages bring 3 per cent of the wage bill
-  - funds fed from earnings bring 20 per cent of earnings
-Part 5 comes from core.py, which treats every merger as a purchase for money and none as an
-exchange of shares.
+  - wage earners pay 3 per cent of the wage bill into funds
+  - owners pay 20 per cent of earnings into funds
+That funds pay the worth of the shares, with no premium, is this model's own choice. In part 5
+the core books every merger as a purchase for money and none as an exchange of shares.
 
 WHAT IS MISSING
 
   - The institutional investors are two running totals, not separate funds, so the module
     cannot show 3 managers holding a fifth of every large firm.
-  - Funds never sell, and pension funds pay nothing out to pensioners.
-  - Money that finds no shares drops out of the account. In the literature, money that
-    chases shares raises their prices, which is hype, and hype is held at 1 in this model.
+  - Funds never sell, and pension funds pay nothing out to pensioners. They receive no
+    part of what firms pay out on the shares they hold.
+  - Money that finds no shares stays with the fund and is never spent. In the literature,
+    money that chases shares raises their prices, which is hype. This module does not
+    move hype.
   - Banks, insurance companies and corporations that hold other corporations are treated
     like other funds.
   - The module does not trace who owns the corporate debt or the government's debt of
@@ -132,9 +141,12 @@ WHAT IS MISSING
     list of firms could hold.
 """
 import numpy as np
-from core import Scale, Publish, top_positions
+from core import Scale, Publish, Transfer, top_positions, WAGE_EARNERS, OWNERS
 
 ATTRIBUTE = "held_directly"     # the part of a firm that its own large owners hold directly
+PENSION = "funds fed from wages"         # a party that holds money: pension funds
+PROFIT_FUNDS = "funds fed from earnings"  # a party that holds money: mutual funds, hedge funds and similar funds
+FUNDS = (PENSION, PROFIT_FUNDS)
 
 
 class Owners:
@@ -142,7 +154,7 @@ class Owners:
     reads = ()
     supplies = ("owners_indirect", "owners_indirect_top", "owners_wide", "owners_income_direct",
                 "owners_income_wage_funds", "owners_income_profit_funds", "owners_top_percent_cap",
-                "owners_top_percent_income", "owners_reach", "owners_placed")
+                "owners_top_percent_income", "owners_reach", "owners_placed", "owners_fund_money")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "owners_indirect": ("Held through funds", "share", "Part of all capitalization held through institutional investors."),
         'owners_indirect_top': ('Top 100 held through funds', 'share', "Part of the top 100's capitalization held through institutional investors."),
@@ -154,6 +166,7 @@ class Owners:
         "owners_top_percent_income": ("Income to the richest 1% as owners", "share", "Part of all income that reaches the richest 1% as owners."),
         "owners_reach": ("Employees in fund-controlled firms", "share", "Part of all employees in firms where funds together hold a controlling block."),
         'owners_placed': ('Fund money placed', 'share', "Part of the funds' new money that found shares to buy."),
+        'owners_fund_money': ('Money held by funds', 'share', "Money that the two kinds of fund hold, as a part of all capitalization."),
     }
 
     def __init__(self, listed_one_in=500, sell_rate=0.05, control_block=0.10, save_wages=0.03,
@@ -162,8 +175,8 @@ class Owners:
         self.listed_one_in = listed_one_in   # 1 firm in this many is listed and can be bought by funds (never fewer than the top 100)
         self.sell_rate = sell_rate           # part of their holding above the controlling block that direct owners of a listed firm offer each year
         self.control_block = control_block   # the block that direct owners never sell; 10 per cent is the upper figure Baines and Hager report from Zeitlin
-        self.save_wages = save_wages         # part of the wage bill that funds fed from wages (pension funds) bring each year
-        self.save_earnings = save_earnings   # part of all earnings that funds fed from capitalist earnings (mutual funds and similar funds) bring each year
+        self.save_wages = save_wages         # part of the wage bill that wage earners pay into funds fed from wages (pension funds) each year
+        self.save_earnings = save_earnings   # part of all earnings that owners pay into funds fed from capitalist earnings (mutual funds and similar funds) each year
         self.rich_direct = rich_direct              # part of directly held shares that the richest 1 per cent own (Hager 2013, Table 2, corporate stocks, 2010); holding one year's figure fixed for the whole run is this model's own choice, and the same table gives 76 per cent for 1953
         self.rich_wage_funds = rich_wage_funds      # part of pension assets that the richest 1 per cent own (Hager 2013, Table 2, 2010); holding one year's figure fixed for the whole run is this model's own choice, and the same table gives 5.5 per cent for 1953
         self.rich_profit_funds = rich_profit_funds  # part of mutual fund assets that the richest 1 per cent own (Hager 2015, for 2010); holding one year's figure fixed for the whole run is this model's own choice, and Hager gives 40 per cent for 1983
@@ -192,9 +205,17 @@ class Owners:
 
     def start(self, L):
         L.add_attribute(ATTRIBUTE, 1.0, 1.0)     # every firm, old or new, starts wholly held by its own owners
+        for party in FUNDS:
+            L.add_party(party, holds=True)
+        L.add_stakes(self.name, self.stakes)
         out = self.measure(L)
-        out["owners_placed"] = 0.0
+        out["owners_placed"] = out["owners_fund_money"] = 0.0
         return out
+
+    def stakes(self, L):
+        """The part of each firm that each kind of fund holds, for the core to pay them when a firm is sold."""
+        through = np.clip(1.0 - L.extra[ATTRIBUTE], 0.0, 1.0)
+        return {PENSION: through * self.wide, PROFIT_FUNDS: through * (1.0 - self.wide)}
 
     def propose(self, L, rng):
         K, E, d = L.cap(), L.earnings(), L.extra[ATTRIBUTE]
@@ -215,13 +236,24 @@ class Owners:
         sold = offer * min(1.0, money / offered) if offered > 0 else offer
         spent = sold.sum()
         out["owners_placed"] = float(spent / money) if money > 0 else 0.0
+        out["owners_fund_money"] = float(sum(L.holds.get(p, 0.0) for p in FUNDS) / K.sum())
+        # wage earners and owners pay into the funds; each fund pays the direct owners for its part of the shares bought
+        pays = [Transfer("paid into funds from wages", payer=WAGE_EARNERS, receiver=PENSION, source=self.name,
+                         amount=float(from_wages), price=True),
+                Transfer("paid into funds from earnings", payer=OWNERS, receiver=PROFIT_FUNDS, source=self.name,
+                         amount=float(from_earnings), price=True)]
+        if spent > 0:
+            for party, part in (PENSION, from_wages / money), (PROFIT_FUNDS, from_earnings / money):
+                if part > 0:
+                    pays.append(Transfer("shares bought by funds", payer=party, receiver=OWNERS, source=self.name,
+                                         amount=float(spent * part), sale=True))
 
         # the mix of the institutional holdings after this year's purchases
         held = ((1.0 - d) * K).sum()
         if held + spent > 0 and money > 0:
             self.wide = float((self.wide * held + spent * from_wages / money) / (held + spent))
 
-        changes = [Publish(key, value, self.name) for key, value in out.items()]
+        changes = [Publish(key, value, self.name) for key, value in out.items()] + pays
         if spent > 0:
             changes.append(Scale(ATTRIBUTE, (d - sold / K) / d, self.name))
         return changes

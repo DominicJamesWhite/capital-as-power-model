@@ -92,6 +92,27 @@ The core records what each firm paid as a price in the year, less what it receiv
 added attribute PAID_AS_PRICE. In a merger the buyer takes the sum. The sales module takes each
 firm's amount out of that firm's own money.
 
+A price can also be marked as a sale: the price of a firm, of a part of a firm, or of shares in one,
+paid in the year of the sale. Every sale has a payer and a receiver, and the payer pays it in full:
+
+  - A firm that pays a sale pays it whatever its earnings of the year. It pays from what it has, and
+    what it lacks, lenders lend it out of what they have. The module that keeps the account of
+    sales books that loan the next year (PRICE_LENT in the sales module), and the failure module adds
+    it to the firm's debt. So a sale is left out of what the core lets a firm pay of its earnings.
+  - The owners of firms, as a class, are a party (OWNERS). They receive the price of a firm that is
+    sold, or of shares that they sell, and they can pay a price, which they pay out of the money they
+    have. The core does not hold their money: the account of sales books what they received and paid.
+    A price is no income to them: they do not spend it on goods.
+  - A party that holds money pays a sale out of what it holds. If it cannot pay a sale in full, the
+    core stops the run.
+
+The core books a merger as a sale. The buyer pays the target's owners its capitalization at the start of
+the year times one plus a premium (Merge.premium, ACQUISITION_PREMIUM unless the module gives another).
+A party that holds part of a firm that is sold, such as a fund, is paid for its part: a module that keeps
+such holdings declares them with Ledger.add_stakes, and the core pays the rest to the owners of firms.
+A module that sells a firm in another way books it with sale_of_firms, which pays the owners of each firm
+in the same way.
+
 The government has one account. A module that makes the government pay more than its tax
 collects, or less, reports the gap, and the core adds up the gaps of all modules. The government
 uses the money it holds before it borrows. It repays its debt, no more than it owes, with what is
@@ -128,7 +149,8 @@ flows of the year:
     the year;
   - each declared debt changed by what its module publishes as lent, less what it publishes as
     repaid and written off, and comes to the debt owed that the module publishes;
-  - a merger passes every holding to the buyer, and a new firm holds nothing.
+  - a merger passes every holding to the buyer, and a new firm holds nothing;
+  - every sale was paid in full, and what the payer paid is what the receivers received.
 
 Two more checks guard the core's own arithmetic in Model._settle, and cannot catch a module's
 fault: in each transfer the receivers got what the payer paid, no more than was asked, and each
@@ -200,13 +222,27 @@ WAGE_EARNERS = "wage earners"      # a party to transfers: it has the wage bill 
 GOVERNMENT = "government"          # a party to transfers: it has what it holds and what it receives in the year
 LENT = "lent to the government"    # the loan that covers what the government is short of in a year (Model._government_loans)
 REPAID = "repaid by the government"
-OWNERS = "owners"                  # the holders of firms' debt in a write-off: the owners of firms, as a class
+OWNERS = "owners"                  # the owners of firms, as a class: the holders of firms' debt in a write-off, and a party
+                                   # that receives the price of a firm or shares it sells and pays prices out of its money
 PUBLIC_DEBT = "public debt"        # the name under which the core checks and lists the public debt that firms hold
 HELD = "public debt held"        # an added attribute: the government's debt that each firm holds, in money.
                                    # The debt module adds it; the core changes it by each year's loans (Model._settle).
 PAID_AS_PRICE = "paid as a price"  # an added attribute: what each firm paid as a price in the last year, less what it
                                    # received as one, in money. The core adds it with the first price that firms pay or
                                    # receive and sets it every year (Model._settle). No module may set it.
+PAID_FOR_FIRMS = "paid in sales"   # an added attribute: the part of PAID_AS_PRICE that the firm paid in sales, less what it
+                                   # received in them: the price of firms, parts of firms and shares. Kept as PAID_AS_PRICE is.
+
+# The premium paid in an acquisition, as a part of the target's worth. The offer premium averages 45 per cent of the
+# target's share price 42 trading days before the offer, in 6,150 control bids for US public targets, 1980 to 2008
+# (Betton, Eckbo, Thompson and Thorburn 2014, as reported by Eckbo, Malenko and Thorburn, "Corporate Takeovers: Theory
+# and Evidence", ECGI working paper 1030/2025, section 7.2). It measures what bidders offer above the market price of
+# listed firms. Most firms bought in the model would not be listed. For such firms Officer (Journal of Financial
+# Economics, 2007) finds prices 15 to 30 per cent below those of comparable listed targets, and later work finds no
+# such discount, so the evidence supports about 0.0 to 0.45 for them. The book gives no figure: it says only that the
+# accountants book a price above book value as intangible assets (chapter 10, "Tobin's Q: adding intangibles"). The
+# model takes 0.45, the one figure measured directly. A premium passes worth from the buyer's owners to the target's.
+ACQUISITION_PREMIUM = 0.45
 
 # A firm that pays out all it has keeps this part of its earnings. It allows for rounding and is not
 # a rule of the model. Without it, a rounding error could leave earnings just below zero. Earnings of
@@ -287,11 +323,14 @@ class MoveMarkup:
 @dataclass
 class Merge:
     """Buyers absorb targets. Employees and earnings add. Capitalization is preserved,
-    then the buyer's risk is multiplied by risk_factor."""
+    then the buyer's risk is multiplied by risk_factor. Each buyer pays the owners of each of
+    its targets the target's capitalization at the start of the year times 1 + premium, as a
+    sale (see the top of this file)."""
     buyers: np.ndarray   # positions in the list of firms
     targets: np.ndarray  # positions in the list of firms, each target at most once
     source: str
     risk_factor: float = 1.0
+    premium: float = ACQUISITION_PREMIUM
 
 
 @dataclass
@@ -299,7 +338,9 @@ class Found:
     """Add new firms.
 
     With `epe` left out, a new firm takes the average base markup of its industry and the
-    default of every other component. With `epe` given, the base markup is set so that the new
+    default of every other component. A new firm made of part of another firm (`parent`, `part`)
+    takes that part of each attribute named in `split`, and the other firm keeps the rest; if the
+    other firm closes in the year, the new firm takes nothing of them. With `epe` given, the base markup is set so that the new
     firm has exactly those earnings per employee. `components` may give values for named
     components; the others take their default. The price of a new firm is not given: the core
     works it out from the wage and the new firm's components, as for every firm."""
@@ -311,6 +352,10 @@ class Found:
     source: str
     extra: dict = None        # optional values for added per-firm attributes; others take their default
     components: dict = None   # optional values for named components; others take their default
+    parent: np.ndarray = None  # for a new firm made of part of a firm that is sold: that firm's position at the start of the year
+    part: np.ndarray = None    # and the part of it that the new firm takes
+    split: tuple = ()          # added attributes, such as a debt, of which the new firm takes that part of the parent's value
+                               # as it stands after the year's other changes, and the parent keeps the rest
 
 
 @dataclass
@@ -353,6 +398,8 @@ class Transfer:
               such as public services that the government sells to firms. Like a loan, it is no
               income to anybody and the payer's earnings do not fall. Unlike a loan, it gives nobody
               a holding of a debt.
+    sale      True when the price is that of a firm, a part of one, or shares in one. A sale is a
+              price, and the payer pays it in full (see the top of this file).
     The core pays out no more than the payer has (see Model._settle). The proposing module must
     have registered an income component with transfers=True if firms pay or receive: the core
     enters there, for each firm, what it received less what it paid, for each employee."""
@@ -363,6 +410,44 @@ class Transfer:
     amount: float = None
     loan: bool = False
     price: bool = False
+    sale: bool = False
+
+    def __post_init__(self):
+        if self.sale:
+            self.price = True
+
+
+def stakes(L):
+    """The parts of each firm that parties hold, from every module that declared holdings with
+    Ledger.add_stakes, as a list of (party, parts), for the firms as they stand now."""
+    out = []
+    for owner in sorted(L.stakes):
+        for party, parts in sorted(L.stakes[owner](L).items()):
+            out.append((party, np.clip(np.broadcast_to(np.asarray(parts, dtype=float), len(L)), 0.0, 1.0)))
+    return out
+
+
+def sale_of_firms(L, label, source, prices, payer):
+    """The sale of whole firms, as transfers. `prices` holds the price of each firm sold, for every firm in the list
+    (0 for a firm not sold). Each party that holds part of a firm (stakes) receives that part of its price, and the
+    owners of firms receive the rest. `payer` is the name of a party, or a function that takes what one receiver
+    gets for each firm sold and returns the money that each firm is asked to pay for it. Returns a list."""
+    prices = np.broadcast_to(np.asarray(prices, dtype=float), len(L))
+    held = stakes(L)
+    total = sum((parts for _, parts in held), np.zeros(len(L)))
+    scale = np.where(total > 1.0, 1.0 / np.maximum(total, 1e-300), 1.0)    # parts that add up to more than the firm
+    shares = [(party, prices * parts * scale) for party, parts in held]
+    shares.append((OWNERS, prices * np.maximum(1.0 - total * scale, 0.0)))
+    out = []
+    for party, amounts in shares:
+        total = float(amounts.sum())
+        if total <= 0:
+            continue
+        if isinstance(payer, str):
+            out.append(Transfer(label, payer=payer, receiver=party, source=source, amount=total, sale=True))
+        else:
+            out.append(Transfer(label, payer=payer(amounts), receiver=party, source=source, sale=True))
+    return out
 
 
 @dataclass
@@ -481,7 +566,8 @@ class Ledger:
         # Parties to transfers other than firms. `holds` lists the parties that keep what they receive
         # until they pay it out, with the money each holds. A party in `parties` and not in `holds`
         # only receives: the model does not follow what it does with the money.
-        self.parties = {WAGE_EARNERS, GOVERNMENT}
+        self.parties = {WAGE_EARNERS, GOVERNMENT, OWNERS}
+        self.stakes = {}         # for each module that keeps parties' holdings of firms: a function that gives them (add_stakes)
         self.holds = {GOVERNMENT: 0.0}
         self.public_debt_of_parties = {}   # the public debt that each party other than firms holds, in money (see hand_public_debt)
         self.opened = False      # True once the first year has begun: the opening holdings of the public debt are then fixed
@@ -563,6 +649,12 @@ class Ledger:
             self.buyers.add(name)
         if orders is not None:
             self.orders[name] = orders
+
+    def add_stakes(self, owner, parts):
+        """Declare that parties hold parts of firms, so that a party is paid for its part when a firm is sold.
+        `parts` is a function that takes the list of firms and returns, for each such party, the part of each firm
+        it holds. A module calls this in its start()."""
+        self.stakes[owner] = parts
 
     # ---- components
 
@@ -1064,11 +1156,15 @@ class Model:
         paid = {}
         for t in self.settlement["transfers"]:
             row = paid.setdefault(t["label"], {"asked": 0.0, "paid": 0.0, "lent_to_government": 0.0, "to_firms": 0.0,
-                                               "paid_as_price": 0.0})
+                                               "paid_as_price": 0.0, "received_as_price": 0.0, "sales_to_firms": 0.0})
             row["asked"] += t["asked"]
             row["paid"] += t["paid"]
             if t.get("price") and t["payer"] == "firms":   # what firms paid as the price of something they got
                 row["paid_as_price"] += t["paid"]
+            if t.get("price") and t["receiver"] == "firms":    # what firms received as the price of something they gave
+                row["received_as_price"] += t["paid"]
+                if t.get("sale"):                           # of that, the price of firms, parts of firms or shares
+                    row["sales_to_firms"] += t["paid"]
             if t["loan"]:                   # money firms lent to the government (above 0) or it repaid them (below 0)
                 row["lent_to_government"] += t["paid"] * ((t["payer"] == "firms") - (t["receiver"] == "firms"))
             elif not t.get("price"):        # what firms received less what they paid: income to them
@@ -1269,6 +1365,9 @@ class Model:
                 size = max(abs(asked), abs(paid), abs(got))
                 self._unbalanced(paid - got, size, f"In the transfer '{t.label}' the payer paid {paid:,.6g} and the "
                                  f"receiver received {got:,.6g}.", [t.source])
+                if t.sale and abs(paid - asked) > BOOKS_ROUNDING * size:
+                    self._unbalanced(paid - asked, size, f"The sale '{t.label}' was not paid in full: the payer paid "
+                                     f"{paid:,.6g} of {asked:,.6g}.", [t.source])
                 if paid < -BOOKS_ROUNDING * size or paid > asked + BOOKS_ROUNDING * size:
                     self._unbalanced(paid - asked, size, f"In the transfer '{t.label}' the payer paid {paid:,.6g}, "
                                      f"which is below nothing or more than the {asked:,.6g} asked.", [t.source])
@@ -1487,7 +1586,7 @@ class Model:
         # --- components and the wage, then earnings per employee
         comp_changes = [c for c in changes if isinstance(c, (SetComponent, ScaleComponent))]
         wage_sets = [c for c in changes if isinstance(c, Set) and c.key == "wage"]
-        transfers = [c for c in changes if isinstance(c, Transfer)]
+        transfers = [c for c in changes if isinstance(c, Transfer)] + self._merger_sales(changes, K0)
         # Write-offs: no money moves. The record names who held the debt, and what the firms that close were worth.
         written_off = []
         for c in changes:
@@ -1503,8 +1602,9 @@ class Model:
         government = None
         recording = sorted(name for name, c in L.info.items() if c.settled)    # the components that record transfers
         self.settlement = {"transfers": [], "parties": {}}
-        if PAID_AS_PRICE in L.extra:    # nothing was paid as a price this year, unless the settlement below says so
-            L.extra[PAID_AS_PRICE] = np.zeros(count)
+        for name in PAID_AS_PRICE, PAID_FOR_FIRMS:   # nothing was paid as a price this year, unless the settlement says so
+            if name in L.extra:
+                L.extra[name] = np.zeros(count)
         if comp_changes or wage_sets or recording or transfers or gaps:
             w0, e0, m0 = L.shared["wage"], L.e.copy(), L.markup().copy()
             old = {name: L.components[name].copy() for name in {c.name for c in comp_changes} | set(recording)}
@@ -1530,8 +1630,9 @@ class Model:
             # What a firm has is its earnings without last year's transfers, which the settlement replaces.
             settled = sum((L.components[name] for name in recording), np.zeros(count))
             means = np.where(closing, 0.0, np.maximum(L.n * (L.e - settled), 0.0) * (1.0 - ROUNDING))
+            # A sale is paid in full whatever the firm earns, so it is left out of what the firm has to pay with.
             by_firms = [(t, np.broadcast_to(np.asarray(t.payer, dtype=float), count))
-                        for t in transfers if not isinstance(t.payer, str)]
+                        for t in transfers if not isinstance(t.payer, str) and not t.sale]
             asked_all = sum((np.where(closing, 0.0, ask) for _, ask in by_firms), np.zeros(count))
             able = np.where(asked_all > means, means / np.maximum(asked_all, 1e-300), 1.0)
             uncollected = sum(float(ask.sum() - (np.where(closing, 0.0, ask) * able).sum())
@@ -1655,10 +1756,11 @@ class Model:
             for s in sources:          # one source in practice; shared equally if several
                 credit(s, (ln_after - ln_now) / len(sources))
             ln_now = ln_after
+        where = np.cumsum(~remove) - 1 if remove.any() else np.arange(count)   # each firm's position after removals
         for c in structural:
             if isinstance(c, Found) and len(c.employees):
                 k = len(c.employees)
-                self._found(c)
+                self._found(c, None if c.parent is None else np.where(remove[c.parent], -1, where[c.parent]))
                 touched = {s: np.concatenate([mask, np.zeros(k, dtype=bool)]) for s, mask in touched.items()}
                 touch(c.source, np.arange(len(L)) >= len(L) - k)
                 ln_after = self._lndk()
@@ -1780,7 +1882,10 @@ class Model:
           - Wage earners have the wage bill of the year.
           - The government, and any other party registered as holding money, has what it held at the
             start of the year and what it receives in transfers during the year.
-          - A party registered as receiving only cannot pay.
+          - A party registered as receiving only cannot pay. The owners of firms (OWNERS) are the one
+            exception: they pay prices in full, out of the money that the account of sales gives them.
+          - A sale is paid in full. A firm pays it whatever it earns; a party that holds money must hold
+            enough for it, or the core stops the run.
 
         A payer that is asked for more than it has pays every one of its transfers in the same
         proportion (a rule made for this model). What a payer does not pay, the receiver does
@@ -1833,7 +1938,10 @@ class Model:
                     raise LedgerError(f"the transfer '{t.label}' of module '{t.source}' has a party as payer and no amount")
                 if not to_firms and t.payer == t.receiver:
                     raise LedgerError(f"the transfer '{t.label}' of module '{t.source}' has '{t.payer}' on both sides")
-                if t.payer != WAGE_EARNERS and t.payer not in L.holds:
+                if t.payer == OWNERS and not t.price:
+                    raise LedgerError(f"module '{t.source}' asked the owners of firms to pay the transfer '{t.label}'. "
+                                      f"They pay only prices, out of the money they have.")
+                if t.payer not in (WAGE_EARNERS, OWNERS) and t.payer not in L.holds:
                     raise LedgerError(f"module '{t.source}' asked '{t.payer}' to pay the transfer '{t.label}'. That "
                                       f"party only receives: the model keeps no money for it.")
                 ask, asked = None, float(t.amount)
@@ -1860,6 +1968,9 @@ class Model:
         lent_by_firm = np.zeros(count)              # what each firm lent the government, less what it repaid the firm
         paid_by_firm = np.zeros(count)              # for the check of the books: all that each firm paid, loans too
         price_by_firm = np.zeros(count)             # what each firm paid as a price, less what it received as one
+        sale_by_firm = np.zeros(count)              # the part of it paid and received in sales
+        prices = {p: {"price_received": 0.0, "price_paid": 0.0, "sale_received": 0.0, "sale_paid": 0.0}
+                  for p in L.parties}                  # what each party received and paid as prices, and of that as sales
         loans = {"lent": 0.0, "repaid": 0.0}        # what firms lent the government in the year, and what it repaid them
         lent_by_party = {}                          # what each party other than firms lent the government, less what it repaid the party
         loans_received = {p: 0.0 for p in L.parties}   # loans and repayments that each party received, and paid
@@ -1876,12 +1987,19 @@ class Model:
                     loans["lent"] += float(paid_by_firms.sum())
                 if t.price:
                     price_by_firm[:] += paid_by_firms
-                paid_by_firm[:] += paid_by_firms
+                if t.sale:
+                    sale_by_firm[:] += paid_by_firms
+                if not t.sale:              # a sale is paid in full, beyond what the firm has (see the top of this file)
+                    paid_by_firm[:] += paid_by_firms
                 row["paid_top"] = float(paid_by_firms[group].sum())
                 row["paid_side"] = float(paid_by_firms.sum())
             else:
                 paid_out[t.payer] += float(total)
                 row["paid_side"] = float(total)
+                if t.price:
+                    prices[t.payer]["price_paid"] += float(total)
+                if t.sale:
+                    prices[t.payer]["sale_paid"] += float(total)
                 if t.loan:
                     loans_paid[t.payer] += float(total)
                     if isinstance(t.receiver, str) and t.receiver == GOVERNMENT:
@@ -1895,26 +2013,36 @@ class Model:
                     loans["repaid"] += float(share.sum())
                 if t.price:
                     price_by_firm[:] -= share
+                if t.sale:
+                    sale_by_firm[:] -= share
                 row["received_top"] = float(share[group].sum())
                 row["received_side"] = float(share.sum())
             else:
                 received[t.receiver] += float(total)
                 row["received_side"] = float(total)
+                if t.price:
+                    prices[t.receiver]["price_received"] += float(total)
+                if t.sale:
+                    prices[t.receiver]["sale_received"] += float(total)
                 if t.loan:
                     loans_received[t.receiver] += float(total)
                     if isinstance(t.payer, str) and t.payer == GOVERNMENT:
                         lent_by_party[t.receiver] = lent_by_party.get(t.receiver, 0.0) - float(total)
 
-        # 1. firms pay out of their earnings
+        # 1. firms pay out of their earnings. A firm pays a sale in full: what it lacks, lenders lend it.
         asked_of_firms = np.zeros(count)
         for row in rows:
-            if row["ask"] is not None:
+            if row["ask"] is not None and not row["t"].sale:
                 asked_of_firms = asked_of_firms + row["ask"]
         able = np.where(asked_of_firms > means, means / np.maximum(asked_of_firms, 1e-300), 1.0)
         for row in rows:
             if row["ask"] is not None:
-                paid = row["ask"] * able
+                paid = row["ask"] if row["t"].sale else row["ask"] * able
                 give(row, paid.sum(), paid)
+        # 1a. the owners of firms pay prices in full, out of the money they have (see the top of this file)
+        for row in rows:
+            if row["ask"] is None and row["t"].payer == OWNERS:
+                give(row, row["asked"])
         # 2. wage earners pay out of the wage bill
         asked_of_wages = sum(row["asked"] for row in rows if row["ask"] is None and row["t"].payer == WAGE_EARNERS)
         able_wages = min(1.0, wage_bill / asked_of_wages) if asked_of_wages > 0 else 1.0
@@ -1935,6 +2063,11 @@ class Model:
                 has = L.holds[p] + received[p]
                 asked = sum(row["asked"] for row in mine)
                 able_p = min(1.0, has / asked) if asked > 0 else 1.0
+                short = [row["t"].label for row in mine if row["t"].sale and row["asked"] > 0]
+                if able_p < 1.0 - BOOKS_ROUNDING and short:
+                    raise LedgerError(f"'{p}' holds {has:,.6g} and was asked for {asked:,.6g}, so it cannot pay in full "
+                                      f"the sale '{short[0]}' of module '{mine[0]['t'].source}'. A party pays a sale "
+                                      f"out of what it holds.")
                 for row in mine:
                     give(row, row["asked"] * able_p)
             waiting = [row for row in waiting if row["paid"] is None]
@@ -1951,8 +2084,13 @@ class Model:
             L.add_attribute(PAID_AS_PRICE, 0.0, 0.0, adds=True, owner="core")
         if PAID_AS_PRICE in L.extra:
             L.extra[PAID_AS_PRICE] = price_by_firm
+        if PAID_FOR_FIRMS not in L.extra and any(row["t"].sale and (row["ask"] is not None or row["parts"] is not None)
+                                                 for row in rows):
+            L.add_attribute(PAID_FOR_FIRMS, 0.0, 0.0, adds=True, owner="core")
+        if PAID_FOR_FIRMS in L.extra:
+            L.extra[PAID_FOR_FIRMS] = sale_by_firm
         parties = {p: {"received": received[p], "paid": paid_out[p], "holds": L.holds.get(p),
-                       "loans_received": loans_received[p], "loans_paid": loans_paid[p]}
+                       "loans_received": loans_received[p], "loans_paid": loans_paid[p], **prices[p]}
                    for p in sorted(L.parties)}
         parties[WAGE_EARNERS]["wage_bill"] = wage_bill
         record = []
@@ -1962,6 +2100,7 @@ class Model:
                            "payer": t.payer if row["ask"] is None else "firms",
                            "receiver": t.receiver if row["parts"] is None else "firms",
                            "asked": row["asked"], "paid": row["paid"], "loan": bool(t.loan), "price": bool(t.price),
+                           "sale": bool(t.sale),
                            "paid_by_top": row.get("paid_top", 0.0),            # the part the hundred largest firms paid
                            "received_by_top": row.get("received_top", 0.0)})   # the part they received
         # For the check of the books at the end of the year (Model._check_books).
@@ -2033,8 +2172,8 @@ class Model:
         every purchase whose buyer or target closes. It leaves the purchase out of the published record of
         purchases, `firms_bought`, as well. It also takes the employees of the targets left out off the merger
         volume, `merger_volume`, which counts employees bought as a part of all employees at the start of the
-        year, and cuts the drag on hiring, `hiring_drag`, in the same proportion as that volume. So the next year
-        every module reads the purchases the core made.
+        year. So the next year every module reads the purchases the core made, and no buyer pays for a purchase
+        that was not made.
 
         A target whose buyer closes then stays in the list with its own debt and its own employees. A target
         that closes ends with its own debt, which the module that closes it writes off, and its employees count
@@ -2049,7 +2188,7 @@ class Model:
                 keep = ~(closing[b] | closing[t])
                 if not keep.all():
                     left_out += float(n[t[~keep]].sum())
-                    c = Merge(b[keep], t[keep], c.source, c.risk_factor)
+                    c = Merge(b[keep], t[keep], c.source, c.risk_factor, c.premium)
             elif isinstance(c, Publish) and c.key == "firms_bought":
                 record = np.asarray(c.value, dtype=np.int64)
                 if record.size:
@@ -2059,12 +2198,30 @@ class Model:
         if left_out > 0:
             volume = [c for c in out if isinstance(c, Publish) and c.key == "merger_volume"]
             if volume:
-                before = float(volume[-1].value)
-                after = before - left_out / float(n.sum())
-                kept = after / before if before > 0 else 1.0
-                out = [Publish(c.key, after, c.source) if c is volume[-1]
-                       else Publish(c.key, c.value * kept, c.source)
-                       if isinstance(c, Publish) and c.key == "hiring_drag" else c for c in out]
+                after = float(volume[-1].value) - left_out / float(n.sum())
+                out = [Publish(c.key, after, c.source) if c is volume[-1] else c for c in out]
+        return out
+
+    def _merger_sales(self, changes, K):
+        """The year's mergers as sales. Each buyer pays the owners of each of its targets the target's capitalization at
+        the start of the year, `K`, times 1 + the merger's premium. Each party that holds part of a target is paid for
+        its part (sale_of_firms). Returns the transfers."""
+        out = []
+        count = len(self.L)
+        for c in changes:
+            if not isinstance(c, Merge):
+                continue
+            b, t = np.asarray(c.buyers, dtype=int), np.asarray(c.targets, dtype=int)
+            if t.size == 0:
+                continue
+            prices = np.zeros(count)
+            prices[t] = K[t] * (1.0 + c.premium)
+
+            def by_buyer(amounts, b=b, t=t):
+                asked = np.zeros(count)
+                np.add.at(asked, b, amounts[t])
+                return asked
+            out += sale_of_firms(self.L, "firms bought in mergers", c.source, prices, by_buyer)
         return out
 
     def _merge(self, c, remove):
@@ -2110,7 +2267,7 @@ class Model:
         L.d[ub] = np.maximum(EH_sum[ub] / (nrr * K_sum[ub]) * c.risk_factor, 1.0)
         remove[t] = True
 
-    def _found(self, c):
+    def _found(self, c, parent=None):
         """Add new firms. Each component takes the value the Found change gives, or its default. A
         component that records transfers starts at 0: the core sets it from the next year's transfers.
         The base markup takes the average of the industry entered, weighted by employees, unless
@@ -2146,6 +2303,16 @@ class Model:
             add = np.full(k, L.extra_default[name]) if g is None else np.asarray(g)
             L.extra[name] = np.concatenate([L.extra[name], add])
         fresh = np.arange(old_size, old_size + k)
+        if parent is not None and c.split:
+            # the new firm takes its part of each named attribute of the firm it was part of
+            alive = parent >= 0
+            part = np.where(alive, np.asarray(c.part, dtype=float), 0.0)
+            whole = np.zeros(old_size)
+            np.add.at(whole, parent[alive], part[alive])
+            for name in c.split:
+                values = L.extra[name]
+                values[fresh] = np.where(alive, values[np.maximum(parent, 0)] * part, 0.0)
+                values[:old_size] = values[:old_size] * (1.0 - whole)
         if c.epe is not None and BASE not in given:
             other = L.other_income()[fresh] if L.has_income() else 0.0
             rest = L.markup()[fresh]                        # with the base at 1
