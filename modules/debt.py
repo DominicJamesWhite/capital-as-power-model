@@ -101,8 +101,8 @@ has; what it does not repay stays owed, and interest it does not pay is lost to 
 The rates of the taxes set in law move with the government's account. After a surplus, owners
 have them cut by `cut_part` of it, theirs faster: Hager, after Streeck, writes of the "successful
 tax resistance waged on the part of increasingly powerful elites" (chapter 4). After a deficit
-the rates rise to bring in `rise_part` of it; most of the time governments "come to rely on
-borrowing from elites instead of taxing them" (the same chapter). Both parts and the pace of the
+the rates rise to bring in `rise_part` of it; the United States government "has come to rely on
+borrowing from elites instead of taxing them" (chapter 1). Both parts and the pace of the
 rise come from the United States federal accounts, 1951 to 2017: the change of receipts that came
 from changes of effective federal rates on corporate profits and on the pay of employees, as a
 part of national product, against last year's federal balance, with the wars, the growth of

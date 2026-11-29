@@ -1833,7 +1833,7 @@ def check_tax_cut():
     he, _ = (c.value for c in h.order_cut(H, income=400.0))
     he2, _ = (c.value for c in h.order_cut(H, income=400.0))
     assert 0.9 < 0.9 * he < 1.0 and 0.9 * he < 0.9 * he * he2 < 1.0
-    # Military jobs rose by 0.02 of the working population, with the account balanced: the parts kept fall by
+    # Military orders rose by 0.02 of all income, with the account balanced: the parts kept fall by
     # war_earnings and war_wages times 0.02.
     B = dict(K, gaps={})
     ae, aw = (c.value for c in Debt(owners_resist=0.0).order_cut(B, income=400.0, armed=0.02))
@@ -1877,7 +1877,7 @@ def check_tax_cut():
           f"pay for keep {ke:.3f} of the rate on earnings and {kw:.3f} of the rate on wages; a deficit of 40 raises them "
           f"by {ce:.3f} and {cw:.3f} times in an income of 400 (by {re_:.3f} and {rw_:.3f} times when it is to bring in a "
           f"part of the deficit); a deficit of 100 years of income raises a rate of 0.9 on earnings until {1 - 0.9 * he:.1e} "
-          f"of earnings is kept, and not past the whole; a rise of military jobs raises the rates; the same figures a year later are answered only for what the first change leaves; whatever the balance the rate "
+          f"of earnings is kept, and not past the whole; a rise of military orders raises the rates; the same figures a year later are answered only for what the first change leaves; whatever the balance the rate "
           f"on earnings loses {1 - np.exp(-Debt().owners_resist):.3f} of itself a year; and the holders of the debt press only "
           f"after two years running of falling unemployment.")
 

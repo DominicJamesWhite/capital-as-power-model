@@ -17,7 +17,7 @@ intensity of stagflation. It never switches merger off.
 The book describes this conduct and gives no rule. This whole rule is this model's own.
 """
 import numpy as np
-from core import Publish, readouts
+from core import Publish
 
 
 class Regime:
@@ -42,9 +42,14 @@ class Regime:
         self.intensity = 0.0
 
     def cohesion(self, L):
-        # Concentration "makes it easier for firms to collude" (chapter 15). Crisis lets "a consensus
-        # emerge within dominant capital", and growth undermines "the ability to coordinate" (chapter 16),
-        # so cohesion rises with slack. The rule that resistance lowers cohesion has no source.
+        # "Consolidation makes it easier for firms to collude", though "that facilitation doesn't imply
+        # that collusion and fusion will actually take place" (chapter 15, note to "Differential advantage"
+        # on how mergers bear on depth). Crises "enable a consensus to emerge within dominant
+        # capital" (chapter 16, "The stagflation norm"), and growth undermines "the ability to coordinate"
+        # (chapter 16, "The imperative of crisis"), so cohesion rises with slack and falls without it.
+        # Under resistance "the ruling class itself starts to bicker" over whether to stop (chapter 16,
+        # "The politics of inflation"), so resistance lowers cohesion. Measuring consolidation by the top
+        # 100's part of all employees, and each effect as a proportion, are this model's own choices.
         A = L.accounts
         slack = 1 + self.slack * (A["unemployment"] - self.usual_unemployment)
         loosened = A.get("breadth_cohesion", 1.0)   # proletarianization loosens cohesion while it lasts (another module); 1 without it

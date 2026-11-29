@@ -11,7 +11,8 @@ capital has to break through its original 'envelope'". The model is not told whe
 Pressure on a boundary is high when dominant capital already holds most of what it can reach.
 Resistance pushes back. A boundary opens while pressure exceeds resistance by a margin, and
 closes again when resistance exceeds pressure by a wide margin. The sector boundary gives way
-before the national one.
+before the national one, as mergers break "their successive social 'envelopes' - from the industry,
+to the sector, to the nation-state, to the world as a whole" (chapter 15, "Breaking the envelope").
 
 The book says who opens the boundaries and why, and gives no rule for when. This whole rule is
 this model's own. The model cannot say what form an opening takes.

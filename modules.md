@@ -516,7 +516,7 @@ The book gives no rule for how large the government's debt is, and no figure for
 
 ### What it reads from other modules and what it gives them
 
-It reads the record of transfers (`transfers`), the government's account (`government`) and last year's unemployment (`unemployment`) from the core, and `interest_owed` and `debt_owed` from the failure module. When module 17 (war and the armed forces) is on, it reads `force_jobs`. It reads the record of who holds the government's debt from the core. From the government's account it reads what the taxes in law asked and the rates in law added up, each as a part of the income it is charged on.
+It reads the record of transfers (`transfers`), the government's account (`government`) and last year's unemployment (`unemployment`) from the core, and `interest_owed` and `debt_owed` from the failure module. When module 17 (war and the armed forces) is on, it reads `force_orders`, or `force_jobs` with `war_by_orders` off. It reads the record of who holds the government's debt from the core. From the government's account it reads what the taxes in law asked and the rates in law added up, each as a part of the income it is charged on.
 
 It publishes six numbers: `interest_share`, `corporate_debt`, `government_debt`, `government_debt_dominant`, and `tax_kept_earnings` and `tax_kept_wages`, each rate in law on earnings and on wages next year as a part of this year's (below 1 after a cut, above 1 after a rise). The failure module reads `interest_share` in the first year only, to set what firms owe. No other module of the basic set reads them. The public debt module reads the government's debt and decides who is taxed for the interest and who receives it. The public debt, privatisation, armed forces and sales modules read the two and multiply their rates by them.
 
@@ -543,7 +543,9 @@ Its own figures, averaged over the last 20 years and the six seeds: interest ter
 - **From 300,000 firms the mix of sales, public debt, privatisation, armed forces and household debt has one slump.** Unemployment rises to 16 per cent and averages 10.6 per cent over the last 20 years (seed 0; 9.3 with `rise_kept` off). 582 firms close, and the number of firms grows to 1.55 million.
 - **US data do not settle the figure for the holders' pressure.** Bohn's own range across his papers of 1998 and 2008, 0.05 to 0.12, and the regression up to 2007 agree. Over 1960 to 2019 the regression gives a figure below 0.
 - **The link between interest and unemployment that US data show does not come out of the model.** The failure module says how far off it is.
-- **The rule has not been read against the book line by line.** It has only been checked for running correctly.
+- **The book supports only the split between debt and equity and the bond as the price of the power to tax.** Every quotation here matches the book (chapter 12, "Material assets" and "The maturity of capitalism"; chapter 13, "The government bond" and the note to "Owners and technocrats") or the paper on disk. The size of the first year's debt, who holds it, the holders' pressure and the moves of the rates in law come from Hager's work and US data, not from the book.
+- **The first year's holdings follow capitalization, and Hager measures assets.** Hager (2015) finds that the large corporations' part of the corporate holdings of public debt moved with their part of all corporate assets. The model gives each firm a part of the first year's debt by its capitalization. That translation is this model's own.
+- **The top 100's holdings are counted by rank.** `government_debt_dominant` adds up what the 100 largest firms by capitalization hold, and the boundary contest uses it as their sway over government agencies (see "Where rules use the rank of the top 100").
 
 ---
 
@@ -815,7 +817,9 @@ Left out of the default run from 30,000 firms over 60 years, seeds 0 to 5, it ch
 - **It wears away gains that have nothing to do with cost.** The drift back in step 3 also removes what a firm gained from price rises or from war. The book says that the gains of inflation "last only as long as the underlying bout of inflation continues" (chapter 16, "Capitalization risk"). It does not say that the spread of methods is what ends them.
 - **The split between cost and price in steps 4 and 5 has no source.** Chapter 16 lists "lowering unit cost faster than the average" and "increasing unit price faster than the average" as separate routes, and gives no rule.
 - **A firm that cuts costs keeps its price.** The book also allows it to sell more for each employee. The model has no count of goods, so it cannot show that.
-- **The rule has not been read against the book line by line.**
+- **Size alone makes a firm's draws smaller.** The book says mergers "stabilize earnings growth" by making firms "ever larger, increasingly intertwined with other larger firms and government bodies", and more involved in setting policies and regulations (chapter 15, "Differential advantage"). In the model only the number of employees counts (`size_scale`). So a large firm is less likely to fall behind its industry, and less likely to owe more than it is worth, because it is large.
+
+Every quotation in this section matches the book (chapter 14, "Regimes of differential accumulation"; chapter 15, "Differential advantage"; chapter 16, "Depth: internal and external", "Cost cutting", "'Productivity' gains" and "Input prices") or the paper on disk.
 - **The size of the draws has no source.** "What the theory says" explains why. In the default run from 30,000 firms, at the end of 60 years and over six seeds, the draws do this:
 
   | Measure, within industries | With the draws | Without them (`whole_spread` off, `gain` 0) | US data |
@@ -951,7 +955,7 @@ The book calls the two routes regimes. In a breadth regime the largest firms gro
 
 ### What the theory says
 
-Chapter 12, "The differential underpinnings of universal sabotage". Chapter 14, "It's all relative" and Propositions 1, 2 and 8. Chapter 16, "Stop-gap". Chapter 17, "Amalgamation versus stagflation", "A new type of cycle" and "Out of bounds".
+Chapter 12, "The differential underpinnings of universal sabotage". Chapter 14, "It's all relative" and Propositions 1, 2 and 8. Chapter 15, the note to "Differential advantage" on how mergers bear on depth. Chapter 16, "The imperative of crisis", "The stagflation norm", "The politics of inflation" and "Stop-gap". Chapter 17, "Amalgamation versus stagflation", "The pattern of conflict", "A new type of cycle", "Out of bounds" and the postscript.
 
 - "The primal drive of modern business enterprise is not to meet but to beat the average."
 - For dominant capital, mergers are "the path of least resistance".
@@ -959,13 +963,15 @@ Chapter 12, "The differential underpinnings of universal sabotage". Chapter 14, 
 - "Temporary declines in mergers and acquisitions typically were 'compensated' for by sharp increases in stagflation; and when amalgamation resumed, with dominant capital breaking through its existing envelope and into a broader universe, stagflation promptly abated" (chapter 17).
 - The two exclude each other, because "the power processes that support one type of differential accumulation tend to undermine the other". In the United States their correlation went from "a positive 0.06 in 1927 (virtually no correlation) to a negative 0.95 in 2007".
 - This is not a law: "there is nothing automatic or equilibrating about them". If the grip of dominant capital loosens, "so will differential accumulation and its cycles of breadth and depth".
-- On acting together: "Consolidation makes it easier for firms to collude" (chapter 15), and crises "enable a consensus to emerge within dominant capital that inflation can be used with relative impunity" (chapter 16).
+- On acting together: "Consolidation makes it easier for firms to collude", but "that facilitation doesn't imply that collusion and fusion will actually take place" (chapter 15). Crises "enable a consensus to emerge within dominant capital that inflation can be used with relative impunity" (chapter 16).
+- Growth works against it "by undermining the ability to coordinate and exercise organized power" (chapter 16).
+- When people resist inflation, "the ruling class itself starts to bicker over the spoils of the process, over how to manage it and over whether or not to terminate it" (chapter 16).
 
 The book describes this conduct and gives no rule. The whole rule below is this model's own.
 
 ### What the module does each year
 
-1. **It works out cohesion,** a number between 0 and 1 that says how far the top-100 firms can act together. It starts from the part of all employees who work for the top 100. Unemployment above 5 per cent raises it, by 20 per cent of itself for each point. Popular resistance lowers it in proportion: at full resistance cohesion is 0.
+1. **It works out cohesion,** a number between 0 and 1 that says how far the top-100 firms can act together. It starts from the part of all employees who work for the top 100. Unemployment changes it by 20 per cent of itself for each point away from 5 per cent: it rises above 5 per cent and falls below, to 0 when nobody is out of work. Popular resistance lowers it in proportion: at full resistance cohesion is 0.
 2. **It compares recent mergers with the longer past.** It takes the average merger volume of the last 5 years and of the last 20 years.
 3. **It moves the intensity of stagflation.** If the 5-year average is below the 20-year average, the intensity rises by 0.15. Otherwise it falls by 0.10.
 4. **Cohesion caps the intensity.** The intensity cannot be above 4 times cohesion, or above 1, or below 0. Without the ability to act together there are no price rises in concert.
@@ -1036,8 +1042,9 @@ It does not run by default. These are the changes when it runs in place of `regi
 - **Mergers and stagflation do not clearly move in opposite directions as the book reports.** This is the model's clearest disagreement with the theory. In tests with the three versions in module 15, the two never moved in opposite directions, and no period of stagflation ended because a boundary opened to new mergers.
 - **The rule looks back over fixed numbers of years.** A fixed window gives an echo when an old value drops out of it. Periods of stagflation come about every 22 years in runs. A test with a version that has no fixed memory still gave them every 22 to 24 years, so that rhythm does not come from the window.
 - **One intensity for all of dominant capital** leaves out the rival groups inside it. The coalitions module adds them.
-- **The rule that resistance lowers cohesion has no source.** Nor does the 4 in step 4.
-- **The rule has not been read against the book line by line.**
+- **The form of the cohesion rule has no source.** The book gives the direction of each effect: consolidation makes collusion easier, slack lets a consensus form, and resistance sets the rulers bickering. How large each effect is, and that they multiply, is this model's own. So is the 4 in step 4, a limit on the intensity that no source gives.
+- **Cohesion starts from the count of 100.** It is the top 100's part of all employees, a figure the book uses to measure dominant capital after the fact. The book also says consolidation only makes collusion easier, and does not make it happen. A measure over all firms, or the bodies firms form to act together, would not depend on the count.
+- **Every quotation in this section matches the book.** No rule here goes against the book. The comparison of the last 5 years of mergers with the last 20 is this model's own reading of "temporary declines in mergers and acquisitions".
 
 What should happen: mergers first, then a stall, then stagflation, then mergers again when a boundary opens. The pattern should be loose while the top 100 are small and tighter as they grow. If resistance takes cohesion low enough, the module cannot raise the intensity, and dominant capital has no route left. The model must be able to show that outcome, and it does not correct it.
 
@@ -1099,13 +1106,19 @@ It publishes two numbers.
 
 | Number | Who reads it | What it does there |
 |---|---|---|
-| `resistance` (popular resistance) | Sabotage | Raises the unemployment at which wages keep pace with prices, and weakens dominant capital's hold on its target markup |
-| | Stagflation | Raises the part of each price rise that wages obtain |
-| | Choosing between buying firms and raising prices (module 7) | Lowers cohesion |
+| `resistance` (popular resistance) | Sabotage | Weakens dominant capital's hold on its target markup. Without the labour module, it also raises the unemployment at which wages keep pace with prices |
+| | Stagflation | Raises the part of each price rise that wages obtain, only when the labour module is off. With it on, as by default, the strength of labour takes its place |
+| | Choosing between buying firms and raising prices (module 7, and module 15, which runs by default) | Lowers cohesion. In module 15 it also lowers the intensity of stagflation, and with slack sets how far people cannot resist |
 | | Spending in a slump (module 43) | Presses government agencies to buy from firms when unemployment is above 5 per cent |
 | | Redistribution (module 44) | Wins a law that taxes firms' earnings and pays wage earners, and slows owners in weakening it |
-| `roadblocks` | Mergers | Cuts how much each buyer seeks |
-| | Opening boundaries (module 9) | Keeps boundaries shut, and can close them |
+| | Policy rate (module 22) | Brings about the change of policy once it passes a level |
+| | Risk shaping (20) and protections (23) | Limits what government agencies grant, and weakens enforcement |
+| | Public debt (21) and privatisation (24) | Narrows the top 100's tax advantage, and slows their takeover of public services |
+| | Barriers (25) | Adds to the counter-force that raises barriers |
+| | Proletarianization, eruptions, energy and costs shifted onto others | Stalls the drawing in of new workers; sets when an eruption can start; raises the energy that command takes; limits the burdens firms can shift and returns some of them |
+| `roadblocks` | Mergers, the second country (35) and cross-border ownership (36) | Cuts how much each buyer seeks |
+| | Opening boundaries (module 9) and the boundary contest (14) | Keeps boundaries shut. In module 9 it can also close them |
+| | Barriers (25) | Adds to the counter-force that raises barriers |
 
 It also reads, from other modules, `protection_anger`, `energy_grievance` and `externalisation_grievance` (each adds to popular resistance), `repression`, `eruption_stays_force` and `household_debt_placation` (each wears it down) and `sovereign_relief` (wears roadblocks down).
 
@@ -1123,7 +1136,9 @@ Its own figures, averaged over the last 20 years and the six seeds: popular resi
 
 - **Two numbers describe everything people do.** The module cannot say who resists, how, or what new form the resistance takes.
 - **Wage earners' losses to tax and interest do not feed resistance.** Some modules make wage earners pay tax and interest. The core publishes what they lose, and this module does not read it.
-- **The rule has not been read against the book line by line.**
+- **Popular resistance rises with the size of the top 100, which the book does not support.** Step 1 adds 0.02 for each unit of the part of all employees who work for the top 100 (`from_power`). The book says the population is "impartial to breadth", and that few find reason to resist consolidation "let alone to do so politically" (chapter 16, "The politics of inflation"). In the book the population demands "to rein in the leading corporations" when inflation hits it.
+- **Unemployment raises resistance, while the book says crises also weaken it.** The population is "almost always hostile to depth", and depth comes with unemployment, so anger rises with it. But the book also says crises "undermine the ability of most people to resist price increases" (chapter 16, "The stagflation norm"). Here unemployment only adds to resistance. Module 15 takes the weakening into account in its own rule, through slack.
+- **The other rules follow the book.** Resistance rises with inflation and raises dominant capital's risk (chapter 11, "Risk and power"; chapter 16, "Capitalization risk" and "The politics of inflation"). Roadblocks rise with mergers (chapter 15, "Three transformations"). Every quotation in this section matches the book. The sizes are this model's own.
 
 The module needs two levels. With a single level, anger at inflation keeps every boundary shut, which contradicts the book's statement that the population is "impartial to breadth".
 
@@ -1143,7 +1158,7 @@ This module opens and closes the two boundaries that limit what a top-100 firm c
 
 ### What the theory says
 
-Chapter 14, Proposition 5 and "Historical paths". Chapter 15, "Differential advantage" with its footnote, "Three transformations" and "Breaking the envelope".
+Chapter 14, Proposition 5 and "Historical paths". Chapter 15, "Differential advantage" with its footnote, "Three transformations", "Breaking the envelope" and "Foreign investment and differential accumulation".
 
 - Dominant capital opens its own boundaries: "to take advantage of this broader pool, dominant capital has to break through its original 'envelope'".
 - Merger "creorders the very conditions on which it is based", and mergers "create a strong drive toward 'jurisdictional integration'".
@@ -1171,7 +1186,7 @@ The book says who opens the boundaries and why. It gives no rule for when. The w
 | `speed` | 0.2 | How far a boundary moves in a year for each unit of net pressure | No source |
 | `close_margin` | 0.3 | How far roadblocks must exceed pressure before a boundary closes | No source |
 
-The order of the boundaries, sector first and then nation, is fixed in the code. It follows the book's account of the United States.
+The order of the boundaries, sector first and then nation, is fixed in the code. It follows the book: mergers break through "their successive social 'envelopes' — from the industry, to the sector, to the nation-state, to the world as a whole" (chapter 15, "Breaking the envelope").
 
 ### What it reads from other modules and what it gives them
 
@@ -1207,7 +1222,8 @@ It does not run by default. These are the changes when it runs in place of `boun
 - **It cannot say what form an opening took.** The module can say that a boundary gave way and when. It cannot say whether the opening was a trust, a conglomerate or the sale of state assets.
 - **There is nothing beyond the nation.** The book's widest "envelope" is the world. This module has one economy. The second country module (module 35), which runs by default, adds a second.
 - **Opening a boundary has not been seen to end a period of stagflation,** as the book says it should. This was looked for in tests with the three versions of module 7 in module 15.
-- **The rule has not been read against the book line by line.**
+- **Pressure is measured on the top 100.** It is the part of their reach that the 100 largest firms hold, so the count of 100 decides when a boundary gives. The book measures dominant capital this way after the fact.
+- **The book supports who opens a boundary and why, and the order.** It gives no threshold, speed or margin, and no rule that roadblocks close a boundary. Its examples of barriers raised again, such as the Glass-Steagall Act, are events, not a rule. Every quotation in this section matches the book.
 
 What should happen: a wave of mergers ends when the firms inside the open boundaries are bought up, stagflation follows while pressure builds, and a new wave starts when the boundary gives way. Where roadblocks are strong, a boundary should stay shut for a long time or close again, as the book describes for the 1930s.
 
@@ -2381,7 +2397,7 @@ The book and the paper give no rule, no threshold and no rate for any of this. N
 
 All three versions share two steps.
 
-- **Cohesion.** Each works out cohesion exactly as module 7 does. Cohesion is a number between 0 and 1 that says how far the top 100 can act together. It starts from the part of all employees who work for the top 100. Unemployment above 5 per cent raises it, and popular resistance lowers it.
+- **Cohesion.** Each works out cohesion exactly as module 7 does. Cohesion is a number between 0 and 1 that says how far the top 100 can act together. It starts from the part of all employees who work for the top 100. Unemployment above 5 per cent raises it, unemployment below 5 per cent lowers it, and popular resistance lowers it.
 - **The limit.** The intensity of stagflation cannot be above 4 times cohesion, or above 1, or below 0.
 
 Between those two steps, each version moves the intensity in its own way.

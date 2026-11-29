@@ -6,9 +6,17 @@ depth", so inflation and unemployment meet popular resistance. Merger meets "roa
 contradictions and counter-forces" of another kind: institutions that cannot adapt quickly.
 
 The module holds one level of each. Popular resistance rises under stagflation and when
-unemployment is far from its usual level. It lets wages keep up with prices, lowers the cohesion
-of dominant capital, and raises its risk. Roadblocks rise with the volume of mergers. They slow
-mergers and hold boundaries closed. Both fade when their causes are absent.
+unemployment is above its usual level. It lets wages keep up with prices, lowers the cohesion
+of dominant capital, and raises its risk. Roadblocks rise with the volume of mergers: "as
+amalgamation builds up momentum, it also generates higher and higher roadblocks" (chapter 15,
+"Three transformations"). They slow mergers and hold boundaries closed. Both fade when their
+causes are absent.
+
+Popular resistance also rises a little with the part of all employees who work for the top 100
+(from_power). The book does not support this: it calls the population "impartial to breadth", and
+says that few find reason to resist consolidation (chapter 16, "The politics of inflation").
+Unemployment here only adds to resistance, though the book also says crises "undermine the ability
+of most people to resist price increases" (chapter 16, "The stagflation norm").
 
 Two numbers for a whole society is the largest simplification in the model. No rate has a source.
 """
