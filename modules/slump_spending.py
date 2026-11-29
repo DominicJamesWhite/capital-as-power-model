@@ -100,9 +100,9 @@ These are this model's own choices:
 WHAT IS MISSING
 
 The government agencies buy from all firms through the sales account. US data show other choices in a slump
-that are not here: bailouts of banks and large firms (the risk shaping module borrows for them,
-and the money is not paid to anybody), cuts in taxes on owners, military orders, and transfers to
-wage earners. The rule does not say for whom the government agencies buy.
+that are not here: bailouts of banks and large firms paid in money (the risk shaping module
+books a bailout as a fall in risk, and no money moves), cuts in taxes on owners, military orders,
+and transfers to wage earners. The rule does not say for whom the government agencies buy.
 """
 from core import Transfer, Publish, lend_to_government, GOVERNMENT
 from modules.debt import REPAID

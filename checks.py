@@ -1,4 +1,4 @@
-"""Thirty-four checks of the model's bookkeeping. They test the arithmetic, not the theory.
+"""Thirty-nine checks of the model's bookkeeping. They test the arithmetic, not the theory.
 
 The core is the part of the code in core.py that keeps the list of firms and does the bookkeeping.
 Differential capitalization is the average capitalization of the largest firms against the average
@@ -43,6 +43,9 @@ firm's. Each check builds a small list of firms or a short run and tests one thi
 - 35: each firm of dominant capital holds back production by the unsold part of its own goods.
 - 36: cost cutting's drift back toward the industry adds to the year's other moves of the markup by an amount.
 - 37: firms in finance industries hold household debt, and are paid its interest by what they hold.
+- 38: the sizes of new firms follow the Census table of new firms.
+- 39: a bailout lowers the top 100's risk and adds nothing to the government's debt, and the public debt
+  that firms hold comes to what they lent.
 
 Check 6 also tests that the figures a module declares for the workbench are figures it supplies.
 
@@ -2504,6 +2507,54 @@ def check_new_firm_sizes():
           f"of what was put into them. The average new firm is {part @ size / per_firm:.3f} of the average firm.")
 
 
+def check_bailout_once():
+    """A bailout is booked once, as a fall in the top 100's risk. It adds nothing to the government's debt, and
+    the public debt that firms hold always comes to what they lent the government, less what it repaid them."""
+    from modules.debt import Debt
+    from modules.risk_shaping import RiskShaping
+    from core import HELD
+
+    # A stand-in module makes the government pay wage earners 100 a year with no tax, so owners lend it 100.
+    class Spend:
+        name = "spend"
+
+        def start(self, L):
+            return {}
+
+        def propose(self, L, rng):
+            return [Transfer("pay", payer=GOVERNMENT, receiver=WAGE_EARNERS, source=self.name, amount=100.0)] + \
+                lend_to_government("short", 100.0, L, GOVERNMENT, self.name)
+
+    def run(workforce, one_price):
+        L = make_ledger(300, seed=3)
+        L.shared["workforce"] = workforce * float(L.n.sum())
+        debt = Debt(government_part=0.0, holders_press=0.0, cut_surplus=False, one_price=one_price)
+        m = Model(L, [debt, RiskShaping(top=30), Spend()], top=30)
+        top = np.argsort(m.L.cap())[-30:]
+        before = float(m.L.cap()[top].sum())
+        lent, worth = 0.0, 0.0
+        for _ in range(5):
+            r = m.step()
+            lent += float(r["government"]["lent"])
+            worth += float(r["published"]["bailout_worth"])
+        return m, debt, lent, worth, before, top
+
+    # Unemployment of 60 per cent is a complete crisis: the top firms are bailed out every year.
+    for one_price in (True, False):
+        m, debt, lent, worth, before, top = run(2.5, one_price)
+        held = float(m.L.extra[HELD].sum())
+        assert worth > 0 and m.history[-1]["published"]["risk_relief_bailout"] > 0
+        assert np.isclose(lent, 500.0) and np.isclose(held, lent), (lent, held)
+        assert np.isclose(m.L.accounts["government_debt"], debt.added) and np.isclose(debt.added, 400.0)
+    # Full employment is no crisis: no bailout, and the debt is still what was lent.
+    m, debt, lent_calm, worth_calm, _, _ = run(1.0, True)
+    assert worth_calm == 0.0 and m.history[-1]["published"]["risk_relief_bailout"] == 0.0
+    assert np.isclose(float(m.L.extra[HELD].sum()), lent_calm)
+    print(f"39. A bailout booked once: in five years of crisis the bailouts add {worth:,.0f} to the worth of the top 30 "
+          f"firms and nothing to the government's debt. Firms lent the government {lent:,.0f} and hold {held:,.0f} of its debt, "
+          f"with and without one price. With no crisis there is no bailout.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -2543,4 +2594,5 @@ if __name__ == "__main__":
     check_drift_as_amount()
     check_household_debt_holders()
     check_new_firm_sizes()
-    print("All thirty-eight checks passed.")
+    check_bailout_once()
+    print("All thirty-nine checks passed.")

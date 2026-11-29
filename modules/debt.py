@@ -29,12 +29,11 @@ Every holding is valued at one price (`one_price`). The debt is a stream of inte
 and Nitzan and Bichler write that the power to tax was "discounted as vendible bonds on the open
 market" (chapter 13, "The government bond"). So each year, before the year's loans, the module
 values each firm's holdings so that together they come to the debt. For example, if firms hold
-600 and the debt is 900, each firm's holdings are multiplied by 1.5. The price moves for four
+600 and the debt is 900, each firm's holdings are multiplied by 1.5. The price moves for three
 reasons:
 
   - the debt grows and shrinks with all income, because the government's interest is a fixed
     part of income, and nobody lends that change
-  - what the government borrows to bail out the top 100 adds to the debt, and nobody lends it
   - the proceeds of privatisation retire debt, and nobody is repaid
   - the holdings of firms that closed leave the record, and the debt they held is still owed
 
@@ -47,8 +46,8 @@ taken to equal dominant capital's part of all capitalization, and firms are repa
 to their capitalization.
 
 Other modules change the government's debt, and the numbers they publish are 0 when they
-are off. The risk shaping module publishes what the government borrows to bail out dominant
-capital. The modules that tax at a rate set in law (public debt, privatisation, the armed
+are off. A bailout adds nothing to the debt: the risk shaping module books it as a fall in the
+risk of dominant capital, and no money moves. The modules that tax at a rate set in law (public debt, privatisation, the armed
 forces, sales, and this module) report what they leave the government short of or with to
 spare, the module for spending in a slump reports what it spends, and the core keeps one account
 for the government: owners lend it what it is short of
@@ -178,7 +177,7 @@ year as the spending; here it comes in the year after module 17 publishes it. In
 war, owners let the government tax them to pay for the war that their own contractors supply.
 
 With no source in the book: the interest part of the first year, the government's interest stream
-as a fixed part of all income, the stock that bailouts add to the debt and proceeds take from
+as a fixed part of all income, the stock that borrowing adds to the debt and proceeds take from
 it, the tax pressed by the holders of the added debt and its single rate on all income, the
 number of years of falling unemployment before they press, the first year's holdings in
 proportion to capitalization, one price for debt that was lent and debt that nobody lent, the form of the rise as a part of what is kept, and military jobs as a measure of
@@ -233,7 +232,7 @@ class Debt:
         self.ordered = (1.0, 1.0)            # the change ordered last year: each rate on earnings and on wages next year, as a part of this year's
         self.published = (1.0, 1.0)          # the same change with the owners' wearing down, as published
         self.debt = None                  # the debt that firms owe (the failure module); None without it
-        self.added = 0.0                  # debt added by bailouts and by borrowing to spend, less debt retired with the proceeds of privatisation, in money
+        self.added = 0.0                  # debt added by borrowing to spend, less debt repaid and debt retired with the proceeds of privatisation, in money
 
     def accounts(self, L):
         capitalist = L.earnings().sum()
@@ -268,10 +267,10 @@ class Debt:
 
     def propose(self, L, rng):
         A = L.accounts
-        # Last year's borrowing for bailouts and in place of tax, less last year's repayment and proceeds of
-        # privatisation (other modules; 0 without them).
+        # Last year's borrowing in place of tax, less last year's repayment and proceeds of privatisation
+        # (other modules; 0 without them). A bailout adds nothing: it lowers risk, and nobody lends for it.
         lent = sum(row.get("lent_to_government", 0.0) for row in A.get("transfers", {}).values())
-        self.added += A.get("bailout_borrowing", 0.0) + lent - A.get("privatisation_proceeds", 0.0)
+        self.added += lent - A.get("privatisation_proceeds", 0.0)
         # What firms owed last year and the debt they owed (the failure module).
         if "interest_owed" in A:
             self.share = float(A["interest_owed"])
