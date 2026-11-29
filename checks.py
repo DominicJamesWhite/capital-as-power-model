@@ -3590,24 +3590,23 @@ def check_ages_and_funds():
     owners.propose = lambda L, rng: proposed.append(propose(L, rng)) or proposed[-1]    # keep what the module proposes
     for year in range(20):
         W, wage = m.L.shared["workforce"], m.L.shared["wage"]
-        y, o, r65, r80 = ages.groups
-        scale = W / (ages.part * (y + o))                  # the people of working age follow the working population
-        y, o = y * scale, o * scale
-        R = r65 + r80
+        before = ages.people.copy()
+        k = 65 - 20
+        before[:k] *= W / (ages.part * before[:k].sum())  # the people of working age follow the working population
+        R = float(before[k:].sum())
         numbers, d0, K0 = m.L.extra[ID].copy(), m.L.extra[ATTRIBUTE].copy(), m.L.cap()
         r = m.step()
         p = r["published"]
         # people: all people change by those who reach 20 and come from abroad, less those who die; the retired change
         # by those who retire, less the retired who die; and nobody else moves between groups
-        d = ages.deaths
-        after = ages.groups
-        came = (ages.come_of_age + ages.migration) * ages.part * (y + o)
-        died = d[0] * y + d[1] * o + d[2] * r65 + d[3] * r80
-        assert np.isclose(sum(after), y + o + R + came - died, rtol=1e-12)
-        assert np.isclose(after[2] + after[3], R + o / ages.widths[1] - d[2] * r65 - d[3] * r80, rtol=1e-12)
-        assert np.isclose(p["ages_natural_increase"], (after[0] + after[1]) / (y + o) - 1.0, rtol=1e-9)
+        after, died = ages.people, before * ages.death
+        came = (ages.come_of_age + ages.migration) * ages.part * before[:k].sum()
+        assert np.isclose(after.sum(), before.sum() + came - died.sum(), rtol=1e-12)
+        retired_now = before[k - 1] - died[k - 1]           # those who turned 65
+        assert np.isclose(after[k:].sum(), R - died[k:].sum() + retired_now, rtol=1e-12)
+        assert np.isclose(p["ages_natural_increase"], after[:k].sum() / before[:k].sum() - 1.0, rtol=1e-9)
         assert np.isclose(p["retired"], R, rtol=1e-12)
-        people += o / ages.widths[1]
+        people += retired_now
         # Social Security: wage earners pay this year's benefits in the same year, all of which retired people receive
         (ss,) = [t for t in r["transfers"] if t["label"] == "Social Security"]
         assert ss["payer"] == WAGE_EARNERS and ss["receiver"] == RETIRED
@@ -3637,9 +3636,9 @@ def check_ages_and_funds():
         after = np.array([m.L.extra[ATTRIBUTE][where[int(k)]] for k in numbers[stay]])
         assert np.allclose(after, (d0 * np.asarray(scale.factor))[stay] if np.ndim(scale.factor) else d0[stay] * scale.factor, rtol=1e-9)
         moved_all += abs(moved)
-    print(f"49. Ages and funds: over 20 years with every module, {people:,.0f} people retire, the retired people at the end "
-          f"of each year are those at the start plus those who retired less those who died, and the natural growth of the "
-          f"working population is those who come of age and other changes less those who retire. Wage earners pay "
+    print(f"49. Ages and funds: over 20 years with every module, {people:,.0f} people retire. Each year all people change by those "
+          f"who reach 20 and come from abroad, less those who die; retired people change by those who turn 65, less "
+          f"the retired who die; and the natural growth is the growth of people of working age. Wage earners pay "
           f"{paid_ss:,.0f} of Social Security, each year what retired people receive for it in the same year. Each fund "
           f"and the insiders hold what they received less what they paid. The shares that direct owners gained or lost, "
           f"{moved_all:,.0f} at the start of each year's prices, are what the funds and insiders sold and bought in the "

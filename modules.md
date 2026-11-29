@@ -2882,15 +2882,15 @@ These sources say who owns and how much at certain dates. They give no rule for 
 
 ### What the module does each year
 
-The module keeps, for every firm, the part that its own owners hold directly. Three kinds of fund hold the rest: defined benefit pension funds, defined contribution accounts and owners' funds such as mutual funds. Each fund is a party that holds money and shares. Pensions are deferred pay, held for use: money paid in from wages comes back to retired people, who spend it. Owners' funds are held for accumulation.
+The module keeps, for every firm, the part that its own owners hold directly. Three kinds of fund hold the rest: defined benefit pension funds, defined contribution accounts and owners' funds such as mutual funds. Each fund is a party that holds money and shares. Pensions are deferred pay, held for use: money paid in from wages comes back to retired people and to people who leave a job, who spend it. Owners' funds are held for accumulation. The pension figures are those of private plans, because firms in the model are private employers. Public employees (privatisation module) are paid by the government, and their pensions belong with the government; the model does not keep them.
 
 1. **It picks the listed firms.** One firm in every 500 is listed, taking the largest by capitalization first, and never fewer than 100. Funds buy only listed firms. A new firm is held wholly by its own owners.
-2. **The funds start with US holdings.** A defined benefit fund starts holding 0.75 of what it owes the retired people of the start, as US plans did in 2025. Defined contribution accounts start with 0.034 of every firm and owners' funds with 0.167, the parts of US corporate equities that such funds held in 2025.
+2. **The funds start with US holdings.** Each pension fund starts with what US private plans of its kind held against the wage bill in 2022, a quarter in shares and the rest in money, as they held it. Owners' funds start with 0.167 of every firm, the part of US corporate equities that mutual funds held in 2025.
 3. **Direct owners offer shares.** The direct owners of a listed firm never sell a controlling block of 10 per cent. Each year they offer 5 per cent of what they hold above it.
-4. **Defined benefit funds.** Wage earners and firms pay in 3.4 per cent of the wage bill, firms 75 per cent of it. The fund pays each retired person 0.118 of the wage. Firms make up a shortfall as the US minimum funding rule asks: each year a seventh of what the fund lacks to cover the pensions it owes people already retired.
-5. **Defined contribution accounts.** Wage earners pay in 5.9 per cent of the wage bill. The module keeps the accounts of people of working age apart from those of retired people. Each year the part of the working accounts that belongs to the people who retire moves to the retired accounts. Retired people draw 2.7 per cent of the retired accounts a year and spend it.
+4. **Defined benefit funds.** Wage earners and firms pay in 0.77 per cent of the wage bill, firms 97 per cent of it. The fund pays each retired person 0.0645 of the wage. Firms make up a shortfall as the US minimum funding rule asks: each year a seventh of what the fund lacks to cover the pensions it owes people already retired. Firms pay in proportion to their wage bill times the part of US workers with such a plan in establishments of their size: 6 per cent under 100 workers, 13 per cent at 100 to 499, 36 per cent at 500 or more.
+5. **Defined contribution accounts.** Wage earners pay in 6.1 per cent of the wage bill. The module keeps the accounts of people of working age apart from those of retired people. Each year the part of the working accounts that belongs to the people who retire moves to the retired accounts. Both pools are drawn at 8.9 per cent a year, what US private plans paid out against their holdings; retired people and people of working age spend what they draw.
 6. **Owners' funds.** Owners pay in 26.5 per cent of what the funds held and take out 26.1 per cent, as prices out of and back to the money they have for equipment and to lend. They do not spend it on goods.
-7. **Each fund pays out first, then trades shares.** A fund pays out with the money it holds and what wage earners and owners pay in. If that is not enough it sells shares to the direct owners. A defined benefit fund that has sold everything is made up by firms in the same year; the other funds pay out less. A fund with money to spare buys shares on offer. Every purchase and sale of shares is paid as a sale in the core's record. Money that finds no shares stays with the fund.
+7. **Each fund pays out first, then trades shares.** A fund pays out with what is paid in and the money it holds, and then sells shares to the direct owners. A defined benefit fund that has sold everything is made up by firms in the same year; the other funds pay out less. What came in beyond what went out buys shares on offer. Every purchase and sale of shares is paid as a sale in the core's record. Money that finds no shares stays with the fund.
 8. **Insiders trade with the owners' funds.** The hype module records the insiders' position in each firm of the top 100. This module moves the part of it not yet moved into direct holdings, within the controlling block and the whole firm, and books the money between the insiders and the owners' funds out of what each holds.
 9. **It traces everything back to households.** The richest one per cent hold 51.3 per cent of directly held shares, 15.3 per cent of pension funds and 47 per cent of owners' funds.
 
@@ -2900,43 +2900,39 @@ The shares a pension fund holds give power to its managers, not to the wage earn
 
 ### Settings
 
+The private plans' figures are from the Department of Labor, Private Pension Plan Bulletin, Abstract of 2022 Form 5500 Annual Reports (September 2024), Tables A1 and C8, against a private wage bill of $10.4 trillion in 2022 (BEA table 6.6 and BLS).
+
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
 | `listed_one_in` | 500 | One firm in this many is listed | This model's own choice |
 | `sell_rate` | 0.05 | The part above the block that direct owners offer each year | This model's own choice |
 | `control_block` | 0.10 | The block that direct owners never sell | The upper end of the "five to 10 percent" that Baines and Hager report from Zeitlin |
-| `db_in` | 0.034 | What defined benefit funds take in, as a part of the wage bill | Census Bureau, 2025 Annual Survey of Public Pensions: state and local plans took in $315.02 billion against $6.49 trillion of holdings. Scaled to all plans by their holdings ($9.5 trillion, Investment Company Institute, end of 2025), against a wage bill of $13.6 trillion in 2024 (BEA table 6.6 and BLS). Private plans' own flows were not found |
-| `db_firms_part` | 0.752 | The part of it that employers pay | Census Bureau, 2025: governments 75.17 per cent, employees 24.83 per cent |
-| `db_pension` | 0.118 | The pension for each retired person, as a part of the wage | Census Bureau, 2025: $418.25 billion paid, scaled in the same way, against 61.2 million people of 65 and over (Census, 2024) and $84,405 of wages for each full-time employee (BEA, 2024) |
+| `db_in` | 0.0077 | What defined benefit funds take in, as a part of the wage bill | Form 5500: $80.1 billion in 2022 |
+| `db_firms_part` | 0.970 | The part of it that employers pay | Form 5500, plans with 100 or more participants: $69.2 billion of $71.3 billion |
+| `db_pension` | 0.0645 | The pension for each retired person, as a part of the wage | Form 5500: $287.4 billion paid, against 57.5 million people of 65 and over (Census) and the wage of a full-time employee of private industries (BEA) |
+| `db_access` | 0.06, 0.13, 0.36 | The part of workers with a defined benefit plan in establishments of under 100, 100 to 499 and 500 or more workers | BLS, Employee Benefits in the United States, March 2025 |
 | `db_years` | 7 | The years over which firms make up a shortfall | The Pension Protection Act of 2006 |
-| `db_funded` | 0.75 | What defined benefit funds hold at the start, against what they owe | Financial Accounts of the United States, second quarter of 2025, tables L.118.b and L.120.b: assets less claims on sponsors, $9.46 trillion, against pension entitlements of $12.56 trillion |
-| `dc_in` | 0.059 | What wage earners pay into accounts, as a part of the wage bill | Vanguard, How America Saves 2026: average total contribution 12.1 per cent of pay in 2025; BLS, National Compensation Survey, March 2025: 49 per cent of private workers without a union take part |
-| `dc_draw` | 0.027 | The part of the retired accounts drawn in a year | IRS Publication 590-B, Table III: the required minimum distribution from age 73, weighted by the Census count of people at each age of 65 and over in 2024. It is the least that the law asks |
-| `dc_start_retired` | retired people's part of all people of 16 and over | The part of the accounts held by retired people at the start | No source |
+| `dc_in` | 0.0613 | What wage earners pay into accounts, as a part of the wage bill | Form 5500: $710.9 billion in 2022, less rollovers, about a tenth |
+| `dc_draw` | 0.0886 | The part of the accounts paid out in a year | Form 5500: $716.0 billion paid against holdings of $8.08 trillion. It includes money rolled over into individual retirement accounts, which the model does not keep |
+| `dc_start_retired` | retired people's part of all people of 20 and over | The part of the accounts held by retired people at the start | No source |
+| `start_db`, `start_dc` | 0.280, 0.776 | What the pension funds hold at the start, against the wage bill | Form 5500: $2.92 trillion and $8.08 trillion at the end of 2022 |
+| `db_shares`, `dc_shares` | 0.25, 0.24 | The part of those holdings in shares; the rest is money | Federal Reserve, Financial Accounts of the United States, tables L.118.b and L.118.c, end of 2019 |
 | `of_in`, `of_out` | 0.265, 0.261 | What owners pay into owners' funds and take out, as parts of what the funds held | Investment Company Institute, 2026 Fact Book, tables 17, 22 and 24: new sales and regular redemptions of long-term mutual funds against total net assets, 2010 to 2019 |
-| `start_dc`, `start_of` | 0.034, 0.167 | The parts of every firm that accounts and owners' funds hold at the start | Financial Accounts, second quarter of 2025, tables L.118.c and L.224: private defined contribution plans' and mutual funds' parts of all US corporate equities |
+| `start_of` | 0.167 | The part of every firm that owners' funds hold at the start | Financial Accounts, table L.224, second quarter of 2025: mutual funds' part of all US corporate equities |
 | `rich_direct`, `rich_wage_funds`, `rich_profit_funds` | 0.513, 0.153, 0.47 | The parts that the richest one per cent hold | Hager 2013, Table 2, and Hager 2015, for 2010 |
 | `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
-
-The model's firms are worth about one year of the wage bill at the start, while US corporate equities were worth about seven years of US wages in 2025. So the funds cannot start with US holdings against wages, and they start with US parts of firms' worth instead.
 
 ### What it reads from other modules and what it gives them
 
 It reads `retired`, `retiring_part` and `retired_death` from the ages module, and the insiders' position that the hype module keeps on each firm.
 
-It publishes, at the start of each year: `owners_indirect` (the part of all capitalization held through funds), `owners_indirect_top`, `owners_wide` (pension funds' part of the funds' shares), `owners_income_direct`, `owners_income_wage_funds`, `owners_income_profit_funds`, `owners_top_percent_cap`, `owners_top_percent_income`, `owners_reach`, `owners_placed`, `owners_fund_money`, `owners_pension_in`, `owners_pension_out` and `owners_pension_net` (what is paid into pension funds and accounts, what they pay retired people, and the difference, as parts of all income), `owners_funds_net` (what owners pay into owners' funds less what they take out, as a part of all income), `owners_insider_shift` and `owners_db_funded`. No other module reads them.
-
-### What it changes in the default run
-
-The money paid into pension funds and accounts and not paid out is not spent on goods. In the default run from 30,000 firms it is about 7 per cent of all income in the first year. US data show close to nothing: state and local plans paid out $103 billion more than they took in in 2025, and defined contribution plans took in about $150 billion a year more than they paid out in 2010 to 2019 (Financial Accounts, table S.6.a). Most of the gap is the accounts, whose retired people draw only the least that the law asks, from accounts that start small.
-
-"What each module changes in the default run", near the start of this file, says how these figures were measured.
+It publishes, at the start of each year: `owners_indirect` (the part of all capitalization held through funds), `owners_indirect_top`, `owners_wide`, `owners_income_direct`, `owners_income_wage_funds`, `owners_income_profit_funds`, `owners_top_percent_cap`, `owners_top_percent_income`, `owners_reach`, `owners_placed`, `owners_fund_money`, `owners_pension_in`, `owners_pension_out` and `owners_pension_net` (what is paid into pension funds and accounts, what they pay out, and the difference, as parts of all income), `owners_funds_net`, `owners_insider_shift` and `owners_db_funded`. No other module reads them.
 
 ### What is known to be wrong or untested
 
-- **The accounts take in far more than they pay out.** The draw is the legal minimum, and the accounts start with US parts of firms' worth, which are small against wages in the model.
 - **The funding rule follows the fall of shares.** In a slump the worth of a defined benefit fund's shares falls, firms must pay more in, and that money is not spent.
-- **Private and federal defined benefit plans are sized at state and local rates.**
+- **Pensions of public employees and individual retirement accounts are left out.**
+- **The model counts firms, not establishments,** when it gives defined benefit plans to firms by size.
 - **Each kind of fund is one total,** and funds receive no part of what firms pay out on their shares.
 - **The rule for how ownership passes to funds is this model's own choice.**
 - **A merger is always a purchase for money.**
@@ -6603,43 +6599,44 @@ What should happen: when resistance is high for some years, the law should grow,
 
 ---
 
-## 45. People of working age and retired people
+## 45. People by age, retired people, and Social Security
 
 Name in the model: `ages`
 
 ### What it is about
 
-Without this module everybody is of working age, and the working population grows at a rate typed in. This module splits people into people of working age, who work or are out of work, earn wages and pay into pensions and Social Security, and retired people, who receive Social Security and pensions and spend all they receive.
+Without this module everybody is of working age, and the working population grows at a rate typed in. This module counts people at each age from 20 to 100. People of 20 to 64 are of working age; they work or are out of work, earn wages and pay into pensions and Social Security. People of 65 and over are retired; they receive Social Security and pensions and spend all they receive.
 
 ### What the module does each year
 
-1. **People move between the groups.** People come of working age, people of working age retire, and retired people die. Each flow is a fixed part of a group.
-2. **The working population grows from these flows.** The module publishes the natural increase: people who come of age and other changes, less people who retire. The proletarianization module adds the people it draws into wage work. Without that module, this module sets the growth itself.
-3. **Social Security is paid as you go.** Each retired person receives 0.307 of the wage. Wage earners pay for it in the same year, by a tax on wages that each year is what the benefits cost. The core records one payment, from wage earners to retired people. There is no trust fund. Pay to people out of work (the sales module) and pensions (module 18) are separate.
-4. **Unemployment is measured on the people of working age.**
+1. **Everybody who survives is a year older.** At each age a part dies, at the death rate of that age. People who turn 65 retire.
+2. **People reach 20, and people come from abroad.** Each is a fixed part of the working population; those from abroad are spread over the ages 20 to 44.
+3. **The working population grows as the people of working age do.** The module publishes the growth. The proletarianization module adds the people it draws into wage work. Without that module, this module sets the growth itself.
+4. **Social Security is paid as you go.** Each retired person receives 0.307 of the wage. Wage earners pay for it in the same year, by a tax on wages that each year is what the benefits cost. The core records one payment, from wage earners to retired people. There is no trust fund. Pay to people out of work (the sales module) and pensions (module 18) are separate.
+5. **Unemployment is measured on the people of working age.**
 
 Retired people are a party that holds no money. The sales module counts what they receive with what wage earners have to spend.
 
 ### Settings
 
-The working population is the US civilian labour force (BLS) and the retired people are people of 65 and over. Populations by age are the Census Bureau's resident estimates for 1 July, Vintage 2019, averaged over 2010 to 2019.
+The working population is the US civilian labour force (BLS), and people of each age are counted against it. The labour force is a fixed part of the people of 20 to 64, the part of 2000. Populations by age are the Census Bureau's resident estimates for 1 July: the intercensal estimates for 2000 to 2009 and Vintage 2019 for 2010 to 2020. The file `data/ages.csv` holds the start and the death rates.
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `come_of_age` | 0.0265 | People who come of working age in a year, as a part of the working population | People aged 15 against the labour force |
-| `retire` | 0.0223 | People who retire in a year, as a part of the working population | People aged 64 against the labour force |
-| `other_change` | -0.0002 | People from abroad less people of working age who die | The change of people aged 16 to 64, less those who came of age, plus those who turned 65, against the labour force |
-| `death` | 0.0424 | Retired people who die in a year, as a part of them | People of 65 and over plus those who turned 65, less people of 65 and over a year later, against people of 65 and over. Deaths net of the migration of older people; the Social Security life tables were not read |
-| `start_ratio` | 0.263 | Retired people against the working population at the start | People of 65 and over against the labour force in 2010; 0.331 in 2019 |
+| people at each age at the start | `data/ages.csv` | People at each age from 20 to 100 against the labour force | Census, 2000. People of 85 and over, counted together, are spread over 85 to 100 by the shape of 2010 |
+| death rate at each age | `data/ages.csv` | The chance of dying within a year | Social Security Administration, period life table for 2019 (2022 Trustees Report), men and women weighted by the Census count of 2019 |
+| `come_of_age` | 0.0282 | People who reach 20 in a year, against the labour force | People aged 19 against the labour force, 2000 to 2019 |
+| `migration` | 0.0039 | People of working age from abroad, less those who leave, against the labour force | The change of people aged 20 to 64, less those who reached 20, plus those who turned 65 and those who died, 2000 to 2019 |
 | `benefit` | 0.307 | Social Security for each retired person, as a part of the wage | BEA Social Security benefits to persons against the Census count of people of 65 and over and BEA wages per full-time employee, 2010 to 2019. It includes disability benefits |
 
 ### What it changes in the default run
 
-The natural increase is 0.4 per cent a year, against the proletarianization module's 1 per cent before. The ratio of retired people to the working population rises from 0.263 to about 0.5 to 0.6 by year 60, because the rates of 2010 to 2019 lead to 0.48 in the long run and the working population shrinks in a slump.
+People of 65 and over were 0.246 of the US labour force in 2000, 0.263 in 2010 and 0.331 in 2019. With the people of 2000 and these rates alone, a run passes through 0.263 in year 10 and 0.318 in year 19 and settles near 0.38. In the default run the working population also grows by the people the proletarianization module draws in, so the ratio is lower. Social Security by itself changes nothing else in a run: wage earners pay it and retired people spend it.
 
 ### What is known to be wrong or untested
 
-- **Everybody of working age is in the labour force,** apart from the people outside wage work of the proletarianization module.
-- **The rates are fixed for the whole run,** so the model cannot show a generation as large as the one born after 1945.
+- **The labour force is a fixed part of the people of working age.**
+- **People under 20 are not counted:** they join at 20 at a fixed rate, so a large generation does not have children in the model.
+- **Death rates are those of 2019 for the whole run.**
 - **Retired people do not work, borrow or save.**
 - **The benefit includes disability benefits,** so it is a rough figure.

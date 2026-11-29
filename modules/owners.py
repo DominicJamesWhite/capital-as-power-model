@@ -10,21 +10,24 @@ moves money into and out of the funds, and shares between the funds and the dire
 
   1. The listed firms are the largest by capitalization: 1 firm in every 500, and never fewer
      than the top 100. Funds buy only listed firms. A new firm is held wholly by its owners.
-  2. At the start each kind of fund holds the same part of every firm. A defined benefit fund holds
-     the part of what it owes to the retired people of the start that US plans held of what they
-     owed in 2025. Defined contribution accounts and owners' funds hold the part of all firms' worth
-     that US funds of their kind held of all US corporate equities in 2025.
+  2. At the start each pension fund holds what US private plans of its kind held against the wage
+     bill, partly in shares and the rest in money, as they held it. Owners' funds hold the part of all
+     firms' worth that US mutual funds held of all US corporate equities. Each fund's shares are the
+     same part of every firm.
   3. Each year the direct owners of a listed firm offer for sale a fixed part of what they hold
      above a controlling block. They never sell the controlling block.
   4. Defined benefit pension funds. Wage earners and firms pay in a part of the wage bill. The
      fund pays each retired person a pension that is a part of the wage. Firms make up a
      shortfall as the US minimum funding rule asks: each year a seventh of what the fund lacks to
-     cover the pensions it owes to people already retired.
+     cover the pensions it owes to people already retired. Firms pay their part in proportion to
+     their wage bill times the part of US workers who have such a plan in establishments of their
+     size, because defined benefit plans are sponsored mostly by large employers.
   5. Defined contribution accounts. Wage earners pay in a part of the wage bill while they work.
      The module keeps two pools: the accounts of people of working age and the accounts of
      retired people. Each year the part of the working pool that belongs to the people who retire
-     (the ages module) moves to the retired pool. Retired people draw a part of the retired pool
-     each year and spend it.
+     (the ages module) moves to the retired pool. Both pools are drawn at the rate that US plans paid
+     out against their holdings: retired people spend what they draw, and so do people of working
+     age, who draw when they leave a job.
   6. Owners' funds, such as mutual funds, are owners' funds for accumulation. Each year owners pay
      in a part of what the fund holds, and take out another part. Both are prices: the money is
      no income, and owners do not spend it on goods. It comes out of, and goes back to, the money
@@ -54,64 +57,57 @@ pensions they do not spend until it comes back to retired people.
 
 THE FIGURES
 
-The rates are for the United States. Each is a setting.
+The rates are for the United States. Each is a setting. The pension figures are for private plans:
+firms in the model are private employers. Public employees (privatisation module) are paid by the
+government, and their pensions belong with the government; the model does not keep them.
 
-  - `db_in`, 0.034: what defined benefit funds take in, as a part of the wage bill. State and local
-    plans took in $315.02 billion in 2025 (Census Bureau, 2025 Annual Survey of Public Pensions,
-    release of 14 May 2026), against $6.49 trillion of holdings. Private plans held about $3.0
-    trillion (Investment Company Institute, end of 2025). Their flows were not found in a form that
-    could be read, so they are taken at the state and local rates on holdings: the total is scaled
-    by 9.5 / 6.49. It is set against a wage bill of $13.6 trillion in 2024 (wages and salaries per
-    full-time employee, BEA table 6.6, times the employed labour force, BLS). Federal plans are left
-    out.
-  - `db_firms_part`, 0.752: the part of what defined benefit funds take in that employers pay. State
-    and local governments paid 75.17 per cent in 2025 and employees 24.83 per cent (Census Bureau).
-  - `db_pension`, 0.118: the pension for each retired person, as a part of the wage. State and local
-    plans paid $418.25 billion in 2025 (Census Bureau), scaled in the same way, against 61.2 million
-    people of 65 and over in 2024 (Census Bureau) and wages and salaries of $84,405 for each
-    full-time employee (BEA table 6.6, 2024).
-  - `db_years`, 7: the years over which firms make up a shortfall. The Pension Protection Act of
-    2006 has a plan's sponsor pay off a funding shortfall over seven years. The shortfall here is
-    what the fund lacks to pay the pensions of people already retired, valued at the normal rate of
-    return and the death rate of retired people; the rights of people still at work are left out.
-  - `dc_in`, 0.059: what wage earners pay into defined contribution accounts, as a part of the wage
-    bill. The average total contribution rate, employee and employer, was 12.1 per cent of pay in
-    plans that Vanguard keeps (How America Saves 2026, for 2025). In March 2025, 49 per cent of
-    private workers without a union, and 53 per cent with one, took part in such a plan (BLS,
-    National Compensation Survey). 0.121 times 0.49 is 0.059. The employer's part is booked as paid
-    by wage earners, because it is part of their pay.
-  - `dc_draw`, 0.027: the part of the retired pool that retired people draw in a year. It is the
-    required minimum distribution: the account divided by the IRS distribution period for the
-    owner's age (IRS Publication 590-B, Table III, Uniform Lifetime), from age 73, weighted by the
-    Census count of people at each age of 65 and over in 2024. People who draw more than the
-    minimum are not counted, so the figure is low.
+The private plans' flows are from the Department of Labor, Private Pension Plan Bulletin, Abstract of
+2022 Form 5500 Annual Reports (September 2024), Table A1 (all plans) and Table C8 (plans with 100 or
+more participants). The private wage bill of 2022 is BEA wages and salaries per full-time employee of
+private industries ($77,540, table 6.6) times the employed labour force (BLS) times the private part of
+payroll employment (0.849, BLS, 2018): $10.4 trillion.
+
+  - `db_in`, 0.0077: what private defined benefit plans took in, $80.1 billion, against the wage bill.
+  - `db_firms_part`, 0.970: the part of it that employers paid, $69.2 billion of $71.3 billion in plans
+    with 100 or more participants.
+  - `db_pension`, 0.0645: the pension for each retired person, as a part of the wage. Private defined
+    benefit plans paid $287.4 billion in 2022, against 57.5 million people of 65 and over (Census) and
+    the wage of a full-time employee of private industries.
+  - `db_access`, 0.06, 0.13 and 0.36: the parts of private workers who had a defined benefit plan in
+    establishments of under 100, 100 to 499, and 500 or more workers (BLS, Employee Benefits in the United
+    States, March 2025). The model counts firms, not establishments.
+  - `db_years`, 7: the years over which firms make up a shortfall. The Pension Protection Act of 2006 has
+    a plan's sponsor pay off a funding shortfall over seven years. The shortfall here is what the fund
+    lacks to pay the pensions of people already retired, valued at the normal rate of return and the
+    death rate of retired people; the rights of people still at work are left out.
+  - `dc_in`, 0.0613: what private defined contribution plans took in from employers and participants,
+    against the wage bill. All plans took in $710.9 billion in 2022, of which rollovers from other plans
+    were about a tenth (Table C8: $558.7 billion of $621.4 billion in large plans came from employers,
+    participants and gifts in kind). Rollovers move money between accounts and are left out.
+  - `dc_draw`, 0.0886: what private defined contribution plans paid out, $716.0 billion, against their
+    holdings of $8.08 trillion. It counts benefits paid to people who left a job or retired, including
+    money rolled over into individual retirement accounts, which the model treats as spent. Individual
+    retirement accounts are not in the model.
   - `dc_start_retired`: the part of the accounts that belongs to retired people at the start. No
-    source was found. It is set to retired people's part of all people of 16 and over at the start.
+    source was found. It is set to retired people's part of all people of 20 and over at the start.
+  - `start_db`, 0.280, and `start_dc`, 0.776: what private defined benefit and defined contribution plans
+    held at the end of 2022 ($2.92 trillion and $8.08 trillion), against the wage bill.
+  - `db_shares`, 0.25, and `dc_shares`, 0.24: the parts of those holdings that were corporate equities
+    held directly, at the end of 2019 (Federal Reserve, Financial Accounts of the United States, release
+    of 11 September 2026, tables L.118.b and L.118.c: $0.92 trillion of $3.63 trillion, and $1.75
+    trillion of $7.21 trillion). The rest starts as money, which stands for bonds, cash and fund shares.
   - `of_in`, 0.265, and `of_out`, 0.261: what owners pay into owners' funds and take out of them in a
     year, each as a part of what the funds held at the end of the year before. They are new sales
     and regular redemptions of US long-term mutual funds against total net assets, averaged over
     2010 to 2019 (Investment Company Institute, 2026 Fact Book, data tables 17, 22 and 24). The net
     flow over those years was 0.3 per cent of holdings a year; in a run it is a result.
-  - `db_funded`, 0.75: what private and state and local defined benefit plans held, less their
-    claims on their sponsors, against the pensions they owed, in the second quarter of 2025 (Federal
-    Reserve, Financial Accounts of the United States, release of 11 September 2026, tables L.118.b
-    and L.120.b: $9.46 trillion against $12.56 trillion; private plans 0.96, state and local 0.68).
-  - `start_dc`, 0.034: what private defined contribution plans held of all US corporate equities in
-    the second quarter of 2025 (Financial Accounts, tables L.118.c and L.224). Individual retirement
-    accounts hold shares mostly through mutual funds and are not counted here.
   - `start_of`, 0.167: what mutual funds held of all US corporate equities in the second quarter of
-    2025 (Financial Accounts, table L.224). Part of it is held for retirement accounts.
+    2025 (Financial Accounts, table L.224).
 
-The model's firms are worth about one year of the wage bill at the start, while US corporate
-equities were worth about seven years of US wages and salaries in 2025. So the funds cannot start
-with US holdings against wages: the accounts of $33.4 trillion (Investment Company Institute,
-fourth quarter 2025) would be worth more than all the model's firms. They start with US parts of
-firms' worth instead, and the payments in and out follow US parts of wages.
-
-The share of firms' worth held through funds in a run is a result. Set it against the Financial
-Accounts: pension funds and mutual funds held 0.26 of US corporate equities at the end of 2024
-(private pension funds 0.045, federal 0.007, state and local 0.037, mutual funds 0.169), and 0.39 at
-the end of 2010. Their shares in equities are a narrower measure than the assets of the start.
+The flows in and out are results to set against the data. In 2022 private defined benefit plans paid
+out $207 billion more than they took in, and defined contribution plans about $5 billion more. The share
+of firms' worth held through funds is also a result: pension funds and mutual funds held 0.26 of US
+corporate equities at the end of 2024 and 0.39 at the end of 2010 (Financial Accounts, table L.224).
 
 WHAT IT IS BASED ON
 
@@ -180,7 +176,7 @@ source:
   - a fund buys only with money it held at the start of the year or that wage earners and owners
     paid in during it, because what firms pay may fall short
   - the start part of the defined contribution accounts held by retired people
-  - the funds' holdings at the start, the same part of every firm
+  - each fund's shares are the same part of every firm
   - insiders trade with the owners' funds only
 
 WHAT IS MISSING
@@ -188,7 +184,7 @@ WHAT IS MISSING
   - Each kind of fund is one total, so the module cannot show 3 managers holding a fifth of every
     large firm, and it builds no voting by fund managers.
   - Funds receive no part of what firms pay out on the shares they hold.
-  - Private and federal defined benefit plans are sized at the rates of state and local plans.
+  - The pensions of public employees and individual retirement accounts are left out.
   - People of working age who take money out of their accounts early are left out.
   - Banks, insurance companies and corporations that hold other corporations are left out, and so
     are exchange-traded funds.
@@ -197,6 +193,7 @@ WHAT IS MISSING
 """
 import numpy as np
 from core import Scale, SetAttribute, Publish, Transfer, top_positions, WAGE_EARNERS, OWNERS, RETIRED
+from modules.greenfield import census_new_firms
 
 ATTRIBUTE = "held_directly"     # the part of a firm that its own large owners hold directly
 INSIDER = "held directly by insiders"   # the part of a firm that insiders' trades have moved into direct holdings
@@ -240,16 +237,18 @@ class Owners:
     def __init__(self, listed_one_in=500, sell_rate=0.05, control_block=0.10, db_in=0.0077, db_firms_part=0.970,
                  db_pension=0.0645, db_years=7.0, dc_in=0.0613, dc_draw=0.0886, dc_start_retired=None, of_in=0.265,
                  of_out=0.261, start_db=0.280, db_shares=0.25, start_dc=0.776, dc_shares=0.24, start_of=0.167,
-                 rich_direct=0.513, rich_wage_funds=0.153, rich_profit_funds=0.47, top=100):
+                 db_access=(0.06, 0.13, 0.36), rich_direct=0.513, rich_wage_funds=0.153, rich_profit_funds=0.47, top=100):
+        self.db_access = db_access           # part of private workers with a defined benefit plan in establishments of under 100, 100 to 499 and 500 or more workers (BLS, March 2025)
+        self.census_per_firm = census_new_firms()[2]   # employees of the average US firm, 1978 to 2023 (Census), as the green-field module uses it
         self.listed_one_in = listed_one_in   # 1 firm in this many is listed and can be held by funds (never fewer than the top 100)
         self.sell_rate = sell_rate           # part of their holding above the controlling block that direct owners of a listed firm offer each year
         self.control_block = control_block   # the block that direct owners never sell; 10 per cent is the upper figure Baines and Hager report from Zeitlin
-        self.db_in = db_in                   # what defined benefit funds take in, as a part of the wage bill (Census 2025, scaled by ICI holdings)
-        self.db_firms_part = db_firms_part   # the part of it that employers pay (Census 2025)
-        self.db_pension = db_pension         # the pension for each retired person, as a part of the wage (Census 2025, scaled by ICI holdings)
+        self.db_in = db_in                   # what defined benefit funds take in, as a part of the wage bill (private plans, Form 5500, 2022)
+        self.db_firms_part = db_firms_part   # the part of it that employers pay (private plans, Form 5500, 2022)
+        self.db_pension = db_pension         # the pension for each retired person, as a part of the wage (private plans, Form 5500, 2022)
         self.db_years = db_years             # years over which firms make up a shortfall (Pension Protection Act of 2006)
-        self.dc_in = dc_in                   # what wage earners pay into accounts, as a part of the wage bill (Vanguard 2025 and BLS 2025)
-        self.dc_draw = dc_draw               # part of the retired pool drawn in a year (IRS Table III, weighted by Census ages, 2024)
+        self.dc_in = dc_in                   # what wage earners pay into accounts, as a part of the wage bill (private plans, Form 5500, 2022)
+        self.dc_draw = dc_draw               # part of both pools drawn in a year: what private plans paid out against their holdings (Form 5500, 2022)
         self.dc_start_retired = dc_start_retired   # part of the accounts held by retired people at the start (no source; None: their part of all people)
         self.of_in = of_in                   # what owners pay into owners' funds, as a part of their holdings (ICI, 2010 to 2019)
         self.of_out = of_out                 # what owners take out, as a part of their holdings (ICI, 2010 to 2019)
@@ -323,6 +322,10 @@ class Owners:
         count, wage = len(L), L.shared["wage"]
         bill = L.wage_bill()
         by_firm = L.n * wage * (L.own_pay() if L.pays_own() else 1.0)    # each firm's wage bill
+        # the firms that sponsor defined benefit plans: each firm's wage bill times the part of US workers with such a
+        # plan in establishments of its size, its employees counted as the green-field module counts Census employees
+        census = L.n / (L.shared["workforce"] / max(len(L), 1) / self.census_per_firm)
+        sponsors = by_firm * np.where(census >= 500, self.db_access[2], np.where(census >= 100, self.db_access[1], self.db_access[0]))
         out = self.measure(L)
         income = float(E.sum() + bill)
         R = float(A.get("retired", 0.0))
@@ -417,8 +420,9 @@ class Owners:
             pays.append(Transfer("paid into defined benefit funds by wage earners", payer=WAGE_EARNERS, receiver=DB,
                                  source=self.name, amount=float(in_wages)))
         firms = in_firms + funding + firm_pay
-        if firms > 0 and by_firm.sum() > 0:
-            pays.append(Transfer("paid into defined benefit funds by firms", payer=firms * by_firm / by_firm.sum(),
+        if firms > 0 and (sponsors.sum() > 0 or by_firm.sum() > 0):
+            weight = sponsors if sponsors.sum() > 0 else by_firm
+            pays.append(Transfer("paid into defined benefit funds by firms", payer=firms * weight / weight.sum(),
                                  receiver=DB, source=self.name))
         if dc_in > 0:
             pays.append(Transfer("paid into defined contribution accounts", payer=WAGE_EARNERS, receiver=DC,

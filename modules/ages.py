@@ -3,20 +3,19 @@
 THE RULE IN PLAIN WORDS
 
 Without this module everybody in the model is of working age, and the working population grows at a
-rate typed in. This module counts people in four age groups: 20 to 44 and 45 to 64, who are of working
-age, and 65 to 79 and 80 and over, who are retired.
+rate typed in. This module counts people at each age from 20 to 100. People of 20 to 64 are of working
+age; people of 65 and over are retired.
 
   - People of working age are the working population of the model. They work or are out of work, earn
     the wage and pay into pensions and Social Security.
   - Retired people are a party that receives Social Security and pensions and spends all it receives,
     as wage earners spend all they have. It holds no money.
 
-  1. Each year people reach 20 and join the first group, and people of working age come from abroad
-     or leave. Each is a part of the working population.
-  2. In each of the first three groups, a part equal to one over the width of the group in years
-     moves up to the next group: a 25th of the people of 20 to 44, a 20th of the people of 45 to 64
-     (they retire), and a 15th of the people of 65 to 79.
-  3. In each group a part dies each year, at the group's own death rate.
+  1. Each year everybody who survives is a year older. At each age a part dies, at the death rate of
+     that age. People of 100 stay at 100.
+  2. People reach 20 at a fixed part of the working population, and people of working age come from
+     abroad, spread evenly over the ages 20 to 44, at another fixed part.
+  3. People who turn 65 retire.
   4. The working population grows as the people of working age do. The module publishes the growth.
      The proletarianization module adds to it the people it draws into wage work. Without that module,
      this module sets the growth itself. The people of working age follow the working population when
@@ -34,28 +33,27 @@ sales module) is separate from Social Security and from the pensions of the owne
 WHAT IT IS BASED ON
 
 The working population of the model stands for the civilian labour force (Bureau of Labor Statistics,
-CLF16OV), and each group is counted against it, as US people are counted against the US labour force.
-Populations by single year of age are the Census Bureau's resident population estimates for 1 July:
-the intercensal estimates for 2000 to 2009 (us-est00int-alldata.csv) and Vintage 2019 for 2010 to 2020
-(nc-est2019-alldata-r-file01.csv to file22.csv). The period is 2000 to 2019, the two decades before 2020.
+CLF16OV), and people of each age are counted against it, as US people are counted against the US labour
+force. The labour force is taken to be a fixed part of the people of 20 to 64, the part of 2000.
+Populations by single year of age are the Census Bureau's resident population estimates for 1 July: the
+intercensal estimates for 2000 to 2009 (us-est00int-alldata.csv) and Vintage 2019 for 2010 to 2020
+(nc-est2019-alldata-r-file01.csv to file22.csv). The file data/ages.csv holds the start and the death
+rates.
 
+  - The start: people at each age in 2000, against the labour force. The intercensal file counts people
+    of 85 and over together; they are spread over 85 to 100 by the shape of those ages in 2010. People
+    of 65 and over were 0.246 of the labour force in 2000, 0.263 in 2010 and 0.331 in 2019. A run that
+    starts in 2000 passes through 0.263 in year 10 and 0.318 in year 19, as the large generation born
+    after 1945 retires.
+  - Death rates: the Social Security Administration's period life table for 2019, as used in the 2022
+    Trustees Report (read from the copy of 1 October 2022 in the Internet Archive, because ssa.gov refused
+    the download). It gives the chance of dying within a year at each age for men and women; the rate at
+    each age is their average, weighted by the Census count of men and women of that age in 2019.
   - `come_of_age`, 0.0282: people aged 19, who reach 20 the next year, against the labour force,
     averaged over 2000 to 2019 (0.0289 in 2000, 0.0265 in 2019).
   - `migration`, 0.0039: the change of people aged 20 to 64 over a year, less those who reached 20,
-    plus those who turned 65 and those who died, against the labour force, 2000 to 2019. It is people
-    of working age who came from abroad less those who left.
-  - `death_20`, `death_45`, `death_65`, `death_80`: 0.00148, 0.0064, 0.0218 and 0.0994. The Social
-    Security Administration's period life table for 2019, as used in the 2022 Trustees Report (read
-    from the copy of 1 October 2022 in the Internet Archive, because ssa.gov refused the download),
-    gives the chance of dying within a year at each age for men and women. Each group's rate is that
-    chance weighted by the Census count of men and women at each age of the group in 2019.
-  - The widths, 25, 20 and 15 years, are the widths of the groups. A group whose people were spread
-    evenly over its ages would send a part one over its width up each year. US people are not spread
-    evenly, because of the large generation born after 1945, so this rule leaves out the waves that
-    generations make. It is chosen because it does not build the ages of one period into the model.
-  - `start_20` to `start_80`: 0.730, 0.438, 0.181 and 0.065, the people in each group against the
-    labour force in 2000. The people of 65 and over were 0.246 of the labour force in 2000, 0.263 in
-    2010 and 0.331 in 2019; a run's ratio is set beside these.
+    plus those who turned 65 and those who died at the 2019 death rates, against the labour force,
+    2000 to 2019. It is people of working age who came from abroad less those who left.
   - `benefit`, 0.307: Social Security benefits for each person of 65 and over, as a part of the wage
     and salary of a full-time employee. Benefits are the national accounts' Social Security benefits
     to persons (BEA, W823RC1), divided by the Census count of people of 65 and over and by wages and
@@ -70,13 +68,26 @@ savings and pensions", which "give their owners little or no control over other 
 
 WHAT IS LEFT OUT
 
-  - The labour force is a fixed part of the people of working age, the part of 2000.
-  - People under 20 are not counted; they join at 20 at a fixed rate.
+  - The labour force is a fixed part of the people of working age.
+  - People under 20 are not counted: they join at 20 at a fixed rate, so a large generation does not
+    have children of its own in the model.
+  - Death rates are those of 2019 for the whole run.
   - Retired people do not work, borrow or save. They spend all they receive.
-  - Death rates are those of one year, and people move up their groups as if spread evenly over its ages.
 """
+import csv
+from pathlib import Path
 import numpy as np
 from core import Set, Publish, Transfer, WAGE_EARNERS, RETIRED
+
+AGES = Path(__file__).resolve().parent.parent / "data" / "ages.csv"
+FIRST, RETIRE_AT = 20, 65        # the youngest age counted, and the age at which people retire
+
+
+def read_ages():
+    """People of each age from 20 to 100 in 2000, against the labour force, and the death rate at each age."""
+    with open(AGES, newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    return (np.array([float(r["people_2000"]) for r in rows]), np.array([float(r["death_2019"]) for r in rows]))
 
 
 class Ages:
@@ -91,84 +102,77 @@ class Ages:
         "social_security_paid": ("Social Security paid", "share", "Social Security paid to retired people, as a part of the wage bill."),
     }
 
-    def __init__(self, come_of_age=0.0282, migration=0.0039, death_20=0.00148, death_45=0.0064, death_65=0.02177,
-                 death_80=0.09941, start_20=0.730, start_45=0.438, start_65=0.181, start_80=0.065, benefit=0.307):
+    def __init__(self, come_of_age=0.0282, migration=0.0039, benefit=0.307):
         self.come_of_age = come_of_age    # people who reach 20 in a year, against the labour force (Census, 2000 to 2019)
-        self.migration = migration        # people of 20 to 64 who come from abroad, less those who leave, against the labour force (Census, 2000 to 2019)
-        self.deaths = (death_20, death_45, death_65, death_80)   # death rates of the four groups (SSA period life table for 2019)
-        self.widths = (25.0, 20.0, 15.0)  # the years in each of the first three groups: a part 1/width moves up each year
-        self.groups = [start_20, start_45, start_65, start_80]   # people in each group against the labour force at the start (Census and BLS, 2000)
+        self.migration = migration        # people of 20 to 64 who come from abroad less those who leave, against the labour force (Census, 2000 to 2019)
         self.benefit = benefit            # Social Security for each retired person, as a part of the wage (BEA and Census, 2010 to 2019)
+        self.people, self.death = read_ages()   # people at each age from 20 to 100 (Census, 2000), and death rates (SSA, 2019)
         self.part = None                  # the labour force against the people of 20 to 64, fixed at the start
 
+    def working(self):
+        return float(self.people[:RETIRE_AT - FIRST].sum())
+
     def retired(self):
-        return self.groups[2] + self.groups[3]
+        return float(self.people[RETIRE_AT - FIRST:].sum())
 
     def death_of_retired(self):
-        R = self.retired()
-        return (self.deaths[2] * self.groups[2] + self.deaths[3] * self.groups[3]) / R if R > 0 else self.deaths[2]
+        old = self.people[RETIRE_AT - FIRST:]
+        return float((old * self.death[RETIRE_AT - FIRST:]).sum() / old.sum()) if old.sum() > 0 else 0.0
 
-    def step_groups(self):
-        """One year of the flows between the groups. Returns the growth of the people of working age."""
-        y, o, r, s = self.groups
-        d, w = self.deaths, self.widths
-        working = y + o
-        y1 = y + (self.come_of_age + self.migration) * self.part * working - y / w[0] - d[0] * y
-        o1 = o + y / w[0] - o / w[1] - d[1] * o
-        r1 = r + o / w[1] - r / w[2] - d[2] * r
-        s1 = s + r / w[2] - d[3] * s
-        self.groups = [y1, o1, r1, s1]
-        return (y1 + o1) / working - 1.0
+    def step_people(self, people):
+        """One year: everybody who survives is a year older, people reach 20, and people of 20 to 44 come from abroad.
+        Returns the people of each age a year later."""
+        survive = people * (1.0 - self.death)
+        out = np.zeros_like(people)
+        out[1:] = survive[:-1]
+        out[-1] += survive[-1]                         # 100 and over stay at 100
+        working = float(people[:RETIRE_AT - FIRST].sum())
+        out[0] += self.come_of_age * self.part * working
+        out[:25] += self.migration * self.part * working / 25.0
+        return out
 
     def register(self, L):
         # Before any module starts, so that every module's start reads the same retired people (the owners module
-        # sizes the pensions owed at the start from them). The groups are counted in units of the working population.
+        # sizes the pensions owed at the start from them). People are counted in units of the working population.
         L.add_party(RETIRED)
-        W = L.shared["workforce"]
-        self.part = 1.0 / (self.groups[0] + self.groups[1])
-        self.groups = [g * W for g in self.groups]
+        self.part = 1.0 / float(self.people[:RETIRE_AT - FIRST].sum())
+        self.people = self.people * L.shared["workforce"]       # people of each age, in the units of the working population
         L.accounts.update(retired=self.retired(), retired_death=self.death_of_retired())
 
-    def coming_growth(self):
-        """The growth of the people of working age that this year's flows would bring, without making them."""
-        kept = list(self.groups)
-        growth = self.step_groups()
-        self.groups = kept
-        return growth
-
     def start(self, L):
-        y, o = self.groups[0], self.groups[1]
+        working = self.working()
+        nxt = self.step_people(self.people)
         return {"retired": self.retired(), "retired_ratio": self.retired() / L.shared["workforce"],
-                "retiring_part": o / self.widths[1] / (y + o), "retired_death": self.death_of_retired(),
-                "ages_natural_increase": self.coming_growth(), "social_security_rate": 0.0, "social_security_paid": 0.0}
+                "retiring_part": float(self.people[RETIRE_AT - FIRST - 1] / working), "retired_death": self.death_of_retired(),
+                "ages_natural_increase": float(nxt[:RETIRE_AT - FIRST].sum()) / working - 1.0,
+                "social_security_rate": 0.0, "social_security_paid": 0.0}
 
     def propose(self, L, rng):
         W, wage = L.shared["workforce"], L.shared["wage"]
         # the people of working age follow the working population, which other modules also move (people drawn into wage work)
-        working = self.groups[0] + self.groups[1]
+        working = self.working()
         if working > 0:
-            scale = W / (self.part * working)
-            self.groups[0] *= scale
-            self.groups[1] *= scale
-        y, o = self.groups[0], self.groups[1]
+            self.people[:RETIRE_AT - FIRST] *= W / (self.part * working)
+            working = self.working()
         R = self.retired()                                # retired people at the start of the year
-        retiring = o / self.widths[1] / (y + o)           # the part of the people of working age who retire this year
+        retiring = float(self.people[RETIRE_AT - FIRST - 1] * (1.0 - self.death[RETIRE_AT - FIRST - 1])) / working
         death = self.death_of_retired()
-        # part 3: Social Security for this year's retired people, paid by a tax on wages in the same year
+        # Social Security for this year's retired people, paid by a tax on wages in the same year
         pay = self.benefit * wage * R
         taxed = L.wages_taxed()
         wages = L.wage_bill()
         changes = []
         if pay > 0:
             changes.append(Transfer("Social Security", payer=WAGE_EARNERS, receiver=RETIRED, source=self.name, amount=float(pay)))
-        # part 1: the year's flows between the groups
-        growth = self.step_groups()
+        # the year's flows
+        self.people = self.step_people(self.people)
+        growth = self.working() / working - 1.0
         out = {"retired": R, "retired_ratio": R / W if W > 0 else 0.0, "retiring_part": retiring, "retired_death": death,
                "ages_natural_increase": growth,
                "social_security_rate": pay / taxed if taxed > 0 else 0.0,
                "social_security_paid": pay / wages if wages > 0 else 0.0}
         changes += [Publish(k, float(v), self.name) for k, v in out.items()]
-        # part 2: without the proletarianization module, this module sets the growth of the working population
+        # without the proletarianization module, this module sets the growth of the working population
         if "proletarianization_rate" not in L.accounts:
             changes.append(Set("workforce_growth", float(growth), self.name))
         return changes
