@@ -2065,7 +2065,8 @@ class Model:
                 asked = sum(row["asked"] for row in mine)
                 able_p = min(1.0, has / asked) if asked > 0 else 1.0
                 short = [row["t"].label for row in mine if row["t"].sale and row["asked"] > 0]
-                if able_p < 1.0 - BOOKS_ROUNDING and short:
+                # rounding by the computer is allowed, as in the check of the books: against all firms' earnings of the year
+                if short and asked - has > BOOKS_ROUNDING * max(asked, float(means.sum())):
                     raise LedgerError(f"'{p}' holds {has:,.6g} and was asked for {asked:,.6g}, so it cannot pay in full "
                                       f"the sale '{short[0]}' of module '{mine[0]['t'].source}'. A party pays a sale "
                                       f"out of what it holds.")

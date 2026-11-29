@@ -2882,82 +2882,67 @@ These sources say who owns and how much at certain dates. They give no rule for 
 
 ### What the module does each year
 
-At the start of a run every firm is held wholly and directly by its own owners. So is every newly founded firm.
+The module keeps, for every firm, the part that its own owners hold directly. Three kinds of fund hold the rest: defined benefit pension funds, defined contribution accounts and owners' funds such as mutual funds. Each fund is a party that holds money and shares. Pensions are deferred pay, held for use: money paid in from wages comes back to retired people, who spend it. Owners' funds are held for accumulation.
 
-1. **It picks the listed firms.** These are the firms that funds can buy. One firm in every 500 is listed, taking the largest by capitalization first. The top 100 are always listed.
-2. **Direct owners offer shares.** The direct owners of a listed firm never sell a controlling block of 10 per cent. Each year they offer 5 per cent of what they hold above that block.
-3. **Money is paid into two kinds of fund.** Funds of the first kind are fed from wages and represent pension funds. Wage earners pay 3 per cent of all wages into them. Funds of the second kind are fed from owners' earnings and represent mutual funds and hedge funds. The owners of firms pay into them 20 per cent of the earnings of all firms, out of what firms pay out to them. So wage earners and owners spend that much less on goods. Each kind of fund is a party that holds money.
-4. **The funds buy.** The two kinds buy the shares on offer in proportion to the money paid into each in the year. They pay the direct owners the worth of the shares. If the money is less than the value of the shares on offer, only that much is sold. Money that finds no shares stays with the fund. The fund keeps it and does not spend it. The hype module pays for the shares that insiders trade with the funds out of it.
-5. **It traces everything back to households.** There are two groups of households: the richest one per cent, and everybody else. The richest one per cent hold 51.3 per cent of directly held shares, 15.3 per cent of the funds fed from wages and 47 per cent of the funds fed from earnings.
-6. **It reports eleven numbers,** which are listed below.
+1. **It picks the listed firms.** One firm in every 500 is listed, taking the largest by capitalization first, and never fewer than 100. Funds buy only listed firms. A new firm is held wholly by its own owners.
+2. **The funds start with US holdings.** A defined benefit fund starts holding 0.75 of what it owes the retired people of the start, as US plans did in 2025. Defined contribution accounts start with 0.034 of every firm and owners' funds with 0.167, the parts of US corporate equities that such funds held in 2025.
+3. **Direct owners offer shares.** The direct owners of a listed firm never sell a controlling block of 10 per cent. Each year they offer 5 per cent of what they hold above it.
+4. **Defined benefit funds.** Wage earners and firms pay in 3.4 per cent of the wage bill, firms 75 per cent of it. The fund pays each retired person 0.118 of the wage. Firms make up a shortfall as the US minimum funding rule asks: each year a seventh of what the fund lacks to cover the pensions it owes people already retired.
+5. **Defined contribution accounts.** Wage earners pay in 5.9 per cent of the wage bill. The module keeps the accounts of people of working age apart from those of retired people. Each year the part of the working accounts that belongs to the people who retire moves to the retired accounts. Retired people draw 2.7 per cent of the retired accounts a year and spend it.
+6. **Owners' funds.** Owners pay in 26.5 per cent of what the funds held and take out 26.1 per cent, as prices out of and back to the money they have for equipment and to lend. They do not spend it on goods.
+7. **Each fund pays out first, then trades shares.** A fund pays out with the money it holds and what wage earners and owners pay in. If that is not enough it sells shares to the direct owners. A defined benefit fund that has sold everything is made up by firms in the same year; the other funds pay out less. A fund with money to spare buys shares on offer. Every purchase and sale of shares is paid as a sale in the core's record. Money that finds no shares stays with the fund.
+8. **Insiders trade with the owners' funds.** The hype module records the insiders' position in each firm of the top 100. This module moves the part of it not yet moved into direct holdings, within the controlling block and the whole firm, and books the money between the insiders and the owners' funds out of what each holds.
+9. **It traces everything back to households.** The richest one per cent hold 51.3 per cent of directly held shares, 15.3 per cent of pension funds and 47 per cent of owners' funds.
 
-When one firm buys another, the merged firm has the buyer's pattern of ownership. The buyer pays for the bought firm. The funds are paid for their part of it, split between the two kinds by their parts of all fund holdings, and the direct owners for the rest. They hold nothing in the merged firm.
+When one firm buys another, the merged firm has the buyer's pattern of ownership. The buyer pays for the bought firm, and each fund is paid for its part of it.
 
-**An example.** A listed firm has a capitalization of 1,000, and its own owners hold 70 per cent of it. They offer 5 per cent of the 60 points they hold above the controlling block. That is 3 per cent of the firm, worth 30. All wages are 10,000 and all earnings 1,500, so 300 is paid into each kind of fund. The funds have more than enough, so they buy all 30, half each, and pay the direct owners 30. The direct owners now hold 67 per cent. The funds keep the other 570.
-
-If the funds' holdings are half in each kind, the richest one per cent of households own 0.67 × 51.3 + 0.33 × (0.5 × 15.3 + 0.5 × 47) = 44.7 per cent of this firm.
+The shares a pension fund holds give power to its managers, not to the wage earners whose pay it holds. The model does not yet build their voting.
 
 ### Settings
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `listed_one_in` | 500 | One firm in this many is listed and can be bought by funds | This model's own choice |
-| `sell_rate` | 0.05 | The part of their holding above the controlling block that direct owners offer each year | This model's own choice |
+| `listed_one_in` | 500 | One firm in this many is listed | This model's own choice |
+| `sell_rate` | 0.05 | The part above the block that direct owners offer each year | This model's own choice |
 | `control_block` | 0.10 | The block that direct owners never sell | The upper end of the "five to 10 percent" that Baines and Hager report from Zeitlin |
-| `save_wages` | 0.03 | The part of all wages that wage earners pay into funds fed from wages each year | This model's own choice |
-| `save_earnings` | 0.20 | The part of all earnings that owners pay into funds fed from owners' earnings each year | This model's own choice |
-| `rich_direct` | 0.513 | The part of directly held shares that belongs to the richest one per cent of households | Hager 2013, Table 2, corporate stocks in 2010 |
-| `rich_wage_funds` | 0.153 | The part of funds fed from wages that belongs to the richest one per cent | Hager 2013, Table 2, pension assets in 2010 |
-| `rich_profit_funds` | 0.47 | The part of funds fed from earnings that belongs to the richest one per cent | Hager 2015, mutual funds in 2010 |
+| `db_in` | 0.034 | What defined benefit funds take in, as a part of the wage bill | Census Bureau, 2025 Annual Survey of Public Pensions: state and local plans took in $315.02 billion against $6.49 trillion of holdings. Scaled to all plans by their holdings ($9.5 trillion, Investment Company Institute, end of 2025), against a wage bill of $13.6 trillion in 2024 (BEA table 6.6 and BLS). Private plans' own flows were not found |
+| `db_firms_part` | 0.752 | The part of it that employers pay | Census Bureau, 2025: governments 75.17 per cent, employees 24.83 per cent |
+| `db_pension` | 0.118 | The pension for each retired person, as a part of the wage | Census Bureau, 2025: $418.25 billion paid, scaled in the same way, against 61.2 million people of 65 and over (Census, 2024) and $84,405 of wages for each full-time employee (BEA, 2024) |
+| `db_years` | 7 | The years over which firms make up a shortfall | The Pension Protection Act of 2006 |
+| `db_funded` | 0.75 | What defined benefit funds hold at the start, against what they owe | Financial Accounts of the United States, second quarter of 2025, tables L.118.b and L.120.b: assets less claims on sponsors, $9.46 trillion, against pension entitlements of $12.56 trillion |
+| `dc_in` | 0.059 | What wage earners pay into accounts, as a part of the wage bill | Vanguard, How America Saves 2026: average total contribution 12.1 per cent of pay in 2025; BLS, National Compensation Survey, March 2025: 49 per cent of private workers without a union take part |
+| `dc_draw` | 0.027 | The part of the retired accounts drawn in a year | IRS Publication 590-B, Table III: the required minimum distribution from age 73, weighted by the Census count of people at each age of 65 and over in 2024. It is the least that the law asks |
+| `dc_start_retired` | retired people's part of all people of 16 and over | The part of the accounts held by retired people at the start | No source |
+| `of_in`, `of_out` | 0.265, 0.261 | What owners pay into owners' funds and take out, as parts of what the funds held | Investment Company Institute, 2026 Fact Book, tables 17, 22 and 24: new sales and regular redemptions of long-term mutual funds against total net assets, 2010 to 2019 |
+| `start_dc`, `start_of` | 0.034, 0.167 | The parts of every firm that accounts and owners' funds hold at the start | Financial Accounts, second quarter of 2025, tables L.118.c and L.224: private defined contribution plans' and mutual funds' parts of all US corporate equities |
+| `rich_direct`, `rich_wage_funds`, `rich_profit_funds` | 0.513, 0.153, 0.47 | The parts that the richest one per cent hold | Hager 2013, Table 2, and Hager 2015, for 2010 |
 | `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
 
-The three figures from Hager are readings for the single year 2010. The module holds them fixed for a whole run, which is this model's own choice. Hager shows that they moved: the same table gives the richest one per cent 76 per cent of corporate stocks in 1953.
+The model's firms are worth about one year of the wage bill at the start, while US corporate equities were worth about seven years of US wages in 2025. So the funds cannot start with US holdings against wages, and they start with US parts of firms' worth instead.
 
 ### What it reads from other modules and what it gives them
 
-It reads nothing that another module publishes.
+It reads `retired`, `retiring_part` and `retired_death` from the ages module, and the insiders' position that the hype module keeps on each firm.
 
-It publishes eleven numbers, measured at the start of each year. No other module reads them.
-
-| Name in the code | What it is |
-|---|---|
-| `owners_indirect` | The part of all capitalization held through funds. The book's "roughly half" can be set against it. |
-| `owners_indirect_top` | The same part for the top 100 firms |
-| `owners_wide` | The part of the funds' holdings that is in funds fed from wages |
-| `owners_income_direct` | The part of all firms' earnings that goes to direct owners |
-| `owners_income_wage_funds` | The part that goes to funds fed from wages |
-| `owners_income_profit_funds` | The part that goes to funds fed from owners' earnings |
-| `owners_top_percent_cap` | The part of all capitalization that belongs in the end to the richest one per cent |
-| `owners_top_percent_income` | The part of all income, wages and earnings together, that reaches the richest one per cent as owners |
-| `owners_reach` | The part of all employees who work in firms where the funds together hold at least a controlling block |
-| `owners_placed` | The part of the funds' new money that found shares to buy |
-| `owners_fund_money` | The money that the two kinds of fund hold, as a part of all capitalization |
-
-The hype module changes the number this module keeps for each firm. With both on, the direct owners of top-100 firms are treated as insiders who trade shares with the funds.
+It publishes, at the start of each year: `owners_indirect` (the part of all capitalization held through funds), `owners_indirect_top`, `owners_wide` (pension funds' part of the funds' shares), `owners_income_direct`, `owners_income_wage_funds`, `owners_income_profit_funds`, `owners_top_percent_cap`, `owners_top_percent_income`, `owners_reach`, `owners_placed`, `owners_fund_money`, `owners_pension_in`, `owners_pension_out` and `owners_pension_net` (what is paid into pension funds and accounts, what they pay retired people, and the difference, as parts of all income), `owners_funds_net` (what owners pay into owners' funds less what they take out, as a part of all income), `owners_insider_shift` and `owners_db_funded`. No other module reads them.
 
 ### What it changes in the default run
 
-It changes no firm's terms, but the money paid into funds is not spent on goods. In the default run from 30,000 firms, seeds 0 to 3, unemployment over the last 20 years is about 10 per cent with the payments into funds, and 4.6 to 4.9 per cent with both set to 0, as before the payments were made real. Each payment alone gives about 5.5 to 5.8 per cent (seed 0).
-
-Its own figures, averaged over the last 20 years and the six seeds: held through funds 36.7 per cent; top 100 held through funds 77.3 per cent; capitalization owned by the richest 1% 43.6 per cent.
+The money paid into pension funds and accounts and not paid out is not spent on goods. In the default run from 30,000 firms it is about 7 per cent of all income in the first year. US data show close to nothing: state and local plans paid out $103 billion more than they took in in 2025, and defined contribution plans took in about $150 billion a year more than they paid out in 2010 to 2019 (Financial Accounts, table S.6.a). Most of the gap is the accounts, whose retired people draw only the least that the law asks, from accounts that start small.
 
 "What each module changes in the default run", near the start of this file, says how these figures were measured.
 
 ### What is known to be wrong or untested
 
-- **Money that finds no shares is never spent.** The funds keep it. In the sources, money chasing shares would raise their prices. That rise is hype, and this module does not move it.
-- **The payments into funds have no source, and they now move the whole model.** They take 3 per cent of wages and 20 per cent of earnings out of spending every year, and nothing comes back: the funds pay nothing out and receive nothing of what firms pay out.
-- **The rule for how ownership passes to funds is this model's own choice.** Steps 1 to 4 have no source.
-- **Each kind of fund is one total, with no separate funds inside it.** The module cannot show three managers holding a fifth of every large firm.
-- **Funds never sell, and pension funds pay nothing out.**
-- **A merger is always a purchase for money.** The model has no mergers paid in shares, so the owners of a bought firm never become owners of the buyer.
-- **Several kinds of owner are not held apart:** banks, insurance companies, government funds, and firms that hold shares in other firms.
-- **Debts are not traced.** The module does not say who owns corporate debt or the government's debt.
-- **The salaries of the richest one per cent are counted as wages.**
-- **Ownership has no effect on what firms do.** This follows the sentence from chapter 13 quoted above, and it is still a choice.
-- **One paper was looked at and not used.** Jongchul Kim's "Propertization" (2018) concerns money market funds and gives nothing that this model could hold.
-
-What should happen: the part of capitalization held through funds should start at zero and rise as the top 100's part of all capitalization rises, because only large firms are listed and because a buyer's pattern of ownership spreads over every firm it buys. The top 100 should come to be held almost wholly through funds, down to the controlling block. Funds fed from earnings should gain on funds fed from wages whenever the capitalist share of income rises.
+- **The accounts take in far more than they pay out.** The draw is the legal minimum, and the accounts start with US parts of firms' worth, which are small against wages in the model.
+- **The funding rule follows the fall of shares.** In a slump the worth of a defined benefit fund's shares falls, firms must pay more in, and that money is not spent.
+- **Private and federal defined benefit plans are sized at state and local rates.**
+- **Each kind of fund is one total,** and funds receive no part of what firms pay out on their shares.
+- **The rule for how ownership passes to funds is this model's own choice.**
+- **A merger is always a purchase for money.**
+- **Banks, insurance companies, exchange-traded funds and firms that hold shares in other firms are left out.**
+- **Debts are not traced,** and the salaries of the richest one per cent are counted as wages.
+- **Ownership has no effect on what firms do,** and fund managers do not vote.
 
 ---
 
@@ -3036,7 +3021,7 @@ In this module, insiders are owners who know what is about to happen to the mult
    - The change that the insiders' talk of step 6 brings is paid by nobody. It raises or lowers the capitalization of the firm for every holder, outsiders included, in proportion to what each holds. A short position counts as a negative holding. The insiders' part of this change is their position times it.
 
    The module reports both parts as a part of all capitalization, each year and as a running total. This follows the book: "a rise in hype inflates the fortunes of outsiders who unknowingly happened to ride the bandwagon".
-9. **With the owners module also on, the trades show in who owns the firms.** The direct owners of top-100 firms are the insiders and the funds are the outsiders. Each trade of step 5 moves the same part of the firm between the two. The money follows the shares that move. The funds pay out of the money they hold that found no shares. When either side holds too little, its side of the trades is cut in the same proportion, and the rest waits. The gains of step 8 move no shares, because a gain on shares that direct owners hold shows already in what those shares are worth. Direct holdings cannot go above the whole firm and are not pushed below a controlling block of 10 per cent. A trade that these limits hold back shows in a later year, when there is room for it. For example, a position of 4 per cent does not show in a firm that its direct owners hold whole. If the funds later buy 10 per cent of the firm, the direct owners buy 4 per cent back from them the next year. The module keeps a record, on each firm, of the part of the insiders' position that it has moved into direct holdings. This record is nearly exact, as the list of what is known to be wrong says.
+9. **With the owners module also on, the trades show in who owns the firms.** The direct owners of top-100 firms are the insiders and the owners' funds are the outsiders. The owners module reads the insiders' position the next year, moves the part of it not yet moved into direct holdings, and books the money between the insiders and the owners' funds (module 18, step 8). Without the owners module, this module books the trades with the owners of firms.
 
 No step tells hype when to turn. A rise in the multiples of the top 100 is followed a year later by earnings that fall short of what was expected. Steps 2 and 3 then pull the multiples down, and the pull grows with the error. When the fall that is coming outweighs the rise, insiders sell. Their push weakens as they sell and turns downward when they are short. When the multiples have fallen below what earnings bear out, the same steps work in the other direction.
 
@@ -3091,7 +3076,6 @@ It also publishes eleven numbers for reporting:
 | `hype_talk_year` | The change in all capitalization that the insiders' talk brought in the year, as a part of all capitalization. Every holder shares it and nobody pays it. |
 | `hype_talk_insiders` | The running total of the insiders' part of that change, as a part of all capitalization |
 | `hype_insiders_money` | The money insiders hold from their trades, as a part of all capitalization. It is what they have gained by selling dearer than they bought. |
-| `hype_shift` | With the owners module on, the running total of what the trades of step 9 moved from the funds into direct holdings, as a part of all capitalization, at each year's prices. It is below 0 when direct owners sold the funds more than they bought from them. Otherwise 0. |
 
 ### What it changes in the default run
 
@@ -4116,7 +4100,7 @@ These sources give no rule for how fast people are drawn in, and no rates.
 ### What the module does each year
 
 1. **It keeps a count of people outside wage work.** They work for no firm, and they are not counted in the working population that firms hire from. At the start there is one such person for every person in the working population.
-2. **Both groups grow by natural increase.** Each grows by 1 per cent a year through births over deaths.
+2. **Both groups grow by natural increase.** With the ages module on (module 45), the rate is the natural increase that module publishes: people coming of working age and from abroad, less people who retire. Without it, each grows by 1 per cent a year.
 3. **It works out how strongly employers want more workers.** This number is one minus unemployment divided by 8 per cent, and never below 0. It is 1 when nobody is out of work. At 8 per cent unemployment or more, employers have enough people out of work to hire from, and draw nobody in. The setting for this level is `sufficient_reserve`.
 4. **Popular resistance holds back the drawing.** Popular resistance is a number between 0 and 1 for how strongly the population pushes back. The resistance module publishes it. The part of the drawing held back is twice that number, and never more than 1.
 5. **It plans how many people to draw in next year.** The plan is 2 per cent of the people outside wage work, times the number of step 3, times one minus the part held back in step 4.
@@ -4140,7 +4124,7 @@ The module adds no firm and changes no firm. It acts only through the growth rat
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
 | `start_outside` | 1.0 | People outside wage work at the start, for each person in the working population | This model's own choice. It borrows the word "half" from two sentences about the world and South Africa near the year 2000. Those sentences say nothing about the country or the starting year of a run. |
-| `natural_increase` | 0.010 | The yearly growth of both groups through births over deaths | This model's own choice |
+| `natural_increase` | 0.010 | The yearly growth of both groups without the ages module | This model's own choice |
 | `draw_rate` | 0.02 | The part of the people outside wage work drawn in during a year when nobody is out of work and nothing holds the drawing back | This model's own choice |
 | `sufficient_reserve` | 0.08 | The unemployment at which employers have enough people out of work and draw nobody in | This model's own choice |
 | `stall` | 2.0 | The part of the drawing held back for each unit of popular resistance | This model's own choice |
@@ -4197,7 +4181,7 @@ Its own figures, averaged over the last 20 years and the six seeds: people outsi
 - **The form of step 3 is based only on the words "a growing need".**
 - **Measuring the hold-back by popular resistance is this model's own choice.** The sources name cultural and religious reasons and racial conflict. The model has one level of popular resistance.
 - **The form of step 6 is this model's own choice.** The book's case of people drawn in a second time followed a war. The rule lets high unemployment do what the war did.
-- **Natural increase is a setting.** So one part of the growth of the working population comes from outside the model.
+- **Without the ages module, natural increase is a setting.**
 - **The drawing does not weaken wages.** The sources call the drawn-in labour "cheap". The model has one wage.
 - **The model leaves out how people are drawn in.** The sources describe confiscation of land, occupation and controlled immigration.
 - **People outside wage work do not resist on their own account.**
@@ -6616,3 +6600,46 @@ Its own figures, averaged over the last 20 years and the six seeds: strength of 
 - **Across mixes of modules.** In 100 random mixes (30,000 firms, seed 0), the median change in unemployment over the last 20 years is 0. Seventeen mixes change by more than 1 point. The largest falls are from 16.7 to 5.4, 10.5 to 4.0 and 19.5 to 14.7 per cent, and the largest rise is from 15.0 to 16.1. No mix stopped.
 
 What should happen: when resistance is high for some years, the law should grow, and it should stay after resistance falls. When owners act together and resistance is low, they should weaken it within a few decades, as from 1963 to 1988 in US data.
+
+---
+
+## 45. People of working age and retired people
+
+Name in the model: `ages`
+
+### What it is about
+
+Without this module everybody is of working age, and the working population grows at a rate typed in. This module splits people into people of working age, who work or are out of work, earn wages and pay into pensions and Social Security, and retired people, who receive Social Security and pensions and spend all they receive.
+
+### What the module does each year
+
+1. **People move between the groups.** People come of working age, people of working age retire, and retired people die. Each flow is a fixed part of a group.
+2. **The working population grows from these flows.** The module publishes the natural increase: people who come of age and other changes, less people who retire. The proletarianization module adds the people it draws into wage work. Without that module, this module sets the growth itself.
+3. **Social Security is paid as you go.** Each retired person receives 0.307 of the wage. Wage earners pay for it in the same year, by a tax on wages that each year is what the benefits cost. The core records one payment, from wage earners to retired people. There is no trust fund. Pay to people out of work (the sales module) and pensions (module 18) are separate.
+4. **Unemployment is measured on the people of working age.**
+
+Retired people are a party that holds no money. The sales module counts what they receive with what wage earners have to spend.
+
+### Settings
+
+The working population is the US civilian labour force (BLS) and the retired people are people of 65 and over. Populations by age are the Census Bureau's resident estimates for 1 July, Vintage 2019, averaged over 2010 to 2019.
+
+| Name in the code | Default | What it means | Where the figure comes from |
+|---|---|---|---|
+| `come_of_age` | 0.0265 | People who come of working age in a year, as a part of the working population | People aged 15 against the labour force |
+| `retire` | 0.0223 | People who retire in a year, as a part of the working population | People aged 64 against the labour force |
+| `other_change` | -0.0002 | People from abroad less people of working age who die | The change of people aged 16 to 64, less those who came of age, plus those who turned 65, against the labour force |
+| `death` | 0.0424 | Retired people who die in a year, as a part of them | People of 65 and over plus those who turned 65, less people of 65 and over a year later, against people of 65 and over. Deaths net of the migration of older people; the Social Security life tables were not read |
+| `start_ratio` | 0.263 | Retired people against the working population at the start | People of 65 and over against the labour force in 2010; 0.331 in 2019 |
+| `benefit` | 0.307 | Social Security for each retired person, as a part of the wage | BEA Social Security benefits to persons against the Census count of people of 65 and over and BEA wages per full-time employee, 2010 to 2019. It includes disability benefits |
+
+### What it changes in the default run
+
+The natural increase is 0.4 per cent a year, against the proletarianization module's 1 per cent before. The ratio of retired people to the working population rises from 0.263 to about 0.5 to 0.6 by year 60, because the rates of 2010 to 2019 lead to 0.48 in the long run and the working population shrinks in a slump.
+
+### What is known to be wrong or untested
+
+- **Everybody of working age is in the labour force,** apart from the people outside wage work of the proletarianization module.
+- **The rates are fixed for the whole run,** so the model cannot show a generation as large as the one born after 1945.
+- **Retired people do not work, borrow or save.**
+- **The benefit includes disability benefits,** so it is a rough figure.
