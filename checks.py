@@ -3517,7 +3517,6 @@ def check_sales_of_firms():
     #    lent it, and the account of sales shows what the owners of firms paid and received.
     modules = registry.make(registry.plan())
     by = {x.name: x for x in modules}
-    by["owners"].save_wages, by["owners"].save_earnings = 0.03, 0.20   # funds pay in only when switched on
     by["second_country"].permeability = 1.0
     by["barriers"].sell_above = -1.0
     m = Model(starting_ledger(0, 3000), modules, seed=0)

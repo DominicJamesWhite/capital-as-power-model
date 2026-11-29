@@ -2904,8 +2904,8 @@ If the funds' holdings are half in each kind, the richest one per cent of househ
 | `listed_one_in` | 500 | One firm in this many is listed and can be bought by funds | This model's own choice |
 | `sell_rate` | 0.05 | The part of their holding above the controlling block that direct owners offer each year | This model's own choice |
 | `control_block` | 0.10 | The block that direct owners never sell | The upper end of the "five to 10 percent" that Baines and Hager report from Zeitlin |
-| `save_wages` | 0 | The part of all wages that wage earners pay into funds fed from wages each year | Off by default. The funds pay nothing out, so any payment in leaves spending for good: at 0.03, with `save_earnings` at 0.20, unemployment in the default run rose to 9 to 12 per cent. No source. |
-| `save_earnings` | 0 | The part of all earnings that owners pay into funds fed from owners' earnings each year | Off by default, for the same reason. No source. |
+| `save_wages` | 0.03 | The part of all wages that wage earners pay into funds fed from wages each year | This model's own choice |
+| `save_earnings` | 0.20 | The part of all earnings that owners pay into funds fed from owners' earnings each year | This model's own choice |
 | `rich_direct` | 0.513 | The part of directly held shares that belongs to the richest one per cent of households | Hager 2013, Table 2, corporate stocks in 2010 |
 | `rich_wage_funds` | 0.153 | The part of funds fed from wages that belongs to the richest one per cent | Hager 2013, Table 2, pension assets in 2010 |
 | `rich_profit_funds` | 0.47 | The part of funds fed from earnings that belongs to the richest one per cent | Hager 2015, mutual funds in 2010 |
