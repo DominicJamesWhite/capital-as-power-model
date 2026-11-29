@@ -56,8 +56,8 @@ firm's. Each check builds a small list of firms or a short run and tests one thi
 - 44: owners shut down a firm whose return to them fell short for 5 years in a row, whatever its size.
 - 45: the measures of spread over all firms, and the test that gives the privileges of the top 100 to another group.
 - 46: the coalitions module keeps a markup far below 1e-16 when it works out the war premium.
-- 47: a firm that pays a price pays all of it out of its own money, and lenders lend for prices and equipment
-  together no more than they kept.
+- 47: a firm that pays a price pays all of it itself, before it pays its owners, and what each firm paid itself
+  and was lent adds up to the price in the core's record.
 
 Check 6 also tests that the figures a module declares for the workbench are figures it supplies.
 
@@ -2490,7 +2490,7 @@ def check_markup_amounts():
     assert np.allclose(mk, [0.20, 0.101], rtol=1e-12)
     assert np.allclose(up, other) and np.allclose(up * other, [2.0, 101.0], rtol=1e-12)
     assert np.isclose(credit["up"], credit["other"], rtol=1e-9)
-    # A rise of 0.06 and a fall of 0.05 add to a rise of 0.01: 0.10 becomes 0.11, as the issue's example asks. The
+    # A rise of 0.06 and a fall of 0.05 add to a rise of 0.01: 0.10 becomes 0.11. The
     # fall's part of the ratio is below 1 and the rise's above it.
     mk, up, other, _ = one_year(0.06, -0.05)
     assert np.isclose(mk[0], 0.11, rtol=1e-12) and up[0] > 1.0 > other[0]
@@ -3192,18 +3192,20 @@ def check_owners_give_up():
 
 
 def check_prices_by_firm():
-    """A firm that pays a price pays all of it out of its own money, and no other firm's money falls. What it cannot
-    pay, lenders lend it out of what they kept, and the failure module adds that to its debt. All that lenders lend,
-    for prices and equipment together, is no more than they kept. Owners' spending falls by the price."""
+    """A firm that pays a price pays all of it itself. It pays the price before it pays its owners, and only what is
+    left after the price is its own money for equipment. What it cannot pay, lenders lend it, and the failure module
+    adds that to its debt. In a run with every module, what each firm paid out of its own money and what lenders lent
+    it add up to the price that the core's record shows it paid."""
     from modules.capacity import Capacity
     from modules.sales import Sales, PRICE_LENT
     from modules.failure import Failure
     from core import PAID_AS_PRICE
     BUYER = "agency"
 
-    def run(price, grow=1.0):
+    def run(price, grow=1.0, recorded=None):
         # The three firms of check 29. In the first year firm 1 doubles from 100 to 200, firm 0 grows by `grow`, and
-        # firm 2 pays `price` to a government agency that spends all it receives on what firms sell.
+        # firm 2 pays `price` to a government agency that spends all it receives on what firms sell. `recorded`
+        # replaces the core's record of prices for the second year, to test a price larger than a firm's earnings.
         L = Ledger(employees=[1000.0, 100.0, 100.0], epe=0.15, industry=[0, 0, 0], sector_of_industry=[0],
                    shared={"workforce": 1200.0})
 
@@ -3228,105 +3230,106 @@ def check_prices_by_firm():
                 return out
         sales = Sales(top=1, replaced=0.0, debt_by_size=False)
         m = Model(L, [GrowAndCharge(), Capacity(), sales], top=1)
-        recorded = None
         with np.errstate(divide="ignore"):
             m.step()
-            recorded = L.extra[PAID_AS_PRICE].copy() if PAID_AS_PRICE in L.extra else np.zeros(3)
+            paid = L.extra[PAID_AS_PRICE].copy() if PAID_AS_PRICE in L.extra else np.zeros(3)
+            if recorded is not None:
+                L.extra[PAID_AS_PRICE] = np.array(recorded)
             m.step()
-        return sales, recorded, m.L
+        return sales, paid, m.L
 
     none, _, _ = run(0.0)
     some, paid, L_some = run(5.0)
-    much, paid_much, L_much = run(30.0)
+    much, paid_much, _ = run(30.0)
     # The core records each firm's price. Firm 2 earns 15, so of a price of 30 it can pay 15.
     assert np.allclose(paid, [0.0, 0.0, 5.0]) and np.allclose(paid_much, [0.0, 0.0, 15.0])
-    # Without a price firm 2 keeps 1.875 of its own money. Each price comes out of it in full. Firms 0 and 1 have the
-    # same money of their own, and firm 1 buys the same equipment with it, whatever firm 2 pays. The issue's check
-    # that a firm with no price buys the same equipment in all is not met, and cannot be: see below.
-    base = none.firm["own_money"]
-    assert np.isclose(base[2], 1.875)
+    # Without a price firm 2 pays out 13.125 and keeps 1.875. With a price of 5 it pays out 10, keeps 5 and pays the
+    # price with it: what it pays out and keeps for equipment falls by the full price. With a price of 15 it pays out
+    # nothing. Lenders lend it nothing, and firms 0 and 1 keep the same money and buy the same equipment with it.
+    f0 = none.firm
+    assert np.isclose(f0["paid"][2], 13.125) and np.isclose(f0["own_money"][2], 1.875)
     for s, price in ((some, 5.0), (much, 15.0)):
-        assert np.allclose(s.firm["own_money"], base - np.array([0.0, 0.0, price]))
-        assert np.allclose(s.firm["first"], none.firm["first"])
-    # What firm 2 could not pay, lenders lend it, and the failure module adds that to its debt and nobody else's.
-    assert np.allclose(L_some.extra[PRICE_LENT], [0.0, 0.0, 3.125]) and np.allclose(L_much.extra[PRICE_LENT], [0.0, 0.0, 13.125])
-    assert np.isclose(much.account["lent_for_price"], 13.125)
+        f = s.firm
+        assert np.isclose(f["paid"][2], 15.0 - price) and np.isclose(f["own_money"][2], 0.0)
+        assert np.isclose(f0["paid"][2] + f0["own_money"][2] - (f["paid"][2] + f["own_money"][2]), price)
+        assert np.allclose(f["paid"][:2], f0["paid"][:2]) and np.allclose(f["own_money"][:2], f0["own_money"][:2])
+        assert np.allclose(f["first"], f0["first"]) and np.allclose(f["price_lent"], 0.0)
+        assert s.account["lent_for_price"] == 0.0 and s.account["price_lent_in_place_of_equipment"] == 0.0
+    assert np.allclose(L_some.extra[PRICE_LENT], 0.0)
+    # Firm 1 pays no price and buys 1.875 less equipment in all. Firm 2's 1.875 was lent to it before; now it pays the
+    # price. Owners buy 5 less in all: the agency spends the price on goods. Owners spend no more than they had.
+    for s, price in ((some, 5.0), (much, 15.0)):
+        total, without = s.firm["first"] + s.firm["loans"], f0["first"] + f0["loans"]
+        assert np.isclose(total[1], without[1] - 1.875) and np.isclose(total.sum(), s.account["building"])
+        assert np.isclose(s.account["bought_by_owners"], none.account["bought_by_owners"] - price)
+        assert abs(s.account["owners_saved"]) < 1e-9
+    # A price of 40, more than firm 2 earns: it pays out nothing, pays 15 itself, and lenders lend it 25. They lend
+    # it out of the 28.75 for equipment that nobody spends, so firm 1 still buys the same equipment with its own
+    # money and borrows the 3.75 left. The failure module adds the 25 to firm 2's debt and nobody else's.
+    big, _, L_big = run(5.0, recorded=[0.0, 0.0, 40.0])
+    b, a = big.firm, big.account
+    assert np.isclose(b["paid"][2], 0.0) and np.isclose(b["price_own"][2], 15.0)
+    assert np.allclose(b["price_lent"], [0.0, 0.0, 25.0]) and np.allclose(L_big.extra[PRICE_LENT], [0.0, 0.0, 25.0])
+    assert np.allclose(b["first"], f0["first"]) and np.allclose(b["loans"], [0.0, 3.75, 0.0])
+    assert a["price_lent_in_place_of_equipment"] == 0.0 and a["price_unpaid"] == 0.0
     L = Ledger(employees=[1000.0, 100.0, 100.0], epe=0.15, industry=[0, 0, 0], sector_of_industry=[0],
                shared={"workforce": 1200.0})
-    f = Failure()
-    f.register(L)
+    fail = Failure()
+    fail.register(L)
     L.accounts["interest_share"] = 0.0
-    _, before, _, _ = f.year(L)
-    L.add_attribute(PRICE_LENT, [0.0, 0.0, 13.125], 0.0, adds=True)
-    _, after, _, _ = f.year(L)
-    assert np.allclose(after - before, [0.0, 0.0, 13.125])
-    # Lenders lend for the price and for equipment together no more than they kept and did not spend. Without a price
-    # firms 0 and 2 have 20.625 to lend, and firm 1 borrows all of it. With a price of 5, firm 0's 18.75 is all there
-    # is: lenders lend 3.125 to firm 2 and 15.625 to firm 1.
-    for s in (none, some, much):
-        a = s.account
-        assert a["lent_for_price"] + a["lent_for_plant"] + a["put_in_for_plant"] <= a["lenders_had"] * (1 + 1e-12)
-    assert np.isclose(none.account["lenders_had"], 20.625) and np.isclose(some.account["lenders_had"], 18.75)
-    assert np.allclose(some.firm["loans"], [0.0, 15.625, 0.0])
-    # So firm 1, which pays no price, buys less equipment in all: 15.625 with a price of 5, against 20.625 with
-    # none. It borrows less because firm 2's money, which lenders lent it, now pays the price. The agency spends
-    # the price on goods, so the equipment that owners can buy falls by the price, and firm 1 orders all of it.
-    # Firm 2 orders none, so no other firm can bear the fall.
-    for s, price in ((some, 5.0), (much, 15.0)):
-        total, without = s.firm["first"] + s.firm["loans"], none.firm["first"] + none.firm["loans"]
-        assert np.isclose(total[1], without[1] - price) and np.isclose(total.sum(), s.account["building"])
-    # When firm 0 grows to 1,100 as well, it spends all its own money on its own equipment, and nobody has money left
-    # to lend for the price. Firms 0 and 1 then buy less with their own money, in the same proportion, and lend firm 2
-    # the 3.125. This unsourced rule is decided on one shortfall over all firms, and firms 0 and 1 pay no price. The
-    # equipment bought with their own money is then what owners could buy, and no more.
+    _, before, _, _ = fail.year(L)
+    L.add_attribute(PRICE_LENT, [0.0, 0.0, 25.0], 0.0, adds=True)
+    _, after, _, _ = fail.year(L)
+    assert np.allclose(after - before, [0.0, 0.0, 25.0])
+    # When firm 0 grows to 1,100 as well, firms 0 and 1 spend all their own money on equipment. A price of 35 leaves
+    # firm 2 short by 20, and only the 10 it no longer pays out is left. Firms 0 and 1 then buy 10 less with their own
+    # money, each in the same proportion, and lend firm 2 the rest. This rule is unsourced.
     tight_free, _, _ = run(0.0, grow=1.1)
-    tight, _, _ = run(5.0, grow=1.1)
+    tight, _, _ = run(5.0, grow=1.1, recorded=[0.0, 0.0, 35.0])
     t, a = tight.firm, tight.account
-    assert np.allclose(t["price_lent"], [0.0, 0.0, 3.125]) and np.isclose(a["lenders_had"], 3.125)
+    assert np.allclose(t["price_lent"], [0.0, 0.0, 20.0]) and np.isclose(a["price_lent_in_place_of_equipment"], 10.0)
     ratio = t["first"][:2] / tight_free.firm["first"][:2]
     assert np.isclose(ratio[0], ratio[1]) and ratio[0] < 1.0
-    assert np.isclose(t["first"].sum(), a["building"]) and np.allclose(t["loans"], 0.0)
-    assert np.isclose(a["building"], tight_free.account["building"] - 5.0)
-    assert a["lent_for_price"] + a["lent_for_plant"] + a["put_in_for_plant"] <= a["lenders_had"] * (1 + 1e-12)
-    # The agency spends the price on goods, so owners buy that much less, equipment included, and spend no more than
-    # they had.
-    for s, price in ((some, 5.0), (much, 15.0)):
-        assert np.isclose(s.account["bought_by_owners"], none.account["bought_by_owners"] - price)
-        assert np.isclose(s.account["building"], none.account["building"] - price)
-        assert abs(s.account["owners_saved"]) < 1e-9
-    # With every module for 12 years from 3,000 firms, firms pay prices for public services taken over. In every year
-    # all firms' own money adds up to the money for equipment that the account gives, worked out from the goods left
-    # after the payout. It is less only when firms kept less than that, and then it is what they kept less the prices.
-    # A firm that paid no price has money of its own and is lent nothing for a price. Lenders lend no more than they had.
+    assert np.isclose(t["first"].sum() + a["lent_for_price"], a["building"]) and np.allclose(t["loans"], 0.0)
+    # With every module for 12 years from 3,000 firms, firms pay prices for public services taken over. In every year,
+    # for each firm, what it paid of its price out of its own money and what lenders lent it add up to the price that
+    # the core's record shows it paid. A firm that paid a price pays out no more than its earnings less the price, and
+    # buys no more equipment with its own money than it kept less its price. A firm that paid no price is lent nothing
+    # for one. Because lenders lend out of the money for equipment, they lend no more than firms and holders had, and
+    # firms buy no more equipment than the account allows; these follow from the rule and are tested as a guard.
     import registry
     from stage2 import starting_ledger
     modules = registry.make(registry.plan())
     sales = next(x for x in modules if x.name == "sales")
     m = Model(starting_ledger(0, 3000), modules, seed=0)
-    prices = lent = 0.0
+    prices = lent = cut = 0.0
     for _ in range(12):
         record = m.L.extra[PAID_AS_PRICE].copy() if PAID_AS_PRICE in m.L.extra else np.zeros(len(m.L))
+        earned = np.maximum(m.L.earnings(), 0.0)
         m.step()
         a, s = sales.account, sales.firm
         if s is None:
             continue
         prices += float(record.sum())
         lent += a["lent_for_price"]
-        expected = min(max(s["money"], a["building"]), float(s["kept_own"].sum() - record.sum()))
-        assert np.isclose(s["own_money"].sum(), expected, rtol=1e-9, atol=1e-6)
-        free = record <= 0
-        assert (s["own_money"][free] >= 0).all() and (s["price_lent"][free] == 0).all()
-        assert a["lent_for_price"] + a["lent_for_plant"] + a["put_in_for_plant"] <= a["lenders_had"] * (1 + 1e-9) + 1e-9
+        cut += a["price_lent_in_place_of_equipment"]
+        payers = record > 0
+        assert np.allclose((s["price_own"] + s["price_lent"])[payers], record[payers], rtol=1e-9, atol=1e-9)
+        assert a["price_unpaid"] == 0.0
+        assert (s["paid"][payers] <= np.maximum(earned - record, 0.0)[payers] * (1 + 1e-12) + 1e-12).all()
+        assert (s["first"] <= np.maximum(s["kept_own"] - record, 0.0) * (1 + 1e-9) + 1e-9).all()
+        assert (s["price_lent"][~payers] == 0).all()
+        assert a["lent_for_price"] + a["lent_for_plant"] + a["put_in_for_plant"] + float(s["first"].sum()) \
+            <= max(s["money"], a["building"]) * (1 + 1e-9) + 1e-9
         assert s["first"].sum() + s["loans"].sum() <= a["building"] * (1 + 1e-9) + 1e-9
     assert prices > 0
-    print(f"46. Prices firm by firm: a firm with 1.88 of its own money pays a price of 5 and has -3.13; the other firms "
-          f"keep the same money and buy the same equipment with it. Lenders lend it the 3.13 out of the 18.75 that the "
-          f"others kept, and the failure module adds it to its debt alone. Lenders lend 15.63 to the firm that orders "
-          f"equipment, so they lend 18.75 in all, no more than they had. That firm pays no price and buys 5 less "
-          f"equipment in all, because the agency spends the 5 on goods. The agency that received the price spends it, "
-          f"and owners buy 5 less. When nobody has money left after their own equipment, the firms that buy with "
-          f"their own money buy less, in the same proportion, and lend it the 3.13. With every module for 12 years from 3,000 firms, firms pay {prices:,.0f} in prices, "
-          f"each out of its own money, and lenders lend {lent:,.0f} of it, within what they kept.")
+    print(f"47. Prices firm by firm: a firm that earns 15, would pay out 13.13 and pays a price of 5 pays out 10 and "
+          f"pays the price with the 5 it keeps. The other firms keep the same money and buy the same equipment with it. "
+          f"Of a price of 40 it pays 15 itself and lenders lend it 25 out of money nobody spent; the failure module "
+          f"adds the 25 to its debt alone. When nobody has money left, the firms that buy equipment with their own "
+          f"money buy less, in the same proportion, and lend it. With every module for 12 years from 3,000 firms, firms "
+          f"pay {prices:,.0f} in prices. What each paid itself and what lenders lent it add up to its price in the "
+          f"core's record. Lenders lend {lent:,.0f} of it, {cut:,.0f} in place of equipment.")
 
 
 def check_privileged_group():

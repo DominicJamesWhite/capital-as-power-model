@@ -224,26 +224,22 @@ changes is which firms pay out and which firms' equipment is bought.
     split at 1 is theirs.
   - A firm buys its equipment first with what it kept of its own income. Owners lent the government
     part of what they kept, so each firm has that part less.
-  - A firm that paid a price, such as for public services taken over, pays all of it out of its own
-    money. The core records what each firm paid. No other firm's money falls. When the price is more
-    than the firm's money, lenders lend it the rest, and the failure module adds that to its debt. For
-    example, a firm with 50 of its own money that paid a price of 80 has nothing for equipment and owes
-    lenders 30. The government repays the holders of its debt with the price for public services, and
-    firms have that repayment in proportion to what each kept, as they have their loans to it.
-  - Lenders lend what firms and holders kept and did not spend to the firms whose prices or equipment
-    are still unpaid. They lend for prices first, then for equipment, in proportion to what each firm
-    lacks. All they lend, for prices and equipment together, is no more than they kept. When what they
-    kept after their own equipment is less than the prices need, the firms that buy equipment with
-    their own money buy less, all in the same proportion, and lend the rest. This rule is unsourced,
-    and it is decided on one shortfall over all firms. Firms that paid no price bear it, in
-    proportion to the equipment each buys with its own money. The firm that could not pay its price
-    buys no equipment that year. Nothing else of it can give: its payout is already paid, and the
-    account fixes what owners had. The firms that buy less hold no named debt of the firm they lend
-    to. The rule keeps the equipment that firms buy with their own money within the equipment that
-    owners could buy. In the default run from 30,000 firms (seeds 0 to 5, 60 years) it applies in 17
-    of 360 years. In 14 of them goods left nothing for equipment, so no firm bought any. Of the money
-    from others for equipment a part is lent and the rest is owners' money put in. The failure module
-    adds the part lent to the firm's debt.
+  - A firm that paid a price, such as for public services taken over, pays all of it itself. The core
+    records what each firm paid. The firm pays the price before it pays its owners: it pays out no more
+    than its earnings less the price. It pays the price out of what it kept, and only what is left
+    after the price buys equipment. For example, a firm that earned 100, would pay out 75 and paid a
+    price of 40 pays out 60 and has nothing left for equipment. No other firm's money falls. The
+    government repays the holders of its debt with the price for public services, and that money is
+    part of what firms and holders have for equipment.
+  - When a firm's price is more than all it kept even with no payout, lenders lend it the rest, and the
+    failure module adds that to its debt. They lend it out of the money that firms and holders have for
+    equipment, before anyone buys equipment. Lenders lend no more than that money. A price that they cannot lend would be paid by nobody; the account shows it as
+    `price_unpaid`.
+  - Lenders lend what firms and holders kept and did not spend to the firms whose equipment is still
+    unpaid, in proportion to what each firm lacks. Of this money from others a part is lent and the
+    rest is owners' money put in. The failure module adds the part lent to the firm's debt. What
+    lenders lend for prices and for equipment together is no more than what firms and holders had for
+    equipment. This follows from the rule.
   - A firm founded the year before, buying its first equipment, borrows `debt_part`, 0.54. This is the
     part of their first year's money that US firms founded in 2004 owed as debt of every kind (Kauffman
     Firm Survey: Robb and Robinson, "The capital structure decisions of new firms", Review of Financial
@@ -631,15 +627,19 @@ class Sales:
         if self.by_firm and held is not None:
             # Firm by firm: each firm's order, and what it pays out. A firm pays its usual payout in full while its
             # order of equipment is at most `pays_below` times its income of last year; otherwise it pays the part
-            # `growing_pays` of it. Holders of debt pay out of the interest they receive as owners do.
+            # `growing_pays` of it. Holders of debt pay out of the interest they receive as owners do. A firm that paid
+            # a price pays it before it pays its owners: it pays out no more than its earnings less the price.
             jobs = np.maximum(n - held, 0.0)
             cut_jobs = np.zeros(len(L)) if cuts is None else cuts
             order = self.job_cost * wage * (jobs + cut_jobs)
             usual = np.maximum(L.extra[PAYOUT], 0.0) if self.payout_holders is not None else n * asked
             if self.payout_holders is None:
                 self.payout_holders = 0.0
-            pays = order <= self.pays_below * np.maximum(L.earnings(), 0.0)
+            earned = np.maximum(L.earnings(), 0.0)
+            pays = order <= self.pays_below * earned
             paid = np.where(pays, 1.0, self.growing_pays) * usual * wage
+            price = L.extra[PAID_AS_PRICE] if PAID_AS_PRICE in L.extra else np.zeros(len(L))
+            paid = np.where(price > 0, np.minimum(paid, np.maximum(earned - price, 0.0)), paid)
             outlay = float(paid.sum()) + max(self.payout_holders, 0.0) * wage
             self.firm = {"jobs": jobs, "cut_jobs": cut_jobs, "order": order, "usual": usual, "paid": paid, "pays": pays,
                          "held": held}
@@ -856,50 +856,49 @@ class Sales:
 
         Each firm's income of the year is the part of its priced earnings that it received, plus its other income.
         What it keeps is that income less what it paid out. Owners lent the government part of what they kept, so each
-        firm has that part less. A firm that paid a price has all of it less. It buys its equipment first with its own
-        money. Lenders lend what firms and holders of debt kept and did not spend: first to each firm the part of its
-        price it could not pay, then to the firms whose equipment is still unpaid, in proportion to what each still
-        lacks. What is left unpaid stays on order. The totals are those of the account."""
+        firm has that part less. A firm that paid a price has all of it less; its payout was already cut so that it
+        could pay it. It buys its equipment first with its own money. Lenders lend what firms and holders of debt
+        have: first to each firm the part of its price it could not pay, then to the firms whose equipment is still
+        unpaid, in proportion to what each still lacks. What is left unpaid stays on order. The totals are those of
+        the account."""
         f, wage = self.firm, L.shared["wage"]
         order, paid = f["order"], f["paid"]
         income = np.maximum(L.n * wage * asked * kept + (L.earnings() - L.markup_earnings()), 0.0)
         own = np.maximum(income - paid, 0.0)
-        # What each firm paid as a price last year, less what it received as one (the core's record). The account's
-        # money for equipment is net of all prices. Before the prices it was larger by their sum. That larger sum is
-        # shared among firms in proportion to what each kept. Then each firm's own price comes out of its own share.
+        # What each firm paid as a price last year, less what it received as one (the core's record). Each firm pays
+        # its price out of what it kept, and only what is left after its price is its own money for equipment.
         price = L.extra[PAID_AS_PRICE] if PAID_AS_PRICE in L.extra else np.zeros(len(L))
+        after = own - price
+        short = np.maximum(-after, 0.0)                 # the part of its price that it could not pay
         bought_all = a["building"]
-        have = max(f["money"], bought_all) + float(price.sum())
-        part = min(1.0, have / own.sum()) if own.sum() > 0 else 0.0
-        money = part * own - price                      # each firm's own money for equipment, after its own price
-        price_lent = np.maximum(-money, 0.0)            # the part of its price that it could not pay: lenders lend it
-        first = np.minimum(order, np.maximum(money, 0.0))
-        # Lenders lend for prices out of what they kept and did not spend on their own equipment. When that is less
-        # than the firms' prices need, the firms that buy equipment with their own money buy less, all in the same
-        # proportion, and lend what they did not spend. This rule is unsourced, and it is decided on one shortfall
-        # over all firms. Firms that paid no price bear it, in proportion to the equipment each buys with its own
-        # money. The firm that could not pay its price buys no equipment that year: its own money is below nothing,
-        # and lenders then have nothing left to lend for equipment. Nothing else of it can give, because its payout
-        # of the year is already paid and the account fixes what owners had. The firms that buy less hold no named
-        # debt of the firm they lend to. The rule keeps the equipment that firms buy with their own money within the
-        # equipment owners could buy. In the default run from 30,000 firms (seeds 0 to 5) it applies in 17 of 360
-        # years. In 14 of them goods left nothing for equipment.
-        spare = float(np.maximum(money - first, 0.0).sum()) + max(have - float((part * own).sum()), 0.0)
-        short = float(price_lent.sum()) - spare
-        cut = 0.0
-        if short > 0 and first.sum() > 0:
-            cut = min(short, float(first.sum()))
-            first = first * max(1.0 - short / float(first.sum()), 0.0)
+        have = max(f["money"], bought_all)              # the money for equipment of firms and holders, from the account
+        base = np.maximum(after, 0.0)
+        part = min(1.0, have / base.sum()) if base.sum() > 0 else 0.0
+        money = part * base                             # each firm's own money for equipment, after its own price
+        first = np.minimum(order, money)
+        # What a firm could not pay of its price, lenders lend it: first what firms and holders have and do not spend
+        # on their own equipment. When that is too little, the firms that buy equipment with their own money buy less,
+        # each in proportion to what it buys, and lend the rest. This rule is unsourced. Lenders lend no more than all
+        # the money for equipment. What they cannot lend would be a price that nobody paid; the account shows it as
+        # `price_unpaid`, and check 47 finds none in the default run.
+        price_lent = short * min(1.0, have / short.sum()) if short.sum() > 0 else short
+        lend = float(price_lent.sum())
+        spare = have - float(first.sum())
+        from_own = max(lend - spare, 0.0) if first.sum() > 0 else 0.0     # what firms lend in place of equipment
+        if from_own > 0:
+            first = first * ((have - lend) / float(first.sum()))
+        left = have - lend                              # what is left for equipment after lenders lent for prices
         lack = order - first
-        lent = max(bought_all - float(first.sum()), 0.0)
+        # What lenders had for equipment: what firms and holders had and did not spend on their own equipment, after
+        # what they lent for prices. Lenders lend for equipment no more than that.
+        lenders_had = left - float(first.sum())
+        lent = max(min(bought_all, left) - float(first.sum()), 0.0)
         loans = lack * min(1.0, lent / lack.sum()) if lack.sum() > 0 else np.zeros(len(L))
         bought = first + loans
-        # What lenders had: what firms kept and did not spend on their own equipment or prices, and what holders of
-        # debt kept. Lenders lend out of it for prices and for equipment, together.
-        lenders_had = float(np.maximum(money - first, 0.0).sum()) + max(have - float((part * own).sum()), 0.0)
-        a["lent_for_price"], a["lenders_had"] = float(price_lent.sum()), lenders_had
-        f["share"], f["own_money"], f["first"], f["loans"], f["price_lent"] = part * own, money, first, loans, price_lent
-        f["kept_own"], f["cut"] = own, cut
+        a["lent_for_price"], a["lenders_had"] = lend, lenders_had
+        a["price_unpaid"], a["price_lent_in_place_of_equipment"] = float(short.sum()) - lend, from_own
+        f["own_money"], f["first"], f["loans"], f["price_lent"] = money, first, loans, price_lent
+        f["kept_own"], f["price_own"] = own, np.minimum(price, own) * (price > 0)
         with np.errstate(divide="ignore", invalid="ignore"):
             unpaid = np.where(order > 0, np.clip(1.0 - bought / order, 0.0, 1.0), 0.0)
         # Of the money that others put into a firm's equipment, a part is lent and the rest is owners' money put in.
