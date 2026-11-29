@@ -27,6 +27,9 @@ Run from the folder that holds this file:
                              random at the start. Readouts always measure the 100 largest firms of the year
 For example:
     python full.py 30000 60 0 --with envelope
+
+At the end it prints the numbers each module names in its `figures`: the value in the last year and
+the average over the last 20 years.
 """
 import sys
 import numpy as np
@@ -129,7 +132,51 @@ def run(count=300_000, years=119, seed=0, modules=None, every=5, quiet=False, ov
             us = "" if t["us"] is None else f"typical {f(t['us'])}, "
             print(f"  {t['label']}: run {run}; US {us}{f(t['low'])} to {f(t['high'])} "
                   f"({t.get('range', 'the middle half of the years')}, {t['span']})")
+    if not quiet and m.history:
+        print_figures(m)
     return m
+
+
+def show(value, unit):
+    """A published number written in its unit."""
+    if unit in ("share", "rate"):
+        return f"{value:.2%}"
+    if unit == "number" and abs(value) >= 100:
+        return f"{value:,.0f}"
+    return f"{value:.3g}"
+
+
+def module_figures(m, last=20):
+    """For each module of the run that names published numbers in its `figures`: the module's name, and
+    for each number its label, unit, value in the last year and average over the last `last` years.
+    A number the module did not publish in a year is left out of that year."""
+    out = []
+    for module in m.modules:
+        rows = []
+        for key, (label, unit, note) in getattr(module, "figures", {}).items():
+            values = [float(r["published"][key]) for r in m.history[-last:] if np.ndim(r["published"].get(key)) == 0
+                      and r["published"].get(key) is not None]
+            final = m.history[-1]["published"].get(key)
+            rows.append((label, unit, None if final is None or np.ndim(final) else float(final),
+                         float(np.mean(values)) if values else None))
+        if rows:
+            out.append((module.name, rows))
+    return out
+
+
+def print_figures(m, last=20):
+    """Print what each module publishes: the last year, and the average over the last `last` years."""
+    span = min(last, len(m.history))
+    print(f"What each module publishes: the last year, and the average over the last {span} years:")
+    for name, rows in module_figures(m, last):
+        print(f"  {name}")
+        for label, unit, final, mean in rows:
+            if final is None and mean is None:
+                print(f"    {label}: not published")
+                continue
+            a = "not published" if final is None else show(final, unit)
+            b = "not published" if mean is None else show(mean, unit)
+            print(f"    {label}: {a}; average {b}")
 
 
 if __name__ == "__main__":

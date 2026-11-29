@@ -174,6 +174,8 @@ Small runs are faster but less reliable. With fewer firms, the top 100 are a big
 
 At the end, a run prints how close it came to US data over its last 20 years: for example, what firms keep of owners' income, against 24 per cent in US data from 1960 to 2019. `scorecard.py` lists these tests and their sources. Add a test there and it appears in every run and in the workbench.
 
+Last, a run prints the numbers each module publishes, such as the openness of the border or the part of employees in a union. It gives each number for the last year and as an average over the last 20 years. `modules.md` says under "What each module changes in the default run" what changes when each module is left out.
+
 Check that the bookkeeping is correct:
 
 ```
