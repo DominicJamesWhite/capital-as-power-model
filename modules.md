@@ -37,7 +37,7 @@ A firm with 1,000 employees that earns 2 for each of them, with hype of 1, risk 
 
 **Normal rate of return.** The rate of return that owners feel sure they can get. It is one number for the whole economy, 5 per cent, and only the policy rate module (module 22) changes it.
 
-**Dominant capital.** The book's name for the largest firms and the government agencies allied with them: "the leading corporate–government coalitions" (chapter 14, "Dominant capital"). The book measures it with "the top 100 corporations", which it uses "as a proxy for dominant capital" (chapter 14). The model does the same. In this file, dominant capital means the 100 firms with the highest capitalization in that year, and "small firms" means all the others. The list of 100 is drawn up afresh every year. The book uses the top 100 to measure the winners after the fact: "those who beat the average rise in the ranking" (chapter 14, "Differential accumulation and dominant capital"). Many rules of the model instead give the top 100 things that other firms do not get. "Where rules use the rank of the top 100" below lists them and says what that does to the results.
+**Dominant capital.** The book's name for the largest firms and the government agencies allied with them: "the leading corporate–government coalitions" (chapter 14, "Dominant capital"). The book measures it with "the top 100 corporations", which it uses "as a proxy for dominant capital" (chapter 14). The model does the same. In this file, dominant capital means the 100 firms with the highest capitalization in that year, and "small firms" means all the others. The list of 100 is drawn up afresh every year. The book uses the top 100 to measure the winners after the fact: "those who beat the average rise in the ranking" (chapter 14, "Dominant capital"). Many rules of the model instead give the top 100 things that other firms do not get. "Where rules use the rank of the top 100" below lists them and says what that does to the results.
 
 **Differential capitalization.** The main result of the model. It is the average capitalization of the 100 largest firms divided by the average capitalization of all firms. A figure of 500 means that a typical top-100 firm is worth 500 times a typical firm.
 
@@ -217,7 +217,7 @@ Two entries in such a report are not modules. "Turnover" is the effect of firms 
 
 Differential capitalization is the top 100's part of all capitalization times the number of firms divided by 100. So it grows with the number of firms by arithmetic alone. After 60 years of the default run with seed 0 it is 500 from 100,000 firms and 187 from 30,000. Use it to compare a run with the book's figures, and compare only runs with the same number of firms.
 
-The book uses a count of 100 because full data on firms are rare: "The most elegant solution is to not delineate it all, and instead use an integral index such as Gini or Herfindahl-Hirschman (HH)" (chapter 14, "Differential accumulation and dominant capital"). The model has every firm. So the core also reports, every year and for capitalization, earnings and employees:
+The book uses a count of 100 because full data on firms are rare: "The most elegant solution is to not delineate it all, and instead use an integral index such as Gini or Herfindahl-Hirschman (HH)" (chapter 14, "Dominant capital"). The model has every firm. So the core also reports, every year and for capitalization, earnings and employees:
 
 | Name in the code | What it is |
 |---|---|

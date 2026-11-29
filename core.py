@@ -876,9 +876,9 @@ FIGURE_UNITS = ("share", "rate", "times", "index", "number")
 def spread(x):
     """How unevenly an amount is spread over firms, measured over every firm: the Gini index, the
     Herfindahl-Hirschman index, and the parts held by the largest 1 per cent and 0.1 per cent of firms.
-    These measures do not pick out a fixed number of firms. Chapter 14, "Differential accumulation and
-    dominant capital": "The most elegant solution is to not delineate it all, and instead use an integral
-    index such as Gini or Herfindahl-Hirschman (HH)". The Herfindahl-Hirschman index of firms that are all
+    These measures do not pick out a fixed number of firms. Chapter 14, "Dominant capital":
+    "The most elegant solution is to not delineate it all, and instead use an integral index such as Gini or
+    Herfindahl-Hirschman (HH)". The Herfindahl-Hirschman index of firms that are all
     the same size is 1 divided by their number, so it falls as the number of firms grows. The Gini index and
     the parts of the largest 1 and 0.1 per cent do not depend on the number of firms in that way."""
     x = np.sort(np.asarray(x, dtype=float))
