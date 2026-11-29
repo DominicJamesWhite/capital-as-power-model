@@ -181,7 +181,8 @@ TO_FIRMS = "interest on the public debt, to firms"
 TO_WAGES = "interest on the public debt, to households outside the richest one per cent"
 TO_RICH = "interest on the public debt, to the richest one per cent of households"
 TO_REST = "interest on the public debt, to holders outside the list of firms"
-INTEREST = (TO_FIRMS, TO_WAGES, TO_RICH, TO_REST)
+TO_OTHERS = "interest on the public debt, to other holders"     # parties that another module gave a part of the debt, such as funds
+INTEREST = (TO_FIRMS, TO_WAGES, TO_RICH, TO_REST, TO_OTHERS)
 LENT = "lent to the government for interest on the public debt"   # below 0 in a year, repaid by it
 
 
@@ -269,13 +270,16 @@ class PublicDebt:
             others = L.public_debt_of_parties
             of_firms = nrr * max(float(record.sum()), 0.0)
             to_wages, to_rich, to_rest = (nrr * max(others.get(p, 0.0), 0.0) for p in (WAGE_EARNERS, RICH, REST))
+            # any other party that holds part of the debt, such as a pension fund (owners module), is paid on it too
+            to_other = {p: nrr * max(v, 0.0) for p, v in sorted(others.items()) if p not in (WAGE_EARNERS, RICH, REST) and v > 0}
         else:
             whole = float(A["government_debt"]) * nrr
             of_firms = self.firms_part * whole
             to_wages = self.household_part * (1.0 - self.rich_households) * whole
             to_rich = self.household_part * self.rich_households * whole
             to_rest = (1.0 - self.firms_part - self.household_part) * whole
-        interest = of_firms + to_wages + to_rich + to_rest
+            to_other = {}
+        interest = of_firms + to_wages + to_rich + to_rest + sum(to_other.values())
 
         # parts 3 and 4: holdings among firms, with the flight to safety
         crisis = float(np.clip((A["unemployment"] - self.usual_unemployment) / self.crisis_span, 0.0, 1.0))
@@ -317,6 +321,7 @@ class PublicDebt:
                      Transfer(TO_WAGES, payer=GOVERNMENT, receiver=WAGE_EARNERS, source=self.name, amount=to_wages),
                      Transfer(TO_RICH, payer=GOVERNMENT, receiver=RICH, source=self.name, amount=to_rich),
                      Transfer(TO_REST, payer=GOVERNMENT, receiver=REST, source=self.name, amount=to_rest)]
+        transfers += [Transfer(TO_OTHERS, payer=GOVERNMENT, receiver=p, source=self.name, amount=v) for p, v in to_other.items()]
         # Owners lend what the tax at the rate in law does not cover, or are repaid what it collects beyond the interest.
         taxed = (rate * liable.sum(), wage_tax)
         tax = rate * taxable if same else sum(taxed)

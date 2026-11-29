@@ -100,9 +100,11 @@ paid in the year of the sale. Every sale has a payer and a receiver, and the pay
     sales books that loan the next year (PRICE_LENT in the sales module), and the failure module adds
     it to the firm's debt. So a sale is left out of what the core lets a firm pay of its earnings.
   - The owners of firms, as a class, are a party (OWNERS). They receive the price of a firm that is
-    sold, or of shares that they sell, and they can pay a price, which they pay out of the money they
-    have. The core does not hold their money: the account of sales books what they received and paid.
-    A price is no income to them: they do not spend it on goods.
+    sold, or of shares that they sell, and they can pay a price. They pay last in the year, out of the
+    money they received in it as prices; what they lack, they pay in shares (an exchange of ownership)
+    or they buy less (Transfer.if_short). The core does not hold their money: the account of sales
+    books what they received and paid. A price is no income to them: they do not spend it on goods.
+  - A party that holds money pays its sales first, in full, and its other transfers out of the rest.
   - A party that holds money pays a sale out of what it holds. If it cannot pay a sale in full, the
     core stops the run.
 
@@ -446,6 +448,8 @@ class Transfer:
     loan: bool = False
     price: bool = False
     sale: bool = False
+    if_short: str = "shares"   # when the owners of firms (OWNERS) pay and lack the money: "shares", they pay the rest in
+                               # shares (an exchange of ownership); "less", they buy less and pay only what they have
 
     def __post_init__(self):
         if self.sale:
@@ -1128,7 +1132,8 @@ class Model:
     changes in the alphabetical order of their sources, and combines components in the
     alphabetical order of their names.
     """
-    CORE_SUPPLIES = ("unemployment", "capital_share", "concentration", "transfers", "wage_earners_net", "party_flows", "government")
+    CORE_SUPPLIES = ("unemployment", "capital_share", "concentration", "transfers", "wage_earners_net", "party_flows", "government",
+                     "exchanges")
 
     def __init__(self, ledger, modules=(), top=100, seed=0, overlap=None, netting=True, discounts_overlap=(),
                  privileges="worth"):
@@ -1222,6 +1227,7 @@ class Model:
         # start, what it borrowed (below 0: repaid), and what the taxes at rates in law asked of firms' earnings
         # and of wages (see Model._government_loans).
         gov = {k: (dict(v) if isinstance(v, dict) else v) for k, v in self.government.items()}
+        self.L.accounts["exchanges"] = [dict(e) for e in getattr(self, "exchanges", [])]     # last year's exchanges of ownership
         self.L.accounts.update(unemployment=r["unemployment"], capital_share=r["capital_share"],
                                concentration=r["top_share_employees"], transfers=paid, wage_earners_net=net,
                                party_flows=flows, government=gov)
@@ -1697,7 +1703,10 @@ class Model:
             government["firms_had"], government["could_lend"] = float(means.sum()), float(left.sum())
             transfers += government.pop("loans")
             if recording or transfers:
+                self.owner_swaps = []
                 self.settlement = self._settle(transfers, group, closing)
+                if self.owner_swaps:      # what the owners of firms paid in shares for lack of money
+                    self.exchanges = self.exchanges + self._settle_exchanges(self.owner_swaps, closing, add=True)
                 # Each firm's holdings of the government's debt grow by what it lent and fall by what it was repaid.
                 # The floor at 0 only clears rounding: the check of the books stops the run when a firm is repaid
                 # more than it holds (Model._check_holdings).
@@ -2086,10 +2095,6 @@ class Model:
             if row["ask"] is not None:
                 paid = row["ask"] if row["t"].sale else row["ask"] * able
                 give(row, paid.sum(), paid)
-        # 1a. the owners of firms pay prices in full, out of the money they have (see the top of this file)
-        for row in rows:
-            if row["ask"] is None and row["t"].payer == OWNERS:
-                give(row, row["asked"])
         # 2. wage earners pay out of the wage bill
         asked_of_wages = sum(row["asked"] for row in rows if row["ask"] is None and row["t"].payer == WAGE_EARNERS)
         able_wages = min(1.0, wage_bill / asked_of_wages) if asked_of_wages > 0 else 1.0
@@ -2097,9 +2102,10 @@ class Model:
             if row["ask"] is None and row["t"].payer == WAGE_EARNERS:
                 give(row, row["asked"] * able_wages)
         # 3. parties that hold money pay out of what they hold and what they have received this year
-        waiting = [row for row in rows if row["paid"] is None]
+        waiting = [row for row in rows if row["paid"] is None and not (isinstance(row["t"].payer, str) and row["t"].payer == OWNERS)]
         while waiting:
             payers = sorted({row["t"].payer for row in waiting})
+            # the owners of firms pay last, so nobody waits for what they pay
             still_to_receive = {row["t"].receiver for row in waiting if row["parts"] is None}
             ready = [p for p in payers if p not in still_to_receive]
             if not ready:
@@ -2108,17 +2114,41 @@ class Model:
             for p in ready:
                 mine = [row for row in waiting if row["t"].payer == p]
                 has = L.holds[p] + received[p]
-                asked = sum(row["asked"] for row in mine)
-                able_p = min(1.0, has / asked) if asked > 0 else 1.0
-                short = [row["t"].label for row in mine if row["t"].sale and row["asked"] > 0]
+                # A party pays its sales first, in full, and its other transfers in the same proportion out of the rest.
+                sales = [row for row in mine if row["t"].sale]
+                others = [row for row in mine if not row["t"].sale]
+                asked_sales = sum(row["asked"] for row in sales)
                 # rounding by the computer is allowed, as in the check of the books: against all firms' earnings of the year
-                if short and asked - has > BOOKS_ROUNDING * max(asked, float(means.sum())):
-                    raise LedgerError(f"'{p}' holds {has:,.6g} and was asked for {asked:,.6g}, so it cannot pay in full "
-                                      f"the sale '{short[0]}' of module '{mine[0]['t'].source}'. A party pays a sale "
-                                      f"out of what it holds.")
-                for row in mine:
+                if sales and asked_sales - has > BOOKS_ROUNDING * max(asked_sales, float(means.sum())):
+                    raise LedgerError(f"'{p}' holds {has:,.6g} and was asked for {asked_sales:,.6g} in sales, so it cannot "
+                                      f"pay in full the sale '{sales[0]['t'].label}' of module '{sales[0]['t'].source}'. "
+                                      f"A party pays a sale out of what it holds.")
+                able_s = min(1.0, has / asked_sales) if asked_sales > 0 else 1.0
+                for row in sales:
+                    give(row, row["asked"] * able_s)
+                left = max(has - asked_sales * able_s, 0.0)
+                asked = sum(row["asked"] for row in others)
+                able_p = min(1.0, left / asked) if asked > 0 else 1.0
+                for row in others:
                     give(row, row["asked"] * able_p)
             waiting = [row for row in waiting if row["paid"] is None]
+        # 4. the owners of firms pay prices last, out of the money they received in the year for firms and shares they
+        # sold, as the account of sales counts it. What they lack, they pay in shares or they buy less (Transfer.if_short).
+        owed = [row for row in rows if row["paid"] is None and isinstance(row["t"].payer, str) and row["t"].payer == OWNERS]
+        swaps = []
+        if owed:
+            has = received[OWNERS]
+            asked = sum(row["asked"] for row in owed)
+            able_o = min(1.0, has / asked) if asked > 0 else 1.0
+            for row in owed:
+                give(row, row["asked"] * able_o)
+                rest = row["asked"] - row["paid"]
+                row["in_shares"] = rest if row["t"].if_short == "shares" else 0.0
+                if row["in_shares"] > 0:
+                    t = row["t"]
+                    swaps.append(Exchange(t.label, payer=OWNERS, receiver=t.receiver if row["parts"] is None else row["parts"],
+                                          source=t.source, value=float(rest)))
+        self.owner_swaps = swaps
 
         for p in L.holds:
             L.holds[p] = L.holds[p] + received[p] - paid_out[p]
@@ -2152,7 +2182,13 @@ class Model:
                            "paid_by_top": row.get("paid_top", 0.0),            # the part the hundred largest firms paid
                            "received_by_top": row.get("received_top", 0.0)})   # the part they received
         # For the check of the books at the end of the year (Model._check_books).
-        check = {"rows": [(row["t"], row["asked"], row["paid_side"], row["received_side"]) for row in rows],
+        def asked_of(row):
+            # what the owners of firms paid in shares counts as paid; what they did not buy was not asked
+            if not (isinstance(row["t"].payer, str) and row["t"].payer == OWNERS):
+                return row["asked"]
+            return row["paid_side"]      # the rest was paid in shares (an exchange) or not bought
+        check = {"rows": [(row["t"], asked_of(row), row["paid_side"], row["received_side"]) for row in rows],
+                 "owners_paid": paid_out[OWNERS], "owners_received": received[OWNERS],
                  "means": means, "paid_by_firm": paid_by_firm, "wage_bill": wage_bill,
                  "wages_paid": paid_out[WAGE_EARNERS], "holds_start": holds_start, "received": dict(received),
                  "paid_out": dict(paid_out), "to_firms": {s: float(np.sum(a)) for s, a in net.items()},
@@ -2294,7 +2330,7 @@ class Model:
                     exchanges.append(Exchange(label, payer=given, receiver=party, source=c.source))
         return transfers, exchanges
 
-    def _settle_exchanges(self, exchanges, closing):
+    def _settle_exchanges(self, exchanges, closing, add=False):
         """Record the year's exchanges of ownership, with both sides, and what each firm gave in its own shares less what it
         received (PAID_IN_SHARES). No money moves. A firm that closes in the year gives and receives nothing."""
         L = self.L
@@ -2327,7 +2363,7 @@ class Model:
         if PAID_IN_SHARES not in L.extra and rows:
             L.add_attribute(PAID_IN_SHARES, 0.0, 0.0, adds=True, owner="core")
         if PAID_IN_SHARES in L.extra:
-            L.extra[PAID_IN_SHARES] = given_by_firm
+            L.extra[PAID_IN_SHARES] = L.extra[PAID_IN_SHARES] + given_by_firm if add else given_by_firm
         return rows
 
     def _merge(self, c, remove):

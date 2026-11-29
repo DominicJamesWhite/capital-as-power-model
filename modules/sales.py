@@ -617,7 +617,9 @@ class Sales:
         # Holders of debt that are not firms: what they received as income, and what they lent the government less
         # what it repaid them. A repayment is no income.
         # A price, such as for shares, is no income either.
-        owning = [p for p in sorted(flows) if p not in (WAGE_EARNERS, GOVERNMENT, OWNERS, RETIRED) and p not in L.buyers]
+        # A party that holds money, such as a fund, keeps what it receives, so it is no owners' income to pay out.
+        owning = [p for p in sorted(flows) if p not in (WAGE_EARNERS, GOVERNMENT, OWNERS, RETIRED) and p not in L.buyers
+                  and p not in L.holds]
         holders = sum(flows[p]["received"] - flows[p].get("loans_received", 0.0) - flows[p].get("price_received", 0.0)
                       for p in owning)
         holders_lent = sum(flows[p].get("loans_paid", 0.0) - flows[p].get("loans_received", 0.0) for p in owning)

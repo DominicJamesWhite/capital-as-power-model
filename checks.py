@@ -905,7 +905,8 @@ def check_sales_account():
                     assert abs(sum(t["paid"] for t in r["transfers"] if t["payer"] == "firms") - g["firms_had"]) <= tol_t
                 else:
                     for t in r["transfers"]:
-                        assert t["payer"] == "firms" and not t["loan"] or abs(t["paid"] - t["asked"]) <= tol_t, t["label"]
+                        # the owners of firms pay what they lack in shares or buy less (check 48 tests them)
+                        assert t["payer"] in ("firms", OWNERS) and not t["loan"] or abs(t["paid"] - t["asked"]) <= tol_t, t["label"]
                         if t["payer"] == "firms" and t["asked"] > 0:
                             firms_short = max(firms_short, 1.0 - t["paid"] / t["asked"])
                 tol = 1e-9 * a["offered"]
@@ -3500,12 +3501,18 @@ def check_sales_of_firms():
     r = m.step()
     (sale,) = [t for t in r["transfers"] if t["sale"]]
     rows = [(t, asked, paid, got) for t, asked, paid, got in m.settlement["check"]["rows"] if t.sale]
-    assert sale["payer"] == OWNERS and sale["receiver"] == "firms" and sale["paid"] > 0
+    # The owners of firms had received no money this year, so they pay the whole price in shares of the new firms;
+    # what they paid in money and in shares is the price the seller received, and they paid no more than they had.
+    assert sale["payer"] == OWNERS and sale["receiver"] == "firms"
     assert all(np.isclose(paid, asked, rtol=1e-12) and np.isclose(got, paid, rtol=1e-12) for _, asked, paid, got in rows)
+    in_shares = sum(e["value"] for e in r["exchanges"] if e["label"] == sale["label"])
+    owners = r["parties"][OWNERS]
+    assert owners["paid"] <= owners["received"] * (1 + 1e-12) + 1e-12
     seller = int(np.flatnonzero(m.L.extra[ID] == number)[0])
     new = np.flatnonzero(m.L.extra[ID] < 0)            # the new firms, numbered next year
-    assert new.size > 0 and np.isclose(-m.L.extra[PAID_FOR_FIRMS][seller], sale["paid"], rtol=1e-12)
-    assert np.isclose(m.L.extra[PAID_AS_PRICE][seller], -sale["paid"], rtol=1e-12)
+    assert new.size > 0 and np.isclose(-m.L.extra[PAID_FOR_FIRMS][seller], sale["paid"], rtol=1e-12, atol=1e-9)
+    assert np.isclose(-m.L.extra[PAID_IN_SHARES][seller], in_shares, rtol=1e-12) and sale["paid"] + in_shares > 0
+    sale = dict(sale, paid=sale["paid"] + in_shares)
     moved = m.L.extra[DEBT][new]
     assert np.isclose(moved.sum() + m.L.extra[DEBT][seller], debt[seller], rtol=1e-12) and moved.sum() > 0
     per_employee = debt[seller] / n_before
@@ -3530,6 +3537,9 @@ def check_sales_of_firms():
         K0, numbers0 = m.L.cap(), m.L.extra[ID].copy()
         r = m.step()
         shares += sum(e["value"] for e in r["exchanges"])
+        # the owners of firms paid no more than the money they received in the year
+        owners = r["parties"][OWNERS]
+        assert owners["paid"] <= owners["received"] * (1 + 1e-12) + 1e-9, (year, owners)
         # for each firm that bought in a merger and neither sold a part nor bought across the border: what it paid in
         # cash and gave in shares is the price of the firms it bought, their worth at the start of the year times 1.45
         bought = np.asarray(r["published"].get("firms_bought", np.zeros((2, 0))), dtype=np.int64).reshape(2, -1)
@@ -3613,6 +3623,7 @@ def check_ages_and_funds():
         before[:k] *= W / (ages.part * before[:k].sum())  # the people of working age follow the working population
         R = float(before[k:].sum())
         numbers, d0, K0 = m.L.extra[ID].copy(), m.L.extra[ATTRIBUTE].copy(), m.L.cap()
+        back_last = list(m.L.accounts.get("exchanges", []))
         r = m.step()
         p = r["published"]
         # people: all people change by those who reach 20 and come from abroad, less those who die; the retired change
@@ -3640,13 +3651,17 @@ def check_ages_and_funds():
         holds = dict(m.L.holds)
         # the funds' shares: for every firm that was in the list all year, what direct owners gained of it, at the start
         # of the year's worth, is what the funds sold them less what they bought, less what insiders sold the owners' funds
-        sold = sum(t["paid"] for t in r["transfers"] if t["label"] == "shares sold by funds")
+        # what the funds sold is what owners paid for it in money and in shares; and the funds hold again the shares that
+        # owners gave them last year in place of money
+        sold = (sum(t["paid"] for t in r["transfers"] if t["label"] == "shares sold by funds")
+                + sum(e["value"] for e in r["exchanges"] if e["label"] == "shares sold by funds"))
+        sold -= r["published"]["owners_given_back"]
         bought = sum(t["paid"] for t in r["transfers"] if t["label"] == "shares bought by funds")
         insiders = (sum(t["paid"] for t in r["transfers"] if t["label"] == "shares bought by insiders")
                     - sum(t["paid"] for t in r["transfers"] if t["label"] == "shares sold by insiders"))
         (scale,) = [c for c in proposed[-1] if isinstance(c, Scale) and c.term == ATTRIBUTE] or [Scale(ATTRIBUTE, 1.0, "none")]
         moved = float(((d0 * np.asarray(scale.factor) - d0) * K0).sum())
-        size = sold + bought + abs(insiders) + 1.0
+        size = abs(sold) + bought + abs(insiders) + abs(moved) + 1.0
         assert abs(moved - (sold - bought + insiders)) <= 1e-9 * size, (year, moved, sold, bought, insiders)
         # and the change shows in the list of firms for every firm that stayed in it all year
         stay = np.isin(numbers, m.L.extra[ID]) & (numbers > 0)
