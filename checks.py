@@ -3060,7 +3060,8 @@ def check_owners_give_up():
     # all firms together return while the others fall.
     falling = np.r_[np.arange(50), 399]
     # In the sixth year, with owners giving firms up, firm 399 proposes to buy firms 300 and 301, firm 398 proposes to
-    # buy firm 0, and every firm owes a levy of 0.01. No firm has left the list before then, so positions are numbers.
+    # buy firms 0 and 302, and every firm owes a levy of 0.01. No firm has left the list before then, so positions are
+    # numbers. The buyer publishes its merger volume and a drag on hiring of 2 times it, as the merger module does.
     from modules.mergers import bought_record
 
     def levy_begin(L):
@@ -3069,8 +3070,14 @@ def check_owners_give_up():
     def sixth(make):
         return lambda L: make(L) if len(m.history) == 5 else []
 
-    buyers, targets = np.array([399, 399, 398]), np.array([300, 301, 0])
-    stand_ins = [Fixed("buyer", sixth(lambda L: [Merge(buyers, targets, "buyer"), bought_record([(buyers, targets)], "buyer")])),
+    buyers, targets = np.array([399, 399, 398, 398]), np.array([300, 301, 0, 302])
+
+    def buy(L):
+        volume = L.n[targets].sum() / L.n.sum()
+        return [Merge(buyers, targets, "buyer"), bought_record([(buyers, targets)], "buyer"),
+                Publish("merger_volume", volume, "buyer"), Publish("hiring_drag", 2.0 * volume, "buyer")]
+
+    stand_ins = [Fixed("buyer", sixth(buy)),
                  Fixed("levy", sixth(lambda L: [Transfer("levy", payer=np.full(len(L), 0.01), receiver=GOVERNMENT, source="levy")]),
                        levy_begin)]
     results = {}
@@ -3098,7 +3105,7 @@ def check_owners_give_up():
     r, numbers, debt, worth, after = years[5]
     gone = np.isin(numbers, falling)
     assert r["published"]["given_up"] == 51 and r["published"]["failures"] == 51 and r["published"]["restructurings"] == 0
-    assert after["n"].size == 349 and set(numbers.tolist()) - set(after["numbers"].tolist()) == set(falling.tolist())
+    assert after["n"].size == 348 and set(numbers.tolist()) - set(after["numbers"].tolist()) == set(falling.tolist()) | {302}
     assert np.isclose(r["published"]["given_up_employees"], (50 * 10.0 + 5000.0) / (200 * 10.0 + 160 * 100.0 + 40 * 5000.0))
     # The core records their whole debt as written off against the owners of firms, with what they were worth, more
     # than they owed. No money moved for it: the year's one transfer is the levy.
@@ -3109,15 +3116,22 @@ def check_owners_give_up():
     assert np.isclose(r["published"]["debt_owed"], after["debt"].sum())
     assert not np.isin(after["numbers"], falling).any() and np.isin(np.arange(50, 100), after["numbers"]).all()
     # A firm that closes neither buys nor is bought. Firms 300 and 301 stay with their own employees and debt, firm 398
-    # keeps only its own, and firm 0 counts among the closed firms. So the debt of the firms at the end of the year is
+    # buys only firm 302, and firm 0 counts among the closed firms. So the debt of the firms at the end of the year is
     # their debt at the start, plus what lenders lent and less what was repaid in the year, less what was written off.
     left = after["numbers"]
     assert np.isin([300, 301, 398], left).all() and after["n"][np.isin(left, [300, 301])].tolist() == [100.0, 100.0]
-    assert after["n"][left == 398][0] == 5000.0 and np.isclose(after["debt"][left == 300][0], debt[300], rtol=1e-12)
+    assert after["n"][left == 398][0] == 5100.0 and np.isclose(after["debt"][left == 300][0], debt[300], rtol=1e-12)
+    assert np.isclose(after["debt"][left == 398][0], debt[398] + debt[302], rtol=1e-12)
     assert np.isclose(after["debt"].sum(), debt.sum() - w["amount"], rtol=1e-12)
     assert np.isclose(r["published"]["closed_employees"].sum(), 50 * 10.0 + 5000.0)
-    assert r["published"]["firms_bought"].shape == (2, 0)
-    # The firms that close pay no part of the levy: the 349 that stay pay it all, and their income shows what they paid.
+    assert r["published"]["firms_bought"].tolist() == [[398], [302]]
+    # The merger volume the next year's modules read counts only the purchase made: firm 302's 100 employees, not the
+    # 310 proposed. The drag on hiring falls in the same proportion.
+    whole = 200 * 10.0 + 160 * 100.0 + 40 * 5000.0
+    assert np.isclose(r["published"]["merger_volume"], 100.0 / whole, rtol=1e-12)
+    assert np.isclose(r["published"]["hiring_drag"], 2.0 * 100.0 / whole, rtol=1e-12)
+    # The firms that close pay no part of the levy: the 349 that do not close pay it all, and their income shows what
+    # they paid.
     (t,) = r["transfers"]
     assert np.isclose(t["paid"], 0.01 * 349) and np.isclose(t["paid"], -(after["n"] * after["levy"]).sum())
     assert years[6][0]["published"]["given_up"] == 0
@@ -3131,7 +3145,8 @@ def check_owners_give_up():
           "written off against the owners of firms, with what they were worth, which was more than they owed. Switched "
           "off, nobody closes. A firm that closes neither buys nor is bought in the same year: its targets stay with their own "
           "debt, its buyer does not take it on, and the debt of the firms at the end of the year is what they owed at the "
-          "start, less what was written off. The firms that close pay no part of a levy that year.")
+          "start, less what was written off. The merger volume counts only the purchase made. The firms that close pay no part "
+          "of a levy that year.")
 
 
 if __name__ == "__main__":

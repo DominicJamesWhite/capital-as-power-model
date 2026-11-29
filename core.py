@@ -1354,7 +1354,7 @@ class Model:
         for c in changes:
             if isinstance(c, Dissolve):
                 closing[np.asarray(c.positions, dtype=int)] = True
-        changes = self._drop_closing_purchases(changes, closing)
+        changes = self._drop_closing_purchases(changes, closing, L.n)
         attribution = {}
 
         def credit(source, amount):
@@ -1920,21 +1920,27 @@ class Model:
             bought[t] = True
 
     @staticmethod
-    def _drop_closing_purchases(changes, closing):
+    def _drop_closing_purchases(changes, closing, n):
         """A firm that closes in the year neither buys nor is bought in it. The core leaves out of each Merge
-        every purchase whose buyer or target closes, and leaves it out of the published record of purchases,
-        `firms_bought`, as well. A target whose buyer closes then stays in the list with its own debt and its
-        own employees. A target that closes ends with its own debt, which the module that closes it writes
-        off, and its employees count among those of the firms that closed. So no debt is both kept by a buyer
-        and written off, and no debt leaves the list without a record."""
+        every purchase whose buyer or target closes. It leaves the purchase out of the published record of
+        purchases, `firms_bought`, as well. It also takes the employees of the targets left out off the merger
+        volume, `merger_volume`, which counts employees bought as a part of all employees at the start of the
+        year, and cuts the drag on hiring, `hiring_drag`, in the same proportion as that volume. So the next year
+        every module reads the purchases the core made.
+
+        A target whose buyer closes then stays in the list with its own debt and its own employees. A target
+        that closes ends with its own debt, which the module that closes it writes off, and its employees count
+        among those of the firms that closed. So no debt is both kept by a buyer and written off, and no debt
+        leaves the list without a record."""
         if not closing.any():
             return changes
-        out = []
+        out, left_out = [], 0.0
         for c in changes:
             if isinstance(c, Merge):
                 b, t = np.asarray(c.buyers, dtype=int), np.asarray(c.targets, dtype=int)
                 keep = ~(closing[b] | closing[t])
                 if not keep.all():
+                    left_out += float(n[t[~keep]].sum())
                     c = Merge(b[keep], t[keep], c.source, c.risk_factor)
             elif isinstance(c, Publish) and c.key == "firms_bought":
                 record = np.asarray(c.value, dtype=np.int64)
@@ -1942,6 +1948,15 @@ class Model:
                     keep = ~(closing[record[0]] | closing[record[1]])
                     c = Publish(c.key, record[:, keep], c.source)
             out.append(c)
+        if left_out > 0:
+            volume = [c for c in out if isinstance(c, Publish) and c.key == "merger_volume"]
+            if volume:
+                before = float(volume[-1].value)
+                after = before - left_out / float(n.sum())
+                kept = after / before if before > 0 else 1.0
+                out = [Publish(c.key, after, c.source) if c is volume[-1]
+                       else Publish(c.key, c.value * kept, c.source)
+                       if isinstance(c, Publish) and c.key == "hiring_drag" else c for c in out]
         return out
 
     def _merge(self, c, remove):
