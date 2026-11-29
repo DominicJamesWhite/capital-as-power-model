@@ -74,9 +74,13 @@ THE RULE IN PLAIN WORDS
      and the funds. The gains of part 8 move no shares: a gain on shares that direct owners
      hold shows already in the worth of those shares. Direct holdings cannot go above the
      whole firm or below the controlling block of the owners module. A purchase or sale that
-     these limits hold back waits, and shows in a later year when there is room for it. So
-     direct holdings always differ from what the owners module alone would give by the
-     insiders' position, or by as much of it as the limits allow.
+     these limits hold back waits, and shows in a later year when there is room for it. The
+     module keeps, on each firm, the part of the insiders' position that it has moved into
+     direct holdings. This record is nearly exact. In a year when the owners module also
+     changes a firm's direct holdings, the core multiplies the two modules' factors. So the
+     shares that this module moves are its own change times the owners module's factor,
+     which with the default settings is never below 0.95. The record counts its own change
+     alone. The difference builds up from year to year.
 
 HOW A SWING REVERSES
 
@@ -227,6 +231,8 @@ The forms are this model's own choices as well:
   - In part 9, as in the owners module, a buyer's pattern of ownership covers the whole
     merged firm, and so does the insiders' position.
   - In part 9 the module does not track the money paid for the shares that change hands.
+  - In part 9 the module's record of what it has moved into direct holdings counts its own
+    change, not that change times the owners module's factor of the same year.
 
 WHAT IS MISSING
 
