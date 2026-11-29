@@ -368,22 +368,14 @@ class Owners:
             # what came in last year beyond the fund's own plan (what firms paid, and its part of firms that were sold).
             extra = max(cash[f] - self.expected[f], 0.0) if self.expected else 0.0
             spare[f] = max(min(-need, certain[f] - paid_out[f] + extra), 0.0)
-        # buying: shares on offer, with what each fund has to spare
-        listed = self.listed(L, K)
-        offer = np.zeros(count)
-        offer[listed] = self.sell_rate * np.maximum(d[listed] - self.control_block, 0.0) * K[listed]
-        offered, wanted = float(offer.sum()), sum(spare.values())
-        took = min(1.0, wanted / offered) if offered > 0 else 0.0
-        bought_firm = offer * took
-        bought = {f: (float(bought_firm.sum()) * spare[f] / wanted if wanted > 0 else 0.0) for f in FUNDS}
-        out["owners_placed"] = float(bought_firm.sum() / wanted) if wanted > 0 else 0.0
         # the direct owners buy what the funds sell, in proportion to what the funds hold of each firm
         sold = sum(sell.values())
-        d1 = d - np.where(K > 0, bought_firm / np.where(K > 0, K, 1.0), 0.0)
+        d1 = d.copy()
         if sold > 0 and held > 0:
             d1 = d1 + through * (sold / held)
 
-        # part 8: insiders' trades with the owners' funds (hype module)
+        # part 8: insiders' trades with the owners' funds (hype module). The owners' funds pay insiders out of what they
+        # have to spare this year, before they buy shares on offer, and what insiders pay them adds to it.
         trade = np.zeros(count)
         net = 0.0                            # what insiders pay the owners' funds, net
         if BOOK in L.extra and INSIDERS in L.holds:
@@ -394,14 +386,13 @@ class Owners:
             buy = float((np.maximum(trade, 0.0) * K).sum())
             sell_i = float((np.maximum(-trade, 0.0) * K).sum())
             money = max(float(L.holds[INSIDERS]), 0.0)
-            of_cash = max(cash[OF] + certain[OF] - paid_out[OF] - bought[OF], 0.0)
-            of_shares = shares[OF] - sell[OF] + bought[OF]
+            of_shares = shares[OF] - sell[OF]
             if buy - sell_i > min(money, of_shares):          # insiders pay out of their money, for shares the funds hold
                 limit = sell_i + min(money, of_shares)
                 trade = np.where(trade > 0, trade * (limit / buy if buy > 0 else 0.0), trade)
                 buy = limit
-            elif sell_i - buy > of_cash:                      # the funds pay out of the money they have left
-                limit = buy + of_cash
+            elif sell_i - buy > spare[OF]:                    # the funds pay out of what they have to spare
+                limit = buy + spare[OF]
                 trade = np.where(trade < 0, trade * (limit / sell_i if sell_i > 0 else 0.0), trade)
                 sell_i = limit
             net = buy - sell_i
@@ -413,7 +404,21 @@ class Owners:
                                      amount=float(-net), sale=True))
             self.shift += float((trade * K).sum() / K.sum())
             shares[OF] -= net
-        d_new = d1 + trade
+            spare[OF] = max(spare[OF] + net, 0.0) if net > 0 else spare[OF] + net
+        d1 = d1 + trade
+
+        # buying: shares on offer, with what each fund has to spare
+        listed = self.listed(L, K)
+        offer = np.zeros(count)
+        offer[listed] = self.sell_rate * np.maximum(d1[listed] - self.control_block, 0.0) * K[listed]
+        offered, wanted = float(offer.sum()), sum(max(v, 0.0) for v in spare.values())
+        took = min(1.0, wanted / offered) if offered > 0 else 0.0
+        bought_firm = offer * took
+        bought = {f: (float(bought_firm.sum()) * max(spare[f], 0.0) / wanted if wanted > 0 else 0.0) for f in FUNDS}
+        out["owners_placed"] = float(bought_firm.sum() / wanted) if wanted > 0 else 0.0
+        trade = d1 + 0.0 - d - (through * (sold / held) if sold > 0 and held > 0 else 0.0)   # insiders' part alone, for the record
+        d1 = d1 - np.where(K > 0, bought_firm / np.where(K > 0, K, 1.0), 0.0)
+        d_new = d1
 
         # the payments
         if in_wages > 0:

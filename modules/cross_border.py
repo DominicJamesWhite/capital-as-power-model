@@ -34,9 +34,10 @@ industry, its price and its earnings per employee. No firm is merged and no empl
      firms pay the firm's owners its worth at the start of the year times one plus the premium paid
      in acquisitions (`premium`; core.py, ACQUISITION_PREMIUM), in the buyer's own currency at the
      year's exchange rate (the currencies module; 1 without it). Each firm of the group pays in
-     proportion to its employees, from what it has, and lenders lend it the rest (sales module). A
-     fund that holds part of the firm is paid for its part, and the foreign group then holds all of
-     it. In a sale back, the local owners pay the foreign group the same price in their own
+     proportion to its employees. It pays 0.51 of the price in cash as far as it can without
+     borrowing, and the rest in its own shares, as US buyers of private firms do (core.py,
+     STOCK_PART); the core books the shares as an exchange of ownership. A fund that holds part of
+     the firm keeps it, and the group buys the direct owners' part. In a sale back, the local owners pay the foreign group the same price in their own
      currency, and the group's firms receive it in proportion to their employees. When a local
      buyer absorbs a foreign-owned firm in a merger, the core pays the price to the owners from
      abroad. The module publishes the money that crossed the border each way, and the currencies
@@ -129,7 +130,7 @@ Without the second_country module the border has no controls behind it and no se
 settings, and the module then shows only what a change of owners does by itself.
 """
 import numpy as np
-from core import Scale, Publish, Transfer, in_group, sale_of_firms, OWNERS, ACQUISITION_PREMIUM
+from core import Scale, Publish, Transfer, Exchange, in_group, stakes, OWNERS, ACQUISITION_PREMIUM, STOCK_PART
 
 ATTRIBUTE = "owned_abroad"      # 1 when a firm is owned in the country where it sits, 2 when the other country's dominant capital owns it
 LOCAL, ABROAD = 1.0, 2.0
@@ -175,7 +176,8 @@ class CrossBorder:
     }
 
     def __init__(self, sectors=2, top_home=100, top_second=5, rate=0.02, retreat=0.05,
-                 counterforce=1.0, open_alone=1.0, premium=ACQUISITION_PREMIUM):
+                 counterforce=1.0, open_alone=1.0, premium=ACQUISITION_PREMIUM, stock=STOCK_PART):
+        self.stock = stock                # the part of the price paid in the buyers' own shares (core.py, STOCK_PART)
         self.premium = premium            # what a buyer pays above the worth of a firm it buys, as a part of it (core.py)
         self.sectors = sectors            # how many sectors (the last ones) lie in the second country; must match the second_country module
         self.top_home = top_home          # the first country's dominant capital: its hundred largest firms, as in the book
@@ -231,6 +233,10 @@ class CrossBorder:
         expected = {}
         x = float(A.get("currency_second", 1.0))       # the second currency in units of the first (the currencies module)
         pays, money = [], {}
+        # what each firm can pay in cash without borrowing (the sales module); a fund keeps its part of a firm bought
+        avail = np.full(len(L), np.inf) if L.cash_rule is None else np.maximum(np.asarray(L.cash_rule(L), dtype=float), 0.0)
+        held = sum((parts for _, parts in stakes(L)), np.zeros(len(L)))
+        direct = np.clip(1.0 - held, 0.0, 1.0)
         for c in (1, 2):
             other = 3 - c
             # firms this group held abroad last year that are no longer there: absorbed by local buyers
@@ -260,21 +266,29 @@ class CrossBorder:
             into_other = x if c == 1 else 1.0 / x       # one unit of the other country's currency, in this group's
             weights = n[tops[c]] / max(float(n[tops[c]].sum()), 1e-300)
             prices = np.zeros(len(L))
-            prices[buy] = K[buy] * (1.0 + self.premium) * into_other
-
-            def by_group(amounts, group=tops[c], weights=weights):
-                asked = np.zeros(len(L))
-                asked[group] = weights * float(amounts.sum())
-                return asked
-            if buy.size and tops[c].size:
-                pays += sale_of_firms(L, "firms bought across the border", self.name, prices, by_group)
+            prices[buy] = K[buy] * direct[buy] * (1.0 + self.premium) * into_other
+            if buy.size and tops[c].size and prices.sum() > 0:
+                # the group's firms pay the cash part by their employees, as far as each can without borrowing, and the
+                # rest in their own shares
+                wanted = np.zeros(len(L))
+                wanted[tops[c]] = weights * float(prices.sum()) * (1.0 - self.stock)
+                cash = np.minimum(wanted, avail)
+                avail = avail - cash
+                given = np.zeros(len(L))
+                given[tops[c]] = weights * float(prices.sum())
+                given = given - cash
+                label = "firms bought across the border"
+                if cash.sum() > 0:
+                    pays.append(Transfer(label, payer=cash, receiver=OWNERS, source=self.name, sale=True))
+                if given.sum() > 0:
+                    pays.append(Exchange(label, payer=given, receiver=OWNERS, source=self.name))
             back = float(K[sell].sum()) * (1.0 + self.premium)      # paid by local owners in their own currency
             if back > 0 and tops[c].size:
                 to_group = np.zeros(len(L))
                 to_group[tops[c]] = weights
                 pays.append(Transfer("firms sold back across the border", payer=OWNERS, receiver=to_group,
                                      source=self.name, amount=back, sale=True))
-            money[c] = float(prices.sum()) - back * into_other if tops[c].size else 0.0
+            money[c] = float(prices.sum()) - back * into_other if tops[c].size else 0.0    # cash and shares alike cross the border
             bought_n[c] = float(n[buy].sum())
             flow[c] = bought_n[c] - float(n[sell].sum()) - lost
             expected[c] = owned[c].size + buy.size - sell.size
@@ -318,9 +332,4 @@ class CrossBorder:
         changes = [Publish(key, value, self.name) for key, value in out.items()]
         if (factor != 1.0).any():
             changes.append(Scale(ATTRIBUTE, factor, self.name))
-            # the funds were paid for their part of each firm bought, so its new owners hold all of it (owners module)
-            if DIRECT in L.extra:
-                d = L.extra[DIRECT]
-                changes.append(Scale(DIRECT, np.where((factor > 1.0) & (d > 0), 1.0 / np.where(d > 0, d, 1.0), 1.0),
-                                     self.name))
         return changes + pays

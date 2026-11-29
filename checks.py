@@ -3189,7 +3189,10 @@ def check_owners_give_up():
     whole = 200 * 10.0 + 160 * 100.0 + 40 * 5000.0
     assert np.isclose(r["published"]["merger_volume"], 100.0 / whole, rtol=1e-12)
     (sale,) = [t for t in r["transfers"] if t["sale"]]
-    assert np.isclose(sale["paid"], worth[302] * 1.45, rtol=1e-12) and sale["receiver"] == OWNERS
+    # it pays the cash part of the price, worth times 1.45, in money and the rest in its own shares
+    (given,) = r["exchanges"]
+    assert np.isclose(sale["paid"] + given["value"], worth[302] * 1.45, rtol=1e-12) and sale["receiver"] == OWNERS
+    assert np.isclose(given["value"], worth[302] * 1.45 * 0.49, rtol=1e-12) and given["receiver"] == OWNERS
     # The firms that close pay no part of the levy: the 349 that do not close pay it all, and their income shows what
     # they paid.
     (t,) = [t for t in r["transfers"] if not t["sale"]]
@@ -3334,10 +3337,8 @@ def check_prices_by_firm():
         lent += a["lent_for_price"]
         cut += a["price_lent_in_place_of_equipment"]
         payers = record > 0
-        # what a firm paid itself and was lent is its price, except what lenders had no money for (price_unpaid)
-        covered = (s["price_own"] + s["price_lent"])[payers]
-        assert (covered <= record[payers] * (1 + 1e-9) + 1e-9).all()
-        assert np.isclose((record[payers] - covered).sum(), a["price_unpaid"], rtol=1e-9, atol=1e-6)
+        assert np.allclose((s["price_own"] + s["price_lent"])[payers], record[payers], rtol=1e-9, atol=1e-9)
+        assert a["price_unpaid"] == 0.0
         assert (s["paid"][other > 0] <= np.maximum(earned - other, 0.0)[other > 0] * (1 + 1e-12) + 1e-12).all()
         assert (s["first"] <= np.maximum(s["kept_own"] - record, 0.0) * (1 + 1e-9) + 1e-9).all()
         assert (s["price_lent"][~payers] == 0).all()
@@ -3458,7 +3459,7 @@ def check_war_premium_near_nothing():
 
 def check_sales_of_firms():
     """48. Every sale of a firm, a part of a firm or shares is a payment with a payer and a receiver."""
-    from core import PAID_AS_PRICE, PAID_FOR_FIRMS
+    from core import PAID_AS_PRICE, PAID_FOR_FIRMS, PAID_IN_SHARES
     from modules.barriers import Barriers, ID
     from modules.failure import Failure, DEBT
     from modules.mergers import bought_record
@@ -3522,11 +3523,30 @@ def check_sales_of_firms():
     by["second_country"].permeability = 1.0
     by["barriers"].sell_above = -1.0
     m = Model(starting_ledger(0, 3000), modules, seed=0)
-    seen, lent, unpaid = {}, 0.0, 0.0
+    seen, lent, shares, checked = {}, 0.0, 0.0, 0
     holds = dict(m.L.holds)
     for year in range(15):
         record = m.L.extra[PAID_AS_PRICE].copy() if PAID_AS_PRICE in m.L.extra else np.zeros(len(m.L))
+        K0, numbers0 = m.L.cap(), m.L.extra[ID].copy()
         r = m.step()
+        shares += sum(e["value"] for e in r["exchanges"])
+        # for each firm that bought in a merger and neither sold a part nor bought across the border: what it paid in
+        # cash and gave in shares is the price of the firms it bought, their worth at the start of the year times 1.45
+        bought = np.asarray(r["published"].get("firms_bought", np.zeros((2, 0))), dtype=np.int64).reshape(2, -1)
+        if bought.size and PAID_IN_SHARES in m.L.extra:
+            price = np.zeros(len(K0))
+            np.add.at(price, bought[0], K0[bought[1]] * 1.45)
+            where = {int(k): i for i, k in enumerate(m.L.extra[ID])}
+            other = {t["label"] for t in r["transfers"] if t["sale"]} - {"firms bought in mergers"}
+            for b in np.unique(bought[0]):
+                i = where.get(int(numbers0[b]))
+                if i is None:
+                    continue
+                paid = m.L.extra[PAID_FOR_FIRMS][i] + m.L.extra[PAID_IN_SHARES][i]
+                if other and not np.isclose(paid, price[b], rtol=1e-9):
+                    continue          # the firm also sold a part or bought across the border this year
+                assert np.isclose(paid, price[b], rtol=1e-9), (year, b, paid, price[b])
+                checked += 1
         rows = [(t, asked, paid, got) for t, asked, paid, got in m.settlement["check"]["rows"] if t.sale]
         for t, asked, paid, got in rows:
             assert np.isclose(paid, asked, rtol=1e-9, atol=1e-9) and np.isclose(got, paid, rtol=1e-9, atol=1e-9), t.label
@@ -3543,11 +3563,9 @@ def check_sales_of_firms():
         a, f = by["sales"].account, by["sales"].firm
         if year and f is not None:
             payers = record > 0
-            # what a firm paid itself and was lent is its price, except what lenders had no money for (price_unpaid)
-            covered = (f["price_own"] + f["price_lent"])[payers]
-            assert (covered <= record[payers] * (1 + 1e-9) + 1e-9).all()
-            assert np.isclose((record[payers] - covered).sum(), a["price_unpaid"], rtol=1e-9, atol=1e-6)
-            unpaid += a["price_unpaid"]
+            # each firm paid its cash price out of its own money or with what lenders lent it, and nothing went unpaid
+            assert np.allclose((f["price_own"] + f["price_lent"])[payers], record[payers], rtol=1e-9, atol=1e-9)
+            assert a["price_unpaid"] == 0.0
             lent += a["lent_for_price"]
             owners = m.history[-2]["parties"][OWNERS]
             assert np.isclose(a["owners_sold_for"], owners["sale_received"])
@@ -3566,8 +3584,8 @@ def check_sales_of_firms():
           f"{seen['firms bought across the border']:,.0f}, shares bought by funds {seen['shares bought by funds']:,.0f}, and "
           f"insiders' trades {insiders:,.0f}. What firms paid less what they received is what the core records for each "
           f"firm, each party holds what it received less what it paid, and each firm that paid a price paid it out of its "
-          f"own money or with the {lent:,.0f} that lenders lent; lenders had no money for {unpaid:,.0f}, which the "
-          f"account shows as unpaid.")
+          f"own money or with the {lent:,.0f} that lenders lent. {shares:,.0f} was paid in the buyers' own shares, and for "
+          f"each buyer in a merger the cash it paid and the shares it gave add up to the price, {checked} firm-years.")
 
 
 def check_ages_and_funds():

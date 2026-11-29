@@ -576,7 +576,20 @@ class Sales:
         each = self.replaced * self.job_cost
         L.add_component(REPLACED, self.name, kind="cost", values=each, default=each, bought_from_firms=True)
 
+    def cash_for_sales(self, L):
+        """What each firm can pay in cash this year for firms it buys without borrowing: its earnings less what it pays
+        out to its owners (`payout`, or the part `paid_out` of its earnings before the account firm by firm has one), less
+        what it paid last year as other prices. A buyer pays the rest of a price in its own shares (core.py)."""
+        earned = np.maximum(L.earnings(), 0.0)
+        if PAYOUT in L.extra and self.payout_holders is not None:
+            out = np.maximum(L.extra[PAYOUT], 0.0) * L.shared["wage"]
+        else:
+            out = self.paid_out * earned
+        other = L.extra[PAID_AS_PRICE] - L.extra.get(PAID_FOR_FIRMS, 0.0) if PAID_AS_PRICE in L.extra else 0.0
+        return np.maximum(earned - out - np.maximum(other, 0.0), 0.0)
+
     def start(self, L):
+        L.set_cash_rule(self.cash_for_sales)
         L.add_component(PRICE_CUT, self.name)
         L.add_component(SHORTFALL, self.name, group=SHORTFALL, unpriced=True)
         L.add_component(CARRIED, self.name, kind="cost")

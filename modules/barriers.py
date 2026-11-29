@@ -35,8 +35,10 @@ one barrier for each sector, a number between 0 and 1.
      are free to buy the new firms again.
      The new firm's owners pay the seller for the part sold, in the year of the sale: its part
      of the seller's worth at the start of the year, by employees, times one plus the premium
-     paid in acquisitions (`premium`; core.py, ACQUISITION_PREMIUM). They pay with money they
-     put in, out of the money owners have. The core books it as a sale. The new firm takes the
+     paid in acquisitions (`premium`; core.py, ACQUISITION_PREMIUM). They pay 0.83 of it with
+     money they put in, out of the money owners have, and give the seller shares of the new firm
+     for the rest (`stock`), as US buyers of subsidiaries do (core.py, SUBSIDIARY_STOCK_PART). The
+     core books the money as a sale and the shares as an exchange of ownership. The new firm takes the
      part of the seller's debt, and of its interest, that goes with the employees it takes, and
      the seller keeps the rest.
   5. What wears a barrier down. Each year a barrier falls by a rate, times its own height,
@@ -132,7 +134,7 @@ WHAT IS MISSING
     the money: the new firm borrows nothing for its price.
 """
 import numpy as np
-from core import Scale, Found, Publish, Transfer, dominant_positions, OWNERS, ACQUISITION_PREMIUM
+from core import Scale, Found, Publish, Transfer, Exchange, dominant_positions, OWNERS, ACQUISITION_PREMIUM, SUBSIDIARY_STOCK_PART
 from modules.failure import DEBT, INTEREST, WORTH_BEFORE
 from modules.sales import UNCOVERED, PLANT_LENT, PRICE_LENT
 from modules.capacity import PLANT, SPLIT
@@ -158,7 +160,9 @@ class Barriers:
     }
 
     def __init__(self, raise_rate=0.3, full_exposure=0.01, popular_part=0.5, wear_rate=0.05, sell_above=0.5,
-                 sell_part=0.25, bargain_rate=1.0, bargain_keep=0.8, top=100, premium=ACQUISITION_PREMIUM):
+                 sell_part=0.25, bargain_rate=1.0, bargain_keep=0.8, top=100, premium=ACQUISITION_PREMIUM,
+                 stock=SUBSIDIARY_STOCK_PART):
+        self.stock = stock                # the part of the price paid in shares of the new firm (core.py, SUBSIDIARY_STOCK_PART)
         self.premium = premium            # what the new owners pay above the worth of the part sold, as a part of it (core.py)
         self.raise_rate = raise_rate      # yearly rise of a barrier at full counter-force and full exposure
         self.full_exposure = full_exposure   # a sector's exposure is complete when the outside holdings of its dominant firms reach this part of all employees
@@ -300,8 +304,13 @@ class Barriers:
             # The new firm's owners pay the seller its part of the seller's worth, with the premium.
             price = np.zeros(count)
             np.add.at(price, src, part * L.cap()[src] * (1.0 + self.premium))
-            changes.append(Transfer("parts of firms sold under a barrier", payer=OWNERS, receiver=price, source=self.name,
-                                    amount=float(price.sum()), sale=True))
+            # They pay a part in cash and the rest in shares of the new firms, as US buyers pay for subsidiaries (core.py)
+            label = "parts of firms sold under a barrier"
+            changes.append(Transfer(label, payer=OWNERS, receiver=price, source=self.name,
+                                    amount=float(price.sum()) * (1.0 - self.stock), sale=True))
+            if self.stock > 0:
+                changes.append(Exchange(label, payer=OWNERS, receiver=price, source=self.name,
+                                        value=float(price.sum()) * self.stock))
 
         # Part 2: the counter-force and each sector's exposure raise its barrier.
         counter = min(1.0, A["roadblocks"] + self.popular_part * A["resistance"])

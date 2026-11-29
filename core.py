@@ -106,9 +106,14 @@ paid in the year of the sale. Every sale has a payer and a receiver, and the pay
   - A party that holds money pays a sale out of what it holds. If it cannot pay a sale in full, the
     core stops the run.
 
+A price can also be paid in the buyer's own shares: an exchange of ownership (Exchange). No money moves, so it is no
+transfer and changes nobody's money. The core records each exchange with its payer and receiver and the worth of the
+shares, and what each firm gave in its own shares in the added attribute PAID_IN_SHARES. A buyer pays in cash only what
+it can pay without borrowing (Ledger.set_cash_rule), and the part STOCK_PART of a price in shares, as US buyers do.
+
 The core books a merger as a sale. The buyer pays the target's owners its capitalization at the start of
 the year times one plus a premium (Merge.premium, ACQUISITION_PREMIUM unless the module gives another).
-A party that holds part of a firm that is sold, such as a fund, is paid for its part: a module that keeps
+A party that holds part of a firm that is sold, such as a fund, is given shares in the buyer for its part: a module that keeps
 such holdings declares them with Ledger.add_stakes, and the core pays the rest to the owners of firms.
 A module that sells a firm in another way books it with sale_of_firms, which pays the owners of each firm
 in the same way.
@@ -231,6 +236,9 @@ HELD = "public debt held"        # an added attribute: the government's debt tha
 PAID_AS_PRICE = "paid as a price"  # an added attribute: what each firm paid as a price in the last year, less what it
                                    # received as one, in money. The core adds it with the first price that firms pay or
                                    # receive and sets it every year (Model._settle). No module may set it.
+PAID_IN_SHARES = "paid in shares"  # an added attribute: the worth of the shares in itself that each firm gave in the year as the
+                                   # price of firms or parts of firms, less the worth of shares it received (Exchange). Kept as
+                                   # PAID_AS_PRICE is.
 PAID_FOR_FIRMS = "paid in sales"   # an added attribute: the part of PAID_AS_PRICE that the firm paid in sales, less what it
                                    # received in them: the price of firms, parts of firms and shares. Kept as PAID_AS_PRICE is.
 
@@ -244,6 +252,16 @@ PAID_FOR_FIRMS = "paid in sales"   # an added attribute: the part of PAID_AS_PRI
 # accountants book a price above book value as intangible assets (chapter 10, "Tobin's Q: adding intangibles"). The
 # model takes 0.45, the one figure measured directly. A premium passes worth from the buyer's owners to the target's.
 ACQUISITION_PREMIUM = 0.45
+
+# The part of the price of a firm that a buyer pays in its own shares. In 15,368 US acquisitions by public bidders from
+# 1981 to 2017 (Dessaint, Eckbo and Golubov 2024, as reported by Eckbo, Malenko and Thorburn 2025, Table 2), the 6,755
+# purchases of private firms were paid all in cash in 2,713, all in the bidder's shares in 2,616, and with both in the
+# other 1,426; the 3,814 purchases of subsidiaries were paid all in cash in 2,916, all in shares in 435, and with both
+# in 463. The counts are of deals, not of their worth, and the source does not say how a mixed payment divides; this
+# model counts half of it as shares. So a buyer pays 0.39 + 0.21 / 2 = 0.49 of the price of a firm in shares, and
+# 0.11 + 0.12 / 2 = 0.17 of the price of a part of a firm, a subsidiary.
+STOCK_PART = 0.49
+SUBSIDIARY_STOCK_PART = 0.17
 
 # A firm that pays out all it has keeps this part of its earnings. It allows for rounding and is not
 # a rule of the model. Without it, a rounding error could leave earnings just below zero. Earnings of
@@ -332,6 +350,22 @@ class Merge:
     source: str
     risk_factor: float = 1.0
     premium: float = ACQUISITION_PREMIUM
+    stock: float = STOCK_PART
+
+
+@dataclass
+class Exchange:
+    """An exchange of ownership: the payer gives shares worth `value` to the receiver as the price of a firm or a part
+    of one. No money moves, so it is no transfer and nobody's money changes; the core records it with both sides.
+
+    payer     the name of a party, or an array with the worth of the shares that each firm gives in itself.
+    receiver  the name of a party, or an array with each firm's part of what is received (divided by their sum).
+    value     the worth given, when the payer is a party."""
+    label: str
+    payer: object
+    receiver: object
+    source: str
+    value: float = None
 
 
 @dataclass
@@ -569,6 +603,7 @@ class Ledger:
         # only receives: the model does not follow what it does with the money.
         self.parties = {WAGE_EARNERS, GOVERNMENT, OWNERS}
         self.stakes = {}         # for each module that keeps parties' holdings of firms: a function that gives them (add_stakes)
+        self.cash_rule = None    # the module that keeps the account of sales: what each firm can pay in cash in the year (set_cash_rule)
         self.holds = {GOVERNMENT: 0.0}
         self.public_debt_of_parties = {}   # the public debt that each party other than firms holds, in money (see hand_public_debt)
         self.opened = False      # True once the first year has begun: the opening holdings of the public debt are then fixed
@@ -650,6 +685,12 @@ class Ledger:
             self.buyers.add(name)
         if orders is not None:
             self.orders[name] = orders
+
+    def set_cash_rule(self, rule):
+        """Name a function that gives, for the list of firms at the start of the year, the money each firm can pay this
+        year for firms it buys without borrowing. A buyer pays in cash up to that, and the rest in its own shares. The
+        module that keeps the account of sales calls this in its start(). Without it, a buyer pays the cash part in full."""
+        self.cash_rule = rule
 
     def add_stakes(self, owner, parts):
         """Declare that parties hold parts of firms, so that a party is paid for its part when a firm is sold.
@@ -1108,6 +1149,7 @@ class Model:
                         for m in self.modules}
         self.history = []
         self.settlement = {"transfers": [], "parties": {}}     # the list of last year's transfers
+        self.exchanges = []                                     # last year's exchanges of ownership
         self.books = None               # the core's record of the stocks it checks: set when the first year begins
         self.government = {"gaps": {}, "held": 0.0, "lent": 0.0, "taxed_earnings": 0.0, "taxed_wages": 0.0,
                            "rate_earnings": 0.0, "rate_wages": 0.0}
@@ -1522,7 +1564,7 @@ class Model:
                     if L.extra_owner.get(c.name) != m.name:
                         raise LedgerError(f"module '{m.name}' tried to set the attribute '{c.name}', which it does "
                                           f"not own. A module may set only the attributes it added with an owner.")
-                elif isinstance(c, (Transfer, GovernmentGap, WriteOff)):
+                elif isinstance(c, (Transfer, GovernmentGap, WriteOff, Exchange)):
                     if c.source != m.name:
                         raise LedgerError(f"module '{m.name}' proposed a transfer under the name '{c.source}'")
                     if isinstance(c, WriteOff) and c.holder != OWNERS and c.holder not in L.parties:
@@ -1587,7 +1629,9 @@ class Model:
         # --- components and the wage, then earnings per employee
         comp_changes = [c for c in changes if isinstance(c, (SetComponent, ScaleComponent))]
         wage_sets = [c for c in changes if isinstance(c, Set) and c.key == "wage"]
-        transfers = [c for c in changes if isinstance(c, Transfer)] + self._merger_sales(changes, K0)
+        merger_cash, merger_shares = self._merger_sales(changes, K0)
+        transfers = [c for c in changes if isinstance(c, Transfer)] + merger_cash
+        exchanges = [c for c in changes if isinstance(c, Exchange)] + merger_shares
         # Write-offs: no money moves. The record names who held the debt, and what the firms that close were worth.
         written_off = []
         for c in changes:
@@ -1603,9 +1647,10 @@ class Model:
         government = None
         recording = sorted(name for name, c in L.info.items() if c.settled)    # the components that record transfers
         self.settlement = {"transfers": [], "parties": {}}
-        for name in PAID_AS_PRICE, PAID_FOR_FIRMS:   # nothing was paid as a price this year, unless the settlement says so
+        for name in PAID_AS_PRICE, PAID_FOR_FIRMS, PAID_IN_SHARES:   # nothing was paid this year, unless the settlement says so
             if name in L.extra:
                 L.extra[name] = np.zeros(count)
+        self.exchanges = self._settle_exchanges(exchanges, closing)
         if comp_changes or wage_sets or recording or transfers or gaps:
             w0, e0, m0 = L.shared["wage"], L.e.copy(), L.markup().copy()
             old = {name: L.components[name].copy() for name in {c.name for c in comp_changes} | set(recording)}
@@ -1793,6 +1838,7 @@ class Model:
         r["transfers"] = self.settlement["transfers"]      # every transfer of the year: label, payer, receiver, asked, paid
         r["parties"] = self.settlement["parties"]          # for each party that is not a firm: received, paid, and what it holds
         r["government"] = government                       # the government's one account: each module's gap, what it held, what it borrowed
+        r["exchanges"] = self.exchanges                    # every exchange of ownership of the year: label, payer, receiver, worth
         r["written_off"] = written_off                     # every write-off of the year: label, source, holder, amount, and the firms that closed
         r["books"] = books                                 # the stocks the core checked: each debt that firms hold, with the year's flows
         self.history.append(r)
@@ -2206,25 +2252,83 @@ class Model:
 
     def _merger_sales(self, changes, K):
         """The year's mergers as sales. Each buyer pays the owners of each of its targets the target's capitalization at
-        the start of the year, `K`, times 1 + the merger's premium. Each party that holds part of a target is paid for
-        its part (sale_of_firms). Returns the transfers."""
-        out = []
-        count = len(self.L)
-        for c in changes:
-            if not isinstance(c, Merge):
-                continue
+        the start of the year, `K`, times 1 + the merger's premium. A party that holds part of a target, such as a fund,
+        is given shares in the buyer for its part: its holding passes into the merged firm. The target's own owners are
+        paid the merger's cash part in money, as far as the buyer can pay it without borrowing (Ledger.set_cash_rule),
+        and the rest in the buyer's shares. Returns the transfers and the exchanges."""
+        L = self.L
+        count = len(L)
+        transfers, exchanges = [], []
+        merges = [c for c in changes if isinstance(c, Merge) and np.asarray(c.targets).size]
+        if not merges:
+            return transfers, exchanges
+        avail = np.full(count, np.inf) if L.cash_rule is None else np.maximum(np.asarray(L.cash_rule(L), dtype=float), 0.0)
+        held = stakes(L)
+        total = sum((parts for _, parts in held), np.zeros(count))
+        scale = np.where(total > 1.0, 1.0 / np.maximum(total, 1e-300), 1.0)
+        direct = np.maximum(1.0 - total * scale, 0.0)
+        label = "firms bought in mergers"
+        for c in sorted(merges, key=lambda c: c.source):
             b, t = np.asarray(c.buyers, dtype=int), np.asarray(c.targets, dtype=int)
-            if t.size == 0:
-                continue
-            prices = np.zeros(count)
-            prices[t] = K[t] * (1.0 + c.premium)
-
-            def by_buyer(amounts, b=b, t=t):
+            price = K[t] * (1.0 + c.premium)
+            wanted = np.zeros(count)
+            np.add.at(wanted, b, price * direct[t] * (1.0 - c.stock))
+            cash = np.minimum(wanted, avail)
+            avail = avail - cash
+            part = np.where(wanted > 0, cash / np.where(wanted > 0, wanted, 1.0), 0.0)   # each buyer's part paid in cash
+            cash_t = price * direct[t] * (1.0 - c.stock) * part[b]
+            shares_t = price * direct[t] - cash_t
+            if cash_t.sum() > 0:
                 asked = np.zeros(count)
-                np.add.at(asked, b, amounts[t])
-                return asked
-            out += sale_of_firms(self.L, "firms bought in mergers", c.source, prices, by_buyer)
-        return out
+                np.add.at(asked, b, cash_t)
+                transfers.append(Transfer(label, payer=asked, receiver=OWNERS, source=c.source, amount=None, sale=True))
+            if shares_t.sum() > 0:
+                given = np.zeros(count)
+                np.add.at(given, b, shares_t)
+                exchanges.append(Exchange(label, payer=given, receiver=OWNERS, source=c.source))
+            for party, parts in held:
+                stake_t = price * parts[t] * scale[t]
+                if stake_t.sum() > 0:
+                    given = np.zeros(count)
+                    np.add.at(given, b, stake_t)
+                    exchanges.append(Exchange(label, payer=given, receiver=party, source=c.source))
+        return transfers, exchanges
+
+    def _settle_exchanges(self, exchanges, closing):
+        """Record the year's exchanges of ownership, with both sides, and what each firm gave in its own shares less what it
+        received (PAID_IN_SHARES). No money moves. A firm that closes in the year gives and receives nothing."""
+        L = self.L
+        count = len(L)
+        given_by_firm = np.zeros(count)
+        rows = []
+        for e in exchanges:
+            for side in ([] if not isinstance(e.payer, str) else [e.payer]) + ([] if not isinstance(e.receiver, str) else [e.receiver]):
+                if side not in L.parties:
+                    raise LedgerError(f"module '{e.source}' named '{side}' in the exchange '{e.label}', and no such party exists")
+            if isinstance(e.payer, str):
+                if e.value is None or not np.isfinite(e.value) or e.value < 0:
+                    raise LedgerError(f"the exchange '{e.label}' of module '{e.source}' has a party as payer and no worth")
+                value = float(e.value)
+            else:
+                give = np.where(closing, 0.0, np.broadcast_to(np.asarray(e.payer, dtype=float), count))
+                if not np.all(np.isfinite(give)) or (give < 0).any():
+                    raise LedgerError(f"the exchange '{e.label}' of module '{e.source}' gives shares worth below nothing")
+                given_by_firm += give
+                value = float(give.sum())
+            if not isinstance(e.receiver, str):
+                parts = np.where(closing, 0.0, np.broadcast_to(np.asarray(e.receiver, dtype=float), count))
+                if value > 0 and parts.sum() <= 0:
+                    raise LedgerError(f"the exchange '{e.label}' of module '{e.source}' names no firm to receive it")
+                if value > 0:
+                    given_by_firm -= parts * (value / parts.sum())
+            rows.append({"label": e.label, "source": e.source,
+                         "payer": e.payer if isinstance(e.payer, str) else "firms",
+                         "receiver": e.receiver if isinstance(e.receiver, str) else "firms", "value": value})
+        if PAID_IN_SHARES not in L.extra and rows:
+            L.add_attribute(PAID_IN_SHARES, 0.0, 0.0, adds=True, owner="core")
+        if PAID_IN_SHARES in L.extra:
+            L.extra[PAID_IN_SHARES] = given_by_firm
+        return rows
 
     def _merge(self, c, remove):
         """Buyers absorb targets. Employees, earnings and expected earnings add, so totals are kept.
