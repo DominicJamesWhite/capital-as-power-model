@@ -31,7 +31,12 @@ price out as cost plus markup, so the module has to say which of its movements a
 cost. It does so in two steps. The book gives no rule, so neither step has a source.
 
   1. The yearly draw is a movement of cost. A firm that draws a gain has lower costs, and its
-     cost difference falls by the amount its markup rose. Its price does not move.
+     cost difference falls by the amount its markup rose. Its price does not move. With the setting
+     saving_by_cost on, the saving is the gain times the firm's cost of production divided by that
+     cost plus the gain. A gain small against the cost comes out of the cost almost whole. A gain
+     much larger than the cost takes about the cost's worth, and the rest is a rise of the firm's
+     price. Otherwise the cost of a firm alone in its industry, with no neighbours to drift back to,
+     can be squared each year until the computer cannot hold it. This is this model's own choice.
   2. The drift back first removes the cost difference that stands. A firm whose costs are below
      those of its industry loses that saving as "improvements ... proliferate". The drift back
      takes away no more saving than the firm has, and it turns no saving into a lag. Whatever
@@ -92,7 +97,10 @@ class CostCutting:
     figures = {}           # nothing it supplies is a single yearly figure
 
     def __init__(self, gap=0.651, spread=0.3, size_scale=0.18, whole_spread=True, gain=0.18, wears_holds=False,
-                 deepening=0.83, drift_as_amount=True):
+                 deepening=0.83, drift_as_amount=True, saving_by_cost=True):
+        self.saving_by_cost = saving_by_cost     # on: a saving (step 1) is the gain times the cost of production divided by
+                                                 # that cost plus the gain. Off: every firm takes the whole amount its markup
+                                                 # rose out of its cost. This model's own choice, no source
         self.drift_as_amount = drift_as_amount   # on: the drift back is proposed as an amount added to the markup that
                                                  # the firm's price asks (MoveMarkup), worked out on the markup at the
                                                  # start of the year. The core adds it to the year's other amounts and
@@ -170,7 +178,14 @@ class CostCutting:
         # almost the whole draw. What a large saving leaves of the draw is a rise of the firm's price, because the
         # core adds markup and cost.
         unit = 1.0 + L.components[COST]
-        cost = squeeze(unit, -drawn) - 1.0
+        saving = np.where(drawn > 0, drawn, 0.0)
+        if self.saving_by_cost:
+            # The saving is the gain times the cost of production divided by that cost plus the gain. It is never larger
+            # than the gain, so the price never falls. A gain much larger than the cost takes about the cost's worth, and the
+            # core's rule for a fall then leaves about 0.41 of the cost. Taken out whole, such a gain would leave about the
+            # cost squared, divided by twice the gain, and so square the cost each year until the computer cannot hold it.
+            saving = saving * unit / (unit + saving)
+        cost = squeeze(unit, np.where(drawn > 0, -saving, -drawn)) - 1.0
         # step 2: the drift back removes the cost difference that stands, and no more than stands.
         # A drift downward removes a saving (a cost below 0); a drift upward removes a lag (a cost
         # above 0). The rest of the drift moves the price, because the core adds markup and cost.

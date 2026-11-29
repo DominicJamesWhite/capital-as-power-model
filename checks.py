@@ -1665,8 +1665,15 @@ def check_markups_near_nothing():
     changes = cc.propose(m3.L, Draws([0.001, 1.0]))
     unit = 1.0 + [c for c in changes if isinstance(c, SetComponent)][0].values
     assert np.isclose(1.0 - unit[0], 0.1 * (np.exp(0.001) - 1.0), rtol=1e-3)   # a small saving is taken in full
-    assert 0 < unit[1] < 0.01                                                # a large one never cuts the cost below zero
+    # A large one never cuts the cost below zero. The saving is the gain g times the cost divided by the cost plus g,
+    # so the cost keeps about 0.41 of itself. With saving_by_cost off the whole gain is taken out and leaves 1 / (2 g).
+    g = 50.0 * (np.e - 1.0)
+    saving = g / (1.0 + g)
+    assert np.isclose(unit[1], np.sqrt(1.0 + saving ** 2) - saving, rtol=1e-9) and 0.41 < unit[1] < 0.42
     lowest = unit[1]
+    off = CostCutting(spread=0.0, saving_by_cost=False)
+    whole = 1.0 + [c for c in off.propose(m3.L, Draws([0.001, 1.0])) if isinstance(c, SetComponent)][0].values
+    assert 0 < whole[1] < 0.01 and np.isclose(whole[1], np.sqrt(1.0 + g * g) - g, rtol=1e-9)
     # The equipment for a cut: units per employee rise by the fall of the cost, and equipment for each employee by
     # 0.83 times that, in logarithms. A firm whose cost rises orders none.
     from modules.costcutting import CUT
@@ -1700,7 +1707,7 @@ def check_markups_near_nothing():
           f"wages rise faster than its price, a firm with a markup of 0.010 keeps {left:.4f}. A firm far behind its "
           f"industry's hold on buyers keeps {kept.min():.3f} of its markup, and the industry earns what it earned. "
           f"A small saving from cost cutting is taken out of the cost in full, and a firm with a markup of 50 that "
-          f"gains 86 wages in a year keeps a cost of {lowest:.4f} of the wage. A firm a thousand times the typical "
+          f"gains 86 wages in a year keeps a cost of {lowest:.4f} of the wage, against {whole[1]:.4f} with saving_by_cost off. A firm a thousand times the typical "
           f"size draws {np.log(edge[2]) / np.log(edge[0]):.3f} of the typical firm's gain.")
 
 
