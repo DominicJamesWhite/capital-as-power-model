@@ -136,6 +136,33 @@ firms that entered five years before and are still in the list at the end of the
 (`five_year_survivors`). A firm that was bought counts as gone. These counts change nothing.
 The firms of the first year are not counted as new.
 
+THE RETURN TO OWNERS
+
+The book makes production conditional on the normal rate of return: "have your company produce
+only if you expect to earn at least the normal rate of return. Otherwise, shut down" (chapter 12,
+"Is free competition free of power?"). Owners use it "by making industrial activity conditional
+on earning a normal rate of return" (chapter 12, "In sum"). The module measures that return and
+changes nothing with it. No owner closes a firm in this model.
+
+Each firm's return to its owners over the year is the earnings that arrived in the year, plus the
+change in its worth, divided by its worth a year before. That is the price at which owners held
+it. In a merger the buyer's worth a year before takes in its targets' worth, so the return is on
+what the merged firm was worth. A firm that was not in the list a year before, or was worth
+nothing then, is not measured.
+Earnings divided by this year's worth would not do: in this model that gives the normal rate times
+risk divided by hype, by the way worth is worked out.
+
+The module publishes two numbers: the return of all firms together (`owners_return`), and the
+part of all employees who work in firms whose return fell short of the normal rate
+(`short_of_normal`). Nothing is measured in the first year.
+
+In the default run from 30,000 firms (seed 0) the return of all firms together lies between minus
+15 and plus 41 per cent a year, because the worth of nearly every firm rises and falls together.
+So a rule that closes a firm after a few years short of the normal rate closes most firms in a
+slump. A test of such a rule, 3 years in a row short of the normal rate, closed 86,000 firms in
+60 years and left 1,106. The book says only "in the long-run", and gives no span of years over
+which owners judge a firm.
+
 WHAT IS MISSING
 
 The count of firms kept alive by lenders is almost nil in the full run, never above 1 firm in
@@ -163,6 +190,7 @@ INTEREST = "interest"    # the interest a firm owes on it in a year, in money, a
 UNDER = "years owing more than worth"   # the years in a row that a firm has owed more than it is worth
 AGE = "years in the list"                # the years a firm has been in the list; the firms of the first year start at 0
 BELOW = "years earning less than interest"   # the years in a row that a firm has earned less than its interest
+WORTH_BEFORE = "worth a year before"     # each firm's capitalization a year before, for the return to its owners; a buyer adds its targets'
 WRITTEN_OFF = "debt of firms that closed or were restructured"   # this module's write-off in the core's record
 
 
@@ -171,7 +199,7 @@ class Failure:
     reads = ("interest_share",)
     supplies = ("failures", "failed_employees", "failed_by_industry", "closed_employees", "restructurings", "interest_owed",
                 "debt_owed", "debt_lost", "short_of_cover", "interest_cover", "zombie_share", "zombie_stay", "new_firms",
-                "five_year_survivors")
+                "five_year_survivors", "owners_return", "short_of_normal")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "failures": ("Firms that failed", "number", "Firms outside the top 100 that closed in the year."),
         "failed_employees": ("Employees of failed firms", "share", "Employees of the firms that closed in the year, as a part of all employees."),
@@ -185,6 +213,8 @@ class Failure:
         "zombie_stay": ("Firms kept alive that stay so", "share", "Of last year's firms kept alive by lenders, the part that are still so this year. A firm that closed or was bought counts as one that left."),
         "new_firms": ("New firms", "number", "Firms in their first year in the list. None are counted in the first year of a run."),
         "five_year_survivors": ("New firms still there after five years", "number", "Firms that entered the list five years before and are still in it at the end of this year. The firms of the first year are not counted."),
+        "owners_return": ("Return to owners", "rate", "Earnings of the year plus the change in worth, divided by worth a year before, for all firms that were in the list a year before."),
+        "short_of_normal": ("Employees of firms short of the normal rate", "share", "Employees of firms whose return to owners over the year was below the normal rate of return, as a part of all employees."),
     }
 
     def __init__(self, on=True, small_burden=5.92, medium_burden=3.48, large_burden=1.90,
@@ -215,11 +245,13 @@ class Failure:
         L.add_attribute(UNDER, 0.0, 0.0, owner=self.name)
         L.add_attribute(AGE, 0.0, 0.0, owner=self.name)
         L.add_attribute(BELOW, 0.0, 0.0, owner=self.name)
+        L.add_attribute(WORTH_BEFORE, 0.0, 0.0, adds=True, owner=self.name)
 
     def start(self, L):
         return {"failures": 0.0, "failed_employees": 0.0, "failed_by_industry": np.zeros(L.sector_of.size),
                 "closed_employees": np.zeros(L.sector_of.size), "restructurings": 0.0, "debt_lost": 0.0, "short_of_cover": 0.0,
-                "interest_cover": 0.0, "zombie_share": 0.0, "zombie_stay": 0.0, "new_firms": 0.0, "five_year_survivors": 0.0}
+                "interest_cover": 0.0, "zombie_share": 0.0, "zombie_stay": 0.0, "new_firms": 0.0, "five_year_survivors": 0.0, "owners_return": 0.0,
+                "short_of_normal": 0.0}
 
     def groups(self, L):
         """Each firm's group by size: 0 small, 1 in between, 2 large."""
@@ -268,6 +300,16 @@ class Failure:
         new_interest = interest * (1.0 - 1.0 / self.term) + rate * (borrowed + short)
         return interest, planned + short, new_interest, interest > earnings
 
+    def owners_return(self, L, K):
+        """Each firm's return to its owners over the year just ended, on its worth a year before, the return of
+        all firms together, and which firms were measured: those that were in the list a year before."""
+        before = L.extra[WORTH_BEFORE]
+        seen = before > 0
+        gained = L.earnings() + K
+        R = np.where(seen, gained / np.where(seen, before, 1.0) - 1.0, 0.0)
+        whole = float(gained[seen].sum() / before[seen].sum() - 1.0) if seen.any() else 0.0
+        return R, whole, seen
+
     def propose(self, L, rng):
         if not self.on:                               # nobody fails, and firms owe the terms that lenders set
             return [Publish("interest_owed", float(L.accounts["interest_share"]), self.name)]
@@ -303,11 +345,17 @@ class Failure:
         old = age >= self.zombie_age
         zombie = old & (below >= self.zombie_years)
         stay = float((was & zombie).sum() / self.zombies) if self.zombies > 0 else 0.0
+        # The return to owners on what each firm was worth a year before. It changes nothing.
+        R, whole, seen = self.owners_return(L, K)
+        short_of_normal = seen & (R < L.shared["nrr"])
         self.seen += 1
         self.zombies = float(zombie.sum())
         changes = [SetAttribute(DEBT, debt, self.name), SetAttribute(INTEREST, owed, self.name),
                    SetAttribute(UNDER, under, self.name),
                    SetAttribute(AGE, age, self.name), SetAttribute(BELOW, below, self.name),
+                   SetAttribute(WORTH_BEFORE, K, self.name),
+                   Publish("owners_return", whole, self.name),
+                   Publish("short_of_normal", float(n[short_of_normal].sum() / max(employed, 1e-300)), self.name),
                    Publish("zombie_share", float(zombie.sum() / old.sum()) if old.any() else 0.0, self.name),
                    Publish("zombie_stay", stay, self.name),
                    # Counts of new firms, to compare with Census Bureau data. They change nothing.
