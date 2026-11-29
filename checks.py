@@ -1770,6 +1770,7 @@ def check_idle_plant():
     assert np.allclose(m.L.extra[PLANT], [95.0, 120.0, 110.0])     # 50 idle places wore by a tenth; the buyer holds the equipment of both
     r3 = m.step()
     assert np.isclose(r3["published"]["places_built"], 0.0) and np.isclose(r3["published"]["idle_part"], 15.0 / 325.0)
+    assert np.isclose(r3["published"]["plant_use"], 310.0 / 325.0)    # 310 employees in equipment for 325 jobs
     # Owners had no money for half of firm 1's order of 20 jobs: those 10 jobs stay on order, and the next year
     # both the sales module and this module count them again.
     m.L.extra[ORDERED] = np.array([0.0, 20.0, 0.0])
@@ -1778,6 +1779,10 @@ def check_idle_plant():
     assert np.isclose(again, 3.0 * 10.0)
     r4 = m.step()
     assert np.isclose(r4["published"]["places_built"], 10.0 / 310.0)
+    # Firm 1 keeps the 10 people whose equipment is unpaid. The readouts count only equipment that is paid for:
+    # 93.5 jobs at firm 0 (13.5 of them idle), 110 at firm 1 and 110 at firm 2, for 310 employees. Counting firm 1's
+    # unpaid order as equipment would give 310 against 323.5.
+    assert np.isclose(r4["published"]["plant_use"], 310.0 / 313.5) and np.isclose(r4["published"]["idle_part"], 13.5 / 313.5)
     assert np.allclose(m.L.extra[ORDERED], [0.0, 10.0, 0.0]) and np.isclose(m.L.extra[PLANT][1], 120.0)
     # Equipment for cost cuts. Firm 2 holds equipment for 4 jobs bought for cuts, from an order of 4 that owners paid
     # half of, and cut its costs last year by enough for 6 more. It orders 6 and the unpaid 2 again; the sales module
@@ -1790,14 +1795,15 @@ def check_idle_plant():
     m.L.accounts["plant_unpaid"] = 0.5
     a = Sales(job_cost=3.0).reckon(m.L, m.L.markup())
     assert np.isclose(a["building_for_cuts"], 3.0 * 8.0) and np.isclose(a["building_ordered"], 3.0 * 8.0)
-    whole = float(np.maximum(m.L.extra[PLANT], m.L.n).sum())
+    whole = float(m.L.extra[PLANT].sum())           # paid for in full: no order of jobs is unpaid this year
     r5 = m.step()
     assert np.allclose(m.L.extra[DEEP], [0.0, 0.0, 9.8]) and np.allclose(m.L.extra[DEEP_ORDERED], [0.0, 0.0, 8.0])
     assert np.isclose(r5["published"]["cuts_part"], 2.0 / (whole + 2.0))
     print(f"24. Idle equipment: a firm that dismisses half its people and takes some back on builds nothing, its idle "
           f"equipment wears by a tenth a year, a buyer takes over its target's equipment, and the sales module counts "
           f"equipment of {building:.0f} wages for the 20 jobs that existing equipment did not cover. When owners had no money "
-          f"for half of an order of 20 jobs, the other 10 are ordered again the next year, for {again:.0f} wages. "
+          f"for half of an order of 20 jobs, the other 10 are ordered again the next year, for {again:.0f} wages, and "
+          f"the paid-for equipment is used at {r4['published']['plant_use']:.3f} of the standard. "
           f"A firm that cut its costs orders the equipment for the cut and the unpaid part of its last order, for "
           f"{a['building_for_cuts']:.0f} wages, and its equipment for cuts wears by a tenth.")
 

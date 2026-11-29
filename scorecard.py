@@ -140,9 +140,9 @@ def largest_employ(year):
 
 
 def plant_in_use(year):
-    if "idle_part" not in year["published"]:
+    if "plant_use" not in year["published"]:
         return None
-    return 1.0 - published(year, "idle_part"), 1.0
+    return published(year, "plant_use"), 1.0
 
 
 def closing(year):
@@ -229,10 +229,11 @@ def make_tests():
                     "data/capital_goods_orders.csv.",
              us=wait[0], low=wait[1], high=wait[2], span="1992 to 2019", yearly=waiting),
         dict(key="plant_in_use", label="Equipment in use", unit="share",
-             model="Equipment in use as a part of all equipment, where equipment is counted at the rate of use that "
-                   "business takes as standard (capacity module).",
+             model="Employees of firms against the jobs that their paid-for equipment holds at the rate of use that "
+                   "business takes as standard (capacity module). Above 1, firms work their equipment above the standard "
+                   "while the rest is on order.",
              data="Capacity utilisation in manufacturing, divided by its mean over 1948 to 2025 (79.8 per cent), which is "
-                  "taken as the standard. The data can go above 1; the model cannot.",
+                  "taken as the standard.",
              source="Federal Reserve Board, release G.17, series CUMFNS, in data/capacity_utilisation.csv.",
              us=use[0], low=use[1], high=use[2], span="1948 to 2025", yearly=plant_in_use),
         dict(key="closing", label="Firms that close in a year", unit="rate",

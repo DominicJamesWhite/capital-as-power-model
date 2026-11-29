@@ -2045,6 +2045,8 @@ The book gives no rule for how much equipment a firm holds, how fast idle equipm
    - When the top 100 take over public services (privatisation module), the public employees arrive with their equipment.
 5. **The sales module reads the equipment.** It counts the cost of equipping only the jobs that the firm's equipment did not hold, at 1.6 years of the wage each (its `job_cost`). Without this module it counts the cost of every job added by firms that grew.
 6. **Equipment counts only when it is paid for.** The sales module records, firm by firm, how much of each order nobody paid for (its step 4a). The next year this module and the sales module take that much off the firm's equipment. The firm then orders those jobs again. With the sales module's `by_firm` off, every order loses the same part: the part of all orders that owners had no money for (`plant_unpaid`). For example, a firm orders equipment for 20 jobs and owners pay for half. The next year its equipment holds 10 jobs fewer than it employs, and it orders them again.
+   - The firm keeps the 10 people. It works the equipment it has above the standard use until the rest is bought.
+   - Each year's order is the jobs that paid-for equipment does not hold. So an order that lapsed would be placed again the next year.
 7. **Equipment for cost cuts.** A firm that cut its costs last year orders the equipment that goes with the cut (cost cutting module, step 6). This module keeps that equipment apart from the equipment for jobs. It counts it in jobs' worth of standard equipment and keeps the order.
    - Owners buy it together with the equipment for jobs. The part they had no money for stays on order in the same way.
    - It wears out at `wear` and is not replaced, because prices pay for the replacement of standard equipment only.
@@ -2076,9 +2078,10 @@ It keeps four numbers for each firm. The sales module reads all four.
 
 | Name in the code | What it is | Who reads it |
 |---|---|---|
-| `idle_part` | The part of all equipment that stands idle beyond the standard use | Nobody |
+| `plant_use` | Employees of firms against the jobs that their paid-for equipment holds at the standard use. Above 1, firms work their equipment above the standard | The scorecard's test "Equipment in use" |
+| `idle_part` | The part of all paid-for equipment for jobs that stands idle beyond the standard use | Nobody |
 | `places_built` | The jobs that firms order equipment for this year because their equipment did not hold them, as a part of all employees | Nobody |
-| `cuts_part` | The part of all equipment that firms bought for cost cuts | Nobody |
+| `cuts_part` | The part of all paid-for equipment that firms bought for cost cuts | Nobody |
 
 ### What it changes in the default run
 
@@ -2104,7 +2107,7 @@ Left out of the default run from 30,000 firms over 60 years, seeds 0 to 5, it ch
 - openness of the national boundary 0.99 against 0.25
 - popular resistance 0.24 against 0.18
 
-Its own figures, averaged over the last 20 years and the six seeds: idle equipment 0.1 per cent; jobs ordered 5.7 per cent.
+Its own figures, averaged over the last 20 years and the six seeds: use of equipment 1.06; idle equipment 0.1 per cent; jobs ordered 5.7 per cent.
 
 "What each module changes in the default run", near the start of this file, says how these figures were measured.
 
@@ -2121,11 +2124,14 @@ Its own figures, averaged over the last 20 years and the six seeds: idle equipme
   - In US data the net investment not tied to hiring comes with more equipment for each employee. In the model firms also order equipment for their cost cuts (cost cutting module, step 6). Over the last 20 of 60 years of the default run from 30,000 firms, this is 0.012 of the wage bill a year. In US data the part of net investment that came from more equipment for each employee was 0.040. Owners have no money for most of it.
   - Over those 20 years firms buy equipment for 0.27 of the wage bill (0.32 in US data, 1951 to 2019) and add 0.02 net (0.09).
   - Equipment bought for cost cuts is 2.9 per cent of all equipment. Each employee has equipment worth about 3.1 years of the wage, against 2.7 to 3.3 in US data.
-- **Equipment waits to be paid for in most years.** Each firm's unpaid order stays on order for that firm (sales module, step 4a). In the default run from 30,000 firms, equipment for 3 to 4 per cent of all jobs is on order at the end of 60 years (6 per cent from 300,000 firms). Equipment ordered and not yet paid for is 0.39 to 0.50 years of what firms spend on equipment. US data shows 0.24 years of unfilled orders of capital goods. Nothing cancels an order, and a firm employs people whose equipment is still on order. The model has no rule yet on whether an order should lapse, or whether a firm should hire only up to the equipment it has.
-- **Equipment hardly stands idle in the default run.** Over the last 20 years of the default run from 30,000 firms, 0.1 to 0.2 per cent of equipment stands idle beyond the standard, and at most 1.7 per cent in any year (six seeds). Capacity use in United States manufacturing, divided by its mean of 79.8 per cent, lay between 0.96 and 1.04 in half of the years from 1948 to 2025. It fell to 0.82 in 2009 (the scorecard's test "Equipment in use").
+- **Equipment waits to be paid for in most years.** Each firm's unpaid order stays on order for that firm (sales module, step 4a). In the default run from 30,000 firms, equipment for 3 to 4 per cent of all jobs is on order at the end of 60 years (6 per cent from 300,000 firms). Equipment ordered and not yet paid for is 0.39 to 0.50 years of what firms spend on equipment. US data shows 0.24 years of unfilled orders of capital goods. Nothing cancels an order, and a firm employs people whose equipment is still on order. A rule that let an order lapse would change nothing, because the firm orders again the jobs its paid-for equipment does not hold. The model has no rule on whether a firm should hire only up to the equipment it has.
+- **Firms work their equipment above the standard in every year.** The scorecard's test "Equipment in use" compares `plant_use` with capacity use in US manufacturing (Federal Reserve, release G.17), divided by its mean of 79.8 per cent. In US data it lay between 0.96 and 1.04 in half of the years from 1948 to 2025. It was 1.14 at its highest (1966) and 0.82 at its lowest (2009). In the default run from 30,000 firms (six seeds):
+  - The use of equipment averages 1.055 to 1.071 over the last 20 years. It lies between 1.015 and 1.105 in every year, slumps included.
+  - 0.1 to 0.2 per cent of equipment stands idle beyond the standard.
+  - About 1,100 to 1,500 of about 40,000 firms employ people and hold no paid-for equipment at all. Some firms work their equipment at hundreds of times the standard.
+  - Firms that work their equipment above 1.14 times the standard employ 5 to 7 per cent of all employees.
 - **The equipment of a closed firm is lost.** In US data a failed firm's equipment is often sold. In the model the firms that take on its buyers buy new equipment.
 - **People hired for military orders need new equipment.** Only the public employees whom the top 100 take over arrive with their equipment. A holding that a firm is forced to sell (barriers module) takes its part of the seller's equipment.
-- **The idle part has not been checked against US data.** The book's endnote gives a normal use of 70 to 90 per cent. The project has no measure of capacity use in its data files.
 
 ---
 

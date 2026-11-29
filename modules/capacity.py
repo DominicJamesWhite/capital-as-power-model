@@ -21,7 +21,10 @@ equipment for exactly the people it employs.
      how much of each order nobody paid for. The next year this module takes that much off the
      firm's equipment, so the firm orders those jobs again. Equipment counts only once it is paid
      for. When the sales module treats all firms as one account, every order loses the same part
-     (`plant_unpaid`).
+     (`plant_unpaid`). Each year's order is the jobs that paid-for equipment does not hold, so an
+     order that lapsed would be placed again the next year.
+  5a. A firm keeps the people whose equipment is still on order. It works the equipment it has
+     above the standard use until the rest is bought. So the use of equipment can be above 1.
   6. A firm that cut its costs last year orders the equipment that goes with the cut (cost cutting
      module). This module keeps that equipment apart from the equipment for jobs. It counts it in
      jobs of standard equipment and keeps a record of the order. Owners pay for it together with
@@ -29,9 +32,10 @@ equipment for exactly the people it employs.
      cuts wears out at `wear` and is not replaced, because prices carry the replacement of
      standard equipment only. It holds no jobs.
 
-The module publishes three numbers:
+The module publishes four numbers. All equipment here means equipment that is paid for.
 
-  - the part of all equipment that stands idle beyond the standard
+  - employees against all equipment for jobs: the use of equipment, where 1 is the standard use
+  - the part of all equipment for jobs that stands idle beyond the standard
   - the jobs ordered in the year, as a part of employees
   - the part of all equipment that firms bought for cuts
 
@@ -57,6 +61,9 @@ FIGURES
     assets, 1951 to 2019): median 0.081, all years between 0.064 and 0.092, 0.072 before 1980 and
     0.086 after it. That idle equipment wears out at the rate of all equipment is this model's
     own choice.
+  - The use of equipment is a test, not a setting. Federal Reserve capacity use in manufacturing
+    (release G.17, 1948 to 2025) averaged 79.8 per cent. Divided by that mean, it was 1.14 at its
+    highest (1966) and 0.82 at its lowest (2009).
   - The cost of equipping a job that equipment did not hold is the sales module's `job_cost`,
     1.6 years of the wage. That is the equipment behind a job in US data, divided by the income
     that the model's wage bill represents.
@@ -71,6 +78,8 @@ The book gives no rule for these:
   - The equipment of a closed firm is lost. It is not sold to the firms that take on its buyers.
   - People hired by any module other than the privatisation module need equipment like any others.
   - An order that nobody paid for is carried in full to the next year.
+  - A firm employs people whose equipment is not paid for, and nothing limits how far above the
+    standard it works the equipment it has.
   - Equipment bought for cuts wears out at the rate of all equipment and is not replaced.
 """
 import numpy as np
@@ -132,11 +141,12 @@ class Capacity:
     name = "capacity"
     reads = ()                    # it also reads privatisation_jobs and plant_unpaid when the privatisation and sales modules are on,
                                   # and the cost cutting module's record of the equipment for each firm's cut
-    supplies = ("idle_part", "places_built", "cuts_part")
+    supplies = ("plant_use", "idle_part", "places_built", "cuts_part")
     figures = {                   # what the workbench calls each published number: label, unit, note
-        "idle_part": ("Idle equipment", "share", "Part of all equipment that stands idle beyond the standard use."),
+        "plant_use": ("Use of equipment", "number", "Employees of firms against the jobs that their paid-for equipment holds at the standard use. Above 1, firms work their equipment above the standard."),
+        "idle_part": ("Idle equipment", "share", "Part of all paid-for equipment for jobs that stands idle beyond the standard use."),
         "places_built": ("Jobs ordered", "rate", "Jobs that firms order equipment for this year, because their equipment did not hold them, as a part of employees."),
-        "cuts_part": ("Equipment for cost cuts", "share", "Part of all equipment that firms bought to cut their costs."),
+        "cuts_part": ("Equipment for cost cuts", "share", "Part of all paid-for equipment that firms bought to cut their costs."),
     }
 
     def __init__(self, wear=0.08, top=100):
@@ -148,7 +158,7 @@ class Capacity:
         L.add_attribute(ORDERED, 0.0, 0.0, adds=True, owner=self.name)
         L.add_attribute(DEEP, 0.0, 0.0, adds=True, owner=self.name)
         L.add_attribute(DEEP_ORDERED, 0.0, 0.0, adds=True, owner=self.name)
-        return {"idle_part": 0.0, "places_built": 0.0, "cuts_part": 0.0}
+        return {"plant_use": 1.0, "idle_part": 0.0, "places_built": 0.0, "cuts_part": 0.0}
 
     def propose(self, L, rng):
         held, n = plant_held(L), L.n
@@ -161,13 +171,16 @@ class Capacity:
         if arriving > 0:
             top = dominant_positions(L, self.top)
             plant[top] += arriving * n[top] / max(float(n[top].sum()), 1e-300)
-        whole = float(np.maximum(held, n).sum())
+        # The readouts count only equipment that is paid for. A firm whose order is unpaid employs more people than
+        # its equipment holds, so the use of equipment can be above 1.
+        whole = float(held.sum())
         # Equipment for cost cuts: what was paid for wears out, and the module counts this year's order as built.
         cuts, ordered = cuts_held(L), cuts_ordered(L)
         deep = cuts * (1.0 - self.wear) + ordered
         everything = whole + float(cuts.sum())
         return [SetAttribute(PLANT, plant, self.name), SetAttribute(ORDERED, built, self.name),
                 SetAttribute(DEEP, deep, self.name), SetAttribute(DEEP_ORDERED, ordered, self.name),
+                Publish("plant_use", float(n.sum() / whole) if whole > 0 else 1.0, self.name),
                 Publish("idle_part", float(idle.sum() / whole) if whole > 0 else 0.0, self.name),
                 Publish("places_built", float(built.sum() / max(n.sum(), 1e-300)), self.name),
                 Publish("cuts_part", float(cuts.sum() / everything) if everything > 0 else 0.0, self.name)]
