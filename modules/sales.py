@@ -888,22 +888,23 @@ class Sales:
         wage = L.shared["wage"]
         employed = L.n.sum()
         wages = L.wage_bill()
+        taxed_pay = L.wages_taxed()     # the pay of firms' employees and of public employees, which the tax on wages is charged on
         pay = self.benefit * wage * max(L.shared["workforce"] - employed, 0.0)
         base = np.maximum(L.earnings() - L.n * L.components[BENEFIT_TAX], 0.0)
         if self.benefit_rate is not None:   # once in law, the rates move as the debt module orders after a surplus or a deficit
             self.benefit_rate *= L.accounts.get("tax_kept_earnings", 1.0)
             self.benefit_wage_rate *= L.accounts.get("tax_kept_wages", 1.0)
         if self.benefit_rate is None and pay > 0:
-            self.benefit_rate = self.benefit_wage_rate = float(pay / (wages + base.sum()))
+            self.benefit_rate = self.benefit_wage_rate = float(pay / (taxed_pay + base.sum()))
         if self.benefit_rate is None:
             return [Publish("benefit_paid", 0.0, self.name)]
         rate, wage_rate = self.benefit_rate, self.benefit_wage_rate
-        taxed = (rate * base.sum(), wage_rate * wages)
-        tax = rate * (wages + base.sum()) if wage_rate == rate else sum(taxed)
+        taxed = (rate * base.sum(), wage_rate * taxed_pay)
+        tax = rate * (taxed_pay + base.sum()) if wage_rate == rate else sum(taxed)
         out = [Transfer(BENEFIT_EARNINGS, payer=rate * base, receiver=GOVERNMENT, source=self.name),
-               Transfer(BENEFIT_WAGES, payer=WAGE_EARNERS, receiver=GOVERNMENT, source=self.name, amount=wage_rate * wages),
+               Transfer(BENEFIT_WAGES, payer=WAGE_EARNERS, receiver=GOVERNMENT, source=self.name, amount=wage_rate * taxed_pay),
                Publish("benefit_paid", float(pay / wages), self.name)]
-        out += lend_to_government(BENEFIT_LENT, float(pay - tax), L, GOVERNMENT, self.name, taxed, (base.sum(), wages))
+        out += lend_to_government(BENEFIT_LENT, float(pay - tax), L, GOVERNMENT, self.name, taxed, (base.sum(), taxed_pay))
         if pay > 0:
             out.append(Transfer(BENEFIT, payer=GOVERNMENT, receiver=WAGE_EARNERS, source=self.name, amount=pay))
         return out

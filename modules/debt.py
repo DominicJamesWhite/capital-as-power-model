@@ -161,22 +161,21 @@ income it is charged on.
 Rates also rise in a war. Nitzan and Bichler write that after the Second World War "sharp
 increases in corporate taxation" lowered the share of after-tax profit and interest in national
 income, and that "Subsequently, though, the effective tax rate drifted downwards" (chapter 13,
-"Owners and technocrats", note). When military jobs (module 17, war and the armed forces) rose last year as a part
-of the working population, the part of earnings kept falls by `war_earnings`, 1.80, times the
+"Owners and technocrats", note). When military orders (module 17, war and the armed forces) rose last year as a part
+of all income, the part of earnings kept falls by `war_earnings`, 1.80, times the
 rise, in proportion, and the part of wages kept by `war_wages`, 0.25, times it. In the same
 accounts a rise of federal military spending of 1 per cent of national product came with a fall of
 the part of profits kept of 1.80 per cent (give or take 0.45) and of the part of pay kept of 0.25
 per cent (give or take 0.20) in the same year. A fall of military spending came with a cut less
-than twice its error, which is left out. Module 17's military jobs as a part of the working population
-are used as a measure of its orders as a part of all income. In US data the rise comes in the same
+than twice its error, which is left out. Module 17's orders count only what the armed forces buy from firms, and
+US military spending also pays soldiers. In US data the rise comes in the same
 year as the spending; here it comes in the year after module 17 publishes it. In terms of power: in a
 war, owners let the government tax them to pay for the war that their own contractors supply.
 
 With no source in the book: the interest part of the first year, the first year's debt as the
 government's interest in that year priced at the normal rate of return, the tax pressed by the
 holders of the added debt and its single rate on all income, the number of years of falling
-unemployment before they press, the first year's holdings in proportion to capitalization, the form of the rise as a part of what is kept, and military jobs as a measure of
-military spending.
+unemployment before they press, the first year's holdings in proportion to capitalization, and the form of the rise as a part of what is kept.
 """
 import numpy as np
 from core import Publish, Transfer, lend_to_government, WAGE_EARNERS, GOVERNMENT, HELD
@@ -205,7 +204,8 @@ class Debt:
     def __init__(self, government_part=0.02, start=0.20, holders_press=0.05, cut_surplus=True, owners_pace=2.3,
                  cut_part=0.24, rise_part=0.045, rise_pace=5.2, owners_resist=0.039, recovery_years=2,
                  rise_kept=True, kept_earnings=0.155, kept_wages=0.054, war_earnings=1.80, war_wages=0.25,
-                 holdings=True):
+                 holdings=True, war_by_orders=True):
+        self.war_by_orders = war_by_orders   # measure war by module 17's military orders as a part of all income (True), or by its military jobs as a part of the working population (False)
         self.holdings = holdings             # keep each firm's holdings of the public debt, so that firms are repaid and paid interest by what they lent
         self.government_part = government_part   # government interest payments as a part of all income
         self.share = start
@@ -220,9 +220,9 @@ class Debt:
         self.rise_kept = rise_kept           # after a deficit, the rise takes a part of what is kept after the rates in law (True), or brings in `rise_part` of the deficit (False)
         self.kept_earnings = kept_earnings   # how far the part of earnings kept falls, in proportion, for a deficit of all income (United States federal accounts, 1951 to 2017)
         self.kept_wages = kept_wages         # the same for the part of wages kept (the same accounts)
-        self.war_earnings = war_earnings     # how far the part of earnings kept falls, in proportion, when military jobs rise by the whole working population (the same accounts)
+        self.war_earnings = war_earnings     # how far the part of earnings kept falls, in proportion, when military orders rise by the whole of all income (the same accounts)
         self.war_wages = war_wages           # the same for the part of wages kept (the same accounts)
-        self.military = None                 # military jobs last year, as a part of the working population (module 17, the armed forces); None without it
+        self.military = None                 # military orders last year, as a part of all income (module 17, the armed forces); None without it
         self.jobless = []                    # unemployment of past years, as the core published it
         self.ordered = (1.0, 1.0)            # the change ordered last year: each rate on earnings and on wages next year, as a part of this year's
         self.published = (1.0, 1.0)          # the same change with the owners' wearing down, as published
@@ -287,17 +287,18 @@ class Debt:
             self.jobless.append(float(A["unemployment"]))
         press = self.holders_press * max(self.added, 0.0) if self.recovering() else 0.0
         if press > 0:
-            wages = L.wage_bill()
+            wages = L.wages_taxed()                     # the pay of firms' employees and of public employees
             base = np.maximum(L.earnings() - L.n * L.components[PRESSED], 0.0)
             rate = press / (wages + base.sum())
             changes += [Transfer(PRESSED_EARNINGS, payer=rate * base, receiver=GOVERNMENT, source=self.name),
                         Transfer(PRESSED_WAGES, payer=WAGE_EARNERS, receiver=GOVERNMENT, source=self.name,
                                  amount=rate * wages)]
             changes += lend_to_government(REPAID, -press, L, GOVERNMENT, self.name)
-        # The rise of military jobs last year, as a part of the working population (module 17, the armed forces).
+        # The rise of military orders last year, as a part of all income (module 17, the armed forces).
         armed = 0.0
-        if "force_jobs" in A:
-            jobs = float(A["force_jobs"])
+        measure = "force_orders" if self.war_by_orders else "force_jobs"
+        if measure in A:
+            jobs = float(A[measure])
             if self.military is not None:
                 armed = max(jobs - self.military, 0.0)
             self.military = jobs
@@ -321,8 +322,8 @@ class Debt:
         with `rise_kept`, the part of earnings kept after all the rates in law falls by `kept_earnings`
         times the deficit as a part of `income`, in proportion, and the part of wages kept by
         `kept_wages` times it; without it the rates rise to bring in `rise_part` of the deficit, the
-        rate on earnings rising `rise_pace` times as fast as the rate on wages. When military jobs rose
-        last year by `armed` of the working population, the parts kept fall further, by `war_earnings`
+        rate on earnings rising `rise_pace` times as fast as the rate on wages. When military orders rose
+        last year by `armed` of all income, the parts kept fall further, by `war_earnings`
         and `war_wages` times it. The modules that tax at a rate in law apply the change the next year."""
         if not self.cut_surplus:
             return []

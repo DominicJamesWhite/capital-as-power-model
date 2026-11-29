@@ -716,6 +716,12 @@ class Ledger:
         pay = self.own_pay() if which is None else self.own_pay()[which]
         return self.shared["wage"] * (n * pay).sum()
 
+    def wages_taxed(self):
+        """The pay that a tax on wages is charged on, in money: the wage bill of firms and the pay of public
+        employees. Public employees pay the same taxes on their pay as other employees. The privatisation module
+        publishes their pay as a part of the wage bill (`public_pay_part`), and a tax reads last year's part."""
+        return self.wage_bill() * (1.0 + max(float(self.accounts.get("public_pay_part", 0.0)), 0.0))
+
     def unit_cost(self):
         """The cost of one employee's output: the wage and the named costs."""
         return self.shared["wage"] * (1.0 + self.costs()) if self.has_costs() else np.full(self.n.size, self.shared["wage"])

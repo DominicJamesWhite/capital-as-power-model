@@ -57,12 +57,20 @@ employees.
        - how far the largest firms can take over public services
        - the planned takeover and the planned public hiring, as parts of the working population
        - the part of the top 100's employees that came from public employment
-  8. Who pays public employees. Each public employee is paid the wage. A tax in the same year
-     pays for it, at one rate on the wage bill of the firms and on every firm's earnings. Wage
-     earners and firms pay the tax to the government. The government pays it out to wage
-     earners as the pay of public employees. A firm cannot pay more than it earns. With public
-     employees at 5 per cent of the working population, the rate is a little under 5 per cent.
-     The module publishes the rate.
+  8. Who pays public employees. A public employee is paid `public_pay` times the average pay
+     of firms' employees, and one in a public job won in a slump `relief_pay` times it. The
+     government pays it to wage earners. A tax pays for it. Its rates are set in law in the first
+     year, to cover that year's pay:
+       - a rate on every firm's earnings
+       - a rate on wages, `wage_tax` times the rate on earnings
+     Public employees pay the taxes on wages on their pay, as other employees do. So this tax and
+     every other tax on wages is charged on the wage bill of firms and on the pay of public
+     employees. The module publishes that pay as a part of the wage bill, and the taxes read it
+     the next year. A firm cannot pay more than it earns. After the first year the debt module
+     moves the rates after a surplus or a deficit. Owners lend the government what the tax does
+     not cover, and the government repays them when it brings in more. With public employees at 5
+     per cent of the working population, the rate starts a little under 5 per cent. The module
+     publishes the rate on earnings.
   9. Services taken over are still paid for. Government agencies go on buying the services
      that dominant capital took over, from the firms that run them. Each year they pay the
      wage of the employees who came from public employment, grown with the working population.
@@ -176,10 +184,26 @@ The US has not used public employment in this way since 1945. Government payroll
 19 per cent of nonfarm employment from 1939 to 2019 (Bureau of Labor Statistics). They fell by
 about 0.7 million from 2010 to 2013, while unemployment was still high.
 
-Part 8 is this model's own choice. The book says that a government bond capitalizes "the power
-of government to tax" (chapter 13). It gives no rule for who pays the tax for public services.
-One rate on all income is the rule of the public debt module. Paying a public employee the
-wage of the firms is this model's own choice.
+Part 8. The book says that a government bond capitalizes "the power of government to tax"
+(chapter 13). It gives no rule for who pays the tax for public services. The three figures of
+part 8 come from US data:
+
+  - `public_pay`, 1.04: wages and salaries for each full-time equivalent employee of government
+    against those of private industries, 1948 to 2025 (Bureau of Economic Analysis, national
+    accounts table 6.6). It is the average of the yearly ratios, which range from 0.93 in 1953 to
+    1.13 in 2009. The figure leaves out pensions and other benefits.
+  - `relief_pay`, 0.46: the annual wage of an emergency worker against the average annual
+    earnings for each full-time employee in all industries, 1934 to 1940 (Darby 1976, table 1).
+    The yearly figures range from 41 to 50 per cent. Darby says the jobs were "substantially
+    full-time (24 to 40 hours per week)".
+  - `wage_tax`, 1: federal taxes on labour income against those on capital income, 1951 to 2017,
+    with personal income tax shared between the two by the incomes it is charged on (national
+    accounts tables 1.12, 2.1 and 3.2). The yearly ratios have a median of 1.00 and an average of
+    0.94, and range from 0.45 in the early 1950s to 1.47 in 2010.
+
+The rate on wages in those accounts is charged on all pay, public pay among it. That is why
+public employees pay the taxes on wages here. Setting the rates in law by the first year's pay
+has no source.
 
 Part 9 is based on the note in chapter 17 that carries the passage on privatisation:
 government expenditures "haven't fallen. They have risen from 14 per cent of GDP in the 1960s
@@ -195,9 +219,6 @@ WHAT IS MISSING
 
   - Government agencies pay the firms the wage of the employees taken over, and not the price.
     Other buyers pay the markup on those employees, as with every markup in the model.
-  - Public employees pay no tax on their own pay.
-  - Public jobs won in a slump are paid the wage of the firms. In the 1930s they paid 38 to 50
-    per cent of average earnings (Darby, table 1).
   - The model does not sell state-owned firms as whole firms. It only moves employees.
   - Public employees have no industries. Privatised employees take the industry of the firm
     that receives them.
@@ -215,7 +236,7 @@ TAX_EARNINGS = "tax on earnings for public employment"
 TAX_WAGES = "tax on wages for public employment"
 PAY = "pay of public employees"
 LENT = "lent to the government for public employment"   # below 0 in a year, repaid by it
-SERVICES = "organs buying services taken over"   # a party that spends all it receives, in the same year, on what firms sell
+SERVICES = "government agencies buying services taken over"   # a party that spends all it receives, in the same year, on what firms sell
 PURCHASES = "purchases of services taken over"
 PRICE = "price of the public services taken over"   # paid by the firms that take them over to the government
 # An attribute: the public employees each firm took over, in all years. The sales module has government agencies buy
@@ -228,7 +249,7 @@ class Privatisation:
     reads = ("cohesion", "resistance")
     supplies = ("privatisation_jobs", "public_workforce_change", "public_pool", "privatisation_door",
                 "privatisation_rate", "public_hiring_rate", "public_release_rate", "public_relief_part", "privatised_part_of_top",
-                "privatisation_proceeds", "public_pay_tax", "services_bought")
+                "privatisation_proceeds", "public_pay_tax", "public_pay_part", "services_bought")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "privatisation_jobs": ("Public jobs taken over", "number", "Takeover planned for the year, in employees."),
         "public_workforce_change": ("Change in public employment", "number", "Planned takeover less planned public hiring plus planned return to firms, in employees."),
@@ -240,12 +261,25 @@ class Privatisation:
         "public_hiring_rate": ("Public hiring rate", "rate", "Planned public hiring as a part of the working population."),
         'privatised_part_of_top': ('Top 100 employees from privatisation', 'share', "Part of the top 100's employees who came from public employment."),
         'privatisation_proceeds': ('Privatisation proceeds', 'number', "What the top 100 were asked to pay the government for the year's takeover, in money."),
-        "public_pay_tax": ("Tax for public employment", "share", "The rate charged on wages and on earnings to pay public employees."),
+        "public_pay_tax": ("Tax for public employment", "share", "The rate charged on earnings to pay public employees. The rate on wages starts at `wage_tax` times it."),
+        "public_pay_part": ("Pay of public employees", "share", "What public employees are paid in the year, as a part of the wage bill of firms. Taxes on wages are charged on it too. 0 with pay_taxed off."),
         "services_bought": ("Services taken over, bought by government", "share", "What government agencies pay for the services that the top 100 took over, as a part of the wage bill."),
     }
 
     def __init__(self, start_part=0.05, absorb=0.3, defend=2.0, max_growth=0.25, build=0.16, release=1.14,
-                 floor=0.005, price_part=0.5, go_on_buying=True, top=100):
+                 floor=0.005, price_part=0.5, go_on_buying=True, top=100, public_pay=1.04, relief_pay=0.46, wage_tax=1.0,
+                 on_average_pay=True, pay_taxed=True):
+        self.public_pay = public_pay    # pay of a public employee, as a part of the average pay of firms' employees. 1.04: wages and salaries for each
+                                        # full-time equivalent employee of US government against private industries, 1948 to 2025, average of the
+                                        # yearly ratios (BEA, NIPA table 6.6, lines "Government" and "Private industries"); the years range from 0.93 to 1.13
+        self.relief_pay = relief_pay    # pay of a public job won in a slump (part 6), as a part of the average pay of firms' employees. 0.46: annual
+                                        # wage of US emergency workers against average annual earnings for each full-time employee in all industries,
+                                        # 1934 to 1940, average of the yearly ratios (Darby 1976, table 1: 41 to 50 per cent)
+        self.on_average_pay = on_average_pay  # public pay is a part of the average pay of firms' employees (True) or of the wage (False)
+        self.pay_taxed = pay_taxed      # public employees pay the taxes on wages on their pay (True); False: they pay none
+        self.wage_tax = wage_tax        # the rate on wages, as a part of the rate on earnings, when the rate is set in law. 1: US federal taxes on labour
+                                        # income against those on capital income, 1951 to 2017, median of the yearly ratios (NIPA tables 1.12, 2.1 and 3.2,
+                                        # with personal income tax shared by income; average 0.94, range 0.45 to 1.47)
         self.start_part = start_part    # public employees at the start, as a part of the working population that the list of firms counts
         self.absorb = absorb            # part of public employees that dominant capital takes over in a year when nothing stops it
         self.defend = defend            # how much each unit of popular resistance cuts what the largest firms can take over
@@ -273,7 +307,8 @@ class Privatisation:
         self.rate = 0.0                 # the tax for the pay of public employees, as a part of earnings; set in law once, then changed only as the debt module orders
         self.in_law = False             # whether the rate has been set
         self.bought_part = 0.0          # what government agencies paid for the services taken over, as a part of the wage bill
-        self.wage_rate = 0.0            # the rate on wages: the same as the rate on earnings when set, then changed as the debt module orders
+        self.wage_rate = 0.0            # the rate on wages: `wage_tax` times the rate on earnings when set, then changed as the debt module orders
+        self.pay_part = 0.0             # what public employees are paid in the year, as a part of the wage bill of firms
 
     def readouts(self, L, held):
         W = L.shared["workforce"]
@@ -288,6 +323,7 @@ class Privatisation:
                "privatised_part_of_top": min(1.0, self.taken / held) if held > 0 else 0.0,
                "privatisation_proceeds": self.proceeds,                                  # what the top 100 were asked to pay the government for the takeover
                "public_pay_tax": self.rate,
+               "public_pay_part": self.pay_part,
                "services_bought": self.bought_part}
         return [Publish(key, float(value), self.name) for key, value in out.items()]
 
@@ -363,33 +399,42 @@ class Privatisation:
         self.last_jobless = float(jobless)
         self.relief_part = float(self.relief / jobless) if jobless > 0 else 0.0
 
-        # Part 8: the pay of public employees and the tax that pays it. One rate is charged on the
-        # wage bill and on each firm's earnings before this tax. The government pays it out as pay.
-        wage = L.shared["wage"]
-        pay = self.pool * wage
+        # Part 8: the pay of public employees and the tax that pays it. A public employee is paid `public_pay` times the
+        # average pay of firms' employees, and one in a public job won in a slump `relief_pay` times it. The rate on
+        # earnings is charged on each firm's earnings before this tax, and the rate on wages on the pay of firms' employees
+        # and of public employees (the part of it that this module published last year). The government pays the pay
+        # to wage earners.
         wages = L.wage_bill()
+        average = wages / L.n.sum() if self.on_average_pay and L.n.sum() > 0 else L.shared["wage"]
+        if self.public_pay == self.relief_pay:
+            pay = self.pool * average * self.public_pay
+        else:
+            pay = average * (self.public_pay * max(self.pool - self.relief, 0.0) + self.relief_pay * self.relief)
+        self.pay_part = float(pay / wages) if wages > 0 and self.pay_taxed else 0.0
+        taxed_pay = L.wages_taxed()
         # Government agencies go on buying the services that the top 100 took over, from the firms that run
         # them, at the wage of the employees who came with them: spending does not fall with privatisation.
+        wage = L.shared["wage"]
         bought = self.taken * wage if self.go_on_buying else 0.0
         self.bought_part = float(bought / wages) if wages > 0 else 0.0
         base = np.maximum(L.earnings() - L.n * L.components[TAX], 0.0)
-        # The rate is set in law in the first year with public pay, to cover that year's pay.
-        # Owners lend the difference between the pay and the tax at that rate, or are repaid it.
+        # The rates are set in law in the first year with public pay, to cover that year's pay.
+        # Owners lend the difference between the pay and the tax at those rates, or are repaid it.
         # Once in law, the rates change as the debt module orders after a surplus or a deficit.
         if self.in_law:
             self.rate *= L.accounts.get("tax_kept_earnings", 1.0)
             self.wage_rate *= L.accounts.get("tax_kept_wages", 1.0)
         if not self.in_law and pay > 0:
-            self.rate, self.in_law = float(pay / (wages + base.sum())), True
-            self.wage_rate = self.rate
+            self.rate, self.in_law = float(pay / (self.wage_tax * taxed_pay + base.sum())), True
+            self.wage_rate = self.rate * self.wage_tax
         if self.in_law:
-            taxed = (self.rate * base.sum(), self.wage_rate * wages)
-            tax = self.rate * (wages + base.sum()) if self.wage_rate == self.rate else sum(taxed)
+            taxed = (self.rate * base.sum(), self.wage_rate * taxed_pay)
+            tax = self.rate * (taxed_pay + base.sum()) if self.wage_rate == self.rate else sum(taxed)
             changes += [Transfer(TAX_EARNINGS, payer=self.rate * base, receiver=GOVERNMENT, source=self.name),
                         Transfer(TAX_WAGES, payer=WAGE_EARNERS, receiver=GOVERNMENT, source=self.name,
-                                 amount=self.wage_rate * wages)]
+                                 amount=self.wage_rate * taxed_pay)]
             changes += lend_to_government(LENT, float(pay + bought - tax), L, GOVERNMENT, self.name, taxed,
-                                          (base.sum(), wages))
+                                          (base.sum(), taxed_pay))
             if pay > 0:
                 changes.append(Transfer(PAY, payer=GOVERNMENT, receiver=WAGE_EARNERS, source=self.name, amount=pay))
             if bought > 0:

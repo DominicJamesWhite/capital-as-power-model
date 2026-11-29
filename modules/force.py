@@ -22,10 +22,12 @@ than by buying firms or hiring.
      them.
   4. Military orders. At full force, the government spends a fixed part of all income on the
      military (`military_part`), and a fixed part of that goes to the contractors (`top_part`).
-     The module turns that spending into a number of jobs on the contractors' books, as the same
-     part of the working population. Each year the module plans the hiring or the dismissals that
-     would bring those jobs to the number the level of force calls for, and publishes the plan.
-     The contractors carry out the plan the next year.
+     All income is the wage bill and every firm's earnings. The module turns the contractors' part
+     into a number of jobs on their books: the jobs that this money pays for at the contractors'
+     prices. So when the contractors' prices are twice the average, the same orders call for half
+     the jobs. Each year the module plans the hiring or the dismissals that would bring those jobs
+     to the number the level of force calls for, and publishes the plan. The contractors carry out
+     the plan the next year.
        - Planned hiring is limited to a part of the people out of work (`take`).
        - The contractors keep their markup while they grow, because firms do not win military
          orders by cutting prices.
@@ -41,14 +43,20 @@ than by buying firms or hiring.
   7. Readouts. The module publishes:
        - the level of force
        - the military jobs, as a part of the working population
+       - the year's military orders, as a part of all income
        - the contractors' part of the top 100's capitalization
-  8. Who pays. The year's orders are what the military jobs make, at the contractors' prices. A
-     tax in the same year pays for them, at one rate on the wage bill and on every firm's
-     earnings, contractors included. Wage earners and firms pay it to the armed forces, which
-     spend all of it on the orders. A firm cannot pay more than it earns. For example, with 10 per
-     cent of people employed in military jobs and the contractors' prices at the average, the rate
-     is 10 per cent. The module publishes the rate. The module records each firm's orders in
-     money, and the sales module has the armed forces spend that money with those firms.
+  8. Who pays. The year's orders are what the military jobs make, at the contractors' prices,
+     and the orders to other firms (part 9). The government pays them to the armed forces, which
+     spend all of it on the orders. A tax pays for them. Its rates are set in law in the first year
+     with orders, to cover that year's orders:
+       - a rate on every firm's earnings, contractors included
+       - a rate on wages, `wage_tax` times the rate on earnings, charged on the wage bill of firms
+         and on the pay of public employees
+     A firm cannot pay more than it earns. After that year the debt module moves the rates after a
+     surplus or a deficit, and in a war. Owners lend the government what the tax does not cover, as
+     they buy its bonds, and the government repays them when the tax brings in more. The module
+     publishes the rate on earnings. It records each firm's orders in money, and the sales module
+     has the armed forces spend that money with those firms.
   9. The other firms that make arms. The contractors receive the part `top_part` of all military
      orders. The armed forces order the rest from the firms that make arms outside the top 100.
      These are the firms of the arms sectors or, with the coalitions module on, those that carry
@@ -134,7 +142,8 @@ The literature gives directions and 3 figures, and no rule. The 3 figures are:
 
   - the lag of 3 years
   - the part of contracts that the 100 largest contractors receive
-  - the part of income spent on the military in past wars
+  - the part of income spent on the military in past wars. The module spends this part of all
+    income on orders, as the source measures military spending as a part of national product
 
 Every other number is this model's own choice. The book gives no rule for these:
 
@@ -143,7 +152,11 @@ Every other number is this model's own choice. The book gives no rule for these:
   - The form of setting the demand for force equal to the intensity of stagflation.
   - Part 8. Chapter 13 says that the government bond capitalizes "the power of government to
     tax" and that this power "is backed by institutionalized force". No source says how the tax
-    for arms is divided. One rate on all income is the rule of the public debt module.
+    for arms is divided. `wage_tax` is 1 from US data: federal taxes on labour income against those
+    on capital income, 1951 to 2017, with personal income tax shared between the two by the incomes
+    it is charged on (NIPA tables 1.12, 2.1 and 3.2). The yearly ratios have a median of 1.00 and
+    an average of 0.94, and range from 0.45 in the early 1950s to 1.47 in 2010. Setting the rate in
+    law by the first year's orders has no source.
   - The speed at which force fades, the limit on yearly hiring and the rate of repression.
   - The choice of arms sectors. It copies the sectors that the coalitions module gives to its
     oil and arms firms.
@@ -154,12 +167,11 @@ Every other number is this model's own choice. The book gives no rule for these:
 
 WHAT IS MISSING
 
-  - A tax in the same year pays for all of a year's orders. Chapter 13 says that capitalists
-    "financed 'national' wars to multiply their capitalization many times over". So wars are also
-    paid for by borrowing from large owners, but this module sells no bonds.
-  - Dominant capital pays the same rate as everybody else.
+  - Dominant capital pays the same rate as everybody else. A lower rate for the largest firms
+    because of their rank would make size a cause of power. In US data the largest corporations
+    paid a lower effective rate (Hager and Baines 2020).
   - The module does not count soldiers, so the armed forces take nobody out of the working
-    population.
+    population. In US data military spending also pays soldiers, and here all of it buys from firms.
   - Arms exports, the buyers of arms abroad and the destruction of war are not in the model.
   - The module raises no price. The stagflation and coalitions modules make the price rise of a
     conflict.
@@ -187,18 +199,24 @@ ORDERED = "military orders"
 class Force:
     name = "force"
     reads = ("stagflation_intensity",)
-    supplies = ("force", "repression", "force_hires", "force_jobs", "force_contractors_top", "force_tax")
+    supplies = ("force", "repression", "force_hires", "force_jobs", "force_contractors_top", "force_tax", "force_orders")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "force": ("Level of military force", "index", "From 0 to 1."),
         "repression": ("Repression", "rate", "Part of popular resistance removed in the year."),
         "force_hires": ("Military hiring planned", "number", "Military hires planned for the year, in employees."),
         "force_jobs": ("Military jobs", "share", "Military jobs as a part of the working population."),
         'force_contractors_top': ("Arms contractors' share of the top 100", 'share', "The contractors' part of the top 100's capitalization."),
-        "force_tax": ("Tax for military orders", "share", "The rate charged on wages and on earnings to pay for the year's military orders."),
+        "force_tax": ("Tax for military orders", "share", "The rate charged on earnings to pay for military orders. The rate on wages starts at `wage_tax` times it."),
+        "force_orders": ("Military orders", "share", "What the armed forces ordered in the year, from all firms, as a part of all income."),
     }
 
     def __init__(self, arms_sectors=(0, 1), lag=3.0, fade=0.15, military_part=0.15, top_part=0.67,
-                 take=0.5, repress=0.15, hold=0.1, floor=0.005, top=100, smaller_orders=True):
+                 take=0.5, repress=0.15, hold=0.1, floor=0.005, top=100, smaller_orders=True, by_income=True, wage_tax=1.0):
+        self.by_income = by_income          # the military jobs called for are what the contractors' part of the orders pays for at their prices, with the
+                                            # orders `military_part` of all income at full force (True); False: they are that part of the working population
+        self.wage_tax = wage_tax            # the rate on wages, as a part of the rate on earnings, when the rate is set in law. 1: US federal taxes on labour
+                                            # income against those on capital income, 1951 to 2017, median of the yearly ratios (NIPA tables 1.12, 2.1 and 3.2,
+                                            # with personal income tax shared by income; average 0.94, range 0.45 to 1.47)
         self.smaller_orders = smaller_orders  # the armed forces also order the rest beyond `top_part` from the firms that make arms
                                               # outside the top 100 (part 9). False: they order only the contractors' part
         self.arms_sectors = arms_sectors    # sectors whose firms can be arms contractors (the oil and arms sectors of the coalitions module)
@@ -216,7 +234,8 @@ class Force:
         self.planned = 0.0                  # hiring (+) or dismissals (-) planned last year for this year
         self.rate = 0.0                     # the tax for military orders, as a part of earnings. Set in law once, then moved only as the debt module orders
         self.in_law = False                 # whether the rate has been set
-        self.wage_rate = 0.0                # the rate on wages: the same as the rate on earnings when set, then moved as the debt module orders
+        self.wage_rate = 0.0                # the rate on wages: `wage_tax` times the rate on earnings when set, then moved as the debt module orders
+        self.orders_part = 0.0              # the year's military orders, from all firms, as a part of all income
 
     def in_arms(self, L, positions):
         """Which of these firms make arms: those of the arms sectors or, with the coalitions module on, those
@@ -246,7 +265,8 @@ class Force:
                 Publish("force_hires", max(self.planned, 0.0), self.name),
                 Publish("force_jobs", self.jobs / L.shared["workforce"], self.name),
                 Publish("force_contractors_top", float(K[mine].sum() / K[top].sum()), self.name),
-                Publish("force_tax", self.rate, self.name)]
+                Publish("force_tax", self.rate, self.name),
+                Publish("force_orders", self.orders_part, self.name)]
 
     def start(self, L):
         # The core records in this part of income what each firm pays in tax for military orders.
@@ -282,18 +302,24 @@ class Force:
         gap = call - self.level
         self.level = float(np.clip(self.level + gap * (1 / self.lag if gap > 0 else self.fade), 0.0, 1.0))
 
-        # Part 4, first half: the plan for next year.
+        # Part 4, first half: the plan for next year. At full force the orders are `military_part` of all income, and the
+        # contractors' part of them pays for this many jobs at the contractors' prices.
         workforce = L.shared["workforce"]
-        wanted = self.military_part * self.top_part * self.level * workforce - self.jobs
+        price = float((L.n[mine] * L.p[mine]).sum() / held) if mine.size else float((L.n * L.p).sum() / employed)
+        income = float(L.earnings().sum()) + L.wage_bill()
+        if self.by_income:
+            called = self.military_part * self.top_part * self.level * max(income, 0.0) / price if price > 0 else 0.0
+        else:
+            called = self.military_part * self.top_part * self.level * workforce
+        wanted = called - self.jobs
         if wanted > 0:
             idle = workforce * (1 - self.floor) - (employed + done)
             wanted = min(wanted, self.take * max(idle, 0.0))
         self.planned = float(wanted)
 
         # Part 8: the tax that pays for the year's orders. The orders are the output of the military
-        # jobs at the contractors' prices. One rate is charged on the wage bill and on each firm's
-        # earnings before this tax, and the armed forces spend what is paid on the orders.
-        price = float((L.n[mine] * L.p[mine]).sum() / held) if mine.size else float((L.n * L.p).sum() / employed)
+        # jobs at the contractors' prices. A rate is charged on each firm's earnings before this tax, and
+        # a rate on the wage bill and the pay of public employees.
         orders = self.jobs * price
         # Part 9: the rest of the orders, beyond the part `top_part` that the contractors receive, goes to the firms
         # that make arms outside the top 100. Each firm's part is in proportion to what it makes, in money.
@@ -306,7 +332,8 @@ class Force:
             ordered[others] = rest * L.n[others] * L.p[others] / (L.n[others] * L.p[others]).sum()
             orders += rest
         changes.append(SetAttribute(ORDERED, ordered, self.name))
-        wages = L.wage_bill()
+        self.orders_part = float(orders / income) if income > 0 else 0.0
+        wages = L.wages_taxed()
         base = np.maximum(L.earnings() - L.n * L.components[TAX], 0.0)
         # The rate is set in law in the first year with orders, to cover them. The tax goes to the
         # government, which pays the armed forces for the orders. Owners lend the difference, or the
@@ -316,8 +343,8 @@ class Force:
             self.rate *= L.accounts.get("tax_kept_earnings", 1.0)
             self.wage_rate *= L.accounts.get("tax_kept_wages", 1.0)
         if not self.in_law and orders > 0:
-            self.rate, self.in_law = float(orders / (wages + base.sum())), True
-            self.wage_rate = self.rate
+            self.rate, self.in_law = float(orders / (self.wage_tax * wages + base.sum())), True
+            self.wage_rate = self.rate * self.wage_tax
         if self.in_law:
             taxed = (self.rate * base.sum(), self.wage_rate * wages)
             changes += [Transfer(TAX_EARNINGS, payer=self.rate * base, receiver=GOVERNMENT, source=self.name),

@@ -30,8 +30,12 @@ rules produce the crisis, the concentration and the resistance.
      holdings of the firms of dominant capital count for more in that proportion.
      Unemployment 5 points above the usual level counts as a complete crisis.
   5. The tax. A tax in the same year pays the whole interest of the year. The tax is one
-     rate on all income: on the wage bill, and on each firm's earnings before any income
-     from the public debt. A tax on income takes a part of income. So a firm whose earnings
+     rate on all income: on the wage bill of firms and the pay of public employees, and on each
+     firm's earnings before any income from the public debt. The rate on wages is `wage_tax`
+     times the rate on earnings. Its default of 1 is from US data: federal taxes on labour income
+     against those on capital income, 1951 to 2017, with personal income tax shared between the
+     two by the incomes it is charged on (national accounts tables 1.12, 2.1 and 3.2; median 1.00,
+     range 0.45 to 1.47). A tax on income takes a part of income. So a firm whose earnings
      are below 0 (because it paid other modules more than it now earns) pays none. A firm
      whose capitalization is below 0 holds no debt.
   6. The tax advantage. Dominant capital pays a lower rate than everyone else. Its rate, as
@@ -217,7 +221,9 @@ class PublicDebt:
         self.usual_unemployment = usual_unemployment   # unemployment at which there is no flight to safety
         self.crisis_span = crisis_span          # points of unemployment above the usual level that count as a complete crisis
         self.tax_advantage = tax_advantage      # fall in dominant capital's tax rate, as a part of the rate of others, per unit of the top 100's part of all capitalization
-        self.wage_tax = wage_tax                # the rate on wages as a part of the rate on earnings; 1 means one rate on all income
+        self.wage_tax = wage_tax                # the rate on wages as a part of the rate on earnings; 1 means one rate on all income. 1: US federal taxes
+                                                # on labour income against those on capital income, 1951 to 2017, median of the yearly ratios (NIPA tables 1.12,
+                                                # 2.1 and 3.2, with personal income tax shared by income; average 0.94, range 0.45 to 1.47)
         self.top = top
         self.rate = None                        # the rate of tax on earnings for interest, set in law in the first year and then changed only when module 2 (debt) asks
         self.wage_rate = None                   # the rate on wages: wage_tax times the rate on earnings when set, then changed when module 2 (debt) asks
@@ -249,7 +255,7 @@ class PublicDebt:
         # last year, are below nothing has no income to tax and pays no tax on it.
         base = np.maximum(E - L.n * L.components[INCOME], 0.0)
         K = np.maximum(K, 0.0)                               # a firm worth less than 0 holds no public debt
-        wages = L.wage_bill()
+        wages = L.wages_taxed()                              # the pay of firms' employees and of public employees
         top = top_positions(K, np.arange(count), self.top)
         dominant = np.zeros(count, dtype=bool)
         dominant[top] = True

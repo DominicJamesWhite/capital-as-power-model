@@ -1,4 +1,4 @@
-"""Forty checks of the model's bookkeeping. They test the arithmetic, not the theory.
+"""Forty-three checks of the model's bookkeeping. They test the arithmetic, not the theory.
 
 The core is the part of the code in core.py that keeps the list of firms and does the bookkeeping.
 Differential capitalization is the average capitalization of the largest firms against the average
@@ -50,6 +50,8 @@ firm's. Each check builds a small list of firms or a short run and tests one thi
   A firm that closes adds to nobody's holdings.
 - 41: the core's check of the books at the end of each year stops a run with debt that nobody lent or
   money that nobody paid, and lets rounding by the computer pass.
+- 43: public employees are paid a part of firms' average pay and pay the tax on wages on it, and military orders
+  are a part of all income at the contractors' prices.
 
 Check 6 also tests that the figures a module declares for the workbench are figures it supplies.
 
@@ -2932,6 +2934,101 @@ def check_barriers_record():
           f"record or closed by a Dissolve.")
 
 
+def check_public_pay():
+    """Public employees are paid and taxed as the privatisation module says, and military orders are a part of all
+    income at the contractors' prices."""
+    from modules.privatisation import Privatisation, PAY, TAX_WAGES as PAY_TAX_WAGES, LENT as PAY_LENT
+    from modules.force import Force, TAX_WAGES as ARMS_TAX_WAGES
+    rng = np.random.default_rng(0)
+
+    def ledger():
+        # two firms of 100 employees, one paying 1.5 times the wage through its own pay; 260 in the working population
+        L = Ledger(employees=[100.0, 100.0], epe=0.4, industry=[0, 1], sector_of_industry=[0, 3],
+                   shared={"workforce": 260.0})
+        L.add_component("own pay", "x", kind="cost", values=np.r_[0.5, 0.0], wages=True)
+        L.refresh()
+        return L
+
+    # 1. Pay. 20 public employees, 5 of them in public jobs won in a slump. The average pay of firms' employees is 1.25.
+    L = ledger()
+    p = Privatisation(start_part=20.0 / 260.0, absorb=0.0, build=0.0, release=0.0, go_on_buying=False)
+    p.start(L)
+    p.relief = 5.0
+    L.accounts = {"resistance": 0.0, "cohesion": 0.0}
+    out = {getattr(c, "label", None) or getattr(c, "key", None): c for c in p.propose(L, rng)}
+    average = L.wage_bill() / L.n.sum()
+    assert np.isclose(average, 1.25)
+    pay = average * (1.04 * 15.0 + 0.46 * 5.0)
+    assert np.isclose(out[PAY].amount, pay)
+    part = out["public_pay_part"].value
+    assert np.isclose(part, pay / L.wage_bill())
+    # The rate in law covers the first year's pay, with one rate on wages, public pay among them, and on earnings.
+    base = L.earnings().sum()
+    assert np.isclose(p.rate, pay / (L.wage_bill() + base)) and p.wage_rate == p.rate
+    # 2. The next year public employees pay the tax on wages on their pay: it is charged on the wage bill and the pay
+    #    published last year. The government lends what the tax does not cover, and the books of the gap add up.
+    L.accounts["public_pay_part"] = part
+    out = {getattr(c, "label", None) or getattr(c, "key", None): c for c in p.propose(L, rng)}
+    taxed_pay = L.wage_bill() * (1 + part)
+    assert np.isclose(out[PAY_TAX_WAGES].amount, p.wage_rate * taxed_pay)
+    tax = p.rate * (base + taxed_pay)
+    assert np.isclose(out[PAY_LENT].gap, out[PAY].amount - tax)
+    assert np.isclose(out[PAY_LENT].base_wages, taxed_pay)
+    # Switched off, public employees are paid the wage and pay no tax.
+    q = Privatisation(start_part=20.0 / 260.0, absorb=0.0, build=0.0, release=0.0, go_on_buying=False,
+                      public_pay=1.0, relief_pay=1.0, on_average_pay=False, pay_taxed=False)
+    L2 = ledger()
+    q.start(L2)
+    L2.accounts = {"resistance": 0.0, "cohesion": 0.0}
+    out2 = {getattr(c, "label", None) or getattr(c, "key", None): c for c in q.propose(L2, rng)}
+    assert np.isclose(out2[PAY].amount, 20.0 * L2.shared["wage"]) and out2["public_pay_part"].value == 0.0
+    # The force module charges its tax on wages on the same pay.
+    f = Force(top=2)
+    L3 = ledger()
+    f.start(L3)
+    f.in_law, f.rate, f.wage_rate, f.jobs = True, 0.02, 0.03, 10.0
+    L3.accounts = {"public_pay_part": part}
+    out3 = {getattr(c, "label", None) or getattr(c, "key", None): c for c in f.propose(L3, rng)}
+    assert np.isclose(out3[ARMS_TAX_WAGES].amount, 0.03 * L3.wage_bill() * (1 + part))
+
+    # 3. Military orders. Firm 0 makes arms. In a year of full stagflation the level of force rises by a third of the gap,
+    #    and the plan is the jobs that the contractors' part of the orders, `military_part` of all income at full force,
+    #    pays for at the contractor's price.
+    def planned(price_times=1.0, **settings):
+        f = Force(top=2, take=1.0, **settings)
+        L = ledger()
+        f.start(L)
+        if price_times != 1.0:              # a cost that raises the contractor's price and leaves all income as it was
+            L.add_component("arms cost", "y", kind="cost", values=np.r_[(price_times - 1.0) * L.p[0] / L.shared["wage"], 0.0])
+            L.refresh()
+        L.accounts = {"stagflation_intensity": 1.0}
+        f.propose(L, rng)
+        return f, L
+    f, L = planned()
+    income = L.earnings().sum() + L.wage_bill()
+    assert np.isclose(f.level, 1 / 3)
+    assert np.isclose(f.planned, 0.15 * 0.67 * f.level * income / L.p[0])
+    g, L2 = planned(2.0)
+    assert np.isclose(L2.p[0], 2 * L.p[0]) and np.isclose(g.planned, f.planned / 2)
+    # The next year the contractor has hired them. Its orders are the jobs at its price, and the readout is their part of
+    # all income. No other firm makes arms here, so the contractor receives all the orders.
+    L.n[0] += f.planned
+    L.refresh()
+    f.jobs, f.planned = f.planned, 0.0
+    out = {getattr(c, "label", None) or getattr(c, "key", None): c for c in f.propose(L, rng)}
+    income = L.earnings().sum() + L.wage_bill()
+    assert np.isclose(out["force_orders"].value, f.jobs * L.p[0] / income)
+    # With by_income off, the plan is the same part of the working population.
+    h, _ = planned(by_income=False)
+    assert np.isclose(h.planned, 0.15 * 0.67 / 3 * 260.0)
+    print(f"43. Public pay: 15 public employees are paid 1.04 times, and 5 in public jobs won in a slump 0.46 times, the "
+          f"average pay of firms' employees, {pay:.2f} in all, which is {part:.1%} of the wage bill; the next year the tax "
+          f"on wages is charged on that pay too, and the government borrows what the tax does not cover. Switched off, "
+          f"they are paid the wage and pay no tax. Military orders: in a year of full stagflation the contractor plans "
+          f"the jobs that 0.15 times 0.67 of all income, times the level of force, pays for at its price, so a price "
+          f"twice as high calls for half the jobs; switched off, the plan is that part of the working population.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -2975,4 +3072,5 @@ if __name__ == "__main__":
     check_bailout_once()
     check_barriers_record()
     check_books()
-    print("All forty-two checks passed.")
+    check_public_pay()
+    print("All forty-three checks passed.")
