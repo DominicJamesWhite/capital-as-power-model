@@ -2559,8 +2559,9 @@ def check_bailout_once():
 
 
 def check_books():
-    """At the end of each year the core checks that every stock matches the payments that built it, and stops the run
-    with the module named when it does not. Each known fault below stops a run; the same runs without the fault go on."""
+    """At the end of each year the core checks the stocks it keeps against the flows of the year, and stops the run
+    with the module named when they do not match. A declared debt, such as household debt, is checked against the
+    numbers its module publishes. Each known fault below stops a run; the same runs without the fault go on."""
     from modules.debt import Debt
     from core import HELD, BOOKS_ROUNDING, SetAttribute, Dissolve
     import registry

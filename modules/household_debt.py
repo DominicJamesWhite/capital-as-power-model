@@ -35,8 +35,10 @@ and employment come from the other modules, and the debt grows out of them.
      its own debt with it (the failure module), and households no longer owe them: the
      principal is what the lenders in the list hold. A bought firm's loans pass to its buyer,
      so a firm outside finance can hold some. The module declares the debt to the core, which
-     checks each year that the holdings changed by what was lent, less what was repaid and
-     written off, and come to the principal. Each firm
+     checks each year that the holdings changed by what the module publishes as lent, less what
+     it publishes as repaid and written off, and come to the principal. No transfer backs these
+     numbers, and the module scales the holdings to its own principal, so the check cannot fail
+     for this module (see WHAT IS MISSING). Each firm
      receives the interest on what households owe it, whatever its other earnings. For example,
      two finance firms worth 300 and 100 that lend 40 in the year hold 30 and 10 of it.
      With `finance_holds` off, each industry receives interest in proportion to its earnings
@@ -158,9 +160,15 @@ own choice. Three choices matter most:
 
 WHAT IS MISSING
 
-  - Repayment and new borrowing change no income in the model. The module publishes the money
-    lent and the money repaid in the year. The sales module counts them in what wage earners
-    have to spend. With that module off, nothing follows from them.
+  - Lending and repayment move no money. Lenders pay nothing when they lend, and nobody receives
+    what households repay. The module only publishes the two amounts. The sales module still
+    adds what was lent, less what was repaid, to what wage earners spend, so firms receive sales
+    money that no party paid in a year when households borrow more than they repay. With the
+    sales module off, nothing follows from them.
+  - The core checks household debt only against the numbers this module publishes. The module
+    sets the principal to what lenders hold, works out the new principal from the year's
+    lending, repayment and write-offs, and scales the holdings to it (SetAttribute). So the
+    holdings match the published numbers by the module's own arithmetic.
   - Di Muzio and Robbins hold that the cost of interest forces growth and is passed into
     prices. The rule does neither.
   - Household debt is not traded. It has no price of its own apart from the published
@@ -195,8 +203,8 @@ class HouseholdDebt:
     figures = {                   # what the workbench calls each published number: label, unit, note
         "household_debt": ("Household debt", "number", "Capitalized value of household interest, in money."),
         "household_debt_principal": ("Household debt owed", "number", "The money owed."),
-        "household_debt_lent": ("Money lent to households", "number", "What lenders handed to wage earners in the year."),
-        "household_debt_repaid": ("Money repaid by households", "number", "What wage earners paid back to lenders in the year."),
+        "household_debt_lent": ("Money lent to households", "number", "New loans to households in the year. No money moves."),
+        "household_debt_repaid": ("Money repaid by households", "number", "Principal that households repaid in the year. No lender receives it."),
         "household_debt_defaulted": ("Money written off", "number", "Household debt that lenders wrote off in the year."),
         "household_debt_pledged": ("Interest pledged from wages", "share", "Household interest as a part of the wage bill."),
         "household_debt_reach": ("Reach of household lending", "share", ""),
@@ -285,7 +293,8 @@ class HouseholdDebt:
         shortfall = float(max(0.0, 1 - self.kept[-1] / max(self.kept)))
 
         # A lender that closed took with it the loans it held, as a firm that closes takes its own debt with it
-        # (the failure module): households owe what the lenders in the list hold.
+        # (the failure module): households owe what the lenders in the list hold. The holdings are then scaled to
+        # the new principal below, so they match the numbers the core checks them against by this arithmetic.
         if self.finance_holds:
             self.principal = float(np.maximum(L.extra[HOLDS], 0.0).sum())
 
@@ -339,8 +348,8 @@ class HouseholdDebt:
             "household_debt_capital_share": float((base.sum() + interest) / (base.sum() + wages)),   # interest counted once
             "household_debt_markup_part": 1 / new,                                    # by industry; no module reads it
             "household_debt_placation": self.placate * borrowing / wages,             # part 9, read by the resistance module
-            "household_debt_lent": borrowing,                                         # the money that lenders handed to wage earners this year
-            "household_debt_repaid": repaid,                                          # the money that wage earners paid back to lenders this year
+            "household_debt_lent": borrowing,                                         # the new loans of the year; no transfer backs them (WHAT IS MISSING)
+            "household_debt_repaid": repaid,                                          # the principal repaid this year; no transfer backs it, and no lender receives it
             "household_debt_defaulted": written_off,                                  # the money written off this year
         }
         changes += [Publish(key, value, self.name) for key, value in out.items()]

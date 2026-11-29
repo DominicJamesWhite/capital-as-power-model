@@ -105,16 +105,16 @@ A firm that closes takes with it the debts it is owed, as it takes the debt it o
 lose its capitalization, which priced the interest it received. The core lists what ended in
 the year's results under "books". A firm that is bought passes what it is owed to its buyer.
 
-The check of the books. At the end of each year the core checks that every stock matches the
-payments that built it:
+The check of the books. At the end of each year the core checks the stocks it keeps against the
+flows of the year:
 
   - no firm paid more than it had, and wage earners paid no more than the wage bill;
   - each party that holds money: what it holds changed by what it received less what it paid,
     and it holds no less than nothing;
   - the public debt that each firm holds changed only by what it lent and was repaid, and no
     firm was repaid more than it held;
-  - each declared debt changed by what was lent, less what was repaid and written off, and comes
-    to the debt owed that its module publishes;
+  - each declared debt changed by what its module publishes as lent, less what it publishes as
+    repaid and written off, and comes to the debt owed that the module publishes;
   - a merger passes every holding to the buyer, and a new firm holds nothing.
 
 Two more checks guard the core's own arithmetic in Model._settle, and cannot catch a module's
@@ -126,6 +126,13 @@ The core does not check the public debt that firms hold against the debt that th
 reports (government_debt). That debt is a price that grows with all income and falls by the proceeds of
 privatisation, so it does not match what anybody lent. The core does not check firms' own debt either: the owners of firms hold it as
 a class, with no record of which lender holds which loan.
+
+A declared debt is checked only against the numbers its module publishes, and no transfer backs
+them. Household debt is one such debt. Lenders pay nothing when they lend, and nobody receives what
+households repay, yet the sales module adds what was lent less what was repaid to what wage earners
+spend. The household debt module scales the holdings to its own principal, so this check cannot fail
+for it. It catches only a change to the holdings by another module, or holdings that do not come to
+what the module publishes as owed.
 
 When a check fails, the core stops the run with a message that names the module and the gap. It
 allows a gap only as large as rounding by the computer: one part in a thousand million of the
@@ -1080,7 +1087,7 @@ class Model:
 
     def _check_books(self, opening, structural):
         """At the end of the year: what each firm and wage earners paid, every party's money and every debt that firms
-        hold match the payments that built them. Returns the record of the debts: for each, what was lent, repaid and
+        hold match the flows of the year. A declared debt is checked against the numbers its module publishes. Returns the record of the debts: for each, what was lent, repaid and
         written off in the year, what firms hold at the end, and what ended with firms that closed; for a declared
         debt also the debt owed that its module publishes."""
         L = self.L
