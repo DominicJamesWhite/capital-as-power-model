@@ -527,7 +527,7 @@ The book gives no rate of buying and no rule for which firms are bought.
 3. **Each buyer decides how much to buy.** It seeks employees equal to 15 per cent of its own, multiplied by the free part of its reach. Roadblocks, a number between 0 and 1 from the resistance module, cut this in proportion.
 4. **It buys free firms picked at random within its reach** until it has what it sought. A buyer takes at most 200 firms in a year.
 5. **Buyer and bought firm become one firm.** Their employees add and their earnings add. The new firm's capitalization is the sum of the two. Then the buyer's risk is multiplied by 0.99.
-6. **The module publishes three numbers:** the year's merger volume (employees bought as a part of all employees), the hiring drag (twice the merger volume), and the part of dominant capital's reach that is still free.
+6. **The module publishes four numbers:** the year's merger volume (employees bought as a part of all employees), the hiring drag (twice the merger volume), the part of dominant capital's reach that is still free, and the list of which firms were bought and by whom.
 
 **An example.** A buyer has 10,000 employees. Both boundaries are closed. In its industry, 30,000 people work for free firms and 20,000 for top-100 firms, itself included. The free part of its reach is 0.6. Roadblocks stand at 0.2. It seeks 0.15 × 10,000 × 0.6 × 0.8 = 720 employees. If all buyers together take 1 per cent of all employees, the merger volume is 0.01 and the hiring drag is 0.02, so the green-field module cuts all hiring by 2 per cent next year.
 
@@ -554,6 +554,7 @@ It publishes:
 - `merger_volume`, read by module 7 and the resistance module
 - `hiring_drag`, read by the green-field module
 - `pool_open`, the free part of dominant capital's reach, read by module 9
+- `firms_bought`, which firms were bought in the year and by whom, read by the barriers module (module 25). It has two rows: the buyers, then the firms they bought, as positions in the list of firms at the start of the year.
 
 It also reads, from other modules, `merger_hype`, `merger_appetite`, `line_barrier` and `eruption_stops_buying`, and each buyer's record of the employees it seeks by buying in place of jobs it held back for unsold goods (sales module, step 7; `bought_not_built` when that module's `held_by_firm` is off). That part is added to the 15 per cent of its own employees that a buyer seeks each year. It is zero when the sales module is off or the buyer sold all its goods.
 
@@ -1417,7 +1418,7 @@ A different choice in any of these would give different results. None has been t
 
 The message gives the year, how many firms are affected, and which modules changed those firms that year. The guard tests for impossible values. It does not hold any number inside a range.
 
-**The checks.** `checks.py` runs thirty-nine tests of the bookkeeping. All must pass. The table lists some of them.
+**The checks.** `checks.py` runs forty tests of the bookkeeping. All must pass. The table lists some of them.
 
 | Check | What it tests |
 |---|---|
@@ -1446,6 +1447,7 @@ The message gives the year, how many firms are affected, and which modules chang
 | 35. Production held back firm by firm | When buyers of equipment spend 460 of the 575 that their industry offers, the top-100 firm in it keeps 80 per cent of its employees and seeks the other 20 per cent by buying firms. The top-100 firm that sold everything keeps all of its employees, and so does the small firm that sold 80 per cent. With `held_by_firm` off, both top-100 firms hold back 8 per cent together. |
 | 38. Sizes of new firms | Of about 200,000 new firms drawn by the green-field module, the part in each Census size class lies within 0.01 of the part in the Census table, and the new firms employ what was put into them, within 1 per cent. The average new firm is 0.25 of the average firm. |
 | 39. A bailout booked once | In five years of complete crisis the bailouts raise the worth of the top firms and add nothing to the government's debt. Firms lend the government 500 and hold 500 of its debt, with and without one price. With no crisis there is no bailout. |
+| 40. The barriers module's record of purchases | A firm buys three firms of other industries and one of its own. Its outside holdings are exactly the employees of the three. A large firm of another industry then buys it, and takes over those holdings and the employees of its own industry, and only that firm's sector gets a barrier. 400 firms close in each of five years, with the boundaries half open, and add nothing to anyone's holdings or barrier. With the basic set over 15 years, the firms in the merger module's record come to the merger volume it publishes. |
 
 ---
 
@@ -2179,7 +2181,7 @@ It reads:
 It publishes:
 
 - `conflict_spark`, which the stagflation module reads. It counts as zero when this module is off.
-- `merger_appetite`, one number for each sector, which the mergers module and the barriers module read. It counts as 1 when this module is off.
+- `merger_appetite`, one number for each sector, which the mergers module reads. It counts as 1 when this module is off.
 - `conflict`, the level of conflict, which module 17 (war and the armed forces) and the ownership of nature module read
 - `danger_zone`, the amount by which the oil and arms firms fall short of the top 100, for reporting
 - `coalition_conflict_share`, `coalition_takeover_share`, `coalition_conflict_top` and `coalition_takeover_top`, the four sizes of step 8
@@ -3347,7 +3349,11 @@ These sources give no rule for which group a barrier falls on, how fast it rises
 
 ### What the module does each year
 
-1. **It estimates what each top-100 firm has bought outside its own industry.** The model's list of firms does not record who bought whom. The module numbers every firm, so it can see which firms disappeared during the last year. Every firm that disappeared was bought, because nothing else removes a firm. The module divides the employees of the firms that disappeared from each industry among last year's top 100. Each gets a part in proportion to the chance that it was the buyer under the rule of the merger module (module 4). The employees a firm bought in industries other than its own are its outside holdings.
+1. **It records what each firm has bought outside its own industry.** The merger module (module 4) publishes which firms were bought each year and by whom. The module reads that record the next year. The employees a firm bought in industries other than its own are its outside holdings. It keeps them as parts of the firm's employees.
+   - A bought firm brings its employees in its own industry. If it had outside holdings itself, they pass to its buyer.
+   - Sizes are taken at the start of the year of the purchase.
+   - A firm that closed under the failure module was not bought, so it adds to nobody's holdings.
+   - The module numbers every firm, so that it can find a buyer again a year later. A firm that was bought or closed leaves the record.
 2. **It works out what raises each barrier.** Two numbers do:
    - The counter-force is the level of roadblocks plus half the level of popular resistance, and never more than 1. Both come from the resistance module (module 8). Roadblocks rise with the volume of mergers. Popular resistance says how strongly the population pushes back.
    - The exposure of a sector is the outside holdings of its top-100 firms as a part of all employees in the economy, divided by 1 per cent, and never more than 1.
@@ -3394,7 +3400,7 @@ It reads:
 - `roadblocks` and `resistance` from the resistance module (module 8)
 - `pressure` from module 9 (the boundaries between industries, sectors and countries), or from module 14 (the contest over a boundary) when that is on
 - `boundary_push` from module 14, in place of `pressure`
-- `merger_appetite` from the coalitions module, taken as 1 when that module is off. It is used only in the estimate of step 1.
+- `firms_bought` from the merger module, the record of who bought whom. With no merger module nothing is bought, and no firm has outside holdings.
 
 It publishes eight numbers.
 
@@ -3414,22 +3420,16 @@ It publishes eight numbers.
 - **The whole rule is this model's own.** The sources name the barriers, say that mergers generate them, and say that they were relaxed or got around. The form of every step and every number is this model's own choice.
 - **Popular resistance adds to the counter-force although the book says the population is "impartial to breadth".** Breadth is the book's name for growing by adding employees, which includes mergers. The rule lets resistance count because a popular movement and the unions won the South African unbundling. Setting `popular_part` to 0 removes it.
 - **One barrier covers all the top-100 firms of a sector.** The footnote speaks of banks and of holding groups.
-- **The estimate of step 1 is worked out from chances.** It does not come from a list of who bought whom.
 - **A barrier does not stop outsiders from buying into a sector,** although the separation of banking from industry worked in both directions.
 - **An occupying power dismantled the Zaibatsu.** The rule has no place for one.
 - **The Israeli unbundling made room for foreign buyers.** The model has one country.
 - **The module does not hand the sold firms to particular new owners.**
-- **A firm that was once in the top 100 and is later bought loses its record of outside holdings.** The module then counts those holdings as part of the buyer's own industry.
 - **Barriers arise in every sector that has a top-100 firm.** They are less specific than the title promises.
-- **Barriers do not rise and then fall.** In a trial of 119 years the barriers stayed between 0.43 and 0.58 from about the 75th year. Sectors moved in and out of forced sale. The wearing down was too weak to bring any barrier down for long. So the barriers stay near the level that forces sales, and do not relax as the footnote reports. That level is a setting (`sell_above`).
-- **The module has been tried with module 14 and with no other module.**
-- **What trial runs show.** These trials started with 60,000 firms, a fifth of 300,000, so they show direction and not size.
-  - For 30 years the sector boundary was shut, no barrier appeared, and the figures were identical to those without the module.
-  - After 60 years the barriers were between 0.18 and 0.62 in different sectors, and 13 of the 20 sectors were under forced sale. Sales in that year were 1.4 per cent of all employees.
-  - The top 100 then employed 21.8 per cent of all employees, against 24.4 per cent without the module. Differential capitalization was 1,398 against 1,564, with a loss of 0.15 over five years credited to this module.
-  - After 115 years the top 100 employed 8 per cent of all employees against 46 per cent. The run had three periods of stagflation after its 60th year. The run without the module had one.
-  - With module 14 on, over 60 years, the average barrier passed 0.5 after 35 years and was near 0.95 from the 50th. Outside holdings fell from 48 to 5 per cent of the top 100's employees. The top 100 employed 14 per cent of all employees after 60 years, against 46 per cent. The sector boundary was open by 0.77 at the end and never closed. Without this module it peaked near 0.39 and had closed again.
-- **In a run from 300,000 firms the module hardly acted.** In one run of 60 years the sector boundary opened by no more than 0.03, so the top 100 bought almost nothing outside their own industries. Every printed figure was the same as without the module until the year labelled 1930. Differential capitalization in 1950 was 8,156 against 8,121. So the findings above have not been seen in a run from 300,000 firms.
+- **Barriers do not rise and then fall.** In the default run from 30,000 firms, seeds 0 to 5, the average barrier passes 0.5 in year 27 or 28. Over the last 20 years it stays between 0.79 and 0.94, and at least 17 of the 20 sectors are under forced sale in every year. The wearing down is too weak to bring a barrier down for long, so the barriers do not relax as the footnote reports.
+- **What the default run shows.** From 30,000 firms, seeds 0 to 5, over 60 years:
+  - Outside holdings reach 0.40 to 0.43 of the top 100's employees in year 26 to 28.
+  - Forced sales then bring them down to 0.14 to 0.17 over the last 20 years.
+  - Forced sales over the last 20 years are 1.0 to 1.1 per cent of all employees a year.
 - **The order in which modules are listed makes no difference.** Two trial runs with module 14 on and the modules listed in opposite orders gave identical figures.
 
 What should happen:
@@ -4825,13 +4825,14 @@ It reads:
 - `cross_border_on`, `cross_border_inward` and `cross_border_outward` from the cross-border ownership module. When that module is on, it takes over the purchases of step 8.
 - each firm's employees, industry and capitalization
 
-It publishes 21 numbers.
+It publishes 22 numbers.
 
 | Name in the code | What it is | Who reads it |
 |---|---|---|
 | `merger_volume` | The employees bought in the year in both countries and across the border, as a part of all employees | The modules that read it from the merger module |
 | `hiring_drag` | The fall in hiring that follows from the year's mergers | The same |
 | `pool_open` | The part of their reach that the hundred do not yet hold | The same |
+| `firms_bought` | Which firms were bought in the year, in either country or across the border, and by whom | The barriers module (module 25) |
 | `second_country_held` | For each industry, the part of its employees who work for the five | The sabotage module (module 1) |
 | `second_country_labour` | For each industry, the setting `labour_shift` in the second country and 0 elsewhere | The sabotage module (module 1) |
 | `border_open` | The openness of the border | The cross-border ownership module |
