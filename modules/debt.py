@@ -67,7 +67,7 @@ chapter 1), and Bichler and Nitzan that the deficits after 2008 were reversed "b
 public debt" ("Can Capitalists Afford Recovery?", 2014). Neither gives a figure.
 `holders_press`, 0.05, is this model's own choice, from US data. Henning Bohn ("The Behavior of U.S.
 Public Debt and Deficits", 1998) finds that the primary surplus of the United States rose with
-the debt held by the public, 1916 to 1995. That paper is not in the project's files. In a paper of
+its debt. That paper is not in the project's files. In a paper of
 2011 ("The Economic Consequences of Rising U.S. Government Debt", page 7), Bohn gives the size
 found in that paper and in a later one of 2008: "The response coefficient of primary surplus/GDP
 to debt/GDP ranges from 0.05 to 0.12, depending on sample period and specification (Bohn 1998,
