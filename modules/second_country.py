@@ -51,6 +51,9 @@ Rule.
   6. The module publishes, for the sabotage module, the part of each industry of the second
      country that its five largest firms hold, and a shift in the strength of labour in the
      second country. It publishes differential capitalization for each country and for both.
+  7. The core makes no purchase in which the buyer or the target closes that year. Each year the
+     module reads the core's record of last year's purchases and takes those the core left out off
+     its counts of employees bought across the border and off last year's rise in its roadblocks.
 
 This model's own choices. The literature gives no rates and no rule for when controls are lifted.
 Every number below is this model's own except the count of five. The form of parts 3 to 5 copies
@@ -133,6 +136,8 @@ class SecondCountry:
         self.conglomerate = 0.0             # openness of the boundary between industries inside the second country
         self.roadblocks = 0.0               # the second country's own roadblocks to mergers
         self.bought_in = self.bought_out = 0.0   # employees acquired across the border so far, inward and outward
+        self.planned = None                 # the purchases of last year that count in the module's own numbers, kept until the core's record is read
+        self.within_made = 0.0              # employees bought inside the second country last year, in the purchases the core made, as a part of its employees
 
     def industries(self, L):
         """True for each industry that lies in the second country."""
@@ -167,8 +172,29 @@ class SecondCountry:
             acquired += got
         return b_out, t_out, acquired
 
+    def _take_off_left_out(self, A):
+        """The core makes no purchase in which the buyer or the target closes that year. It leaves such a
+        purchase out of `firms_bought`, which this module publishes. Each year the module reads last year's
+        record and takes the employees of every target left out off its own numbers: the employees bought
+        across the border so far, inward and outward, and last year's rise in the roadblocks."""
+        plan, self.planned = self.planned, None
+        if plan is None:
+            return
+        record = np.asarray(A.get("firms_bought", np.zeros((2, 0))), dtype=np.int64).reshape(2, -1)
+        left_out = ~np.isin(plan["targets"], record[1])
+        lost = np.bincount(plan["kind"][left_out], plan["n"][left_out], 3)   # within the second country, inward, outward
+        self.within_made = (plan["within"] - lost[0]) / max(plan["n_second"], 1e-12)
+        if not left_out.any():
+            return
+        self.bought_in -= lost[1]
+        self.bought_out -= lost[2]
+        r = plan["roadblocks"]
+        self.roadblocks = float(np.clip(r + self.from_mergers * (plan["rise"] - lost[0] - lost[1]) / max(plan["n_second"], 1e-12)
+                                        - self.fade * r, 0.0, 1.0))
+
     def propose(self, L, rng):
         K, n, A = L.cap(), L.n, L.accounts
+        self._take_off_left_out(A)
         ind_second = self.industries(L)
         second = ind_second[L.ind]
         home_pos, sec_pos = np.flatnonzero(~second), np.flatnonzero(second)
@@ -220,6 +246,7 @@ class SecondCountry:
         # part 5, second half: small firms change owners across the border
         n_home, n_second = n[home_pos].sum(), n[sec_pos].sum()
         inward = outward = 0.0
+        ot = []                                          # the firms of the first country that the five buy
         # the cross-border ownership module takes over these purchases and moves no employees; 0 without it
         if p > 0 and sec_pos.size and not A.get("cross_border_on", 0.0):
             # a firm bought this year is not bought again or made a buyer, and a firm that bought this year
@@ -257,6 +284,12 @@ class SecondCountry:
 
         # parts 3 and 4: the second country's roadblocks, its internal boundary and its border
         within = pub2.get("merger_volume", 0.0) * n[stay].sum()     # employees acquired inside the second country
+        # what the module counts, kept so that next year it can take off the purchases the core left out
+        targets = np.concatenate([np.asarray(t2, int), np.asarray(cross_t, int), np.asarray(ot, int)])
+        self.planned = {"targets": targets,
+                        "kind": np.repeat([0, 1, 2], [len(t2), len(cross_t), len(ot)]),
+                        "n": n[targets], "within": within, "rise": within + inward, "n_second": n_second,
+                        "roadblocks": self.roadblocks}
         self.roadblocks = float(np.clip(self.roadblocks + self.from_mergers * (within + inward) / max(n_second, 1e-12)
                                         - self.fade * self.roadblocks, 0.0, 1.0))
         inside = 1.0 - pub2.get("pool_open", 1.0)        # the part of its reach that the second country's dominant group holds
@@ -296,7 +329,7 @@ class SecondCountry:
                 ("second_conglomerate", self.conglomerate),
                 ("second_roadblocks", self.roadblocks),
                 ("second_pool_open", pub2.get("pool_open", 1.0)),
-                ("second_merger_volume", within / max(n_second, 1e-12)),
+                ("second_merger_volume", self.within_made),           # last year's, once the core's record shows which purchases it made
                 ("bought_inward", self.bought_in / total),            # employees acquired across the border so far, as a part of all employees
                 ("bought_outward", self.bought_out / total),
                 ("dk_home", r1["dk"]), ("dk_second", r2["dk"]), ("dk_both", both["dk"]),

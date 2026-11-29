@@ -1350,9 +1350,38 @@ def check_second_country_purchases():
         years += 1
         cross += len(merges) > 2
     assert cross > years / 2            # the purchases across the border did happen
+
+    # Through the core, with the border open and a tenth of all firms closing each year: the module's own counts
+    # match the purchases the core makes, which leave out every purchase in which the buyer or the target closes.
+    from core import Dissolve
+    sc = SecondCountry(start_permeability=1.0, takeover=0.5)
+    closer = Fixed("closer", lambda L: [Dissolve(np.flatnonzero(np.random.default_rng(len(L)).random(len(L)) < 0.1), "closer")])
+    m = Model(starting_ledger(0, 3000), [sc, closer], seed=0)
+    made = np.zeros(3)                  # employees bought inside the second country, inward and outward
+    planned_out = 0.0
+    r_expected = 0.0
+    for _ in range(15):
+        second = sc.industries(m.L)[m.L.ind]
+        n_start = m.L.n.copy()
+        r = m.step()
+        b, t = np.asarray(r["published"]["firms_bought"], dtype=np.int64)
+        kinds = (second[b] & second[t], ~second[b] & second[t], second[b] & ~second[t])
+        year = np.array([n_start[t[k]].sum() for k in kinds])
+        made += year
+        planned_out += len(sc.planned["targets"]) - t[second[t] | second[b]].size
+        r_expected = float(np.clip(r_expected + sc.from_mergers * (year[0] + year[1]) / n_start[second].sum()
+                                   - sc.fade * r_expected, 0.0, 1.0))
+    sc._take_off_left_out(m.L.accounts)  # what the module reads at the start of the next year
+    assert planned_out > 0              # the core did leave out purchases the module planned
+    assert np.isclose(sc.bought_in, made[1], rtol=1e-9) and np.isclose(sc.bought_out, made[2], rtol=1e-9)
+    assert np.isclose(sc.roadblocks, r_expected, rtol=1e-9, atol=1e-12)
+    assert np.isclose(sc.within_made * n_start[second].sum(), year[0], rtol=1e-9)
     print(f"18. Second country: in {years} years with the border open and 26 firms tied for fifth place in the "
           f"second country, purchases across the border happened in {cross}, and no firm was bought twice or bought "
-          f"after it had bought.")
+          f"after it had bought. In 15 years in which a tenth of firms close each year, the core left out "
+          f"{planned_out:.0f} purchases that the module planned. The next year the module's counts of employees bought "
+          f"inward and outward, its roadblocks and its volume of purchases inside the second country match the "
+          f"purchases the core made.")
 
 
 def check_public_debt_tax():
