@@ -45,11 +45,12 @@ year by year: the part of the highest incomes that the law takes (Internal Reven
 Statistics of Income, Historical Table 23, 1913 to 2018).
 
   - `win`, 0.25 a year. From 1931 to 1936 the top rate rose from 25 to 79 per cent. What was not
-    yet law fell from 0.75 to 0.21, by 0.25 a year in proportion. The rise of 1932 answered a
-    deficit as well as resistance, so the figure may be too high. From 1931 to 1944, with the war,
-    it is 0.19.
+    yet law fell from 0.75 to 0.21, by 0.25 a year in logarithms. The rule takes a part each year,
+    and the part that gives the same fall is 0.225. The rise of 1932 answered a deficit as well as
+    resistance, so the figure may be too high. From 1931 to 1944, with the war, it is 0.19 in
+    logarithms and 0.18 as a part.
   - `erode`, 0.047 a year. From 1963 to 1988 the top rate fell from 91 to 28 per cent, by 0.047 a
-    year in proportion. The top rate of the corporate income tax fell from 52 per cent in 1963 to 34
+    year in logarithms, 0.046 as a part. The top rate of the corporate income tax fell from 52 per cent in 1963 to 34
     in 1988, by 0.017 a year (Tax Foundation, from the same Internal Revenue Service tables). So
     US data give 0.017 to 0.047.
 

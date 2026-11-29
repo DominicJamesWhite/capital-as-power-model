@@ -121,7 +121,8 @@ class CostCutting:
         self.size_scale = size_scale   # how fast the draw shrinks with the size of a firm, against the typical (median)
                                        # firm: Amaral and others (1997) find the spread of firms' yearly growth falls as
                                        # size to the power -0.18 +/- 0.03, measured in employees. Independent parts
-                                       # would give 0.5; 0 gives every firm the same draw
+                                       # would give 0.5; 0 gives every firm the same draw. Using a power measured on
+                                       # employees for changes of a markup is this model's own choice
         self.wears_holds = wears_holds   # a switch for comparisons, off unless a run asks for it.
                                          # Off: the drift back is reckoned on the part of the markup that any firm can have,
                                          # so a premium that depends on a hold on buyers is not worn down. On: the drift back is

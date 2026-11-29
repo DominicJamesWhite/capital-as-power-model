@@ -99,7 +99,8 @@ RULES MADE FOR THIS MODEL
 
 The literature gives a correlation, a lead of 5 years and averages of 10 years. It gives no
 rule and no slope.
-  - The lag of 5 years and the average of 10 years come from the 2016 paper (Figure 12).
+  - The lag of 5 years comes from the 2016 paper, Figure 12, and the average of 10 years from
+    its Figure 11, which smooths employment growth as a ten-year moving average.
   - The direction of the slope comes from the paper: "the lower the rate of growth of
     employment (and therefore the greater the strategic sabotage), the lower the subsequent
     rate of interest". The size of the slope has no source. The book and the 2016 paper give
@@ -165,7 +166,7 @@ class PolicyRate:
                  hiring=0.25, lowest=0.01, highest=0.20, top=100):
         self.slope = slope                    # points of the normal rate of return per point of employment growth. A plain setting with no source: the 2016 paper gives the direction and no size. The default of 1 is the simplest value and comes from no data
         self.lag = lag                        # years by which the rate follows employment growth (2016 paper, Figure 12: five)
-        self.window = window                  # years over which employment growth is averaged (2016 paper, Figure 12: ten)
+        self.window = window                  # years over which employment growth is averaged (2016 paper, Figure 11: ten)
         self.established_at = established_at  # level of popular resistance at which government agencies start the policy of leaning against employment growth (this model's own choice)
         self.materialize = materialize        # years from the change of policy until the policy has its full strength. The value is this model's own choice: 20 years is the time from 1939 to the early 1960s in the 2016 paper's account of the US, which is one episode, and the paper gives no general length
         self.hiring = hiring                  # proportional change in the markup at which small firms neither grow nor cut back, per unit of proportional change in the rate (this model's own choice)

@@ -17,8 +17,9 @@ The rule has six parts, each tied to a passage of the book (see modules.md):
      a target. Raising the markup costs the dominant firms some volume.
   5. Unemployment weakens wages against prices. Each level of unemployment has a level of the
      capitalist share of income that goes with it, and markups move toward that level over
-     some years. The delay comes from the authors' measurement for the United States ("Can
-     Capitalists Afford Recovery?", 2014: the share follows unemployment three years earlier).
+     some years. The authors measure a delay for the United States ("Can Capitalists Afford
+     Recovery?", 2014: the share follows unemployment three years earlier, as five-year averages).
+     Closing one part in three of the gap each year is this model's own reading of that delay.
      Both slopes come from one fit to the United States national accounts in the form of this
      rule: above the unemployment at which wages keep pace with prices the level rises 0.75 for
      each point of unemployment, close to the authors' own 0.8 in the same paper; below it wage
@@ -31,8 +32,9 @@ The rule has six parts, each tied to a passage of the book (see modules.md):
      (chapter 14, "Regimes of differential accumulation"); for Kalecki the markup is "a measure of
      power ... the higher the markup and its associated rate of return, the greater the implied power of
      those who set it" (chapter 12, "The markup and the target rate of return"). That markups rise with
-     a firm's share inside an industry comes from US data (De Loecker, Eeckhout and Unger 2020; Traina
-     2018; Hottman, Redding and Weinstein 2014). Using the share itself as the measure is this model's
+     a firm's share inside an industry comes from US data (De Loecker, Eeckhout and Unger 2020;
+     Hottman, Redding and Weinstein 2014). Traina (2018) finds the opposite: markups equal within
+     industries. Using the share itself as the measure is this model's
      own choice. Part 2 undercuts each firm in proportion to its own markup against its industry's average
      (setting undercut_by_margin, on), so undercutting wears every seller's margin down by the same part,
      as it does with own_markups off. That is this model's own choice too. The module proposes each firm's
