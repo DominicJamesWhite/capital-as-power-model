@@ -69,7 +69,7 @@ the border are counted in the buyer's industry afterwards, because a firm has on
 """
 import numpy as np
 from core import Merge, Scale, Publish, SetAttribute, readouts
-from modules.mergers import Mergers
+from modules.mergers import Mergers, bought_record
 from modules.sales import sought_by_buying
 
 HOME, SECOND = 1.0, 2.0      # the country numbers carried by each firm
@@ -99,7 +99,7 @@ class SecondCountry:
     name = "second_country"
     replaces = ("mergers",)      # this module applies the merger rule to each country, so only one of them runs
     reads = ()
-    supplies = ("merger_volume", "hiring_drag", "pool_open",
+    supplies = ("merger_volume", "hiring_drag", "pool_open", "firms_bought",
                 "second_country_held", "second_country_labour", "border_open", "second_conglomerate",
                 "second_roadblocks", "dk_home", "dk_second", "dk_both")
     figures = {                   # what the workbench calls each published number: label, unit, note
@@ -307,4 +307,6 @@ class SecondCountry:
                 ("second_part_of_employees", n_second / total)):
             changes.append(Publish(key, value, self.name))
         changes.append(SetAttribute(GROUP, dominant2.astype(float), self.name))
+        # which firms were bought in either country or across the border, and by whom, as the merger module publishes it
+        changes.append(bought_record([(c.buyers, c.targets) for c in changes if isinstance(c, Merge)], self.name))
         return changes

@@ -9,7 +9,8 @@ boundaries are open. The volume acquired falls as dominant capital comes to hold
 it can reach, so a merger wave inside closed boundaries runs out by itself.
 
 A merger adds employees and earnings and leaves total capitalization unchanged, then lowers
-the buyer's risk a little. It also lowers hiring, because money spent on buying is not spent
+the buyer's risk a little. The module publishes which firms were bought and by whom
+(`firms_bought`), so that other modules can tell a firm that was bought from one that closed. It also lowers hiring, because money spent on buying is not spent
 on building.
 
 With no source in the book: the base rate, the fall in risk, the drag on hiring, and the choice of
@@ -24,7 +25,7 @@ class Mergers:
     name = "mergers"
     replaces = ("second_country",)   # that module applies this rule to each country, so only one of them runs
     reads = ()
-    supplies = ("merger_volume", "hiring_drag", "pool_open")
+    supplies = ("merger_volume", "hiring_drag", "pool_open", "firms_bought")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "merger_volume": ("Merger volume", "rate", "Employees bought by the top 100 in the year, as a part of all employees."),
         "hiring_drag": ("Cut in hiring caused by mergers", "rate", "Fall in the hiring rate, because money spent on buying is not spent on building."),
@@ -110,6 +111,16 @@ class Mergers:
                    Publish("hiring_drag", self.drag * volume, self.name),
                    # the part of dominant capital's reach that it does not yet hold
                    Publish("pool_open", open_sum / weight_sum if weight_sum else 0.0, self.name)]
+        changes.append(bought_record([(buyers, targets)], self.name))
         if targets:
             changes.append(Merge(np.array(buyers), np.array(targets), self.name, self.risk_cut))
         return changes
+
+
+def bought_record(pairs, source):
+    """Which firms were bought in the year and by whom, published every year as `firms_bought`. It has two
+    rows: the buyers, then the firms they bought, as positions in the list of firms at the start of the
+    year. `pairs` holds the buyers and targets of each Merge the module proposes."""
+    buyers = np.concatenate([np.asarray(b, dtype=np.int64) for b, _ in pairs] + [np.zeros(0, np.int64)])
+    targets = np.concatenate([np.asarray(t, dtype=np.int64) for _, t in pairs] + [np.zeros(0, np.int64)])
+    return Publish("firms_bought", np.vstack([buyers, targets]), source)

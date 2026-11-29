@@ -7,15 +7,14 @@ turns that number into barriers against particular groups. A barrier here is a b
 the dominant firms (the 100 largest) of one sector inside their own industry. The module keeps
 one barrier for each sector, a number between 0 and 1.
 
-  1. The estimate of what was bought. The list of firms does not say which firm bought what
-     across which boundary, so the module keeps its own estimate. It gives every firm a number,
-     so that it can see which firms disappeared in the last year. Every firm that disappeared
-     was bought, because nothing else in the model removes a firm. The module does not know
-     which buyer took which firm. It divides the employees of the firms that disappeared
-     from each industry among last year's dominant firms, in proportion to the chance that
-     each of them was the buyer under the rule of the merger module. For each firm that has
-     been dominant, the module keeps the part of its employees that it bought in each
-     industry other than its own. These parts are the firm's outside holdings.
+  1. The record of what was bought. Each year the merger module publishes which firms were
+     bought and by whom (`firms_bought`). The module reads it the next year. For each buyer it
+     keeps the part of its employees that it bought in each industry other than its own.
+     These parts are the firm's outside holdings. A bought firm brings its employees in its own
+     industry, and passes on any outside holdings it had itself. Sizes are those at the start
+     of the year of the purchase. A firm that closed under the failure module was not bought,
+     so it adds to nobody's holdings. The module gives every firm a number, so that it can
+     find a buyer again a year later and drop the record of a firm that was bought or closed.
   2. What raises a barrier. The counter-force is the level of roadblocks plus a part of the
      level of popular resistance, and never more than 1. The exposure of a sector is the
      outside holdings of the dominant firms based in it, as a part of all employees in the
@@ -108,14 +107,13 @@ RULES MADE FOR THIS MODEL
 The literature names the barriers, says that amalgamation generates them, and says that they
 were relaxed or circumvented. It gives no rule for which group a barrier falls on, how fast it
 rises or how it is worn down, and it gives no rates. The form of every part and every number
-is this model's own choice. Three choices matter most:
+is this model's own choice. Two choices matter most:
 
   - The book says that the population is "impartial to breadth". The rule still lets popular
     resistance add to the counter-force, because of the South African pact. The setting for
     this can be set to zero.
   - The footnote speaks of banks and of holding groups. The rule applies one barrier to all
     the dominant firms based in a sector.
-  - The estimate in part 1 is worked out from chances. It is not a record of who bought whom.
 
 WHAT IS MISSING
 
@@ -125,8 +123,6 @@ WHAT IS MISSING
   - An occupying power dismantled the Zaibatsu, and the rule has no place for one.
   - The Brodet Report made room for foreign buyers, and the model has one country.
   - The sold firms are not handed to particular new owners.
-  - A firm that was once dominant and is later bought loses its record. Its outside holdings
-    then count as part of its own industry.
 """
 import numpy as np
 from core import Scale, Found, Publish, top_positions
@@ -164,10 +160,10 @@ class Barriers:
         self.bargain_keep = bargain_keep  # part of the running level of forced sales that carries over to the next year
         self.top = top
         self.barrier = None               # one barrier per sector
-        self.outside = {}                 # firm number -> the part of the firm's employees bought in each other industry
+        self.outside = {}                 # firm number -> the part of the firm's employees bought in each industry other than its own
         self.sold_level = 0.0             # running level of forced sales, as a part of dominant capital's employees
         self.next_number = 1
-        self.prev = None                  # last year's firms and the chances that each dominant firm was a buyer
+        self.prev = None                  # last year's firms, to read the merger module's record of who bought whom
 
     # ------------------------------------------------------------------ start
 
@@ -180,64 +176,42 @@ class Barriers:
                 "barrier_highest": 0.0, "barrier_lowest": 0.0, "barrier_sectors_selling": 0.0, "barrier_outside_part": 0.0,
                 "barrier_sales": 0.0}
 
-    # ------------------------------------------------------------------ part 1: who probably bought what
-
-    def buyer_chances(self, L, top, dominant):
-        """For each dominant firm and each industry, a weight in proportion to the employees the
-        firm is expected to buy there this year, following the rule of the merger module."""
-        n, ind, sec = L.n, L.ind, L.sector
-        n_ind, n_sec = L.sector_of.size, int(L.sector_of.max()) + 1
-        A = L.accounts
-        barred = np.broadcast_to(np.asarray(A.get("line_barrier", 0.0), dtype=float), n_sec)   # the barrier the merger module uses this year
-        appetite = np.broadcast_to(np.asarray(A.get("merger_appetite", 1.0), dtype=float), n_sec)
-        open_sector, open_nation = L.shared.get("perm_sector", 0.0), L.shared.get("perm_nation", 0.0)
-        free_i = np.bincount(ind[~dominant], n[~dominant], n_ind)
-        held_i = np.bincount(ind[dominant], n[dominant], n_ind)
-        free_s = np.bincount(sec[~dominant], n[~dominant], n_sec)
-        held_s = np.bincount(sec[dominant], n[dominant], n_sec)
-        free_n, held_n = n[~dominant].sum(), n[dominant].sum()
-        left = np.bincount(ind[~dominant], minlength=n_ind).astype(float)       # free firms per industry
-        i, s = ind[top], sec[top]
-        o_s, o_n = open_sector * (1 - barred[s]), open_nation * (1 - barred[s])
-        free = free_i[i] + o_s * (free_s[s] - free_i[i]) + o_n * (free_n - free_s[s])
-        held = held_i[i] + o_s * (held_s[s] - held_i[i]) + o_n * (held_n - held_s[s])
-        want = np.where(free > 0, n[top] * free / np.maximum(free + held, 1e-300), 0.0) * appetite[s]
-        reach = np.where(L.sector_of[None, :] == s[:, None], o_s[:, None], o_n[:, None])
-        reach[np.arange(top.size), i] = 1.0
-        draw = left[None, :] * reach
-        total = draw.sum(axis=1)
-        return np.where(total[:, None] > 0, want[:, None] * reach / np.maximum(total, 1e-300)[:, None], 0.0)
+    # ------------------------------------------------------------------ part 1: what each buyer bought
 
     def update_record(self, L, numbers):
-        """Divide last year's disappeared firms among last year's dominant firms."""
+        """Add last year's purchases to each buyer's outside holdings. The merger module's record says which
+        firms were bought and by whom, as positions in last year's list of firms. A firm that closed is not in it."""
         P = self.prev
         if P is None:
             return
         where = np.full(self.next_number, -1, dtype=np.int64)
         where[numbers.astype(np.int64)] = np.arange(len(L))
-        gone = where[P["numbers"]] < 0
-        if not gone.any():
-            return
-        n_ind = L.sector_of.size
-        vanished = np.bincount(P["ind"][gone], P["n"][gone], n_ind)             # employees bought, by industry
-        col = P["chances"].sum(axis=0)
-        gains = P["chances"] / np.where(col > 0, col, 1.0) * vanished           # buyer by industry
-        for row, number in enumerate(P["top_numbers"]):
-            pos = where[number]
-            got = gains[row]
-            if pos < 0 or got.sum() <= 0:
-                continue
-            outside_gain = got.copy()
-            outside_gain[P["top_ind"][row]] = 0.0                               # buying in the home industry is not an outside holding
-            before = max(L.n[pos] - got.sum(), 0.0)                             # the firm's employees before this year's buying
-            old = self.outside.get(number)
-            if old is None and outside_gain.sum() <= 0:
-                continue
-            old = np.zeros(n_ind) if old is None else old
-            new = (old * before + outside_gain) / (before + got.sum())
-            if new.sum() > 1.0:
-                new /= new.sum()
-            self.outside[number] = new
+        # who bought whom last year (the merger module); nothing without it
+        record = np.asarray(L.accounts.get("firms_bought", np.zeros((2, 0))), dtype=np.int64)
+        if record.size:
+            buyers, targets = record
+            ub, row = np.unique(buyers, return_inverse=True)
+            got = np.zeros((ub.size, L.sector_of.size))                        # employees each buyer took over, by industry
+            for k, t in enumerate(targets):
+                parts = self.outside.get(int(P["numbers"][t]))                  # a bought firm's own outside holdings
+                if parts is not None:
+                    got[row[k]] += P["n"][t] * parts                           # go to its buyer
+                    got[row[k], P["ind"][t]] += P["n"][t] * (1.0 - parts.sum())
+                else:
+                    got[row[k], P["ind"][t]] += P["n"][t]
+            for r, b in enumerate(ub):
+                number = int(P["numbers"][b])
+                if where[number] < 0:
+                    continue                                                    # the buyer closed in the same year
+                before = P["n"][b]                                              # its employees before the year's buying
+                old = self.outside.get(number)
+                held = got[r] + (0.0 if old is None else old * before)          # employees held in each industry
+                held[P["ind"][b]] = 0.0                                         # buying in the home industry is not an outside holding
+                if old is None and held.sum() <= 0:
+                    continue
+                self.outside[number] = held / (before + got[r].sum())
+        # A firm that was bought or closed leaves the record. A bought firm's holdings went to its buyer above.
+        self.outside = {k: v for k, v in self.outside.items() if where[int(k)] >= 0}
 
     # ------------------------------------------------------------------ the yearly step
 
@@ -324,10 +298,8 @@ class Barriers:
         self.sold_level = self.bargain_keep * self.sold_level + (sales / held if held > 0 else 0.0)
         bargain = float(min(1.0, self.bargain_rate * self.sold_level))
 
-        # Remember this year's firms and chances for next year's estimate.
-        self.prev = {"numbers": numbers.astype(np.int64), "n": L.n.copy(), "ind": L.ind.copy(),
-                     "top_numbers": numbers[top].astype(np.int64), "top_ind": L.ind[top].copy(),
-                     "chances": self.buyer_chances(L, top, dominant)}
+        # Remember this year's firms for next year's record: their numbers, industries, and employees after forced sales.
+        self.prev = {"numbers": numbers.astype(np.int64), "n": L.n * factor, "ind": L.ind.copy()}
 
         # Part 7: readouts.
         out = {"line_barrier": self.barrier.copy(),

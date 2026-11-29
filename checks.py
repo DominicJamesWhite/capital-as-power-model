@@ -1,4 +1,4 @@
-"""Thirty-nine checks of the model's bookkeeping. They test the arithmetic, not the theory.
+"""Forty checks of the model's bookkeeping. They test the arithmetic, not the theory.
 
 The core is the part of the code in core.py that keeps the list of firms and does the bookkeeping.
 Differential capitalization is the average capitalization of the largest firms against the average
@@ -46,6 +46,8 @@ firm's. Each check builds a small list of firms or a short run and tests one thi
 - 38: the sizes of new firms follow the Census table of new firms.
 - 39: a bailout lowers the top 100's risk and adds nothing to the government's debt, and the public debt
   that firms hold comes to what they lent.
+- 40: the barriers module counts as outside holdings only the firms that were bought, each for its buyer.
+  A firm that closes adds to nobody's holdings.
 
 Check 6 also tests that the figures a module declares for the workbench are figures it supplies.
 
@@ -2555,6 +2557,122 @@ def check_bailout_once():
           f"with and without one price. With no crisis there is no bailout.")
 
 
+def check_barriers_record():
+    """The barriers module counts as outside holdings only the firms that were bought, and gives each to the firm
+    that bought it. A firm that closes adds to nobody's holdings."""
+    from core import Dissolve
+    from modules.barriers import Barriers, ID
+    from modules.mergers import bought_record
+    from stage2 import starting_ledger
+    import registry
+
+    class Stand:
+        """A stand-in module: full roadblocks, and the purchases and closures that `plan` gives for each year."""
+        name = "stand-in"
+        supplies = ("pressure", "roadblocks", "resistance")
+
+        def __init__(self, plan):
+            self.plan, self.year = plan, 0
+
+        def start(self, L):
+            return {"pressure": 0.0, "roadblocks": 1.0, "resistance": 0.0}
+
+        def propose(self, L, rng):
+            self.year += 1
+            buyers, targets, closing = self.plan(L, self.year)
+            changes = [bought_record([(buyers, targets)], self.name)]
+            if len(targets):
+                changes.append(Merge(np.array(buyers), np.array(targets), self.name))
+            if len(closing):
+                changes.append(Dissolve(np.array(closing), self.name))
+            return changes
+
+    def smallest_free(L, avoid, k):
+        """The k smallest firms outside the 100 largest and outside `avoid`."""
+        free = np.ones(len(L), dtype=bool)
+        free[top_positions(L.cap(), np.arange(len(L)), 100)] = False
+        free[list(avoid)] = False
+        pos = np.flatnonzero(free)
+        return list(pos[np.argsort(L.n[pos])][:k])
+
+    # 1. In year 1 a firm x outside the 100 largest buys three firms of other industries and one of its own, and
+    #    400 other firms close. In year 2 the largest firm of another industry, c, buys x. Nothing happens in year 3.
+    L = make_ledger(3000, seed=5)
+    order = np.argsort(L.n)
+    x = int(order[2500])
+    ix = int(L.ind[x])
+    c = int(next(p for p in np.argsort(L.cap())[::-1] if L.ind[p] != ix))
+    others = [int(p) for p in order[1000:2000] if L.ind[p] != ix and L.ind[p] != L.ind[c]][:3]
+    same = [int(p) for p in order[1000:2000] if L.ind[p] == ix][:1]
+    bought = others + same
+    numbers = {}
+
+    def plan(L, year):
+        if year == 1:
+            numbers["x"], numbers["c"] = L.extra[ID][x], L.extra[ID][c]
+            return [x] * 4, bought, smallest_free(L, bought + [x], 400)
+        if year == 2:
+            pos = lambda k: int(np.flatnonzero(L.extra[ID] == numbers[k])[0])
+            return [pos("c")], [pos("x")], []
+        return [], [], []
+
+    barriers = Barriers()
+    m = Model(L, [Stand(plan), barriers])
+    n0, ind0 = L.n.copy(), L.ind.copy()
+    m.step()
+    m.step()                     # the barriers module reads year 1's record
+    assert set(barriers.outside) == {numbers["x"]}, barriers.outside.keys()
+    expected = np.zeros(L.sector_of.size)
+    np.add.at(expected, ind0[others], n0[others])          # the firm of its own industry is not an outside holding
+    got = barriers.outside[numbers["x"]] * (n0[x] + n0[bought].sum())
+    assert np.allclose(got, expected, rtol=1e-12, atol=1e-9), (got, expected)
+    held_x = float(got.sum())
+    assert np.all(barriers.barrier == 0.0)       # x is not among the 100 largest, so its holdings raise no barrier
+    at = lambda k: int(np.flatnonzero(barriers.prev["numbers"] == numbers[k])[0])   # positions at the start of year 2
+    x_parts, x_n = barriers.outside[numbers["x"]].copy(), float(barriers.prev["n"][at("x")])
+    c_n, c_ind = float(barriers.prev["n"][at("c")]), int(barriers.prev["ind"][at("c")])
+    m.step()                     # the barriers module reads year 2's record: c took x and x's own holdings
+    assert set(barriers.outside) == {numbers["c"]}, barriers.outside.keys()
+    expected = x_n * x_parts
+    expected[ix] += x_n * (1.0 - x_parts.sum())
+    expected[c_ind] = 0.0
+    got = barriers.outside[numbers["c"]] * (c_n + x_n)
+    assert np.allclose(got, expected, rtol=1e-12, atol=1e-9), (got, expected)
+    raised = np.flatnonzero(barriers.barrier > 0)
+    assert list(raised) == [int(L.sector_of[c_ind])], raised
+
+    # 2. Only closures, 400 firms a year for five years, with the boundaries around sectors and the nation half open:
+    #    no outside holdings and no barrier.
+    L = make_ledger(3000, seed=5)
+    L.shared["perm_sector"] = L.shared["perm_nation"] = 0.5
+    barriers = Barriers()
+    m = Model(L, [Stand(lambda L, year: ([], [], smallest_free(L, [], 400))), barriers])
+    for _ in range(5):
+        m.step()
+        assert not barriers.outside and np.all(barriers.barrier == 0.0)
+    closed = 3000 - len(m.L)
+
+    # 3. With the basic set, the firms in the merger module's record are the firms it bought: their employees at the
+    #    start of the year come to the merger volume it publishes, while the failure module closes other firms.
+    m = Model(starting_ledger(0, 5000), registry.basic() + [Barriers()], seed=0)
+    worst, failures, buys = 0.0, 0.0, 0
+    for _ in range(15):
+        n_start = m.L.n.copy()
+        r = m.step()
+        p = r["published"]
+        record = p["firms_bought"]
+        assert len(np.unique(record[1])) == record.shape[1]
+        worst = max(worst, abs(n_start[record[1]].sum() - p["merger_volume"] * n_start.sum()) / n_start.sum())
+        failures += p.get("failures", 0.0)
+        buys += record.shape[1]
+    assert worst < 1e-12 and failures > 0 and buys > 0, (worst, failures, buys)
+    print(f"40. The barriers module's record of purchases: a firm that buys three firms of other industries and one of "
+          f"its own holds {held_x:,.0f} employees outside its own industry, the employees of the three. The firm that buys it "
+          f"takes over those and its own {x_n * (1 - x_parts.sum()):,.0f}, and only its sector gets a barrier. {closed:,} firms "
+          f"closed in five years and added to nobody's holdings or barrier. With the basic set over 15 years, the {buys:,} "
+          f"firms in the merger module's record are the firms it bought, while {failures:,.0f} others closed.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -2595,4 +2713,5 @@ if __name__ == "__main__":
     check_household_debt_holders()
     check_new_firm_sizes()
     check_bailout_once()
-    print("All thirty-nine checks passed.")
+    check_barriers_record()
+    print("All forty checks passed.")
