@@ -46,13 +46,15 @@ Statistics of Income, Historical Table 23, 1913 to 2018).
 
   - `win`, 0.25 a year. From 1931 to 1936 the top rate rose from 25 to 79 per cent. What was not
     yet law fell from 0.75 to 0.21, by 0.25 a year in logarithms. The rule takes a part each year,
-    and the part that gives the same fall is 0.225. The rise of 1932 answered a deficit as well as
+    and the part that gives the same fall is 0.225. So the default of 0.25 has no source as a
+    yearly part. The rise of 1932 answered a deficit as well as
     resistance, so the figure may be too high. From 1931 to 1944, with the war, it is 0.19 in
     logarithms and 0.18 as a part.
   - `erode`, 0.047 a year. From 1963 to 1988 the top rate fell from 91 to 28 per cent, by 0.047 a
-    year in logarithms, 0.046 as a part. The top rate of the corporate income tax fell from 52 per cent in 1963 to 34
-    in 1988, by 0.017 a year (Tax Foundation, from the same Internal Revenue Service tables). So
-    US data give 0.017 to 0.047.
+    year in logarithms, 0.046 as a part. So the default of 0.047 has no source as a yearly part.
+    The top rate of the corporate income tax fell from 52 per cent in 1963 to 34 in 1988, by 0.017
+    a year (Tax Foundation, from the same Internal Revenue Service tables). So US data give 0.017
+    to 0.046 as a part.
 
 The data give what the law did, not the resistance and the cohesion behind it. Reading each pace
 as the pace at full resistance or at full cohesion and no resistance left has no source. It makes
@@ -69,8 +71,8 @@ class Law:
     """One law: its strength, and the rule that moves it each year."""
 
     def __init__(self, win=0.25, erode=0.047, strength=0.0):
-        self.win = win              # part of what is not yet law that resistance wins in a year, at full resistance (top rate of the US federal income tax, 1931 to 1936)
-        self.erode = erode          # part of what is law that owners take away in a year, at full cohesion and no resistance left (the same tax, 1963 to 1988)
+        self.win = win              # part of what is not yet law that resistance wins in a year, at full resistance. Unsourced: the top rate of the US federal income tax, 1931 to 1936, gives 0.25 in logarithms and 0.225 as a part
+        self.erode = erode          # part of what is law that owners take away in a year, at full cohesion and no resistance left. Unsourced: the same tax, 1963 to 1988, gives 0.047 in logarithms and 0.046 as a part
         self.strength = strength    # the part of what resistance presses for that is law, from 0 to 1
 
     def step(self, resistance, cohesion):
