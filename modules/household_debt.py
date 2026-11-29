@@ -31,8 +31,12 @@ and employment come from the other modules, and the debt grows out of them.
      households owe each firm. Each finance firm's part of the year's new loans is its part of
      the finance firms' capitalization. Then every holding is valued at one price, so that
      together they come to the principal. So repayments and write-offs fall on each holder by
-     what it holds, and the loans of a lender that closes pass to the other holders. A bought
-     firm's loans pass to its buyer, so a firm outside finance can hold some. Each firm
+     what it holds. A lender that closes takes its loans with it, as a firm that closes takes
+     its own debt with it (the failure module), and households no longer owe them: the
+     principal is what the lenders in the list hold. A bought firm's loans pass to its buyer,
+     so a firm outside finance can hold some. The module declares the debt to the core, which
+     checks each year that the holdings changed by what was lent, less what was repaid and
+     written off, and come to the principal. Each firm
      receives the interest on what households owe it, whatever its other earnings. For example,
      two finance firms worth 300 and 100 that lend 40 in the year hold 30 and 10 of it.
      With `finance_holds` off, each industry receives interest in proportion to its earnings
@@ -187,12 +191,13 @@ class HouseholdDebt:
                 "household_debt_reach", "household_debt_shortfall", "household_debt_borrowing",
                 "household_debt_written_off", "household_debt_dominant", "household_debt_capital_share",
                 "household_debt_markup_part", "household_debt_placation", "household_debt_lent",
-                "household_debt_repaid")
+                "household_debt_repaid", "household_debt_defaulted")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "household_debt": ("Household debt", "number", "Capitalized value of household interest, in money."),
         "household_debt_principal": ("Household debt owed", "number", "The money owed."),
         "household_debt_lent": ("Money lent to households", "number", "What lenders handed to wage earners in the year."),
         "household_debt_repaid": ("Money repaid by households", "number", "What wage earners paid back to lenders in the year."),
+        "household_debt_defaulted": ("Money written off", "number", "Household debt that lenders wrote off in the year."),
         "household_debt_pledged": ("Interest pledged from wages", "share", "Household interest as a part of the wage bill."),
         "household_debt_reach": ("Reach of household lending", "share", ""),
         "household_debt_shortfall": ("Shortfall of kept income", "share", ""),
@@ -236,7 +241,12 @@ class HouseholdDebt:
         if self.finance_holds:
             # The firms in finance industries lend to households. A bought firm's loans pass to its buyer.
             self.finance = finance_industries(k)
-            L.add_attribute(HOLDS, 0.0, 0.0, adds=True, owner=self.name)
+            # The debt at the start is held by the lenders, each by its part of their capitalization.
+            weight = self.lenders(L)
+            held = self.principal * weight / weight.sum() if weight.sum() > 0 else np.zeros(len(L))
+            L.add_attribute(HOLDS, held, 0.0, adds=True, owner=self.name)
+            L.add_debt("household debt", HOLDS, self.name, owed="household_debt_principal", lent="household_debt_lent",
+                       repaid="household_debt_repaid", written_off="household_debt_defaulted")
         return out
 
     def lenders(self, L):
@@ -250,15 +260,11 @@ class HouseholdDebt:
     def holdings(self, L, borrowing):
         """Each firm's holdings of household debt this year. Each lender's part of the new loans is its part of
         the lenders' capitalization. Then every holding is valued at one price, so that together they come to
-        the principal: repayments and write-offs fall on every holder by what it holds, and the loans of a
-        lender that closed pass to the others."""
+        the principal: repayments and write-offs fall on every holder by what it holds."""
         held = np.maximum(L.extra[HOLDS], 0.0)
         weight = self.lenders(L)
         if weight.sum() > 0:
-            new = borrowing * weight / weight.sum()
-            if held.sum() + new.sum() <= 0:         # a debt at the start, held by nobody yet
-                new = self.principal * weight / weight.sum()
-            held = held + new
+            held = held + borrowing * weight / weight.sum()
         if held.sum() > 0:
             held = held * self.principal / held.sum()
         return held
@@ -277,6 +283,11 @@ class HouseholdDebt:
         # part 2: the wage that households keep, against prices
         self.kept = (self.kept + [wage * (1 - self.pledged) / price])[-self.memory:]
         shortfall = float(max(0.0, 1 - self.kept[-1] / max(self.kept)))
+
+        # A lender that closed took with it the loans it held, as a firm that closes takes its own debt with it
+        # (the failure module): households owe what the lenders in the list hold.
+        if self.finance_holds:
+            self.principal = float(np.maximum(L.extra[HOLDS], 0.0).sum())
 
         # parts 3 and 4: borrowing and repayment
         borrowing = self.cover * self.reach * shortfall * wages
@@ -330,6 +341,7 @@ class HouseholdDebt:
             "household_debt_placation": self.placate * borrowing / wages,             # part 9, read by the resistance module
             "household_debt_lent": borrowing,                                         # the money that lenders handed to wage earners this year
             "household_debt_repaid": repaid,                                          # the money that wage earners paid back to lenders this year
+            "household_debt_defaulted": written_off,                                  # the money written off this year
         }
         changes += [Publish(key, value, self.name) for key, value in out.items()]
 

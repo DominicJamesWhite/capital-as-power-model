@@ -48,6 +48,8 @@ firm's. Each check builds a small list of firms or a short run and tests one thi
   that firms hold comes to what they lent.
 - 40: the barriers module counts as outside holdings only the firms that were bought, each for its buyer.
   A firm that closes adds to nobody's holdings.
+- 41: the core's check of the books at the end of each year stops a run with debt that nobody lent or
+  money that nobody paid, and lets rounding by the computer pass.
 
 Check 6 also tests that the figures a module declares for the workbench are figures it supplies.
 
@@ -2299,20 +2301,20 @@ def check_public_debt_holders():
     row = next(t for t in r["transfers"] if t["label"] == TO_FIRMS)
     assert row["paid"] > 0 and np.isclose(row["received_by_top"], 0.75 * row["paid"])
 
-    # One price: firms hold 30 and 10 of a debt of 80, so each holding is valued at twice what it was.
-    def priced(one_price):
-        L = Ledger(employees=[100.0, 60.0], epe=0.5, industry=[0, 0], sector_of_industry=[0])
-        d = Debt(government_part=0.0, holders_press=0.0, cut_surplus=False, one_price=one_price)
-        m = Model(L, [d], top=1)
-        m.L.extra[HELD][:] = [30.0, 10.0]
-        d.added = 80.0
-        m.step()
-        return m.L.extra[HELD].copy()
-    assert np.allclose(priced(True), [60.0, 20.0]) and np.allclose(priced(False), [30.0, 10.0])
+    # Firms hold 30 and 10 and the debt module reports a debt of 80. Nobody lent the other 40, so the holdings stay,
+    # and the core records that firms hold 40. The core does not check the 80: it is a price that nobody lent.
+    L = Ledger(employees=[100.0, 60.0], epe=0.5, industry=[0, 0], sector_of_industry=[0])
+    d = Debt(government_part=0.0, holders_press=0.0, cut_surplus=False)
+    m = Model(L, [d], top=1)
+    m.L.extra[HELD][:] = [30.0, 10.0]
+    d.added = 80.0
+    r = m.step()
+    assert np.allclose(m.L.extra[HELD], [30.0, 10.0]) and np.isclose(r["books"]["public debt"]["held_by_firms"], 40.0)
+    assert np.isclose(r["published"]["government_debt"], 80.0)
     print("33. Holders of the public debt: when one firm of three has nothing left to lend, the other two lend 50 each, "
           "and when the government repays 60 they are repaid 30 each and the third nothing, where repayment by "
           "capitalization would have given it 17.1. Firms that hold 30 and 10 of the debt receive the firms' "
-          "interest 3 to 1. Valued at one price, holdings of 30 and 10 of a debt of 80 become 60 and 20.")
+          "interest 3 to 1. When the debt module reports a debt of 80, the holdings stay 30 and 10.")
 
 
 def check_markup_amounts():
@@ -2527,10 +2529,10 @@ def check_bailout_once():
             return [Transfer("pay", payer=GOVERNMENT, receiver=WAGE_EARNERS, source=self.name, amount=100.0)] + \
                 lend_to_government("short", 100.0, L, GOVERNMENT, self.name)
 
-    def run(workforce, one_price):
+    def run(workforce):
         L = make_ledger(300, seed=3)
         L.shared["workforce"] = workforce * float(L.n.sum())
-        debt = Debt(government_part=0.0, holders_press=0.0, cut_surplus=False, one_price=one_price)
+        debt = Debt(government_part=0.0, holders_press=0.0, cut_surplus=False)
         m = Model(L, [debt, RiskShaping(top=30), Spend()], top=30)
         top = np.argsort(m.L.cap())[-30:]
         before = float(m.L.cap()[top].sum())
@@ -2542,19 +2544,129 @@ def check_bailout_once():
         return m, debt, lent, worth, before, top
 
     # Unemployment of 60 per cent is a complete crisis: the top firms are bailed out every year.
-    for one_price in (True, False):
-        m, debt, lent, worth, before, top = run(2.5, one_price)
-        held = float(m.L.extra[HELD].sum())
-        assert worth > 0 and m.history[-1]["published"]["risk_relief_bailout"] > 0
-        assert np.isclose(lent, 500.0) and np.isclose(held, lent), (lent, held)
-        assert np.isclose(m.L.accounts["government_debt"], debt.added) and np.isclose(debt.added, 400.0)
+    m, debt, lent, worth, before, top = run(2.5)
+    held = float(m.L.extra[HELD].sum())
+    assert worth > 0 and m.history[-1]["published"]["risk_relief_bailout"] > 0
+    assert np.isclose(lent, 500.0) and np.isclose(held, lent), (lent, held)
+    assert np.isclose(m.L.accounts["government_debt"], debt.added) and np.isclose(debt.added, 400.0)
     # Full employment is no crisis: no bailout, and the debt is still what was lent.
-    m, debt, lent_calm, worth_calm, _, _ = run(1.0, True)
+    m, debt, lent_calm, worth_calm, _, _ = run(1.0)
     assert worth_calm == 0.0 and m.history[-1]["published"]["risk_relief_bailout"] == 0.0
     assert np.isclose(float(m.L.extra[HELD].sum()), lent_calm)
     print(f"39. A bailout booked once: in five years of crisis the bailouts add {worth:,.0f} to the worth of the top 30 "
-          f"firms and nothing to the government's debt. Firms lent the government {lent:,.0f} and hold {held:,.0f} of its debt, "
-          f"with and without one price. With no crisis there is no bailout.")
+          f"firms and nothing to the government's debt. Firms lent the government {lent:,.0f} and hold {held:,.0f} of its debt. "
+          f"With no crisis there is no bailout.")
+
+
+def check_books():
+    """At the end of each year the core checks that every stock matches the payments that built it, and stops the run
+    with the module named when it does not. Each known fault below stops a run; the same runs without the fault go on."""
+    from modules.debt import Debt
+    from core import HELD, BOOKS_ROUNDING, SetAttribute, Dissolve
+    import registry
+
+    def stops(modules, years=3, ledger=None):
+        """The message with which the run stops, or None if it runs to the end."""
+        m = Model(ledger or make_ledger(300, seed=4), modules, top=30)
+        try:
+            for _ in range(years):
+                m.step()
+        except LedgerError as stop:
+            return str(stop)
+        return None
+
+    def debt():
+        return Debt(holders_press=0.0, cut_surplus=False)
+
+    # 1. Debt that nobody lent: a stand-in scales every firm's holdings of the public debt by 1.5 each year, so that
+    # holders own debt they never lent. A scaling within rounding by the computer passes.
+    grow = lambda f: Fixed("grow", lambda L: [Scale(HELD, f, "grow")])
+    message = stops([debt(), grow(1.5)])
+    assert message and "public debt" in message and "Module: grow" in message, message
+    assert stops([debt(), grow(1.0 + 0.1 * BOOKS_ROUNDING)]) is None and stops([debt(), grow(1.0)]) is None
+    assert stops([debt(), grow(1.0 + 10 * BOOKS_ROUNDING)])
+
+    # 2. Money from nowhere: a stand-in adds 100 to the money the government holds, with no transfer.
+    def gift(L):
+        L.holds[GOVERNMENT] += 100.0
+        return []
+    message = stops([debt(), Fixed("gift", gift)])
+    assert message and "'government' holds" in message, message
+
+    # 3. A new firm that brings public debt with it, which nobody lent.
+    def found(L):
+        return [Found(np.array([10.0]), None, np.array([1.0]), np.array([1.5]), np.array([0]), "founder",
+                      extra={HELD: np.array([50.0])})]
+    message = stops([debt(), Fixed("founder", found)])
+    assert message and "New firms" in message and "Module: founder" in message, message
+
+    # 4. Loans that pass for nothing. A stand-in lender keeps a debt of 100 held by firms 0 and 1, 60 and 40. In the first
+    # year firm 0 closes and its 60 ends with it. With `passes`, the lender then values the holdings so that they come
+    # to 100 again, so firm 1 holds 100 for the 40 it lent, and the run stops. Without it, the debt owed is what the
+    # firms in the list hold, 40, and the run goes on.
+    class Lender:
+        name = "lender"
+
+        def __init__(self, passes):
+            self.passes, self.year, self.owed = passes, 0, 100.0
+
+        def start(self, L):
+            L.add_attribute("loans held", np.r_[60.0, 40.0, np.zeros(len(L) - 2)], 0.0, adds=True, owner=self.name)
+            L.add_debt("loans", "loans held", self.name, owed="owed", lent="lent", repaid="repaid", written_off="off")
+            return {}
+
+        def propose(self, L, rng):
+            self.year += 1
+            held = L.extra["loans held"]
+            if not self.passes:
+                self.owed = float(held.sum())
+            values = held * self.owed / held.sum()
+            out = [SetAttribute("loans held", values, self.name)] + \
+                [Publish(k, v, self.name) for k, v in (("owed", self.owed), ("lent", 0.0), ("repaid", 0.0), ("off", 0.0))]
+            return out + ([Dissolve(np.array([0]), self.name)] if self.year == 1 else [])
+
+    message = stops([Lender(True)])
+    assert message and "'loans'" in message and "Module: lender" in message, message
+    m = Model(make_ledger(300, seed=4), [Lender(False)], top=30)
+    first = m.step()["books"]["loans"]
+    second = m.step()["books"]["loans"]
+    assert np.isclose(first["ended_with_closing_firms"], 60.0) and np.isclose(second["owed"], 40.0)
+    assert np.isclose(m.L.extra["loans held"].sum(), 40.0)
+
+    # 5. A repayment above what a firm holds. Firm 0 holds 30 of the public debt and the government holds 100 of money.
+    # A stand-in has the government repay firm 0 50 in the first year: 20 of it repays debt that nobody holds, and the
+    # run stops. A repayment of 20 leaves firm 0 holding 10, and the run goes on.
+    def repayer(amount):
+        def begin(L):
+            L.add_attribute(HELD, np.r_[30.0, np.zeros(len(L) - 1)], 0.0, adds=True, owner="repay")
+            L.holds[GOVERNMENT] = 100.0
+        to_first = lambda L: np.r_[1.0, np.zeros(len(L) - 1)]
+        return Fixed("repay", lambda L: [Transfer("repaid", payer=GOVERNMENT, receiver=to_first(L), source="repay",
+                                                  amount=amount, loan=True)], begin)
+    message = stops([repayer(50.0)], years=1)
+    assert message and "more of its debt than the firm held, for 1 of" in message and "Module: repay" in message and "Gap: -20" in message, message
+    m = Model(make_ledger(300, seed=4), [repayer(20.0)], top=30)
+    m.step()
+    assert np.isclose(m.L.extra[HELD][0], 10.0) and np.isclose(m.L.holds[GOVERNMENT], 80.0)
+
+    # 6. Every module, 3,000 firms, 30 years. This part tests that such a run completes without the core stopping it:
+    # no module's rule leaves the books unbalanced in any year.
+    m = Model(make_ledger(3000, seed=5), registry.make(registry.plan()), top=100)
+    ended = {"public debt": 0.0, "household debt": 0.0}
+    for _ in range(30):
+        r = m.step()
+        for name in ended:
+            ended[name] += r["books"][name]["ended_with_closing_firms"]
+    pub, hh = r["books"]["public debt"], r["books"]["household debt"]
+    print(f"41. The books: the core stops a run when a stand-in scales each firm's holdings of the public debt by 1.5, "
+          f"adds 100 to the government's money, founds a firm that brings debt nobody lent, passes the loans of a "
+          f"lender that closed to another lender for nothing, or has the government repay a firm 50 of the 30 it "
+          f"holds. It lets a scaling of one part in ten thousand million "
+          f"pass, as rounding, and stops one of one part in a hundred million. With every "
+          f"module for 30 years from 3,000 firms the books balance in every year: firms hold {pub['held_by_firms']:,.0f} "
+          f"of the public debt, against {r['published']['government_debt']:,.0f} that the debt module reports, and "
+          f"households owe {hh['held_by_firms']:,.0f}, which lenders hold; firms that closed took "
+          f"{ended['public debt']:,.0f} of public debt and {ended['household debt']:,.0f} of household debt with them.")
 
 
 def check_barriers_record():
@@ -2748,4 +2860,5 @@ if __name__ == "__main__":
     check_new_firm_sizes()
     check_bailout_once()
     check_barriers_record()
-    print("All forty checks passed.")
+    check_books()
+    print("All forty-one checks passed.")

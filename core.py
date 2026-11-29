@@ -94,6 +94,44 @@ holds 20, owners lend it 50.
 When the debt module keeps a record of the public debt that each firm holds (the attribute HELD),
 the core adds to each firm's record what it lent in the year and takes off what it was repaid. The
 government then repays each firm in proportion to what it holds, and no more than firms hold.
+Nothing else may change a firm's holdings: no module may scale or set them.
+
+A module that keeps a debt that firms hold, such as the debt of households, declares it to the
+core with Ledger.add_debt. It names the added attribute that holds what each firm is owed, and
+the numbers it publishes each year for the debt owed and for what was lent, repaid and written
+off in the year.
+
+A firm that closes takes with it the debts it is owed, as it takes the debt it owes. Its owners
+lose its capitalization, which priced the interest it received. The core lists what ended in
+the year's results under "books". A firm that is bought passes what it is owed to its buyer.
+
+The check of the books. At the end of each year the core checks that every stock matches the
+payments that built it:
+
+  - no firm paid more than it had, and wage earners paid no more than the wage bill;
+  - each party that holds money: what it holds changed by what it received less what it paid,
+    and it holds no less than nothing;
+  - the public debt that each firm holds changed only by what it lent and was repaid, and no
+    firm was repaid more than it held;
+  - each declared debt changed by what was lent, less what was repaid and written off, and comes
+    to the debt owed that its module publishes;
+  - a merger passes every holding to the buyer, and a new firm holds nothing.
+
+Two more checks guard the core's own arithmetic in Model._settle, and cannot catch a module's
+fault: in each transfer the receivers got what the payer paid, no more than was asked, and each
+component that records transfers adds up to what firms received less what they paid under its
+module's transfers. Both sides of a transfer come from one amount, so they match by construction.
+
+The core does not check the public debt that firms hold against the debt that the debt module
+reports (government_debt). That debt is a price that grows with all income and falls by the proceeds of
+privatisation, so it does not match what anybody lent. The core does not check firms' own debt either: the owners of firms hold it as
+a class, with no record of which lender holds which loan.
+
+When a check fails, the core stops the run with a message that names the module and the gap. It
+allows a gap only as large as rounding by the computer: one part in a thousand million of the
+amounts compared (BOOKS_ROUNDING). For a sum over firms the amounts are never taken as less than
+all income in the year, because a sum keeps the rounding of its largest parts. For example, in a
+year with an income of 100,000, a debt repaid in full may leave 0.0001 owed, and no more.
 
 Write-offs. When lenders write off a debt, no money moves and nobody receives anything. A module
 that writes off firms' debt proposes a write-off with the amount for each firm and names who held
@@ -145,7 +183,8 @@ GOVERNMENT = "government"          # a party to transfers: it has what it holds 
 LENT = "lent to the government"    # the loan that covers what the government is short of in a year (Model._government_loans)
 REPAID = "repaid by the government"
 OWNERS = "owners"                  # the holders of firms' debt in a write-off: the owners of firms, as a class
-HELD = "public debt held"          # an added attribute: the government's debt that each firm holds, in money.
+PUBLIC_DEBT = "public debt"        # the name under which the core checks and lists the public debt that firms hold
+HELD = "public debt held"        # an added attribute: the government's debt that each firm holds, in money.
                                    # The debt module adds it; the core changes it by each year's loans (Model._settle).
 
 # A firm that pays out all it has keeps this part of its earnings. It allows for rounding and is not
@@ -153,12 +192,17 @@ HELD = "public debt held"          # an added attribute: the government's debt t
 # exactly zero have no logarithm, and the core needs one to divide the year's gain among its sources.
 ROUNDING = 1e-12
 
+# The gap that the check of the books at the end of each year allows, as a part of the amounts compared:
+# one part in a thousand million. Rounding by the computer leaves gaps of about one part in ten million million
+# in sums over a million firms, so this is far above rounding and far below any fault of the books.
+BOOKS_ROUNDING = 1e-9
+
 BASE = "base"                      # the markup of the industry; always present; multiplies with the others
 HOLD_ON_BUYERS = "hold on buyers"  # the group of premiums that come from a hold on the same buyers (a rule made for this model)
 
 
 class LedgerError(RuntimeError):
-    """The list of firms holds an impossible value, or a module broke a rule of the core."""
+    """The list of firms holds an impossible value, a module broke a rule of the core, or the books do not balance."""
 
 
 # ---------------------------------------------------------------- changes a module may propose
@@ -400,6 +444,7 @@ class Ledger:
         self.extra_default = {}
         self.extra_adds = set()  # the added attributes that add up in a merger
         self.extra_owner = {}    # the module that may set each owned attribute
+        self.debts = {}          # the debts that firms hold and modules keep, by name (see add_debt)
         # Components of earnings per employee. At the start the whole markup is the base markup.
         base = np.broadcast_to(np.asarray(epe, dtype=float), size) / self.shared["wage"]
         self.components = {BASE: base.copy()}
@@ -432,6 +477,19 @@ class Ledger:
             self.extra_adds.add(name)
         if owner is not None:
             self.extra_owner[name] = owner
+
+    def add_debt(self, name, attribute, owner, owed, lent, repaid, written_off):
+        """Declare a debt that firms hold and a module keeps, such as the debt of households, so that the
+        core can check its books (see the top of this file). `attribute` is an added attribute, owned by
+        `owner` and adding up in a merger, that holds what each firm is owed, in money. `owed`, `lent`,
+        `repaid` and `written_off` are the keys of numbers that the module publishes every year, in money:
+        the debt owed after the year's loans, and what was lent, repaid and written off in the year. A
+        module calls this in its start()."""
+        if self.extra_owner.get(attribute) != owner or attribute not in self.extra_adds:
+            raise LedgerError(f"module '{owner}' declared the debt '{name}' on the attribute '{attribute}'. The "
+                              f"attribute must be one it added with itself as owner and with adds=True.")
+        self.debts[name] = {"attribute": attribute, "owner": owner, "owed": owed, "lent": lent,
+                            "repaid": repaid, "written_off": written_off}
 
     def add_party(self, name, holds=False, buys=False, orders=None):
         """Name a party to transfers that is not a firm, such as a group of households. A module
@@ -820,6 +878,7 @@ class Model:
                         for m in self.modules}
         self.history = []
         self.settlement = {"transfers": [], "parties": {}}     # the list of last year's transfers
+        self.books = None               # the core's record of the stocks it checks: set when the first year begins
         self.government = {"gaps": {}, "held": 0.0, "lent": 0.0, "taxed_earnings": 0.0, "taxed_wages": 0.0,
                            "rate_earnings": 0.0, "rate_wages": 0.0}
         supplied = set(self.CORE_SUPPLIES)
@@ -908,6 +967,166 @@ class Model:
                     f"The run was stopped in step {len(self.history) + 1}, {stage}. "
                     f"{int(np.sum(bad))} of {len(L)} firms have {what}. "
                     f"Sources that changed these firms in this step: {named}.")
+
+    # ---- the check of the books at the end of each year (see the top of this file)
+
+    def _tracked(self):
+        """The debts that firms hold and the core checks, each with the added attribute that holds them."""
+        L = self.L
+        out = {PUBLIC_DEBT: HELD} if HELD in L.extra else {}
+        for name in sorted(L.debts):
+            out[name] = L.debts[name]["attribute"]
+        return out
+
+    def _unbalanced(self, gap, scale, what, modules=(), one_firm=False):
+        """Stop the run if `gap` is larger than rounding by the computer allows for amounts of `scale`. A sum over
+        firms keeps the rounding of its largest parts, so for a sum the scale is never less than all income in the
+        year. For one firm's figure (`one_firm`) it is the firm's own amounts."""
+        scale = float(scale) if one_firm else max(float(scale), self._income)
+        allowed = BOOKS_ROUNDING * scale
+        if np.isfinite(gap) and abs(gap) <= allowed:
+            return
+        named = ", ".join(sorted(set(modules))) if modules else "no module's change explains it"
+        raise LedgerError(f"The books do not balance at the end of year {len(self.history) + 1}. {what} "
+                          f"Module: {named}. Gap: {gap:,.6g}. Rounding by the computer allows {allowed:,.3g}, "
+                          f"one part in a thousand million of {scale:,.6g}.")
+
+    def _open_books(self):
+        """What the core checks the year against: each firm's holdings of each debt at the start of the year. When
+        the first year begins, the core also takes the money each party holds as the opening stock."""
+        L = self.L
+        tracked = self._tracked()
+        if self.books is None:
+            self.books = {"holds": dict(L.holds)}
+        self._flows, self._before_structure, self._ended = {}, {}, {}
+        self._income = float(np.maximum(L.earnings(), 0.0).sum()) + L.wage_bill()     # all income at the start of the year
+        return {name: L.extra[a].copy() for name, a in tracked.items()}
+
+    def _check_holdings(self, opening, changes):
+        """After the year's transfers and before the year's mergers: each component that records transfers holds what
+        firms received less what they paid under its module's transfers. Each firm's holdings of the public debt changed
+        by what it lent less what it was repaid, and each declared debt by what its module says was lent, repaid
+        and written off, and it comes to the debt owed that the module publishes."""
+        L = self.L
+        st = self.settlement.get("check")
+        if st:              # a guard on the core's arithmetic: each component that records transfers holds what firms received less what they paid
+            for source, total in sorted(st["to_firms"].items()):
+                name = L.transfer_component(source)
+                recorded = float((L.n * L.components[name]).sum())
+                gross = sum(abs(paid) for t, _, paid, _ in st["rows"] if t.source == source)
+                self._unbalanced(recorded - total, gross + abs(total),
+                                 f"The income '{name}', added up over firms, is not what firms received less what "
+                                 f"they paid under the module's transfers.", [source])
+        published = {c.key: c.value for c in changes if isinstance(c, Publish)}
+        for name, a in self._tracked().items():
+            before, now = opening[name], L.extra[a]
+            touching = [c.source for c in changes if (isinstance(c, Scale) and c.term == a)
+                        or (isinstance(c, SetAttribute) and c.name == a)]
+            if name == PUBLIC_DEBT:
+                change = self.settlement.get("lent_by_firm", np.zeros(len(L)))
+                loans = self.settlement.get("loans", {"lent": 0.0, "repaid": 0.0})
+                # The holdings must have changed by the year's loans and repayments, with no floor at 0. The update
+                # in step() clears only rounding below 0, so a repayment above what a firm holds shows here as a gap.
+                expected = before + change
+                size = np.abs(before) + np.abs(change)
+                allowed = BOOKS_ROUNDING * (size + size.sum() / max(len(L), 1))
+                short = expected < -allowed
+                if short.any():
+                    worst = int(np.argmin(np.where(short, expected, 0.0)))
+                    repayers = [t.source for t, _, p, _ in (st or {}).get("rows", [])
+                                if t.loan and isinstance(t.payer, str) and t.payer == GOVERNMENT and p > 0]
+                    self._unbalanced(float(expected[worst]), float(allowed[worst] / BOOKS_ROUNDING),
+                                     f"The government repaid more of its debt than the firm held, for "
+                                     f"{int(short.sum())} of the firms. The gap is what the firm with the largest "
+                                     f"one was repaid beyond its holdings.", repayers or [GOVERNMENT], one_firm=True)
+                gap = now - expected
+                bad = ~(np.abs(gap) <= allowed)
+                if bad.any():
+                    worst = int(np.argmax(np.where(bad, np.abs(gap), -1.0)))
+                    self._unbalanced(float(gap[worst]), float(allowed[worst] / BOOKS_ROUNDING),
+                                     f"The public debt that {int(bad.sum())} firms hold changed by more or less than "
+                                     f"they lent the government less what it repaid them. The gap is for the firm "
+                                     f"with the largest one.", touching, one_firm=True)
+                self._flows[name] = {"lent": loans["lent"], "repaid": loans["repaid"], "written_off": 0.0}
+            else:
+                d = L.debts[name]
+                keys = ("lent", "repaid", "written_off", "owed")
+                missing = [d[k] for k in keys if d[k] not in published]
+                if missing:
+                    raise LedgerError(f"module '{d['owner']}' declared the debt '{name}' and did not publish "
+                                      f"{', '.join(missing)} in year {len(self.history) + 1}")
+                lent, repaid, written_off, owed = (float(published[d[k]]) for k in keys)
+                s0, s1 = float(before.sum()), float(now.sum())
+                scale = abs(s0) + abs(lent) + abs(repaid) + abs(written_off)
+                self._unbalanced(s1 - (s0 + lent - repaid - written_off), scale,
+                                 f"What firms hold of '{name}' changed by more or less than was lent, less what was "
+                                 f"repaid and written off.", touching or [d["owner"]])
+                self._unbalanced(s1 - owed, scale, f"What firms hold of '{name}' is not the debt owed that its "
+                                 f"module publishes.", [d["owner"]])
+                self._flows[name] = {"lent": lent, "repaid": repaid, "written_off": written_off, "owed": owed}
+            self._before_structure[name] = float(now.sum())
+
+    def _pass_holdings(self, opening, bought, remove, merging, dissolving):
+        """After the year's mergers and before firms leave the list: every bought firm's holdings passed to its
+        buyer. The holdings of firms that close end with them."""
+        L = self.L
+        for name, a in self._tracked().items():
+            values = L.extra[a]
+            before = self._before_structure[name]
+            self._unbalanced(float(values[~bought].sum()) - before, abs(before) + float(np.abs(values).sum()),
+                             f"In the year's mergers the holdings of '{name}' did not pass to the buyers in full.",
+                             merging)
+            self._ended[name] = float(values[remove & ~bought].sum())
+
+    def _check_books(self, opening, structural):
+        """At the end of the year: what each firm and wage earners paid, every party's money and every debt that firms
+        hold match the payments that built them. Returns the record of the debts: for each, what was lent, repaid and
+        written off in the year, what firms hold at the end, and what ended with firms that closed; for a declared
+        debt also the debt owed that its module publishes."""
+        L = self.L
+        st = self.settlement.get("check")
+        received, paid_out = (st["received"], st["paid_out"]) if st else ({}, {})
+        if st:
+            for t, asked, paid, got in st["rows"]:      # a guard on the core's arithmetic in Model._settle
+                size = max(abs(asked), abs(paid), abs(got))
+                self._unbalanced(paid - got, size, f"In the transfer '{t.label}' the payer paid {paid:,.6g} and the "
+                                 f"receiver received {got:,.6g}.", [t.source])
+                if paid < -BOOKS_ROUNDING * size or paid > asked + BOOKS_ROUNDING * size:
+                    self._unbalanced(paid - asked, size, f"In the transfer '{t.label}' the payer paid {paid:,.6g}, "
+                                     f"which is below nothing or more than the {asked:,.6g} asked.", [t.source])
+            means, paid = st["means"], st["paid_by_firm"]
+            over = paid - means
+            allowed = BOOKS_ROUNDING * (means + means.sum() / max(means.size, 1))
+            if (over > allowed).any():
+                worst = int(np.argmax(over - allowed))
+                payers = [t.source for t, _, p, _ in st["rows"] if not isinstance(t.payer, str) and p > 0]
+                self._unbalanced(float(over[worst]), float(allowed[worst] / BOOKS_ROUNDING),
+                                 f"{int((over > allowed).sum())} firms paid more than they had in the year. The gap is "
+                                 f"for the firm with the largest one.", payers, one_firm=True)
+            payers = [t.source for t, _, p, _ in st["rows"] if isinstance(t.payer, str) and t.payer == WAGE_EARNERS]
+            if st["wages_paid"] > st["wage_bill"] * (1.0 + BOOKS_ROUNDING):
+                self._unbalanced(st["wages_paid"] - st["wage_bill"], st["wage_bill"],
+                                 "Wage earners paid more than the wage bill.", payers)
+        for p in sorted(L.holds):
+            start = self.books["holds"].get(p, 0.0)
+            expected = start + received.get(p, 0.0) - paid_out.get(p, 0.0)
+            size = abs(start) + received.get(p, 0.0) + paid_out.get(p, 0.0)
+            self._unbalanced(L.holds[p] - expected, size, f"The money that '{p}' holds changed by more or less than "
+                             f"it received less what it paid in transfers.")
+            if L.holds[p] < -BOOKS_ROUNDING * size:
+                self._unbalanced(L.holds[p], size, f"'{p}' holds less than nothing.")
+        self.books["holds"] = dict(L.holds)
+        record = {}
+        founders = sorted({c.source for c in structural if isinstance(c, Found)})
+        for name, a in self._tracked().items():
+            before = self._before_structure.get(name, float(opening[name].sum()))
+            ended = self._ended.get(name, 0.0)
+            end = float(L.extra[a].sum())
+            flows = self._flows.get(name, {"lent": 0.0, "repaid": 0.0, "written_off": 0.0})
+            self._unbalanced(end - (before - ended), abs(before) + abs(ended),
+                             f"New firms brought holdings of '{name}' that nobody lent.", founders)
+            record[name] = dict(flows, held_by_firms=end, ended_with_closing_firms=ended)
+        return record
 
     # ---- cancelling opposite moves in the markup components that multiply together
 
@@ -1000,6 +1219,7 @@ class Model:
 
     def step(self):
         L = self.L
+        opening = self._open_books()
         changes = []
         for m in self.modules:          # each module has its own random stream, so listing order cannot matter
             for c in m.propose(L, self.streams[m.name]):
@@ -1148,7 +1368,8 @@ class Model:
             if recording or transfers:
                 self.settlement = self._settle(transfers, group, closing)
                 # Each firm's holdings of the government's debt grow by what it lent and fall by what it was repaid.
-                # A repayment is never more than a firm holds, so the floor at 0 only clears rounding.
+                # The floor at 0 only clears rounding: the check of the books stops the run when a firm is repaid
+                # more than it holds (Model._check_holdings).
                 if HELD in L.extra:
                     L.extra[HELD] = np.maximum(L.extra[HELD] + self.settlement["lent_by_firm"], 0.0)
             for name in old:
@@ -1184,6 +1405,7 @@ class Model:
                     for owner, share in self._group_shares(g, groups[g], old).items():
                         add_log(owner, weight * share)
 
+        self._check_holdings(opening, changes)
         if (L.d < 1.0).any():          # risk is 1 when owners are fully confident; it cannot go lower
             floor = np.maximum(L.d, 1.0)
             logf["risk floor"] = -np.log(floor / L.d)
@@ -1234,6 +1456,7 @@ class Model:
                     credit(s, (ln_bought - ln_now) / len(merging))
                 ln_now = ln_bought
                 sources = dissolving
+            self._pass_holdings(opening, bought, remove, merging, dissolving)
             keep = ~remove
             for name in "n", "e", "h", "d", "p", "ind":
                 setattr(L, name, getattr(L, name)[keep])
@@ -1271,6 +1494,7 @@ class Model:
             government["firms_had"] = government["could_lend"] = 0.0
         self.government = {k: government[k] for k in ("gaps", "held", "lent", "taxed_earnings", "taxed_wages",
                                                       "rate_earnings", "rate_wages")}
+        books = self._check_books(opening, structural)
         self._core_accounts()
 
         r = readouts(L, self.top)
@@ -1281,6 +1505,7 @@ class Model:
         r["parties"] = self.settlement["parties"]          # for each party that is not a firm: received, paid, and what it holds
         r["government"] = government                       # the government's one account: each module's gap, what it held, what it borrowed
         r["written_off"] = written_off                     # every write-off of the year: label, source, holder, amount, and the firms that closed
+        r["books"] = books                                 # the stocks the core checked: each debt that firms hold, with the year's flows
         self.history.append(r)
         return r
 
@@ -1430,10 +1655,13 @@ class Model:
                     ask = None if ask is None else np.zeros(count)
             rows.append({"t": t, "ask": ask, "asked": asked, "parts": parts, "paid": None})
 
+        holds_start = dict(L.holds)
         received = {p: 0.0 for p in L.parties}
         paid_out = {p: 0.0 for p in L.parties}
         net = {}                                    # for each module, what each firm received less what it paid
         lent_by_firm = np.zeros(count)              # what each firm lent the government, less what it repaid the firm
+        paid_by_firm = np.zeros(count)              # for the check of the books: all that each firm paid, loans too
+        loans = {"lent": 0.0, "repaid": 0.0}        # what firms lent the government in the year, and what it repaid them
 
         def give(row, total, paid_by_firms=None):
             t = row["t"]
@@ -1443,18 +1671,25 @@ class Model:
                     net[t.source] = net.get(t.source, 0.0) - paid_by_firms
                 elif isinstance(t.receiver, str) and t.receiver == GOVERNMENT:
                     lent_by_firm[:] += paid_by_firms
+                    loans["lent"] += float(paid_by_firms.sum())
+                paid_by_firm[:] += paid_by_firms
                 row["paid_top"] = float(paid_by_firms[group].sum())
+                row["paid_side"] = float(paid_by_firms.sum())
             else:
                 paid_out[t.payer] += float(total)
+                row["paid_side"] = float(total)
             if row["parts"] is not None:
                 share = row["parts"] * (total / row["parts"].sum()) if total > 0 else np.zeros(count)
                 if not t.loan:              # a repayment is no income
                     net[t.source] = net.get(t.source, 0.0) + share
                 elif isinstance(t.payer, str) and t.payer == GOVERNMENT:
                     lent_by_firm[:] -= share
+                    loans["repaid"] += float(share.sum())
                 row["received_top"] = float(share[group].sum())
+                row["received_side"] = float(share.sum())
             else:
                 received[t.receiver] += float(total)
+                row["received_side"] = float(total)
 
         # 1. firms pay out of their earnings
         asked_of_firms = np.zeros(count)
@@ -1508,7 +1743,13 @@ class Model:
                            "asked": row["asked"], "paid": row["paid"], "loan": bool(t.loan),
                            "paid_by_top": row.get("paid_top", 0.0),            # the part the hundred largest firms paid
                            "received_by_top": row.get("received_top", 0.0)})   # the part they received
-        return {"transfers": record, "parties": parties, "lent_by_firm": lent_by_firm}
+        # For the check of the books at the end of the year (Model._check_books).
+        check = {"rows": [(row["t"], row["asked"], row["paid_side"], row["received_side"]) for row in rows],
+                 "means": means, "paid_by_firm": paid_by_firm, "wage_bill": wage_bill,
+                 "wages_paid": paid_out[WAGE_EARNERS], "holds_start": holds_start, "received": dict(received),
+                 "paid_out": dict(paid_out), "to_firms": {s: float(np.sum(a)) for s, a in net.items()},
+                 }
+        return {"transfers": record, "parties": parties, "lent_by_firm": lent_by_firm, "loans": loans, "check": check}
 
     def _group_shares(self, g, changed, old):
         """Divide the change in the logarithm of a group's combined premium among the owners of
