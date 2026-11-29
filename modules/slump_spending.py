@@ -105,7 +105,7 @@ books a bailout as a fall in risk, and no money moves), cuts in taxes on owners,
 and transfers to wage earners. The rule does not say for whom the government agencies buy.
 """
 from core import Transfer, Publish, lend_to_government, GOVERNMENT
-from modules.debt import REPAID
+from modules.debt import REPAID, PROCEEDS
 
 ORGANS = "organs buying in a slump"   # the government agencies that buy in a slump: a party that spends all it receives, in the same year, on what firms sell
 BOUGHT = "purchases pressed in a slump"
@@ -144,7 +144,7 @@ class SlumpSpending:
         pressed = self.respond * gap * float(A.get("resistance", 0.0))
         # part 3: last year's deficit of the one account, before the holders of the debt were repaid
         gaps = A.get("government", {}).get("gaps", {})
-        short = sum(gaps[k] for k in sorted(gaps) if k != REPAID)
+        short = sum(gaps[k] for k in sorted(gaps) if k not in (REPAID, PROCEEDS))
         deficit = max(short, 0.0) / income if income > 0 else 0.0
         # part 4: a part of the spending runs out, and only what is left can be withdrawn
         left = self.part * (1.0 - 1.0 / self.lasts) + pressed

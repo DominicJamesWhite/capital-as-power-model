@@ -2,19 +2,24 @@
 
 THE RULE IN PLAIN WORDS
 
-Module 2 keeps the government's debt as one running total and only reports it. This module
-says who holds that debt and who pays its interest. For each firm in the list of firms, the
-interest it receives, less the tax it pays toward all interest, becomes part of its
-earnings. Every input to the rule comes from inside the model. Module 2 gives the size of
-the debt, and other rules produce the crisis, the concentration and the resistance.
+Module 2 keeps the record of who holds the government's debt: what each holder lent and was
+not repaid. This module gives the first year's holders their parts, pays each holder its
+interest and says who pays the tax for it. For each firm in the list of firms, the interest it
+receives, less the tax it pays toward all interest, becomes part of its earnings. Every input
+to the rule comes from inside the model. Module 2 and the core keep the holdings, and other
+rules produce the crisis, the concentration and the resistance.
 
-  1. The interest. The government's yearly interest payment is the government debt that
-     module 2 publishes, times the normal rate of return.
-  2. Three groups of holders:
-       - the firms in the list hold a fixed part of the debt
-       - households hold a second fixed part directly
+  1. The interest. Each holder is paid the normal rate of return on what it holds at the start
+     of the year. All holdings together are the government debt that module 2 publishes.
+  2. Three groups of holders. In the first year:
+       - the firms in the list hold 52 per cent of the debt
+       - households hold 31 per cent directly
        - government agencies and holders abroad hold the rest, and the module does not follow
          what they receive
+     The module gives households and the others their parts of the first year's debt before
+     the first year. From then on only firms lend, and every holder is repaid in proportion
+     to what it holds, so each group's part is a result of the run. Without module 2's record
+     the groups receive these parts of the interest on the debt module 2 publishes.
   3. Holdings among firms. Each firm holds the public debt that the debt module records for
      it: its part of the first year's debt, which goes by capitalization, plus what it lent
      since, less what it was repaid (`by_holdings`). So which firms hold the debt is a result
@@ -131,7 +136,8 @@ dates. It gives no rule that moves either. Four numbers come from figures in the
   - the weight of 1.83 in a complete crisis, which turns a part of 77 per cent into a part
     of 86 per cent
 These are this model's own choices:
-  - Holding the first three fixed for a whole run. Hager shows that they moved.
+  - Giving the first three to the first year's debt, and none of them to later loans.
+    Hager shows that they moved.
   - Applying the weight of 2006-10 to every crisis, and measuring crisis by unemployment.
   - The form of part 6. The literature says that the tax rate of large corporations falls
     as their power rises, and gives no formula. With the setting of 1.0, a top 100 that
@@ -146,10 +152,10 @@ These are this model's own choices:
 
 WHAT IS MISSING
 
-  - The debt does not grow. Hager's main argument about the present is that the government
-    borrows from large owners instead of taxing them, so the debt rises as their tax falls.
-    Module 2 fixes the interest as a part of all income, and this module does not change
-    that.
+  - Only firms lend. Households and holders abroad never lend more, so they hold less and
+    less as they are repaid. Hager finds that the part held by the richest 1 per cent of
+    households rose from 17 per cent in 1969 to 42 per cent in 2010 (2013), and that holders
+    abroad held 48 per cent in 2009 to 2014 (2015, note 1).
   - Financial corporations are treated like other firms, although Hager finds that they
     hold nearly all of the corporate share.
   - The module does not follow holders abroad or government trust funds.
@@ -163,14 +169,14 @@ from core import Transfer, Publish, top_positions, lend_to_government, WAGE_EARN
 
 INCOME = "public debt income"   # this module's part of income: interest received less tax paid, for each employee; the core sets it from the transfers below
 RICH = "richest households"                             # a party that only receives: the richest 1 per cent of households
-REST = "holders of the public debt outside the ledger"  # a party that only receives: government agencies and holders abroad
+REST = "holders of the public debt outside the list of firms"  # a party that only receives: government agencies and holders abroad
 
 TAX_EARNINGS = "tax on earnings for interest on the public debt"
 TAX_WAGES = "tax on wages for interest on the public debt"
 TO_FIRMS = "interest on the public debt, to firms"
 TO_WAGES = "interest on the public debt, to households outside the richest one per cent"
 TO_RICH = "interest on the public debt, to the richest one per cent of households"
-TO_REST = "interest on the public debt, to holders outside the ledger"
+TO_REST = "interest on the public debt, to holders outside the list of firms"
 INTEREST = (TO_FIRMS, TO_WAGES, TO_RICH, TO_REST)
 LENT = "lent to the government for interest on the public debt"   # below 0 in a year, repaid by it
 
@@ -222,6 +228,13 @@ class PublicDebt:
         L.add_component(INCOME, self.name, kind="income", transfers=True)
         L.add_party(RICH)
         L.add_party(REST)
+        if HELD in L.extra:
+            # The debt module's record of holdings: households and the holders the module does not follow hold their
+            # parts of the first year's debt (Hager 2015, note 1), and firms keep the rest. From then on the core
+            # changes each holder's holdings by what it lends and is repaid, and this module pays interest by them.
+            L.hand_public_debt({WAGE_EARNERS: self.household_part * (1.0 - self.rich_households),
+                                RICH: self.household_part * self.rich_households,
+                                REST: max(1.0 - self.firms_part - self.household_part, 0.0)})
         out = {key: 0.0 for key in self.supplies}
         out["public_debt_markup_part"] = np.ones(L.sector_of.size)
         out["public_debt_relative_tax"] = 1.0
@@ -241,12 +254,26 @@ class PublicDebt:
         dominant = np.zeros(count, dtype=bool)
         dominant[top] = True
 
-        # part 1: the interest of the year
-        interest = float(A["government_debt"]) * L.shared["nrr"]
+        # parts 1 and 2: the interest of the year, to each group of holders. With the debt module's record, each
+        # holder is paid the normal rate of return on what it holds at the start of the year. Without it, the
+        # interest is the debt that the debt module published, times that rate, in fixed parts.
+        nrr = L.shared["nrr"]
+        record = L.extra.get(HELD)
+        if record is not None:
+            others = L.public_debt_of_parties
+            of_firms = nrr * max(float(record.sum()), 0.0)
+            to_wages, to_rich, to_rest = (nrr * max(others.get(p, 0.0), 0.0) for p in (WAGE_EARNERS, RICH, REST))
+        else:
+            whole = float(A["government_debt"]) * nrr
+            of_firms = self.firms_part * whole
+            to_wages = self.household_part * (1.0 - self.rich_households) * whole
+            to_rich = self.household_part * self.rich_households * whole
+            to_rest = (1.0 - self.firms_part - self.household_part) * whole
+        interest = of_firms + to_wages + to_rich + to_rest
 
         # parts 3 and 4: holdings among firms, with the flight to safety
         crisis = float(np.clip((A["unemployment"] - self.usual_unemployment) / self.crisis_span, 0.0, 1.0))
-        held = L.extra.get(HELD) if self.by_holdings else None
+        held = record if self.by_holdings else None
         if held is not None and held.sum() > 0:             # what each firm lent and was not repaid
             weight = held
         else:
@@ -256,7 +283,7 @@ class PublicDebt:
         # firms' holdings. A result, to set beside Hager's count of the largest corporations. It changes nothing.
         few = np.argsort(K)[-max(1, int(round(self.top_holders * count))):] if count else np.array([], dtype=int)
         top_holders = float(holding[few].sum()) if count else 0.0
-        received = self.firms_part * interest * holding
+        received = of_firms * holding
 
         # parts 5 and 6: one rate on all income, less for dominant capital
         tie = K[top].sum() / K.sum()
@@ -278,13 +305,9 @@ class PublicDebt:
 
         # part 7: the transfers. The tax goes to the government, and the government pays the interest
         # out of it. The core limits each payment to what its payer has.
-        to_wages = self.household_part * (1.0 - self.rich_households) * interest
-        to_rich = self.household_part * self.rich_households * interest
-        to_rest = (1.0 - self.firms_part - self.household_part) * interest
         transfers = [Transfer(TAX_EARNINGS, payer=paid, receiver=GOVERNMENT, source=self.name),
                      Transfer(TAX_WAGES, payer=WAGE_EARNERS, receiver=GOVERNMENT, source=self.name, amount=wage_tax),
-                     Transfer(TO_FIRMS, payer=GOVERNMENT, receiver=holding, source=self.name,
-                              amount=self.firms_part * interest),
+                     Transfer(TO_FIRMS, payer=GOVERNMENT, receiver=holding, source=self.name, amount=of_firms),
                      Transfer(TO_WAGES, payer=GOVERNMENT, receiver=WAGE_EARNERS, source=self.name, amount=to_wages),
                      Transfer(TO_RICH, payer=GOVERNMENT, receiver=RICH, source=self.name, amount=to_rich),
                      Transfer(TO_REST, payer=GOVERNMENT, receiver=REST, source=self.name, amount=to_rest)]
@@ -308,7 +331,7 @@ class PublicDebt:
 
         out = {
             "public_debt_markup_part": markup_part,                                        # by industry; no module reads it
-            "public_debt_dominant": float(self.firms_part * holding[top].sum()),          # top 100's part of the whole public debt
+            "public_debt_dominant": part(of_firms * holding[top].sum(), interest),         # top 100's part of the whole public debt
             "public_debt_dominant_of_firms": float(holding[top].sum()),                   # top 100's part of what firms hold
             "public_debt_tax_dominant": part(paid[top].sum(), paid.sum() + wage_tax),     # part of the tax that the top 100 pay
             "public_debt_tax_wages": part(wage_tax, paid.sum() + wage_tax),               # part of the tax that is paid from wages
@@ -317,7 +340,7 @@ class PublicDebt:
             "public_debt_net_others": part((received[~dominant] - paid[~dominant]).sum(), base[~dominant].sum()),   # the same for all other firms
             "public_debt_net_firms": part((received - paid).sum(), base.sum() + wages),   # net gain of all firms, as a part of all income
             "public_debt_net_wages": part(to_others - wage_tax, wages),                   # interest to households outside the richest 1 per cent less the tax on wages, as a part of the wage bill
-            "public_debt_rich_households": float(self.household_part * self.rich_households),   # part of all interest paid directly to the richest 1 per cent of households
+            "public_debt_rich_households": part(to_rich, interest),                        # part of all interest paid directly to the richest 1 per cent of households
             "public_debt_flight": crisis,                                                  # the level of crisis that drives the flight to safety
             "public_debt_top_holders": top_holders,                                        # the largest firms' part of what firms hold; a result
             "public_debt_service": float(service),                                         # the part of last year's interest that was paid; read by the risk shaping module

@@ -908,21 +908,26 @@ def check_sales_account():
                     parties, pub = last["parties"], last["published"]
                     net = {p: row["received"] - row["paid"] for p, row in parties.items()}
                     to_firms = sum(t["paid"] * ((t["receiver"] == "firms") - (t["payer"] == "firms"))
-                                   for t in last["transfers"] if not t["loan"])     # a loan is no income
+                                   for t in last["transfers"] if not (t["loan"] or t["price"]))   # a loan or a price is no income
+                    as_price = sum(t["paid"] for t in last["transfers"] if t["price"] and t["payer"] == "firms")
                     organs = sum(row["received"] for p, row in parties.items() if p in m.L.buyers)
-                    holders = sum(row["received"] for p, row in parties.items()
-                                  if p not in (WAGE_EARNERS, GOVERNMENT) and p not in m.L.buyers)
+                    owning = [p for p in parties if p not in (WAGE_EARNERS, GOVERNMENT) and p not in m.L.buyers]
+                    holders = sum(parties[p]["received"] - parties[p]["loans_received"] for p in owning)
                     lent, repaid = pub.get("household_debt_lent", 0.0), pub.get("household_debt_repaid", 0.0)
                     assert a["bought_by_wage_earners"] <= max(a["wages"] + net.get(WAGE_EARNERS, 0.0) + lent - repaid, 0.0) + kept + tol
                     assert a["bought_by_government"] <= organs + kept + tol      # money the government holds buys nothing
-                    # What the government borrowed is what the list of transfers shows owners lent, less what they were repaid.
+                    # What the government borrowed is what the list of transfers shows owners lent, less what they were
+                    # repaid: through firms, and as holders of the debt that are not firms.
                     loans = sum(t["paid"] * ((t["payer"] == "firms") - (t["receiver"] == "firms"))
                                 for t in last["transfers"] if t["loan"])
+                    loans += sum(t["paid"] * ((t["payer"] in owning) - (t["receiver"] in owning))
+                                 for t in last["transfers"] if t["loan"])
                     assert np.isclose(a["borrowed_by_government"], loans, atol=tol)
                     years_borrowed += a["borrowed_by_government"] > tol
                     years_repaid += a["borrowed_by_government"] < -tol
                     assert a["bought_by_owners"] <= (a["priced_earnings"] - a["unsold"] + to_firms + holders
-                                                     - a["borrowed_by_government"] + repaid - lent + tol)
+                                                     - a["borrowed_by_government"] + repaid - lent - as_price + tol)
+                    assert abs(a["paid_as_price"] - as_price) <= tol
                     # One total for what firms received: the record of transfers and the firms' components agree,
                     # because a firm that closes takes no part in the transfers of its last year.
                     assert abs(a["to_firms"] - to_firms) <= tol and abs(held_by_firms - to_firms) <= tol
@@ -933,7 +938,7 @@ def check_sales_account():
                 assert abs(a["wage_earners_had"] + a["government_had"] - a["bought_by_wage_earners"]
                            - a["bought_by_government"] - a["kept_for_next_year"]) <= tol
                 assert abs(a["owners_income"] - a["borrowed_by_government"] + a["repaid"] - a["lent"]
-                           - a["lent_to_firms"] - a["owners_had"]) <= tol
+                           - a["lent_to_firms"] - a["paid_as_price"] - a["owners_had"]) <= tol
                 assert abs(a["owners_had"] - a["bought_by_owners"] - a["owners_saved"]) <= tol and a["owners_saved"] >= -tol
                 lowest_saved = min(lowest_saved, a["owners_saved"] / a["offered"])
                 # Owners hold no money that found no goods, unless wage earners and the government bought everything.
@@ -2301,8 +2306,8 @@ def check_public_debt_holders():
     row = next(t for t in r["transfers"] if t["label"] == TO_FIRMS)
     assert row["paid"] > 0 and np.isclose(row["received_by_top"], 0.75 * row["paid"])
 
-    # Firms hold 30 and 10 and the debt module reports a debt of 80. Nobody lent the other 40, so the holdings stay,
-    # and the core records that firms hold 40. The core does not check the 80: it is a price that nobody lent.
+    # Firms hold 30 and 10. The debt module reports what they hold, 40, whatever it has added up: the debt is what
+    # holders lent and were not repaid.
     L = Ledger(employees=[100.0, 60.0], epe=0.5, industry=[0, 0], sector_of_industry=[0])
     d = Debt(government_part=0.0, holders_press=0.0, cut_surplus=False)
     m = Model(L, [d], top=1)
@@ -2310,11 +2315,112 @@ def check_public_debt_holders():
     d.added = 80.0
     r = m.step()
     assert np.allclose(m.L.extra[HELD], [30.0, 10.0]) and np.isclose(r["books"]["public debt"]["held_by_firms"], 40.0)
-    assert np.isclose(r["published"]["government_debt"], 80.0)
+    assert np.isclose(r["published"]["government_debt"], 40.0)
     print("33. Holders of the public debt: when one firm of three has nothing left to lend, the other two lend 50 each, "
           "and when the government repays 60 they are repaid 30 each and the third nothing, where repayment by "
           "capitalization would have given it 17.1. Firms that hold 30 and 10 of the debt receive the firms' "
-          "interest 3 to 1. When the debt module reports a debt of 80, the holdings stay 30 and 10.")
+          "interest 3 to 1, and the debt module reports a debt of 40.")
+
+
+def check_public_debt_record():
+    """The government's debt is what its holders lent and were not repaid, each holder recorded. Households and holders
+    outside the list of firms hold their parts of the first year's debt. Each holder is paid interest and repaid by
+    what it holds. A price paid to the government repays the holders, and the debt does not grow with income."""
+    from modules.debt import Debt, PROCEEDS
+    from modules.public_debt import PublicDebt, RICH, REST, TO_FIRMS, TO_WAGES, TO_RICH, TO_REST
+    from core import HELD
+
+    # Four firms. The debt module prices the first year's interest, 2 per cent of all income, at the normal rate of
+    # return: a debt of 0.4 times all income. Firms keep 52 per cent of it, households hold 31 per cent (42 per cent of
+    # that by the richest 1 per cent) and the holders the module does not follow the other 17 per cent.
+    def ledger():
+        return Ledger(employees=[400.0, 300.0, 200.0, 100.0], epe=0.5, industry=[0, 0, 0, 0], sector_of_industry=[0])
+
+    spare = {"year": 0}
+
+    def surplus(L):            # in the second year the government collects 100 from wage earners that it does not pay out
+        spare["year"] += 1
+        if spare["year"] != 2:
+            return []
+        return [Transfer("levy", payer=WAGE_EARNERS, receiver=GOVERNMENT, source="levy", amount=100.0)] + \
+            lend_to_government("levy spare", -100.0, L, GOVERNMENT, "levy")
+
+    m = Model(ledger(), [Debt(holders_press=0.0, cut_surplus=False), PublicDebt(top=1), Fixed("levy", surplus)], top=1)
+    L = m.L
+    income = float(L.earnings().sum()) + L.wage_bill()
+    whole = 0.02 * income / 0.05
+    parties = dict(L.public_debt_of_parties)
+    assert np.isclose(L.extra[HELD].sum(), 0.52 * whole) and np.isclose(parties[WAGE_EARNERS], 0.31 * 0.58 * whole)
+    assert np.isclose(parties[RICH], 0.31 * 0.42 * whole) and np.isclose(parties[REST], 0.17 * whole)
+
+    # Year 1: each holder is paid the normal rate of return on what it holds, and the debt reported is what they hold.
+    r = m.step()
+    paid = {t["label"]: t["paid"] for t in r["transfers"]}
+    assert np.isclose(r["published"]["government_debt"], whole)
+    assert np.isclose(paid[TO_FIRMS], 0.05 * 0.52 * whole) and np.isclose(paid[TO_WAGES], 0.05 * parties[WAGE_EARNERS])
+    assert np.isclose(paid[TO_RICH], 0.05 * parties[RICH]) and np.isclose(paid[TO_REST], 0.05 * parties[REST])
+    # Year 2: the government has 100 to spare, and every holder is repaid in proportion to what it holds.
+    before = dict(L.public_debt_of_parties)
+    held_before = float(L.extra[HELD].sum())
+    r = m.step()
+    # (The tax for interest falls a little short of the interest this year, so a little less than 100 is repaid.)
+    repaid = {t["receiver"]: t["paid"] for t in r["transfers"] if t["label"] == REPAID}
+    owed, total = held_before + sum(before.values()), -r["government"]["lent"]
+    assert 99.9 < total <= 100.0 and np.isclose(sum(repaid.values()), total)
+    assert np.isclose(repaid["firms"], total * held_before / owed)
+    for p in (WAGE_EARNERS, RICH, REST):
+        assert np.isclose(repaid[p], total * before[p] / owed)
+        assert np.isclose(L.public_debt_of_parties[p], before[p] - repaid[p])
+    assert np.isclose(r["books"]["public debt"]["owed"], owed - total)
+    assert np.isclose(r["parties"][RICH]["loans_received"], repaid[RICH])
+    # Year 4: the wage doubles, and all income with it. The debt reported is what holders held at the end of year 3.
+    end3 = m.step()["books"]["public debt"]["owed"]
+    m.L.shared["wage"] *= 2.0
+    m.L.refresh()
+    r = m.step()
+    assert np.isclose(r["published"]["government_debt"], end3) and end3 < owed
+
+    # A price: firm 0 pays 50 for something the government sells it. Its earnings do not fall, and the government
+    # repays the holders 50 in the same year.
+    def sale(L):
+        return [Transfer("price", payer=np.r_[50.0, 0.0, 0.0, 0.0], receiver=GOVERNMENT, source="seller", price=True)] + \
+            lend_to_government(PROCEEDS, -50.0, L, GOVERNMENT, "seller")
+    m = Model(ledger(), [Debt(holders_press=0.0, cut_surplus=False), Fixed("seller", sale)], top=1)
+    e0 = m.L.earnings().copy()
+    r = m.step()
+    assert np.allclose(m.L.earnings(), e0) and np.isclose(r["government"]["lent"], -50.0)
+    assert np.isclose(r["books"]["public debt"]["owed"], whole - 50.0)
+    assert np.isclose(m.L.accounts["transfers"]["price"]["paid_as_price"], 50.0)
+
+    # The books. A stand-in that adds 20 to the public debt the richest households hold, with no loan, stops the run.
+    # So does a debt module that reports 80 more than its holders hold.
+    def gift(L):
+        L.public_debt_of_parties[RICH] += 20.0
+        return []
+
+    def stops(modules):
+        try:
+            Model(ledger(), modules, top=1).step()
+        except LedgerError as stop:
+            return str(stop)
+        return None
+
+    message = stops([Debt(holders_press=0.0, cut_surplus=False), PublicDebt(top=1), Fixed("gift", gift)])
+    assert message and "richest households" in message, message
+
+    class Inflated(Debt):
+        def accounts(self, L):
+            out = super().accounts(L)
+            out["government_debt"] += 80.0
+            return out
+    message = stops([Inflated(holders_press=0.0, cut_surplus=False)])
+    assert message and "Module: debt" in message and "Gap: 80" in message, message
+    print(f"42. The public debt as a record: of a first debt of {whole:,.0f}, firms hold 52 per cent, households 31 per "
+          f"cent and holders outside the list of firms 17 per cent, and each is paid 5 per cent on what it holds. When the "
+          f"government has 100 to spare, every holder is repaid in proportion to what it holds. When the wage doubles, the "
+          f"debt stays what holders lent and were not repaid. A price of 50 paid to the government lowers no earnings and "
+          f"repays holders 50 in the same year. A party's holdings changed with no loan, and a debt reported 80 above "
+          f"what holders hold, each stop the run.")
 
 
 def check_markup_amounts():
@@ -2654,18 +2760,24 @@ def check_books():
     # no module's rule leaves the books unbalanced in any year.
     m = Model(make_ledger(3000, seed=5), registry.make(registry.plan()), top=100)
     ended = {"public debt": 0.0, "household debt": 0.0}
+    owed = None
     for _ in range(30):
         r = m.step()
         for name in ended:
             ended[name] += r["books"][name]["ended_with_closing_firms"]
+        if owed is not None:          # the debt module reports what holders held at the end of last year
+            assert np.isclose(r["published"]["government_debt"], owed, rtol=1e-9)
+        owed = r["books"]["public debt"]["owed"]
     pub, hh = r["books"]["public debt"], r["books"]["household debt"]
+    others = sum(pub["held_by_parties"].values())
     print(f"41. The books: the core stops a run when a stand-in scales each firm's holdings of the public debt by 1.5, "
           f"adds 100 to the government's money, founds a firm that brings debt nobody lent, passes the loans of a "
           f"lender that closed to another lender for nothing, or has the government repay a firm 50 of the 30 it "
           f"holds. It lets a scaling of one part in ten thousand million "
           f"pass, as rounding, and stops one of one part in a hundred million. With every "
           f"module for 30 years from 3,000 firms the books balance in every year: firms hold {pub['held_by_firms']:,.0f} "
-          f"of the public debt, against {r['published']['government_debt']:,.0f} that the debt module reports, and "
+          f"of the public debt and households and holders outside the list of firms {others:,.0f}, and each year the "
+          f"debt module reports what they held at the start of the year; "
           f"households owe {hh['held_by_firms']:,.0f}, which lenders hold; firms that closed took "
           f"{ended['public debt']:,.0f} of public debt and {ended['household debt']:,.0f} of household debt with them.")
 
@@ -2854,6 +2966,7 @@ if __name__ == "__main__":
     check_sales_by_buyer()
     check_own_markups()
     check_public_debt_holders()
+    check_public_debt_record()
     check_markup_amounts()
     check_held_by_firm()
     check_drift_as_amount()
@@ -2862,4 +2975,4 @@ if __name__ == "__main__":
     check_bailout_once()
     check_barriers_record()
     check_books()
-    print("All forty-one checks passed.")
+    print("All forty-two checks passed.")

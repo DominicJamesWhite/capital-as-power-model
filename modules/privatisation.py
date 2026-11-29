@@ -30,12 +30,12 @@ employees.
   4a. The price. Dominant capital pays for what it takes over, and pays less than its worth.
      The worth is the capitalization that the takeover adds to the 100 largest firms: their
      capitalization times the employees taken over, divided by the employees they had. The
-     price is a set part of the worth. The module publishes the price as the proceeds of the
-     year. Module 2 pays off government debt with the proceeds in the following year. The
-     government then owes less interest. When the public debt module is on, the government
-     collects less tax and pays less interest to the holders of the debt. No firm's earnings
-     change. The owners of the buying firms hand over bonds, or money that pays off bonds, and
-     the list of firms counts a firm's debt and equity together. With the part set to 0 the
+     price is a set part of the worth. Each of the 100 largest firms pays the government the
+     price of what it takes over, in the same year. The price is not income to anybody: the
+     owners of the buying firms pay it out of their earnings of the year, as they pay a loan,
+     and the firms' earnings do not fall. The government repays the holders of its debt with
+     it in the same year, in proportion to what each holds. It then owes less interest. The
+     module publishes the price as the proceeds of the year. With the part set to 0 the
      services are given away. With 1 they are sold at their full worth.
   5. No new capacity. The takeover does not count as growth of capacity in any industry. The
      sabotage module wears markups down where capacity grows faster than the working
@@ -189,7 +189,7 @@ model's own choice.
 
 In part 4a, the part of the worth that is paid has no source. Its default of one half is
 halfway between giving the services away and selling them at full worth. Using the proceeds to
-pay off debt is this model's own choice.
+repay the holders of the public debt is this model's own choice.
 
 WHAT IS MISSING
 
@@ -208,6 +208,7 @@ WHAT IS MISSING
 """
 import numpy as np
 from core import Scale, Publish, SetAttribute, Transfer, top_positions, lend_to_government, WAGE_EARNERS, GOVERNMENT
+from modules.debt import PROCEEDS
 
 TAX = "tax for public employment"       # what each firm pays, for each employee; the core (the part of the code in core.py that keeps the list of firms and does the bookkeeping) sets it
 TAX_EARNINGS = "tax on earnings for public employment"
@@ -216,6 +217,7 @@ PAY = "pay of public employees"
 LENT = "lent to the government for public employment"   # below 0 in a year, repaid by it
 SERVICES = "organs buying services taken over"   # a party that spends all it receives, in the same year, on what firms sell
 PURCHASES = "purchases of services taken over"
+PRICE = "price of the public services taken over"   # paid by the firms that take them over to the government
 # An attribute: the public employees each firm took over, in all years. The sales module has government agencies buy
 # the services from these firms, each in proportion to this number.
 TAKEN = "services taken over"
@@ -237,7 +239,7 @@ class Privatisation:
         "privatisation_rate": ("Privatisation rate", "rate", "Planned takeover as a part of the working population."),
         "public_hiring_rate": ("Public hiring rate", "rate", "Planned public hiring as a part of the working population."),
         'privatised_part_of_top': ('Top 100 employees from privatisation', 'share', "Part of the top 100's employees who came from public employment."),
-        'privatisation_proceeds': ('Privatisation proceeds', 'number', "What the top 100 paid for the year's takeover, in money."),
+        'privatisation_proceeds': ('Privatisation proceeds', 'number', "What the top 100 were asked to pay the government for the year's takeover, in money."),
         "public_pay_tax": ("Tax for public employment", "share", "The rate charged on wages and on earnings to pay public employees."),
         "services_bought": ("Services taken over, bought by government", "share", "What government agencies pay for the services that the top 100 took over, as a part of the wage bill."),
     }
@@ -284,7 +286,7 @@ class Privatisation:
                "public_release_rate": self.planned_release / W,
                "public_relief_part": self.relief_part,
                "privatised_part_of_top": min(1.0, self.taken / held) if held > 0 else 0.0,
-               "privatisation_proceeds": self.proceeds,                                  # read by module 2, which pays off government debt with it
+               "privatisation_proceeds": self.proceeds,                                  # what the top 100 were asked to pay the government for the takeover
                "public_pay_tax": self.rate,
                "services_bought": self.bought_part}
         return [Publish(key, float(value), self.name) for key, value in out.items()]
@@ -319,8 +321,15 @@ class Privatisation:
                 changes.append(SetAttribute(TAKEN, taken, self.name))
         else:
             take = 0.0
-        # Part 4a: the price is a part of the capitalization that the takeover adds to the 100 largest firms.
-        self.proceeds = float(self.price_part * K[top].sum() * take / held) if held > 0 else 0.0
+        # Part 4a: the price is a part of the capitalization that the takeover adds to the 100 largest firms. Each pays
+        # for what it takes over, and the government repays the holders of its debt with it in the same year.
+        price = np.zeros(len(L))
+        if take > 0:
+            price[top] = self.price_part * np.maximum(K[top], 0.0) * take / held
+        self.proceeds = float(price.sum())
+        if self.proceeds > 0:
+            changes.append(Transfer(PRICE, payer=price, receiver=GOVERNMENT, source=self.name, price=True))
+            changes += lend_to_government(PROCEEDS, -self.proceeds, L, GOVERNMENT, self.name)
         share = self.relief / self.pool if self.pool > 0 else 0.0     # part of public employees hired from the people out of work
         if self.release > 0:                                  # parts 1, 4, 6 and 6a: public jobs won in a slump do not grow with the working population
             regular = (self.pool - self.relief) * (1 + g) - take * (1 - share)

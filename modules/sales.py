@@ -20,9 +20,10 @@ firms sell.
      does not. The core adds up what every module leaves the government short or with to
      spare, and owners lend it what it is short of after it has used what it holds; what they
      lend, they do not spend. When the taxes collect more than the government pays out, it
-     repays owners, who do not spend what is repaid, and holds what is left once it owes
-     nothing. These are loans in the core's record of transfers, and the debt module adds
-     them to the government's debt.
+     repays the holders of its debt and holds what is left once it owes nothing. Owners do not
+     spend what is repaid to them. Wage earners spend it, as they spend all they have. These
+     are loans in the core's record of transfers, and they make up the government's debt. What
+     firms pay as a price, such as for public services taken over, owners do not spend either.
   3a. People out of work. This module has the government pay each person out of work a part of
      the wage (`benefit`), from a tax at one rate on the wage bill and on earnings, set in law
      in the first year in the same way. Their pay is counted with what wage earners have.
@@ -566,17 +567,22 @@ class Sales:
         flows = A.get("party_flows", {})
         net = {p: f["received"] - f["paid"] for p, f in flows.items()}
         organs = sum(flows[p]["received"] for p in sorted(flows) if p in L.buyers)     # parties that spend all they receive
-        holders = sum(flows[p]["received"] for p in sorted(flows)
-                      if p not in (WAGE_EARNERS, GOVERNMENT) and p not in L.buyers)
+        # Holders of debt that are not firms: what they received as income, and what they lent the government less
+        # what it repaid them. A repayment is no income.
+        owning = [p for p in sorted(flows) if p not in (WAGE_EARNERS, GOVERNMENT) and p not in L.buyers]
+        holders = sum(flows[p]["received"] - flows[p].get("loans_received", 0.0) for p in owning)
+        holders_lent = sum(flows[p].get("loans_paid", 0.0) - flows[p].get("loans_received", 0.0) for p in owning)
         # What firms received less what they paid, from the core's record of transfers. A firm that closed in the
         # year took no part in them, so this is also the total of the firms' components that record them.
         record = A.get("transfers", {})
         to_firms = sum(record[label].get("to_firms", 0.0) for label in sorted(record))
         lent, repaid = float(A.get("household_debt_lent", 0.0)), float(A.get("household_debt_repaid", 0.0))
 
-        # What owners lent the government in the year, less what it repaid them (loans in the record of transfers).
-        # It is part of what the government received, and owners do not spend it.
-        borrowed = sum(row.get("lent_to_government", 0.0) for row in A.get("transfers", {}).values())
+        # What owners lent the government in the year, less what it repaid them (loans in the record of transfers),
+        # through firms and as holders that are not firms. It is part of what the government received, and owners
+        # do not spend it. Nor do they spend what firms paid as a price, such as for public services taken over.
+        borrowed = sum(row.get("lent_to_government", 0.0) for row in A.get("transfers", {}).values()) + holders_lent
+        as_price = sum(row.get("paid_as_price", 0.0) for row in A.get("transfers", {}).values())
 
         # What each party had to spend.
         has_wages = (max(wages + net.get(WAGE_EARNERS, 0.0) + lent - repaid, 0.0)
@@ -655,7 +661,7 @@ class Sales:
         self.sold = self.sell(L, asked, spent, unsold)
         beyond = float(self.sold["beyond"].sum())
         income = priced - unsold + beyond + to_firms + holders     # owners' money income of the year
-        had = income - borrowed + repaid - lent - beyond  # what owners had, after what they lent and were repaid
+        had = income - borrowed + repaid - lent - beyond - as_price   # what owners had, after what they lent, were repaid and paid as a price
         # What is paid out to owners moves part of the way toward the paid-out part of the year's income.
         # What firms kept is the result: what owners earned less what was paid out to them.
         self.payout += self.payout_follows * (self.paid_out * income / wage - self.payout)
@@ -669,7 +675,7 @@ class Sales:
                 "building_for_cuts": self.job_cost * wage * for_cuts,
                 "replacement": replacement,
                 "net_building": net_building, "lent": lent, "repaid": repaid,
-                "borrowed_by_government": borrowed, "to_firms": to_firms,
+                "borrowed_by_government": borrowed, "to_firms": to_firms, "paid_as_price": as_price,
                 "kept_for_next_year": self.carried[WAGE_EARNERS] + self.carried[GOVERNMENT]}
 
     def sell(self, L, asked, spent, unsold):
