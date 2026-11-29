@@ -689,6 +689,10 @@ CORE_FIGURES = {
     "d_risk": ("Differential risk", "times", "Risk of the top 100 divided by the risk of all firms."),
     "top_share_employees": ("Top 100 share of employees", "share", ""),
     "top_share_cap": ("Top 100 share of capitalization", "share", ""),
+    "employees_top_percent": ("Largest 1 per cent of firms: share of employees", "share",
+                              "Employees of the 1 per cent of firms with the most employees, as a part of all employees."),
+    "cap_top_percent": ("Largest 1 per cent of firms: share of capitalization", "share",
+                        "Capitalization of the 1 per cent of firms worth the most, as a part of all capitalization."),
     "capital_share": ("Capitalist share of income", "share", "Part of all income that goes to owners, each income counted once."),
     "unemployment": ("Unemployment", "share", "Part of the working population without paid work."),
     "price_level": ("Price level", "number", "Average price, weighted by employees. The wage at the start is 1."),
@@ -740,6 +744,7 @@ def readouts(L, top=100, mask=None, group=None):
 
     D, A = parts(g), parts(members)
     emp = n[members].sum()
+    top_count = max(1, round(0.01 * members.size))                   # the largest 1 per cent of the firms selected
     wage = L.shared["wage"]
     markup = L.markup()
     if L.has_income():
@@ -762,6 +767,8 @@ def readouts(L, top=100, mask=None, group=None):
         "d_risk": D["risk"] / A["risk"],
         "top_share_employees": n[g].sum() / emp,
         "top_share_cap": K[g].sum() / K[members].sum(),
+        "employees_top_percent": np.partition(n[members], members.size - top_count)[-top_count:].sum() / emp,
+        "cap_top_percent": np.partition(K[members], members.size - top_count)[-top_count:].sum() / K[members].sum(),
         "capital_share": E[members].sum() / total_income,   # capitalist income as a part of all income, each income counted once
         "unemployment": 1.0 - emp / L.shared["workforce"],
         "price_level": (L.p[members] * n[members]).sum() / emp,   # average price, weighted by employees

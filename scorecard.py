@@ -30,6 +30,7 @@ Each entry has:
 `python scorecard.py` prints the tests and the data.
 """
 import csv
+import math
 from pathlib import Path
 import numpy as np
 
@@ -104,6 +105,40 @@ def against_other_income(name, first, last):
     return [part[y] / (income[y] - profit[y] - interest[y]) for y in sorted(part) if y in income]
 
 
+def largest_part(year_of_data, part=0.01):
+    """Employees of the largest `part` of US employer firms, as a part of all employees, in one year of
+    data/firm_sizes.csv. The Census gives only classes of size. Inside a closed class, sizes are taken as even
+    on a log scale. Inside the open top class, they follow a Pareto curve with the class's mean. These are the
+    shapes that starts.census_sizes draws from."""
+    classes = []
+    with open(DATA / "firm_sizes.csv", newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            if int(row["year"]) == year_of_data:
+                band = row["employees_per_firm"]
+                lo, hi = (int(band[:-1]), None) if band.endswith("+") else map(int, band.split(" to "))
+                classes.append((lo, hi, int(row["firms"]), int(row["employees"])))
+    want = part * sum(c[2] for c in classes)
+    got = 0.0
+    for lo, hi, n, e in sorted(classes, key=lambda c: -c[0]):
+        if n <= want:
+            got, want = got + e, want - n
+            continue
+        f = want / n                          # the largest firms of this class, as a part of its firms
+        if hi is None:
+            shape = (e / n) / (e / n - lo)
+            got += e * f ** (1 - 1 / shape)
+        else:
+            low, high = math.log(lo), math.log(hi + 1)
+            cut = math.exp(high - f * (high - low))
+            got += e * (hi + 1 - cut) / (hi + 1 - lo)
+        break
+    return got / sum(c[3] for c in classes)
+
+
+def largest_employ(year):
+    return year["employees_top_percent"], 1.0
+
+
 def plant_in_use(year):
     if "idle_part" not in year["published"]:
         return None
@@ -147,6 +182,7 @@ def make_tests():
     wait = spread(column("capital_goods_orders", "unfilled_in_years_of_shipments", 1992, 2019).values())
     use = column("capacity_utilisation", "manufacturing_utilisation_pct")
     use = spread(use.values(), 1.0 / float(np.mean(list(use.values()))))
+    top = spread(largest_part(y) for y in range(1978, 2024))
     return [
         dict(key="capitalist_share", label="Capitalist share of income", unit="share",
              model="Owners' earnings as a part of all income, each income counted once.",
@@ -231,6 +267,14 @@ def make_tests():
              source="Census Bureau, Statistics of US Businesses, tables of firms, employment and payroll by enterprise size, "
                     "2017 and 2021.",
              us=None, low=1.43, high=1.49, span="United States", range="the figures for 2017 and 2021", yearly=pay_gap),
+        dict(key="largest_employ", label="Employees in the largest 1 per cent of firms", unit="share",
+             model="Employees of the 1 per cent of firms with the most employees, as a part of all employees of firms.",
+             data="Employees of the 1 per cent of US employer firms with the most employees, as a part of all their "
+                  "employees. The Census gives firms and employees by class of size. Inside a class, "
+                  "sizes are taken as even on a log scale, and inside the top class of 10,000 or more as a Pareto curve "
+                  "with that class's mean.",
+             source="Census Bureau, Business Dynamics Statistics, 2023 release, table by firm size, in data/firm_sizes.csv.",
+             us=top[0], low=top[1], high=top[2], span="1978 to 2023", yearly=largest_employ),
     ]
 
 
@@ -248,7 +292,8 @@ class Card:
     def add(self, r):
         """Add one year: `r` is what Model.step returned."""
         year = {"published": r.get("published", {}), "capital_share": r["capital_share"],
-                "unemployment": r["unemployment"], "firms": r["firms"]}
+                "unemployment": r["unemployment"], "firms": r["firms"],
+                "employees_top_percent": r["employees_top_percent"]}
         p = year["published"]
         self.founded.append(float(p.get("new_firms", 0.0) or 0.0))
         if len(self.founded) > 5:

@@ -1893,10 +1893,11 @@ def check_scorecard():
     assert np.isclose(tests["kept"]["us"], np.mean(kept), atol=1e-4) and len(rows) == 60
     mods = registry.make(registry.plan(["sales"], start=registry.BASIC))
     m = Model(starts.starting_ledger(0, 4000), mods, seed=0)
-    card, acc, new, kept_back = scorecard.Card(), [], [], []
+    card, acc, new, kept_back, largest = scorecard.Card(), [], [], [], []
     for _ in range(14):
         r = m.step()
         card.add(r)
+        largest.append(r["employees_top_percent"])
         acc.append(r["published"]["sales_account"])
         new.append(r["published"]["new_firms"])
         kept_back.append(r["published"]["five_year_survivors"])
@@ -1906,10 +1907,19 @@ def check_scorecard():
     assert new[0] == 0 and all(k == 0 for k in kept_back[:6]) and sum(kept_back) > 0
     assert all(kept_back[t] <= new[t - 5] for t in range(6, len(new)))
     assert got["survival"] is not None and 0 < got["survival"] <= 1
+    assert np.isclose(got["largest_employ"], np.mean(largest[-scorecard.WINDOW:]))
+    # The part of US employees in the largest firms: at the edge of a class it is the employees of the classes above.
+    classes = starts.size_classes(2023)
+    above = [c for c in classes if c[0] >= 100]
+    edge = sum(c[2] for c in above) / sum(c[2] for c in classes)
+    assert np.isclose(scorecard.largest_part(2023, edge), sum(c[3] for c in above) / sum(c[3] for c in classes))
+    assert 0.5 < tests["largest_employ"]["us"] < 0.65
     print(f"27. Scorecard: what firms keep in US data, 1960 to 2019, is {tests['kept']['us']:.3f} of owners' income, as "
           f"the data file gives; a run's figure is its sum over the last years divided by the sum of owners' income; "
           f"no firm counts as new in the first year, and the new firms still there after five years are never more "
-          f"than the new firms of five years before ({got['survival']:.0%} in a short run).")
+          f"than the new firms of five years before ({got['survival']:.0%} in a short run); the largest 1 per cent of US "
+          f"firms employ {tests['largest_employ']['us']:.0%} of employees, which at the edge of a size class is the "
+          f"employees of the classes above.")
 
 
 def check_redistribution():

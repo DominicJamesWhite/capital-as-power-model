@@ -151,7 +151,24 @@ The cause is the largest firms of the Census draw, not the many small ones. Runs
 - With the firms of 500 or more employees left out of the draw, unemployment over the last 20 years is 4.8 and 4.5 per cent, and 67 and 68 per cent of firms have fewer than 20 employees after 60 years.
 - With every firm drawn around 4 employees, as the stated start draws around 100, unemployment is 4.9 and 5.2 per cent.
 
-With 30,000 firms, the 100 largest of a Census draw stand for the largest 0.3 per cent of US firms. In the first year they employ 38 and 76 per cent of all employees (seeds 0 and 2). Each buys firms in proportion to its own size, and most of the firms it buys are small. New firms come only from the hiring of the other firms. In the basic set from Census sizes (seed 0), 800 to 1,250 firms are bought in each of the first 8 years, 3 to 4 per cent of all firms, and 650 to 780 are founded. From the stated start, 140 to 270 are bought and 1,150 to 1,350 founded. So the number of firms falls year after year, from 30,000 to about 4,000 after 60 years. In US data, 8 to 14 per cent of employer firms are founded in a year (`data/new_firm_sizes.csv` against `data/firm_sizes.csv`).
+With 30,000 firms, the 100 largest of a Census draw are the largest 0.3 per cent of firms. In US data the largest 0.3 per cent of employer firms employ about 48 per cent of employees (1978 to 2023). At the start of a draw they employ 38 to 76 per cent (4 seeds). The 100 largest US firms employ about 14 per cent. That figure is worked out from the Census tables: in 2021 the 517 firms of 20,000 or more employees employed 31.7 million of 128.3 million people, and a Pareto curve with their mean puts 18.5 million in the largest 100 (Statistics of US Businesses 2021; the Business Dynamics Statistics for 2023 give the same 14 per cent). A run of 30,000 firms with the Census spread of sizes cannot match both figures. About 128 of its firms have 500 or more employees, and in US data such firms employ 54 per cent of employees (2023).
+
+The slump comes from the regime module (module 7), not from the number of firms bought.
+
+- **Firms bought.** A test drew the firms to buy in proportion to their employees. Firms bought in the first 10 years fell from 3.7 to 5.6 per cent of firms a year to 0.4 to 0.8. Unemployment over the last 20 years did not fall.
+- **Cause.** In the basic set from Census sizes, seed 1, the 100 largest employ 80 per cent of employees by year 20. Their buying then falls, the regime module turns to raising prices, and stagflation cuts every firm's hiring rate by up to 6 points. Unemployment rises from 6.8 to 34 per cent in 11 years.
+- **Run size.** The regime module decides for the 100 largest as one group. The 100 largest of 30,000 firms employ 38 to 76 per cent of employees in the first year, of 300,000 firms 25 to 37 per cent, and of 3 million firms 12 to 19 per cent (4 seeds each).
+
+The scorecard test "Employees in the largest 1 per cent of firms" measures the spread of sizes in a way that does not depend on the number of firms. In US data the largest 1 per cent of employer firms employ 0.57 of employees (0.55 to 0.59 in the middle half of the years 1978 to 2023). Runs with every module over 60 years give:
+
+| Start | Firms | Seeds | First year | Last 20 years | Unemployment, last 20 years |
+|---|---|---|---|---|---|
+| Stated | 30,000 | 0 to 5 | 0.07 | 0.26 to 0.27 | 4.8 to 4.9 per cent |
+| Stated | 300,000 | 0 and 1 | 0.07 | 0.25 | 4.6 and 4.7 per cent |
+| Stated conditions, Census sizes of 2023 | 30,000 | 0 to 3 | 0.52 to 0.81 | 0.37 to 0.54 | 5.9 to 12.9 per cent |
+| Stated conditions, Census sizes of 2023 | 300,000 | 0 and 1 | 0.58 to 0.66 | 0.47 to 0.50 | 3.0 and 1.8 per cent |
+
+From the stated start the spread widens over the run but stays below half the US figure. From Census sizes it narrows. After 60 years of the default run, the 1 per cent of firms worth the most hold 0.60 to 0.64 of all capitalization (the readout `cap_top_percent`).
 
 ## What happens in one year
 
