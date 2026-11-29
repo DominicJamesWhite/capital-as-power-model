@@ -247,10 +247,14 @@ class Coalitions:
             rest = m["top"][~mine[m["top"]]]
             usual = (L.n[rest] * markup[rest]).sum() / L.n[rest].sum() if rest.size else np.inf
             premium = np.where(mine, np.maximum(markup - usual, 0.0), 0.0)
-            new = (1 + markup - self.fade * (1 - violence) * premium) * (1 + r) - 1   # the price rises and the wage does not
-            new = np.where(mine, new, markup)
+            # The price, 1 plus the markup, loses the faded part of the premium and then rises by r. The wage does
+            # not rise. The change of the markup is worked out directly. Taking 1 plus the markup and subtracting 1
+            # again would lose a markup below about 1e-16 to rounding: a firm with a markup of 1e-20 would get a new
+            # markup of 0.
+            move = r * (1 + markup) - self.fade * (1 - violence) * premium * (1 + r)
+            move = np.where(mine, move, 0.0)
             # The module moves its own part of the markup by the amount of the change, and the price follows. The
             # core adds the amount to what other modules propose for the same firm in the year.
-            changes += [MoveMarkup(PREMIUM, new - markup, self.name),
+            changes += [MoveMarkup(PREMIUM, move, self.name),
                         Scale("employees", np.where(mine, 1 - self.volume_cost * r, 1.0), self.name)]
         return changes

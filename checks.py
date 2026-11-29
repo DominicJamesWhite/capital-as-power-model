@@ -1,4 +1,4 @@
-"""Forty-five checks of the model's bookkeeping. They test the arithmetic, not the theory.
+"""Forty-six checks of the model's bookkeeping. They test the arithmetic, not the theory.
 
 The core is the part of the code in core.py that keeps the list of firms and does the bookkeeping.
 Differential capitalization is the average capitalization of the largest firms against the average
@@ -55,6 +55,7 @@ firm's. Each check builds a small list of firms or a short run and tests one thi
   are a part of all income at the contractors' prices.
 - 44: owners shut down a firm whose return to them fell short for 5 years in a row, whatever its size.
 - 45: the measures of spread over all firms, and the test that gives the privileges of the top 100 to another group.
+- 46: the coalitions module keeps a markup far below 1e-16 when it works out the war premium.
 
 Check 6 also tests that the figures a module declares for the workbench are figures it supplies.
 
@@ -3250,6 +3251,46 @@ def check_privileged_group():
           "is the same for the same seed.")
 
 
+def check_war_premium_near_nothing():
+    """The coalitions module moves the markup of an oil and arms firm by an amount it works out directly, so a markup
+    far below the computer's rounding of 1 plus the markup is neither lost nor cut. Firm 0, of the oil and arms
+    sector 0, has a markup of 1e-19. Firm 1, of the same sector, has a markup of 5. Firm 2, with no label, has a
+    markup of 1. All three are the top 3."""
+    from modules.coalitions import Coalitions, PREMIUM
+
+    def year(intensity):
+        L = Ledger(employees=[100.0, 1000.0, 1000.0], epe=0.10, industry=[0, 0, 4], sector_of_industry=[0, 1, 2, 3, 4])
+        L.components[BASE][:] = [1e-19, 5.0, 1.0]
+        L.refresh()
+        c = Coalitions(top=3)
+        m = Model(L, [c], top=3)
+        m.L.accounts["stagflation_intensity"] = intensity
+        return [x for x in c.propose(m.L, np.random.default_rng(0)) if isinstance(x, MoveMarkup)][0].amount
+
+    # In a quiet year the oil and arms firms earn more per employee than the top 3, so there is no conflict. Firm 0
+    # holds no premium over firm 2 and its markup does not move. Working out 1 plus the markup and taking 1 away gave
+    # a move of -1e-19, which the core's rule for a fall turned into a cut of 59 per cent of the markup.
+    move = year(0.0)
+    assert move[0] == 0.0 and move[2] == 0.0
+    assert ((1 + 1e-19) * 1.0 - 1) - 1e-19 == -1e-19                    # the old reckoning on firm 0
+    assert np.isclose(move[1], -0.2 * (5.0 - 1.0), rtol=1e-12)           # firm 1 loses a fifth of its premium of 4
+    # A full run of the quiet year keeps firm 0's markup and its war premium exactly.
+    L = Ledger(employees=[100.0, 1000.0, 1000.0], epe=0.10, industry=[0, 0, 4], sector_of_industry=[0, 1, 2, 3, 4])
+    L.components[BASE][:] = [1e-19, 5.0, 1.0]
+    L.refresh()
+    Model(L, [Coalitions(top=3)], top=3).step()
+    assert L.priced_markup()[0] == 1e-19 and L.components[PREMIUM][0] == 1.0
+    assert np.isclose(L.priced_markup()[1], squeeze(np.array([5.0]), -0.8)[0], rtol=1e-12)
+    # At full violence the price of every oil and arms firm rises by 6 per cent and its premium does not fade. Firm 0's
+    # markup becomes 1e-19 plus 0.06 times (1 + 1e-19). For an ordinary markup the move is what the old reckoning gave.
+    move = year(1.0)
+    assert move[0] == 0.06 * (1 + 1e-19) and move[2] == 0.0
+    assert np.isclose(move[1], (1 + 5.0) * 1.06 - 1 - 5.0, rtol=1e-12)
+    print("46. The war premium near nothing: in a quiet year an oil and arms firm with a markup of 1e-19 and no premium "
+          "keeps that markup exactly, where working out 1 plus the markup would have cut it by 59 per cent. At full "
+          "violence its markup rises by 0.06, and a firm with a markup of 5 moves as before.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -3296,4 +3337,5 @@ if __name__ == "__main__":
     check_public_pay()
     check_owners_give_up()
     check_privileged_group()
-    print("All forty-five checks passed.")
+    check_war_premium_near_nothing()
+    print("All forty-six checks passed.")
