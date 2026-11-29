@@ -1127,9 +1127,9 @@ def check_failure():
         order = np.argsort(L.cap())
         return [Merge(buyers=order[-5:], targets=order[100:105], source="buyer", risk_factor=0.95)]
 
-    def closing(L):
+    def closing(L):                       # firms other than the targets: a firm that closes is not bought
         order = np.argsort(L.cap())
-        return [Dissolve(order[:300], "closer")]
+        return [Dissolve(np.r_[order[:100], order[105:300]], "closer")]
 
     m = Model(make_ledger(), [Fixed("buyer", both), Fixed("closer", closing)])
     r = m.step()
@@ -1150,8 +1150,12 @@ def check_failure():
     from modules.privatisation import Privatisation
     from modules.public_debt import PublicDebt
     from modules.force import Force
-    m = Model(starting_ledger(0, 5000), registry.basic() + [Sales(), Proletarianization(), Privatisation(), PublicDebt(), Force()],
-              seed=0)
+    # Owners keep every firm here, so that every closure is one by lenders (check 43 tests the firms owners give up).
+    modules = registry.basic() + [Sales(), Proletarianization(), Privatisation(), PublicDebt(), Force()]
+    for x in modules:
+        if x.name == "failure":
+            x.owners_give_up = False
+    m = Model(starting_ledger(0, 5000), modules, seed=0)
     closed = restructured = 0
     for _ in range(60):
         r = m.step()
@@ -3029,6 +3033,107 @@ def check_public_pay():
           f"twice as high calls for half the jobs; switched off, the plan is that part of the working population.")
 
 
+def check_owners_give_up():
+    """Owners shut down a firm whose return to them fell short of the normal rate of return and of the return of all
+    firms together in each of the last 5 years, whatever its size. Its debt is written off in the core's record. A
+    firm that closes neither buys nor is bought in the same year, and takes no part in the year's transfers."""
+    from modules.failure import Failure, DEBT
+    from core import Dissolve
+
+    def ledger():
+        n = np.concatenate([np.full(200, 10.0), np.full(160, 100.0), np.full(40, 5000.0)])
+        return Ledger(employees=n, epe=0.10, industry=np.arange(400) % 20, sector_of_industry=np.repeat(np.arange(5), 4),
+                      shared={"workforce": float(n.sum())})
+
+    class Lenders:
+        name, supplies = "lenders", ("interest_share",)
+
+        def start(self, L):
+            return {"interest_share": 0.2}
+
+        def propose(self, L, rng):
+            return []
+
+    # Firms 0 to 49 and firm 399, one of the 10 largest, lose a tenth of their markup every year from the second. Their
+    # return is then 0.9 x 0.05 - 0.1 = -0.055 a year, below the normal rate and below all firms together. Firms 50
+    # to 99 lose a tenth once, in the second year. Every other firm returns the normal rate, 0.05, which is more than
+    # all firms together return while the others fall.
+    falling = np.r_[np.arange(50), 399]
+    # In the sixth year, with owners giving firms up, firm 399 proposes to buy firms 300 and 301, firm 398 proposes to
+    # buy firm 0, and every firm owes a levy of 0.01. No firm has left the list before then, so positions are numbers.
+    from modules.mergers import bought_record
+
+    def levy_begin(L):
+        L.add_component("levy income", "levy", kind="income", transfers=True)
+
+    def sixth(make):
+        return lambda L: make(L) if len(m.history) == 5 else []
+
+    buyers, targets = np.array([399, 399, 398]), np.array([300, 301, 0])
+    stand_ins = [Fixed("buyer", sixth(lambda L: [Merge(buyers, targets, "buyer"), bought_record([(buyers, targets)], "buyer")])),
+                 Fixed("levy", sixth(lambda L: [Transfer("levy", payer=np.full(len(L), 0.01), receiver=GOVERNMENT, source="levy")]),
+                       levy_begin)]
+    results = {}
+    for gives_up in True, False:
+        m = Model(ledger(), [Lenders(), Failure(top=10, owners_give_up=gives_up)] + (stand_ins if gives_up else []), seed=0)
+        m.L.add_attribute("check_number", np.arange(400.0), -1.0)
+        years = []
+        for year in range(1, 8):
+            if year >= 2:
+                hit = np.isin(m.L.extra["check_number"], falling) | ((year == 2) & np.isin(m.L.extra["check_number"], np.arange(50, 100)))
+                m.L.components[BASE][hit] *= 0.9
+                m.L.refresh()
+            numbers = m.L.extra["check_number"].copy()
+            debt = m.modules[1].year(m.L)[1] if year > 1 else None       # what each firm owes this year before anyone closes
+            worth = m.L.cap()
+            r = m.step()
+            after = {"numbers": m.L.extra["check_number"].copy(), "n": m.L.n.copy(), "debt": m.L.extra[DEBT].copy(),
+                     "levy": m.L.components["levy income"].copy() if "levy income" in m.L.components else None}
+            years.append((r, numbers, debt, worth, after))
+        results[gives_up] = (m, years)
+    m, years = results[True]
+    for year, (r, numbers, debt, worth, after) in enumerate(years, 1):
+        if year < 6:          # the second year is the first measured and short: nobody is given up before the sixth
+            assert r["published"]["given_up"] == 0 and r["published"]["failures"] == 0
+    r, numbers, debt, worth, after = years[5]
+    gone = np.isin(numbers, falling)
+    assert r["published"]["given_up"] == 51 and r["published"]["failures"] == 51 and r["published"]["restructurings"] == 0
+    assert after["n"].size == 349 and set(numbers.tolist()) - set(after["numbers"].tolist()) == set(falling.tolist())
+    assert np.isclose(r["published"]["given_up_employees"], (50 * 10.0 + 5000.0) / (200 * 10.0 + 160 * 100.0 + 40 * 5000.0))
+    # The core records their whole debt as written off against the owners of firms, with what they were worth, more
+    # than they owed. No money moved for it: the year's one transfer is the levy.
+    (w,) = r["written_off"]
+    assert w["holder"] == OWNERS and np.isclose(w["amount"], debt[gone].sum(), rtol=1e-12)
+    assert np.isclose(w["of_closing"], w["amount"], rtol=1e-12) and np.isclose(w["worth_of_closing"], worth[gone].sum(), rtol=1e-12)
+    assert w["worth_of_closing"] > w["of_closing"] > 0 and [t["label"] for t in r["transfers"]] == ["levy"]
+    assert np.isclose(r["published"]["debt_owed"], after["debt"].sum())
+    assert not np.isin(after["numbers"], falling).any() and np.isin(np.arange(50, 100), after["numbers"]).all()
+    # A firm that closes neither buys nor is bought. Firms 300 and 301 stay with their own employees and debt, firm 398
+    # keeps only its own, and firm 0 counts among the closed firms. So the debt of the firms at the end of the year is
+    # their debt at the start, plus what lenders lent and less what was repaid in the year, less what was written off.
+    left = after["numbers"]
+    assert np.isin([300, 301, 398], left).all() and after["n"][np.isin(left, [300, 301])].tolist() == [100.0, 100.0]
+    assert after["n"][left == 398][0] == 5000.0 and np.isclose(after["debt"][left == 300][0], debt[300], rtol=1e-12)
+    assert np.isclose(after["debt"].sum(), debt.sum() - w["amount"], rtol=1e-12)
+    assert np.isclose(r["published"]["closed_employees"].sum(), 50 * 10.0 + 5000.0)
+    assert r["published"]["firms_bought"].shape == (2, 0)
+    # The firms that close pay no part of the levy: the 349 that stay pay it all, and their income shows what they paid.
+    (t,) = r["transfers"]
+    assert np.isclose(t["paid"], 0.01 * 349) and np.isclose(t["paid"], -(after["n"] * after["levy"]).sum())
+    assert years[6][0]["published"]["given_up"] == 0
+    # With owners_give_up off, owners keep every firm, and nobody closes.
+    m_off, years_off = results[False]
+    assert len(m_off.L) == 400 and all(y[0]["published"]["given_up"] == 0 and y[0]["published"]["failures"] == 0 for y in years_off)
+
+    print("44. Owners give up firms: firms whose markup falls by a tenth a year return -0.055 a year, below the normal "
+          "rate of 0.05 and below all firms together. After 5 such years in a row their owners shut them down, 50 small "
+          "firms and one of the 10 largest. A firm short in one year only stays. The core records their whole debt as "
+          "written off against the owners of firms, with what they were worth, which was more than they owed. Switched "
+          "off, nobody closes. A firm that closes neither buys nor is bought in the same year: its targets stay with their own "
+          "debt, its buyer does not take it on, and the debt of the firms at the end of the year is what they owed at the "
+          "start, less what was written off. The firms that close pay no part of a levy that year.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -3073,4 +3178,5 @@ if __name__ == "__main__":
     check_barriers_record()
     check_books()
     check_public_pay()
-    print("All forty-three checks passed.")
+    check_owners_give_up()
+    print("All forty-four checks passed.")

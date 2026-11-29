@@ -33,9 +33,12 @@ The rule has six parts, each tied to a passage of the book (see modules.md):
      those who set it" (chapter 12, "The markup and the target rate of return"). That markups rise with
      a firm's share inside an industry comes from US data (De Loecker, Eeckhout and Unger 2020; Traina
      2018; Hottman, Redding and Weinstein 2014). Using the share itself as the measure is this model's
-     own choice. The module proposes each firm's change as an amount, and the core adds it to the amounts
-     of the stagflation and coalitions modules for the same firm (MoveMarkup in core.py). With the setting
-     off, every firm of an industry follows the industry's markup.
+     own choice. Part 2 undercuts each firm in proportion to its own markup against its industry's average
+     (setting undercut_by_margin, on), so undercutting wears every seller's margin down by the same part,
+     as it does with own_markups off. That is this model's own choice too. The module proposes each firm's
+     change as an amount, and the core adds it to the amounts of the stagflation and coalitions modules for
+     the same firm (MoveMarkup in core.py). With the setting own_markups off, every firm of an industry
+     follows the industry's markup.
 
 Every other rate below is this model's own choice, with no source.
 """
@@ -51,7 +54,7 @@ class Sabotage:
 
     def __init__(self, normal_markup=0.10, target_markup=0.30, erosion=1.0, response=0.5,
                  hold=0.1, share_gain=0.75, labour_gain=2.6, gain_years=3.0, labour_holds_at=0.05, volume_cost=0.5,
-                 top=100, own_markups=True):
+                 top=100, own_markups=True, undercut_by_margin=True):
         self.normal_markup = normal_markup    # the markup at which small firms neither expand nor cut back
         self.target_markup = target_markup    # the markup dominant capital holds an industry toward
         self.erosion = erosion                # fall in the markup per unit of capacity growth beyond the growth of the working population (part 2)
@@ -67,6 +70,8 @@ class Sabotage:
         self.top = top
         self.own_markups = own_markups        # True: each firm moves its own markup from its own position (part 6).
                                               # False: every firm of an industry follows the industry's markup.
+        self.undercut_by_margin = undercut_by_margin  # True: with own_markups, part 2 undercuts each firm in proportion to its
+                                              # markup against its industry's. False: every firm by the same amount.
 
     def industry_state(self, L):
         """Employees, share held by dominant capital, and markup, for each industry."""
@@ -195,6 +200,12 @@ class Sabotage:
         acts_with = np.where(group, at(held), L.n / safe[ind])      # the part of its industry a firm sets its price with
         wages = at(gain) * (1 + m) ** 2 + at(L.accounts.get("currency_markup", 0.0))   # part 5, at the firm's own markup
         undercut = -(1 - acts_with) * self.erosion * at(outgrown)                      # part 2
+        if self.undercut_by_margin:
+            # Undercutting wears every seller's margin down by the same part: a firm is undercut in proportion to its
+            # own markup against its industry's average markup, weighted by employees. A firm at the average is
+            # undercut by the whole amount, and a firm with almost no margin left by almost nothing.
+            average = np.bincount(ind, L.n * m, k) / safe
+            undercut = undercut * np.where(at(average) > 0, m / np.where(at(average) > 0, at(average), 1.0), 1.0)
         target = self.target_markup * grip + self.normal_markup * (1 - grip)
         held_rise = acts_with * self.hold * (at(target) - m)                          # part 4
         change = wages + undercut + held_rise

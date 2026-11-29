@@ -906,7 +906,8 @@ class Model:
     1. every module reads the same list of firms, as it stands at the start of the step, and proposes changes;
     2. all scalings and all changes to components are applied together, the wage is updated,
        and earnings per employee and the price are worked out again from the components;
-    3. mergers, foundings and dissolutions are applied in a fixed order;
+    3. mergers, foundings and dissolutions are applied in a fixed order. A firm that closes in the year neither
+       buys nor is bought in it (see _drop_closing_purchases);
     4. shared numbers and published accounts are updated;
     5. the change in differential capitalization is divided among its sources.
 
@@ -1347,6 +1348,13 @@ class Model:
         changes.sort(key=lambda c: c.source)     # a stable sort: listing order cannot matter, a module's own order is kept
         changes = self._amounts_to_ratios(changes)
         self._check_mergers([c for c in changes if isinstance(c, Merge)])
+        # A firm that closes this year employs nobody in the year and sells nothing, so it takes no part in the
+        # year's transfers: it pays nothing, receives nothing and lends nothing.
+        closing = np.zeros(len(L), dtype=bool)
+        for c in changes:
+            if isinstance(c, Dissolve):
+                closing[np.asarray(c.positions, dtype=int)] = True
+        changes = self._drop_closing_purchases(changes, closing)
         attribution = {}
 
         def credit(source, amount):
@@ -1385,12 +1393,6 @@ class Model:
         comp_changes = [c for c in changes if isinstance(c, (SetComponent, ScaleComponent))]
         wage_sets = [c for c in changes if isinstance(c, Set) and c.key == "wage"]
         transfers = [c for c in changes if isinstance(c, Transfer)]
-        # A firm that closes this year employs nobody in the year and sells nothing, so it takes no part in the
-        # year's transfers: it pays nothing, receives nothing and lends nothing.
-        closing = np.zeros(count, dtype=bool)
-        for c in changes:
-            if isinstance(c, Dissolve):
-                closing[np.asarray(c.positions, dtype=int)] = True
         # Write-offs: no money moves. The record names who held the debt, and what the firms that close were worth.
         written_off = []
         for c in changes:
@@ -1916,6 +1918,31 @@ class Model:
                 raise LedgerError(f"The run was stopped in step {len(self.history) + 1}, before the year's changes. "
                                   f"Module '{c.source}' named {fault}.")
             bought[t] = True
+
+    @staticmethod
+    def _drop_closing_purchases(changes, closing):
+        """A firm that closes in the year neither buys nor is bought in it. The core leaves out of each Merge
+        every purchase whose buyer or target closes, and leaves it out of the published record of purchases,
+        `firms_bought`, as well. A target whose buyer closes then stays in the list with its own debt and its
+        own employees. A target that closes ends with its own debt, which the module that closes it writes
+        off, and its employees count among those of the firms that closed. So no debt is both kept by a buyer
+        and written off, and no debt leaves the list without a record."""
+        if not closing.any():
+            return changes
+        out = []
+        for c in changes:
+            if isinstance(c, Merge):
+                b, t = np.asarray(c.buyers, dtype=int), np.asarray(c.targets, dtype=int)
+                keep = ~(closing[b] | closing[t])
+                if not keep.all():
+                    c = Merge(b[keep], t[keep], c.source, c.risk_factor)
+            elif isinstance(c, Publish) and c.key == "firms_bought":
+                record = np.asarray(c.value, dtype=np.int64)
+                if record.size:
+                    keep = ~(closing[record[0]] | closing[record[1]])
+                    c = Publish(c.key, record[:, keep], c.source)
+            out.append(c)
+        return out
 
     def _merge(self, c, remove):
         """Buyers absorb targets. Employees, earnings and expected earnings add, so totals are kept.

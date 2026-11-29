@@ -4,7 +4,10 @@ Each firm carries a debt from year to year, and owes interest on it at the rate 
 lent. A firm that cannot pay its interest is lent the shortfall. When it has owed more than it is
 worth for `patience` years in a row, its lenders refuse to lend more. A firm outside
 the hundred largest is then closed: it leaves the list, and its employees are without work until
-another firm hires them. A firm among the hundred largest is restructured by its lenders.
+another firm hires them. A firm among the hundred largest is restructured by its lenders. Owners
+shut down a firm, of any size, whose return to them has fallen short of the normal rate of return
+and of the return of all firms together in each of the last `owners_span` years (see "The return
+to owners" below).
 
 THE RULE IN PLAIN WORDS
 
@@ -113,7 +116,7 @@ when it has owed more than it is worth for `patience` years, 3, which is the spa
 Banerjee and Hofmann count a firm as kept alive by its lenders, which is their definition and
 not a measure of how long lenders wait; what a restructuring writes off; the proportions of
 one country in one year for every year; and the sizes that divide the groups, fixed in the
-first year. `term`, 7.5 years, is this model's own choice, within a range from a source. When one part
+first year; and `owners_span`, 5 years (see "The return to owners"). `term`, 7.5 years, is this model's own choice, within a range from a source. When one part
 in `term` of every debt falls due each year, half of what a firm owes falls due within about
 0.69 x `term` years. S&P Global Ratings give the median time left to run on a debt instrument
 of firms outside finance across the world as 5.9 years for investment grade (1 January 2024)
@@ -136,13 +139,12 @@ firms that entered five years before and are still in the list at the end of the
 (`five_year_survivors`). A firm that was bought counts as gone. These counts change nothing.
 The firms of the first year are not counted as new.
 
-THE RETURN TO OWNERS
+THE RETURN TO OWNERS, AND THE FIRMS OWNERS GIVE UP
 
 The book makes production conditional on the normal rate of return: "have your company produce
 only if you expect to earn at least the normal rate of return. Otherwise, shut down" (chapter 12,
 "Is free competition free of power?"). Owners use it "by making industrial activity conditional
-on earning a normal rate of return" (chapter 12, "In sum"). The module measures that return and
-changes nothing with it. No owner closes a firm in this model.
+on earning a normal rate of return" (chapter 12, "In sum").
 
 Each firm's return to its owners over the year is the earnings that arrived in the year, plus the
 change in its worth, divided by its worth a year before. That is the price at which owners held
@@ -152,16 +154,43 @@ nothing then, is not measured.
 Earnings divided by this year's worth would not do: in this model that gives the normal rate times
 risk divided by hype, by the way worth is worked out.
 
-The module publishes two numbers: the return of all firms together (`owners_return`), and the
-part of all employees who work in firms whose return fell short of the normal rate
-(`short_of_normal`). Nothing is measured in the first year.
+A year counts against a firm when its return falls short of two things:
+  - the normal rate of return, "a normal rate of return that all capitalists believe they deserve";
+  - the return of all firms together, because owners seek "a differential rate of return ... over
+    and above the normal" and "the primal drive of modern business enterprise is not to meet but to
+    beat the average" (chapter 12, "Taking stock and looking ahead" and "The differential
+    underpinnings of universal sabotage").
+A firm short of the normal rate in a year when all firms earn less than it is not counted against,
+and nor is a firm short of the average in a year when it earns more than the normal rate.
+
+Owners shut a firm down after `owners_span` such years in a row, 5. This figure has no source. It
+is this model's own choice. The book says only "in the long-run". The appendix to chapter 11 gives
+a related figure, not this one. It finds that the errors of strategists' forecasts of the earnings
+of the S&P 500, 1987 to 2006, follow a cycle whose "peak-to-peak duration ... is four to five
+years". That figure measures how long hype in forecasts of the index takes to come round. It does
+not measure how long owners keep a firm that earns less than the normal rate.
+
+A firm that owners give up closes as a firm that lenders refuse does: it leaves the list, its
+employees are without work until another firm hires them, its buyers turn to the firms left in its
+industry, and its lenders lose its debt. The rule takes no account of a firm's size. A firm that
+closes in a year neither buys nor is bought in it (core.py). So a firm that it planned to buy stays
+in the list with its own debt, and a firm that closes as it was to be bought counts among the closed
+firms, with its own debt written off.
+
+The module publishes the return of all firms together (`owners_return`), the part of all employees
+who work in firms whose return fell short of the normal rate (`short_of_normal`), the firms owners
+gave up (`given_up`) and their employees as a part of all employees (`given_up_employees`). A firm
+given up is counted in `failures` too. Nothing is measured in the first year. With `owners_give_up`
+off, owners keep every firm and only lenders close firms.
 
 In the default run from 30,000 firms (seed 0) the return of all firms together lies between minus
 15 and plus 41 per cent a year, because the worth of nearly every firm rises and falls together.
-So a rule that closes a firm after a few years short of the normal rate closes most firms in a
-slump. A test of such a rule, 3 years in a row short of the normal rate, closed 86,000 firms in
-60 years and left 1,106. The book says only "in the long-run", and gives no span of years over
-which owners judge a firm.
+That is why a firm is judged against the average as well as against the normal rate.
+
+A firm whose markup has fallen to almost nothing can still return more than the normal rate, when
+other income, such as interest on the public debt it holds, keeps its earnings and its worth up.
+Owners keep such a firm. Its markup no longer falls below what the computer can hold, because the
+sabotage module undercuts each firm in proportion to its own markup.
 
 WHAT IS MISSING
 
@@ -192,6 +221,8 @@ AGE = "years in the list"                # the years a firm has been in the list
 BELOW = "years earning less than interest"   # the years in a row that a firm has earned less than its interest
 WORTH_BEFORE = "worth a year before"     # each firm's capitalization a year before, for the return to its owners; a buyer adds its targets'
 WRITTEN_OFF = "debt of firms that closed or were restructured"   # this module's write-off in the core's record
+SHORT_YEARS = "years short of the normal rate and the average"   # years in a row a firm's return to owners fell short of both
+ROUNDING = 1e-9          # a return short of a bar by less than this is rounding; the core's check of the books allows the same
 
 
 class Failure:
@@ -199,9 +230,9 @@ class Failure:
     reads = ("interest_share",)
     supplies = ("failures", "failed_employees", "failed_by_industry", "closed_employees", "restructurings", "interest_owed",
                 "debt_owed", "debt_lost", "short_of_cover", "interest_cover", "zombie_share", "zombie_stay", "new_firms",
-                "five_year_survivors", "owners_return", "short_of_normal")
+                "five_year_survivors", "owners_return", "short_of_normal", "given_up", "given_up_employees")
     figures = {                   # what the workbench calls each published number: label, unit, note
-        "failures": ("Firms that failed", "number", "Firms outside the top 100 that closed in the year."),
+        "failures": ("Firms that failed", "number", "Firms that closed in the year: firms outside the top 100 that lenders refused, and firms that owners gave up."),
         "failed_employees": ("Employees of failed firms", "share", "Employees of the firms that closed in the year, as a part of all employees."),
         "restructurings": ("Top 100 firms restructured", "number", "Top 100 firms that failed in the year and were kept going by their lenders."),
         "interest_owed": ("Interest owed", "share", "Interest that the firms left owe, as a part of their earnings."),
@@ -215,11 +246,14 @@ class Failure:
         "five_year_survivors": ("New firms still there after five years", "number", "Firms that entered the list five years before and are still in it at the end of this year. The firms of the first year are not counted."),
         "owners_return": ("Return to owners", "rate", "Earnings of the year plus the change in worth, divided by worth a year before, for all firms that were in the list a year before."),
         "short_of_normal": ("Employees of firms short of the normal rate", "share", "Employees of firms whose return to owners over the year was below the normal rate of return, as a part of all employees."),
+        "given_up": ("Firms given up by owners", "number", "Firms that owners shut down in the year, because in each of the last 5 years their return to owners fell short of the normal rate of return and of the return of all firms together."),
+        "given_up_employees": ("Employees of firms given up by owners", "share", "Employees of the firms that owners shut down in the year, as a part of all employees."),
     }
 
     def __init__(self, on=True, small_burden=5.92, medium_burden=3.48, large_burden=1.90,
                  small_rate=7.8, medium_rate=5.1, large_rate=3.9, small_part=0.5, large_part=0.1,
-                 term=7.5, patience=3, restructuring_risk=0.5, top=100, zombie_years=3, zombie_age=10):
+                 term=7.5, patience=3, restructuring_risk=0.5, top=100, zombie_years=3, zombie_age=10,
+                 owners_give_up=True, owners_span=5):
         self.on = on                                  # False switches the module off: no firm fails and nothing else changes
         self.small_burden = small_burden              # interest paid by a small firm for each 100 of its sales in the first year; only the proportions among the three count
         self.medium_burden = medium_burden            # the same for a firm that is neither small nor large
@@ -235,6 +269,8 @@ class Failure:
         self.top = top                                # the number of firms counted as dominant capital, as in the book
         self.zombie_years = zombie_years              # for the measure only: years in a row of earning less than interest
         self.zombie_age = zombie_age                  # for the measure only: the years a firm must have been in the list
+        self.owners_give_up = owners_give_up          # False: owners keep every firm, and only lenders close firms
+        self.owners_span = owners_span                # years in a row of falling short before owners shut a firm down; this model's own choice, no source
         self.zombies = 0.0                            # last year's count of firms kept alive by lenders
         self.seen = 0                                 # years this module has run, for the counts of new firms
         self.terms = None                             # the two sizes that divide the groups, set in the first year
@@ -246,12 +282,13 @@ class Failure:
         L.add_attribute(AGE, 0.0, 0.0, owner=self.name)
         L.add_attribute(BELOW, 0.0, 0.0, owner=self.name)
         L.add_attribute(WORTH_BEFORE, 0.0, 0.0, adds=True, owner=self.name)
+        L.add_attribute(SHORT_YEARS, 0.0, 0.0, owner=self.name)
 
     def start(self, L):
         return {"failures": 0.0, "failed_employees": 0.0, "failed_by_industry": np.zeros(L.sector_of.size),
                 "closed_employees": np.zeros(L.sector_of.size), "restructurings": 0.0, "debt_lost": 0.0, "short_of_cover": 0.0,
                 "interest_cover": 0.0, "zombie_share": 0.0, "zombie_stay": 0.0, "new_firms": 0.0, "five_year_survivors": 0.0, "owners_return": 0.0,
-                "short_of_normal": 0.0}
+                "short_of_normal": 0.0, "given_up": 0.0, "given_up_employees": 0.0}
 
     def groups(self, L):
         """Each firm's group by size: 0 small, 1 in between, 2 large."""
@@ -310,6 +347,20 @@ class Failure:
         whole = float(gained[seen].sum() / before[seen].sum() - 1.0) if seen.any() else 0.0
         return R, whole, seen
 
+    def given_up(self, L, R, seen, whole):
+        """The firms whose owners give them up this year, and the years in a row each firm has fallen short.
+
+        A year counts against a firm when its return to its owners (owners_return) is below the normal rate of
+        return and below the return of all firms together. Owners give the firm up after `owners_span` such years
+        in a row. A year in which the firm was not measured breaks the run."""
+        # A firm whose earnings, hype and risk do not change returns exactly the normal rate when its risk is 1.
+        # A return counts as short only by more than rounding, so that rounding alone never closes a firm.
+        bar = min(float(L.shared["nrr"]), whole)
+        short = seen & (R < bar - ROUNDING * (1.0 + abs(bar)))
+        years = np.where(short, L.extra[SHORT_YEARS] + 1.0, 0.0)
+        gives_up = self.owners_give_up and self.owners_span > 0
+        return (years >= self.owners_span) & (L.n > 0) & gives_up, years
+
     def propose(self, L, rng):
         if not self.on:                               # nobody fails, and firms owe the terms that lenders set
             return [Publish("interest_owed", float(L.accounts["interest_share"]), self.name)]
@@ -320,7 +371,10 @@ class Failure:
         dominant[top_positions(K, np.arange(len(L)), self.top)] = True
         under = np.where(debt > K, L.extra[UNDER] + 1.0, 0.0)   # the firm owes more than it is worth, this year too
         refused = (under >= self.patience) & (n > 0)
-        closes, restructured = refused & ~dominant, refused & dominant
+        # The return to owners on what each firm was worth a year before, and the firms owners give up.
+        R, whole, seen = self.owners_return(L, K)
+        given_up, short_years = self.given_up(L, R, seen, whole)
+        closes, restructured = (refused & ~dominant) | given_up, refused & dominant & ~given_up
         # A restructured firm keeps the debt of the average firm for what it is worth after its risk has risen.
         good = ~refused & (K > 0)
         average = debt[good].sum() / K[good].sum() if K[good].sum() > 0 else 0.0
@@ -345,8 +399,6 @@ class Failure:
         old = age >= self.zombie_age
         zombie = old & (below >= self.zombie_years)
         stay = float((was & zombie).sum() / self.zombies) if self.zombies > 0 else 0.0
-        # The return to owners on what each firm was worth a year before. It changes nothing.
-        R, whole, seen = self.owners_return(L, K)
         short_of_normal = seen & (R < L.shared["nrr"])
         self.seen += 1
         self.zombies = float(zombie.sum())
@@ -354,7 +406,10 @@ class Failure:
                    SetAttribute(UNDER, under, self.name),
                    SetAttribute(AGE, age, self.name), SetAttribute(BELOW, below, self.name),
                    SetAttribute(WORTH_BEFORE, K, self.name),
+                   SetAttribute(SHORT_YEARS, short_years, self.name),
                    Publish("owners_return", whole, self.name),
+                   Publish("given_up", float(given_up.sum()), self.name),
+                   Publish("given_up_employees", float(n[given_up].sum() / max(employed, 1e-300)), self.name),
                    Publish("short_of_normal", float(n[short_of_normal].sum() / max(employed, 1e-300)), self.name),
                    Publish("zombie_share", float(zombie.sum() / old.sum()) if old.any() else 0.0, self.name),
                    Publish("zombie_stay", stay, self.name),

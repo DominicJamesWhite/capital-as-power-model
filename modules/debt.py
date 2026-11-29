@@ -131,10 +131,8 @@ apart in every part of the rule, gives other figures: a cut of 0.31 of a surplus
 unemployment over the last 20 years (4.93 per cent on average over seeds 0 to 5, against 4.92),
 and the rate on earnings ends 60 years at 0.63 to 0.82 of where it began, against 0.46 to 0.63. In
 US data the rate on profits earned at home fell from 45 per cent in 1951 to 17.5 per cent in 2017.
-They are not the defaults, because with them a run of the basic set and the sales module from
-3,000 firms (seed 0) stops in year 30. There one small firm's base markup, undercut by the same
-amount each year, falls below the smallest number the computer can hold. The same fault stops 4
-of 100 random mixes of modules at the present defaults. In
+They are not the defaults. With them every check in checks.py passes except check 25, whose
+worked example of a deficit a hundred times all income is written for the present figures. In
 terms of power: how much of what the government lacks owners let it take back, how much of what
 it does not need they take for themselves, and their steady power to resist being taxed.
 
