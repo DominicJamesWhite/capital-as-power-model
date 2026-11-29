@@ -229,9 +229,9 @@ def make_tests():
                     "data/capital_goods_orders.csv.",
              us=wait[0], low=wait[1], high=wait[2], span="1992 to 2019", yearly=waiting),
         dict(key="plant_in_use", label="Equipment in use", unit="share",
-             model="Employees of firms against the jobs that their paid-for equipment holds at the rate of use that "
-                   "business takes as standard (capacity module). Above 1, firms work their equipment above the standard "
-                   "while the rest is on order.",
+             model="Employees of firms against the jobs that the equipment paid for by the end of the year holds at the "
+                   "rate of use that business takes as standard (capacity module). Above 1, firms work their equipment "
+                   "above the standard while the rest is on order. The module publishes each year's figure the next year.",
              data="Capacity utilisation in manufacturing, divided by its mean over 1948 to 2025 (79.8 per cent), which is "
                   "taken as the standard.",
              source="Federal Reserve Board, release G.17, series CUMFNS, in data/capacity_utilisation.csv.",

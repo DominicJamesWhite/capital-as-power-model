@@ -25,6 +25,9 @@ equipment for exactly the people it employs.
      order that lapsed would be placed again the next year.
   5a. A firm keeps the people whose equipment is still on order. It works the equipment it has
      above the standard use until the rest is bought. So the use of equipment can be above 1.
+  5b. Owners pay for each year's order in that year, and the module learns what part they did not
+     pay for only the next year. So it publishes the use of equipment and the idle part a year
+     late: last year's employees against the equipment paid for by the end of last year.
   6. A firm that cut its costs last year orders the equipment that goes with the cut (cost cutting
      module). This module keeps that equipment apart from the equipment for jobs. It counts it in
      jobs of standard equipment and keeps a record of the order. Owners pay for it together with
@@ -34,8 +37,9 @@ equipment for exactly the people it employs.
 
 The module publishes four numbers. All equipment here means equipment that is paid for.
 
-  - employees against all equipment for jobs: the use of equipment, where 1 is the standard use
-  - the part of all equipment for jobs that stands idle beyond the standard
+  - last year's employees against all equipment for jobs paid for by the end of last year: the use
+    of equipment, where 1 is the standard use
+  - the part of that equipment that stood idle beyond the standard
   - the jobs ordered in the year, as a part of employees
   - the part of all equipment that firms bought for cuts
 
@@ -78,8 +82,8 @@ The book gives no rule for these:
   - The equipment of a closed firm is lost. It is not sold to the firms that take on its buyers.
   - People hired by any module other than the privatisation module need equipment like any others.
   - An order that nobody paid for is carried in full to the next year.
-  - A firm employs people whose equipment is not paid for, and nothing limits how far above the
-    standard it works the equipment it has.
+  - A firm keeps the people whose equipment owners did not pay for, and nothing limits how far
+    above the standard it works the equipment it has.
   - Equipment bought for cuts wears out at the rate of all equipment and is not replaced.
 """
 import numpy as np
@@ -90,7 +94,10 @@ PLANT = "plant in place"     # each firm's equipment, in the jobs it holds at th
 ORDERED = "plant ordered"    # each firm's order of equipment last year, in jobs. The sales module says what part was not paid for
 DEEP = "plant for cuts"      # each firm's equipment bought for cost cuts, in jobs of standard equipment, if every order last year was paid for
 DEEP_ORDERED = "plant for cuts ordered"   # each firm's order of equipment for cuts last year, in jobs of standard equipment
-SPLIT = (PLANT, ORDERED, DEEP, DEEP_ORDERED)   # the attributes that a part of a firm takes with it when it is sold
+# Each firm's employees in the year that the module last counted its equipment, with the public employees who arrived
+# with their equipment. The module reads it the next year, when it knows what part of that year's order was paid for.
+EMPLOYED = "employees when plant was counted"
+SPLIT = (PLANT, ORDERED, DEEP, DEEP_ORDERED, EMPLOYED)   # the attributes that a part of a firm takes with it when it is sold
 # The jobs of each firm's order last year, and of its equipment for cuts, that nobody paid for. The sales module sets
 # them when it keeps an account for each firm. Without them every firm's order loses the same part (`plant_unpaid`).
 UNPAID = "plant ordered not paid for"
@@ -143,8 +150,8 @@ class Capacity:
                                   # and the cost cutting module's record of the equipment for each firm's cut
     supplies = ("plant_use", "idle_part", "places_built", "cuts_part")
     figures = {                   # what the workbench calls each published number: label, unit, note
-        "plant_use": ("Use of equipment", "number", "Employees of firms against the jobs that their paid-for equipment holds at the standard use. Above 1, firms work their equipment above the standard."),
-        "idle_part": ("Idle equipment", "share", "Part of all paid-for equipment for jobs that stands idle beyond the standard use."),
+        "plant_use": ("Use of equipment", "number", "Last year's employees of firms against the jobs that the equipment they had paid for by the end of that year holds at the standard use. Above 1, firms worked their equipment above the standard."),
+        "idle_part": ("Idle equipment", "share", "Part of the equipment for jobs paid for by the end of last year that stood idle beyond the standard use last year."),
         "places_built": ("Jobs ordered", "rate", "Jobs that firms order equipment for this year, because their equipment did not hold them, as a part of employees."),
         "cuts_part": ("Equipment for cost cuts", "share", "Part of all paid-for equipment that firms bought to cut their costs."),
     }
@@ -158,6 +165,7 @@ class Capacity:
         L.add_attribute(ORDERED, 0.0, 0.0, adds=True, owner=self.name)
         L.add_attribute(DEEP, 0.0, 0.0, adds=True, owner=self.name)
         L.add_attribute(DEEP_ORDERED, 0.0, 0.0, adds=True, owner=self.name)
+        L.add_attribute(EMPLOYED, L.n.copy(), 0.0, adds=True, owner=self.name)
         return {"plant_use": 1.0, "idle_part": 0.0, "places_built": 0.0, "cuts_part": 0.0}
 
     def propose(self, L, rng):
@@ -168,19 +176,28 @@ class Capacity:
         # Public employees whom the top 100 take over this year (privatisation module) arrive with their equipment,
         # because a takeover creates no new capacity. The module shares them among the top 100 by employees.
         arriving = float(L.accounts.get("privatisation_jobs", 0.0))
+        employed = n.copy()
         if arriving > 0:
             top = dominant_positions(L, self.top)
-            plant[top] += arriving * n[top] / max(float(n[top].sum()), 1e-300)
-        # The readouts count only equipment that is paid for. A firm whose order is unpaid employs more people than
-        # its equipment holds, so the use of equipment can be above 1.
+            share = arriving * n[top] / max(float(n[top].sum()), 1e-300)
+            plant[top] += share
+            employed[top] += share
+        # The use of equipment and the idle part are last year's. Owners pay for each year's order in the same year
+        # (sales module), and only this year does the module learn what part of last year's order they had no money
+        # for. So `held` is the equipment paid for by the end of last year, and the module sets it against the people
+        # that firms employed in that year. A firm that closed last year is in neither number; a firm founded last
+        # year held no equipment and employed nobody when the module counted.
+        last = L.extra[EMPLOYED]
         whole = float(held.sum())
+        spare = float(np.maximum(held - last, 0.0).sum())
         # Equipment for cost cuts: what was paid for wears out, and the module counts this year's order as built.
         cuts, ordered = cuts_held(L), cuts_ordered(L)
         deep = cuts * (1.0 - self.wear) + ordered
         everything = whole + float(cuts.sum())
         return [SetAttribute(PLANT, plant, self.name), SetAttribute(ORDERED, built, self.name),
                 SetAttribute(DEEP, deep, self.name), SetAttribute(DEEP_ORDERED, ordered, self.name),
-                Publish("plant_use", float(n.sum() / whole) if whole > 0 else 1.0, self.name),
-                Publish("idle_part", float(idle.sum() / whole) if whole > 0 else 0.0, self.name),
+                SetAttribute(EMPLOYED, employed, self.name),
+                Publish("plant_use", float(last.sum() / whole) if whole > 0 else 1.0, self.name),
+                Publish("idle_part", spare / whole if whole > 0 else 0.0, self.name),
                 Publish("places_built", float(built.sum() / max(n.sum(), 1e-300)), self.name),
                 Publish("cuts_part", float(cuts.sum() / everything) if everything > 0 else 0.0, self.name)]

@@ -1767,10 +1767,15 @@ def check_idle_plant():
     assert np.isclose(building, 3.0 * 20.0)       # only firm 1's 20 new jobs need equipment
     r2 = m.step()                                 # firm 0 takes 30 back on into idle equipment; firm 2 buys firm 3
     assert np.isclose(r2["published"]["places_built"], 20.0 / 280.0)
+    # The use of equipment is last year's: owners buy firm 1's order of 20 jobs this year, so those jobs do not show
+    # as use above the standard.
+    assert np.isclose(r2["published"]["plant_use"], 1.0) and np.isclose(r2["published"]["idle_part"], 0.0)
     assert np.allclose(m.L.extra[PLANT], [95.0, 120.0, 110.0])     # 50 idle places wore by a tenth; the buyer holds the equipment of both
     r3 = m.step()
-    assert np.isclose(r3["published"]["places_built"], 0.0) and np.isclose(r3["published"]["idle_part"], 15.0 / 325.0)
-    assert np.isclose(r3["published"]["plant_use"], 310.0 / 325.0)    # 310 employees in equipment for 325 jobs
+    # Last year firms employed 280 people and had paid for equipment for 325 jobs by the end of it: firm 0's 95, of
+    # which 45 stood idle, firm 1's 120 and the 110 of firms 2 and 3.
+    assert np.isclose(r3["published"]["places_built"], 0.0) and np.isclose(r3["published"]["idle_part"], 45.0 / 325.0)
+    assert np.isclose(r3["published"]["plant_use"], 280.0 / 325.0)
     # Owners had no money for half of firm 1's order of 20 jobs: those 10 jobs stay on order, and the next year
     # both the sales module and this module count them again.
     m.L.extra[ORDERED] = np.array([0.0, 20.0, 0.0])
@@ -1779,9 +1784,9 @@ def check_idle_plant():
     assert np.isclose(again, 3.0 * 10.0)
     r4 = m.step()
     assert np.isclose(r4["published"]["places_built"], 10.0 / 310.0)
-    # Firm 1 keeps the 10 people whose equipment is unpaid. The readouts count only equipment that is paid for:
-    # 93.5 jobs at firm 0 (13.5 of them idle), 110 at firm 1 and 110 at firm 2, for 310 employees. Counting firm 1's
-    # unpaid order as equipment would give 310 against 323.5.
+    # Firm 1 kept the 10 people whose equipment owners did not pay for last year. The readouts count only equipment
+    # paid for by the end of last year: 93.5 jobs at firm 0 (13.5 of them idle), 110 at firm 1 and 110 at firm 2, for
+    # 310 employees. Counting firm 1's unpaid order as equipment would give 310 against 323.5.
     assert np.isclose(r4["published"]["plant_use"], 310.0 / 313.5) and np.isclose(r4["published"]["idle_part"], 13.5 / 313.5)
     assert np.allclose(m.L.extra[ORDERED], [0.0, 10.0, 0.0]) and np.isclose(m.L.extra[PLANT][1], 120.0)
     # Equipment for cost cuts. Firm 2 holds equipment for 4 jobs bought for cuts, from an order of 4 that owners paid
