@@ -2652,25 +2652,59 @@ def check_barriers_record():
         assert not barriers.outside and np.all(barriers.barrier == 0.0)
     closed = 3000 - len(m.L)
 
-    # 3. With the basic set, the firms in the merger module's record are the firms it bought: their employees at the
-    #    start of the year come to the merger volume it publishes, while the failure module closes other firms.
-    m = Model(starting_ledger(0, 5000), registry.basic() + [Barriers()], seed=0)
-    worst, failures, buys = 0.0, 0.0, 0
-    for _ in range(15):
-        n_start = m.L.n.copy()
-        r = m.step()
-        p = r["published"]
-        record = p["firms_bought"]
-        assert len(np.unique(record[1])) == record.shape[1]
-        worst = max(worst, abs(n_start[record[1]].sum() - p["merger_volume"] * n_start.sum()) / n_start.sum())
-        failures += p.get("failures", 0.0)
-        buys += record.shape[1]
-    assert worst < 1e-12 and failures > 0 and buys > 0, (worst, failures, buys)
+    # 3. The record names the firms that the core merges, and no others. A wrapper round the core's merge step notes
+    #    each buyer and target the core applies. With the merger module and with the second country module, over 15
+    #    years, the record holds the same pairs, every firm in it as a target has left the list, and every other firm
+    #    that left the list was closed by a Dissolve.
+    def applied(m):
+        """Wrap the core's merge step and its reading of the year's changes, and note what they apply."""
+        seen = {"pairs": [], "closed": []}
+        merge, ratios = m._merge, m._amounts_to_ratios
+
+        def noting_merge(c, remove):
+            seen["pairs"] += list(zip(np.asarray(c.buyers, dtype=int).tolist(), np.asarray(c.targets, dtype=int).tolist()))
+            return merge(c, remove)
+
+        def noting_ratios(changes):
+            changes = ratios(changes)
+            seen["closed"] += [int(p) for c in changes if isinstance(c, Dissolve) for p in np.asarray(c.positions)]
+            return changes
+
+        m._merge, m._amounts_to_ratios = noting_merge, noting_ratios
+        return seen
+
+    pairs_total, closed_total = {}, {}
+    for label, modules in (("mergers", registry.basic() + [Barriers()]), ("second_country", registry.make(registry.plan()))):
+        m = Model(starting_ledger(0, 5000), modules, seed=0)
+        seen = applied(m)
+        m.L.add_attribute("check_number", np.arange(len(m.L), dtype=float), -1.0)   # the check's own firm numbers
+        given = len(m.L)
+        pairs_total[label] = closed_total[label] = 0
+        for _ in range(15):
+            seen["pairs"].clear(); seen["closed"].clear()
+            numbers = m.L.extra["check_number"]
+            fresh = np.flatnonzero(numbers < 0)                # firms founded last year get their numbers now
+            numbers[fresh] = given + np.arange(fresh.size)
+            given += fresh.size
+            numbers = numbers.copy()
+            r = m.step()
+            record = r["published"]["firms_bought"]
+            pairs = sorted(zip(record[0].tolist(), record[1].tolist()))
+            assert pairs == sorted(seen["pairs"]), (label, len(pairs), len(seen["pairs"]))
+            gone = set(numbers.tolist()) - set(m.L.extra["check_number"].tolist())
+            targets = set(numbers[record[1]].tolist())
+            assert targets <= gone, label
+            assert gone - targets <= set(numbers[seen["closed"]].tolist()), label
+            pairs_total[label] += len(pairs)
+            closed_total[label] += len(set(seen["closed"]) - set(record[1].tolist()))
+        assert pairs_total[label] > 0 and closed_total[label] > 0, (label, pairs_total, closed_total)
     print(f"40. The barriers module's record of purchases: a firm that buys three firms of other industries and one of "
           f"its own holds {held_x:,.0f} employees outside its own industry, the employees of the three. The firm that buys it "
           f"takes over those and its own {x_n * (1 - x_parts.sum()):,.0f}, and only its sector gets a barrier. {closed:,} firms "
-          f"closed in five years and added to nobody's holdings or barrier. With the basic set over 15 years, the {buys:,} "
-          f"firms in the merger module's record are the firms it bought, while {failures:,.0f} others closed.")
+          f"closed in five years and added to nobody's holdings or barrier. Over 15 years, the record of the merger "
+          f"module names the same buyers and targets as the core merges ({pairs_total['mergers']:,} purchases), and so does "
+          f"the second country module's ({pairs_total['second_country']:,}). Every firm that left the list was either in the "
+          f"record or closed by a Dissolve.")
 
 
 if __name__ == "__main__":
