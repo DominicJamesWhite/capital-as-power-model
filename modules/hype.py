@@ -54,20 +54,29 @@ THE RULE IN PLAIN WORDS
      number. This is the only change to another module, and the number is 1 when this module
      is off.
   8. What insiders gain. The year's change in a firm's multiple changes its capitalization.
-     The insiders' gain on a firm is their position in it times that change. It is positive
-     when they hold more than usual and hype rises, or when they are short and hype falls.
-     Outsiders hold the other side of every position. So the insiders' gain is the
-     outsiders' loss, measured against what the outsiders would have had if nobody had
-     traded. The module adds up the year's gains and divides by the capitalization of all
-     firms. It publishes that yearly part and its running sum.
+     The module splits that change in two.
+       - The change that parts 2, 3 and 4 bring is the one insiders knew of when they
+         traded. Their position times this change passes from outsiders to insiders.
+         Outsiders hold the other side of every position, so it is what they lose against
+         a year in which nobody traded and nobody talked. It is negative when insiders hold
+         a position against the change, as they do while they close a position slowly.
+       - The change that the insiders' talk in part 6 brings is paid by nobody. It raises or
+         lowers the capitalization of the firm for every holder, in proportion to what each
+         holds. A short position counts as a negative holding. The insiders' part of it is
+         their position times this change.
+     The module divides each year's sums by the capitalization of all firms. It publishes
+     the part that passed, its running sum, the change that the talk brought to all firms,
+     and the running sum of the insiders' part of that change.
   9. With the owners module on. The owners module keeps, for every firm, the part that the
      firm's own large owners hold directly. Funds hold the rest. This module treats the
      direct owners of dominant capital as the insiders and the funds as the outsiders.
      Each purchase or sale in part 5 moves the same part of the firm between direct owners
-     and the funds. The gain in part 8 is taken in shares. Direct owners use it to buy more
-     of the firm from the funds at the new price, and they sell shares to cover a loss.
-     Direct holdings cannot go above the whole firm or below the controlling block of the
-     owners module, so a short sale does not show in them.
+     and the funds. The gains of part 8 move no shares: a gain on shares that direct owners
+     hold shows already in the worth of those shares. Direct holdings cannot go above the
+     whole firm or below the controlling block of the owners module. A purchase or sale that
+     these limits hold back waits, and shows in a later year when there is room for it. So
+     direct holdings always differ from what the owners module alone would give by the
+     insiders' position, or by as much of it as the limits allow.
 
 HOW A SWING REVERSES
 
@@ -88,17 +97,24 @@ WHAT THE MODULE PUBLISHES
                          position they may hold (+1 fully bought, -1 fully sold short)
   merger_hype            the number that the merger module reads (part 7)
   hype_passed_year       the part of all capitalization that passed from outsiders to
-                         insiders in the year (negative when insiders lost)
+                         insiders in the year, through trades on the known change
+                         (negative when insiders lost)
   hype_passed            the running sum of hype_passed_year
   hype_passed_dominant   the same running sum, with each year's gain divided by the
                          capitalization of dominant capital alone
+  hype_talk_year         the change in all capitalization that the insiders' talk brought in
+                         the year, as a part of all capitalization; nobody paid it
+  hype_talk_insiders     the running sum of the insiders' part of that change, as a part of
+                         all capitalization
   hype_shift             with the owners module on, the running sum of the yearly parts of
-                         all capitalization that part 9 moved from the funds to direct
-                         owners (trades and gains together); 0 otherwise
+                         all capitalization that the trades of part 9 moved from the funds
+                         to direct owners, at each year's prices (below 0 when direct owners
+                         sold the funds more than they bought); 0 otherwise
 
-The module changes the hype term of firms through Scale. It keeps two numbers of its own on
-each firm: last year's earnings per employee, and the insiders' position. With the owners
-module on, it also scales that module's number "held_directly".
+The module changes the hype term of firms through Scale. It keeps three numbers of its own on
+each firm: last year's earnings per employee, the insiders' position, and the part of that
+position that shows in direct holdings. With the owners module on, it also scales that
+module's number "held_directly".
 
 THE LINKS TO SYSTEMIC FEAR
 
@@ -134,7 +150,12 @@ WHAT IT IS BASED ON
     imagination and frothed the hype to amplify their gains many times over." Part 6 is
     based on this: the position comes first and the push follows it. On gains and on the
     reversal: "By definition, a rise in hype inflates the fortunes of outsiders who
-    unknowingly happened to ride the bandwagon." "Since hype is a cyclical process, its
+    unknowingly happened to ride the bandwagon." So the part of a rise that insiders' talk
+    brings goes to every holder, and part 8 does not count it as taken from outsiders. The
+    passive insider knows "something about future earnings that other capitalists do not",
+    and this "gives insiders a better sense of whether the asset in question is under- or
+    over-hyped". The histories of such episodes "will tell you how huge fortunes have been
+    made and many more lost". "Since hype is a cyclical process, its
     reversion works both ways. And so, as the upswing builds momentum and hype becomes
     excessive, those 'in the know' start selling the market short to those who are not in
     the know. Eventually - and if need be with a little inside push - the market tips. And
@@ -202,9 +223,10 @@ The forms are this model's own choices as well:
   - Forecasters forecast earnings per employee, so they foresee the employees a firm gains
     by merger.
   - Part 8 counts only the gains that come from changes in hype.
+  - Part 8 measures what passes against a year in which insiders neither traded nor talked.
   - In part 9, as in the owners module, a buyer's pattern of ownership covers the whole
     merged firm, and so does the insiders' position.
-  - In part 9 the gain is taken in shares each year, and the module does not track money.
+  - In part 9 the module does not track the money paid for the shares that change hands.
 
 WHAT IS MISSING
 
@@ -230,28 +252,32 @@ WHAT THE RULE LEAVES OUT ON PURPOSE
     and systemic fear measures that.
 """
 import numpy as np
-from core import Scale, Publish, top_positions
+from core import Scale, SetAttribute, Publish, top_positions
 
 SEEN = "hype_epe_seen"        # earnings per employee of each firm a year ago; negative means "none yet"
 BOOK = "hype_insider_book"    # one plus the part of a firm that insiders hold beyond their usual part (below one: sold, or sold short)
 OWNED = "held_directly"       # the number the owners module keeps on each firm, used only when that module is on
+SHOWN = "hype_shown"          # with the owners module on: the part of the insiders' position that shows in direct holdings
 
 
 class Hype:
     name = "hype"
     reads = ("merger_volume", "cohesion")
     supplies = ("hype_average", "hype_dominant", "hype_revealed", "hype_insiders", "merger_hype",
-                "hype_passed_year", "hype_passed", "hype_passed_dominant", "hype_shift")
+                "hype_passed_year", "hype_passed", "hype_passed_dominant", "hype_talk_year", "hype_talk_insiders",
+                "hype_shift")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "hype_average": ("Average hype", "times", "Expected earnings divided by earnings, for all firms."),
         "hype_dominant": ("Hype of the top 100", "times", "Expected earnings divided by earnings, for the top 100."),
         "hype_revealed": ("Hype revealed", "times", ""),
         "hype_insiders": ("Position of insiders", "number", ""),
         "merger_hype": ("Buying push from hype", "times", "Multiplies what the top 100 seek to buy when their firms are hyped above the rest."),
-        "hype_passed_year": ("Capitalization passed to insiders", "rate", "Part of all capitalization that passed from outsiders to insiders in the year."),
+        "hype_passed_year": ("Capitalization passed to insiders", "rate", "Part of all capitalization that passed from outsiders to insiders in the year, through trades on the change insiders knew of."),
         "hype_passed": ("Capitalization passed to insiders, total", "share", "Running sum of the yearly parts."),
         'hype_passed_dominant': ('Capitalization passed to insiders, against the top 100', 'share', "Running sum, with each year measured against the top 100's capitalization."),
-        "hype_shift": ("Moved into direct holdings", "share", "With the owners module on, running sum of the yearly parts of capitalization moved into direct holdings."),
+        "hype_talk_year": ("Capitalization added by insiders' talk", "rate", "Change in all capitalization that insiders' talk brought in the year. Every holder shares it and nobody pays it."),
+        "hype_talk_insiders": ("Insiders' part of what their talk added, total", "share", "Running sum of the insiders' part of the change their talk brought, against all capitalization."),
+        "hype_shift": ("Moved into direct holdings", "share", "With the owners module on, running sum of the yearly parts of capitalization moved into direct holdings by the insiders' trades."),
     }
 
     def __init__(self, herd=0.5, own=0.2, trade=1.0, bound=0.10, lever=1.0, goodwill=0.5,
@@ -267,14 +293,16 @@ class Hype:
         self.top = top
         self.passed = 0.0          # running sum of the yearly parts of all capitalization that passed from outsiders to insiders
         self.passed_dominant = 0.0  # the same, with each year measured against the capitalization of dominant capital
+        self.talk_insiders = 0.0   # running sum of the insiders' part of the change in capitalization that their talk brought
         self.shift = 0.0           # with the owners module on: running sum of the yearly parts of all capitalization moved into direct holdings
 
     def start(self, L):
         L.add_attribute(SEEN, -1.0, -1.0)
         L.add_attribute(BOOK, 1.0, 1.0)
+        L.add_attribute(SHOWN, 0.0, 0.0, owner=self.name)
         return {"hype_average": 1.0, "hype_dominant": 1.0, "hype_revealed": 1.0, "hype_insiders": 0.0,
                 "merger_hype": 1.0, "hype_passed_year": 0.0, "hype_passed": 0.0,
-                "hype_passed_dominant": 0.0, "hype_shift": 0.0}
+                "hype_passed_dominant": 0.0, "hype_talk_year": 0.0, "hype_talk_insiders": 0.0, "hype_shift": 0.0}
 
     def propose(self, L, rng):
         A = L.accounts
@@ -311,13 +339,18 @@ class Hype:
         # part 6: insiders talk up what they hold and talk down what they have sold short
         push = self.lever * A["cohesion"] * position / self.bound
         push = np.where(push > 0, push * (1 - fear), push) * hold
+        foreseen = np.exp(change)           # the change insiders knew of when they traded
         factor = np.exp(change + push)
 
-        # part 8: what the year's change in hype moves from outsiders to insiders
-        gain = position * K * (factor - 1.0)
+        # part 8: the trade on the known change passes from outsiders to insiders; the talk adds to (or takes from)
+        # every holder's shares, and nobody pays it
+        gain = position * K * (foreseen - 1.0)
+        talk = K * (factor - foreseen)
         passed_year = float(gain.sum() / K.sum())
         self.passed += passed_year
         self.passed_dominant += float(gain.sum() / K[top].sum())
+        talk_year = float(talk.sum() / K.sum())
+        self.talk_insiders += float((position * talk).sum() / K.sum())
 
         hype_dominant = float((E[top] * h[top]).sum() / E[top].sum())
         hype_average = float((E * h).sum() / E.sum())
@@ -325,13 +358,16 @@ class Hype:
                    Scale(SEEN, e / seen, self.name),                 # remember this year's earnings per employee
                    Scale(BOOK, (1.0 + position) / (1.0 + held), self.name)]
 
-        # part 9: with the owners module on, the trades and the gains show in who holds the firms
+        # part 9: with the owners module on, the trades show in who holds the firms
         if OWNED in L.extra:
-            d = L.extra[OWNED]
-            wanted = d + bought + position * (1.0 - 1.0 / factor)    # the trade, and the year's gain taken in shares at the new price
-            new = np.minimum(1.0, np.maximum(wanted, np.minimum(d, self.block)))
+            # (a gain on shares held shows in their worth and moves no shares; a purchase that the whole firm, or a sale
+            # that the controlling block, holds back shows in a later year, when there is room for it)
+            d, shown = L.extra[OWNED], L.extra[SHOWN]
+            wanted = d + position - shown
+            new = np.where(d > 0, np.minimum(1.0, np.maximum(wanted, np.minimum(d, self.block))), d)
             self.shift += float(((new - d) * K).sum() / K.sum())
             changes.append(Scale(OWNED, np.where(d > 0, new / np.where(d > 0, d, 1.0), 1.0), self.name))
+            changes.append(SetAttribute(SHOWN, shown + new - d, self.name))
 
         return changes + [
             Publish("hype_average", hype_average, self.name),
@@ -343,4 +379,6 @@ class Hype:
             Publish("hype_passed_year", passed_year, self.name),
             Publish("hype_passed", self.passed, self.name),
             Publish("hype_passed_dominant", self.passed_dominant, self.name),
+            Publish("hype_talk_year", talk_year, self.name),
+            Publish("hype_talk_insiders", self.talk_insiders, self.name),
             Publish("hype_shift", self.shift, self.name)]

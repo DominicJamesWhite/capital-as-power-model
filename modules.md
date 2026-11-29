@@ -2526,8 +2526,12 @@ In this module, insiders are owners who know what is about to happen to the mult
 5. **Insiders trade ahead of the change.** They know the change that steps 2, 3 and 4 are about to bring to each top-100 firm. They buy 1 per cent of a firm for each per cent of rise that is coming and sell 1 per cent for each per cent of fall. Their position in a firm cannot be more than 10 per cent of the firm in either direction. They close their position in a firm that has dropped out of the top 100.
 6. **Insiders push the multiple their way.** They talk up firms they hold and talk down firms they have sold short. The push is the cohesion of the top 100 times the insiders' position as a part of the largest position allowed. Cohesion is a number between 0 and 1 that says how far the top 100 can act together. The module that chooses between buying firms and raising prices publishes it.
 7. **Hype feeds mergers.** The module publishes the hype of the top 100 divided by the hype of all firms. The mergers module multiplies the amount each buyer seeks by this number.
-8. **It counts what insiders gain.** The insiders' gain on a firm is their position times the change in the firm's capitalization that the year's change in hype brings. Outsiders are on the other side of every trade, so the insiders' gain is the outsiders' loss. The module adds up the year's gains and reports them as a part of all capitalization, with a running total.
-9. **With the owners module also on, the trades show in who owns the firms.** The direct owners of top-100 firms are the insiders and the funds are the outsiders. Each trade of step 5 moves the same part of the firm between the two. Insiders take each year's gain in shares bought from the funds at the new price, and sell shares to cover a loss. Direct holdings cannot go above the whole firm and are not pushed below a controlling block of 10 per cent.
+8. **It counts what insiders gain, in two parts.**
+   - The change that steps 2, 3 and 4 bring is the one insiders knew of when they traded. Their position times the change in capitalization it brings passes from outsiders to insiders. Outsiders are on the other side of every trade, so this is what they lose against a year in which insiders neither traded nor talked. It is negative when insiders hold a position against the change, which happens while they close a position step by step.
+   - The change that the insiders' talk of step 6 brings is paid by nobody. It raises or lowers the capitalization of the firm for every holder, outsiders included, in proportion to what each holds. A short position counts as a negative holding. The insiders' part of this change is their position times it.
+
+   The module reports both parts as a part of all capitalization, each year and as a running total. This follows the book: "a rise in hype inflates the fortunes of outsiders who unknowingly happened to ride the bandwagon".
+9. **With the owners module also on, the trades show in who owns the firms.** The direct owners of top-100 firms are the insiders and the funds are the outsiders. Each trade of step 5 moves the same part of the firm between the two. The gains of step 8 move no shares, because a gain on shares that direct owners hold shows already in what those shares are worth. Direct holdings cannot go above the whole firm and are not pushed below a controlling block of 10 per cent. A trade that these limits hold back shows in a later year, when there is room for it. For example, a position of 4 per cent does not show in a firm that its direct owners hold whole. If the funds later buy 10 per cent of the firm, the direct owners buy 4 per cent back from them the next year.
 
 No step tells hype when to turn. A rise in the multiples of the top 100 is followed a year later by earnings that fall short of what was expected. Steps 2 and 3 then pull the multiples down, and the pull grows with the error. When the fall that is coming outweighs the rise, insiders sell. Their push weakens as they sell and turns downward when they are short. When the multiples have fallen below what earnings bear out, the same steps work in the other direction.
 
@@ -2538,7 +2542,9 @@ No step tells hype when to turn. A rise in the multiples of the top 100 is follo
 - The top 100 employ 20 per cent of all employees and bought firms with 1 per cent of all employees, so they grew 5 per cent by buying. Step 4 raises the multiple by 2.5 per cent.
 - The change that is coming is a rise of about 1.0 per cent. Insiders already hold an extra 3 per cent of the firm, and they buy 1 per cent more. Their position is 0.04.
 - Cohesion is 0.2. Step 6 adds a push of 0.2 × 0.04 ÷ 0.10 = 8 per cent.
-- The multiple rises by about 9 per cent, from 1.10 to 1.20. The firm's capitalization rises by the same 9 per cent. The insiders gain 0.04 × 9 per cent, which is about 0.4 per cent of the firm's capitalization.
+- The multiple rises by about 9 per cent, from 1.10 to 1.20. The firm's capitalization rises by the same 9 per cent: 1.0 per cent from steps 2 to 4 and 8.4 per cent from the talk.
+- From outsiders to insiders passes 0.04 × 1.0 per cent, which is 0.04 per cent of the firm's capitalization.
+- The talk adds 8.4 per cent to the firm's capitalization, shared by every holder. The insiders' extra 4 per cent of the firm gets 0.04 × 8.4 per cent, which is 0.34 per cent of the firm's capitalization.
 
 ### Settings
 
@@ -2566,7 +2572,7 @@ It reads:
 
 It publishes `merger_hype`, the number of step 7. The mergers module reads it, and so do the modules for a second country and for cross-border ownership. It counts as 1 when this module is off.
 
-It also publishes eight numbers for reporting:
+It also publishes ten numbers for reporting:
 
 | Name in the code | What it is |
 |---|---|
@@ -2574,28 +2580,31 @@ It also publishes eight numbers for reporting:
 | `hype_dominant` | The multiple of the top 100 |
 | `hype_revealed` | Revealed hype for the year just ended, all firms together |
 | `hype_insiders` | The insiders' position in the top 100 as a part of the largest allowed: +1 when fully bought, −1 when fully sold short |
-| `hype_passed_year` | The part of all capitalization that passed from outsiders to insiders in the year. It is negative when insiders lost. |
+| `hype_passed_year` | The part of all capitalization that passed from outsiders to insiders in the year, through trades on the change that insiders knew of. It is negative when insiders lost. |
 | `hype_passed` | The running total of `hype_passed_year` |
 | `hype_passed_dominant` | The same running total, with each year's gain measured against the capitalization of the top 100 alone |
-| `hype_shift` | With the owners module on, the running total of what step 9 moved from the funds into direct holdings, as a part of all capitalization. Otherwise 0. |
+| `hype_talk_year` | The change in all capitalization that the insiders' talk brought in the year, as a part of all capitalization. Every holder shares it and nobody pays it. |
+| `hype_talk_insiders` | The running total of the insiders' part of that change, as a part of all capitalization |
+| `hype_shift` | With the owners module on, the running total of what the trades of step 9 moved from the funds into direct holdings, as a part of all capitalization, at each year's prices. It is below 0 when direct owners sold the funds more than they bought from them. Otherwise 0. |
 
 ### What is known to be wrong or untested
 
-- **Insiders almost never lose.** The rule lets them know the coming change exactly. The book says only that they know more than others. In trial runs that started with 60,000 firms they lost in a few years, and never more than 0.02 per cent of all capitalization.
+- **Insiders know the coming change exactly.** The book says only that insiders know "something about future earnings that other capitalists do not", which gives them "a better sense" of whether a firm is over- or under-hyped. They still lose in some years, because they close a position step by step. In the default run from 30,000 firms with seed 0, trades on the known change lost in 16 of 60 years, and never more than 0.07 per cent of all capitalization in a year. They gained up to 0.34 per cent in a year.
 - **The size of every gain depends on the limit on positions.** The limit of 10 per cent is this model's own choice, and gains scale with it.
 - **The insiders' push is tied to cohesion.** This is this model's own choice.
 - **Insiders trade only top-100 firms.** They are one group, and the module does not say which owners belong to it. Outsiders are not divided either, so the module cannot say which of them lose.
 - **Forecasters are taken to foresee mergers.** They forecast earnings for each employee, so they are taken to know how many employees a firm will gain by buying.
 - **The correction arrives a year late.** A module sees only the list of firms as it stood at the start of a year.
-- **Only gains from changes in hype are counted.** With the owners module on, gains are taken in shares, and the module keeps no account of money.
+- **Only gains from changes in hype are counted.** With the owners module on, the module keeps no account of the money paid for the shares that change hands.
+- **What passes is measured against a year without insiders.** That year is this model's own choice of comparison. The book does not say against what the outsiders' loss is measured.
 - **The owners module does not learn of the trades of step 9** when it works out the mix of the two kinds of fund.
-- **The average level of hype affects nothing else.** Only the hype of the top 100 against the average, and the insiders' gains, have consequences.
+- **The average level of hype affects nothing else.** Only the hype of the top 100 against the average has consequences.
 - **The form of the two links to fear is this model's own choice.** The link to `systemic_fear` is based on the one sentence of the 2016 paper quoted above.
 - **The swings show no regular beat.** In trial runs they followed the wave of mergers and the periods of stagflation. The appendix to chapter 11 reports a cycle of four to five years.
-- **What trial runs show.** In trial runs of 60 years that started with 60,000 firms, the hype of the top 100 against the average rose from 1.00 to 1.36 in the first 14 years, during the first wave of mergers, with insiders holding their largest position. The yearly volume of mergers reached 0.99 per cent of all employees, against a peak of 0.76 without the module. Insiders then sold and were short four years later. Revealed hype for all firms was 0.93 while earnings were rising and 1.13 after they stopped, which is the direction the appendix reports. The running total that passed from outsiders to insiders was 6.1 per cent of all capitalization after 60 years. With the insiders' push switched off it was 1.4 per cent. With the push from acquisitions switched off it was 4.6 per cent, nearly all of it in the periods of stagflation.
+- **What trial runs show.** In trial runs of 60 years that started with 60,000 firms, the hype of the top 100 against the average rose from 1.00 to 1.36 in the first 14 years, during the first wave of mergers, with insiders holding their largest position. The yearly volume of mergers reached 0.99 per cent of all employees, against a peak of 0.76 without the module. Insiders then sold and were short four years later. Revealed hype for all firms was 0.93 while earnings were rising and 1.13 after they stopped, which is the direction the appendix reports. In the default run from 30,000 firms with seed 0, the running total that passed from outsiders to insiders was 2.9 per cent of all capitalization after 60 years. The insiders' part of what their talk added came to 7.3 per cent more. Before the module split the two, it counted all 10.2 per cent as taken from outsiders.
 - **What a full-size run shows.** In a run of 60 years from 300,000 firms, the wave of mergers was faster with the module. After 25 years the top 100 employed 12.0 per cent of all employees, against 8.3 per cent without it. Differential capitalization, which includes hype, was then 1,458 against 765. The first period of stagflation came five to seven years earlier, and a second period had begun when the run ended. Differential capitalization ended at 6,314, against 8,121. With the owners module also on, every figure the model prints was the same as with the hype module alone.
 
-What should happen: revealed hype for all firms together should stay near 1 over a long period. It should be below 1 while earnings rise and above 1 after they stop rising. During a wave of mergers the hype of the top 100 should rise against the average, insiders should be buyers, and mergers should be larger than without the module. When the wave slows, insiders should sell and then sell short, and the hype of the top 100 should fall back. Insiders should gain in nearly every year, and more with their push than without it.
+What should happen: revealed hype for all firms together should stay near 1 over a long period. It should be below 1 while earnings rise and above 1 after they stop rising. During a wave of mergers the hype of the top 100 should rise against the average, insiders should be buyers, and mergers should be larger than without the module. When the wave slows, insiders should sell and then sell short, and the hype of the top 100 should fall back. Insiders should gain from their trades over a whole swing, and lose in some years while they close a position. Their talk should bring them more than their trades take from outsiders.
 
 ---
 
