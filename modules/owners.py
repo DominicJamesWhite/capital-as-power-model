@@ -169,8 +169,8 @@ class Owners:
         'owners_fund_money': ('Money held by funds', 'share', "Money that the two kinds of fund hold, as a part of all capitalization."),
     }
 
-    def __init__(self, listed_one_in=500, sell_rate=0.05, control_block=0.10, save_wages=0.03,
-                 save_earnings=0.20, rich_direct=0.513, rich_wage_funds=0.153, rich_profit_funds=0.47,
+    def __init__(self, listed_one_in=500, sell_rate=0.05, control_block=0.10, save_wages=0.0,
+                 save_earnings=0.0, rich_direct=0.513, rich_wage_funds=0.153, rich_profit_funds=0.47,
                  top=100):
         self.listed_one_in = listed_one_in   # 1 firm in this many is listed and can be bought by funds (never fewer than the top 100)
         self.sell_rate = sell_rate           # part of their holding above the controlling block that direct owners of a listed firm offer each year
