@@ -88,6 +88,9 @@ was lent.
 A transfer can also be marked as a price: money that firms pay for something they get from the
 receiver, such as public services that the government sells. Like a loan, a price is not income to
 anybody and is not entered in the component. Unlike a loan, it gives nobody a holding of a debt.
+The core records what each firm paid as a price in the year, less what it received as one, in the
+added attribute PAID_AS_PRICE. In a merger the buyer takes the sum. The sales module takes each
+firm's amount out of that firm's own money.
 
 The government has one account. A module that makes the government pay more than its tax
 collects, or less, reports the gap, and the core adds up the gaps of all modules. The government
@@ -201,6 +204,9 @@ OWNERS = "owners"                  # the holders of firms' debt in a write-off: 
 PUBLIC_DEBT = "public debt"        # the name under which the core checks and lists the public debt that firms hold
 HELD = "public debt held"        # an added attribute: the government's debt that each firm holds, in money.
                                    # The debt module adds it; the core changes it by each year's loans (Model._settle).
+PAID_AS_PRICE = "paid as a price"  # an added attribute: what each firm paid as a price in the last year, less what it
+                                   # received as one, in money. The core adds it with the first price that firms pay or
+                                   # receive and sets it every year (Model._settle). No module may set it.
 
 # A firm that pays out all it has keeps this part of its earnings. It allows for rounding and is not
 # a rule of the model. Without it, a rounding error could leave earnings just below zero. Earnings of
@@ -1497,6 +1503,8 @@ class Model:
         government = None
         recording = sorted(name for name, c in L.info.items() if c.settled)    # the components that record transfers
         self.settlement = {"transfers": [], "parties": {}}
+        if PAID_AS_PRICE in L.extra:    # nothing was paid as a price this year, unless the settlement below says so
+            L.extra[PAID_AS_PRICE] = np.zeros(count)
         if comp_changes or wage_sets or recording or transfers or gaps:
             w0, e0, m0 = L.shared["wage"], L.e.copy(), L.markup().copy()
             old = {name: L.components[name].copy() for name in {c.name for c in comp_changes} | set(recording)}
@@ -1851,6 +1859,7 @@ class Model:
         net = {}                                    # for each module, what each firm received less what it paid
         lent_by_firm = np.zeros(count)              # what each firm lent the government, less what it repaid the firm
         paid_by_firm = np.zeros(count)              # for the check of the books: all that each firm paid, loans too
+        price_by_firm = np.zeros(count)             # what each firm paid as a price, less what it received as one
         loans = {"lent": 0.0, "repaid": 0.0}        # what firms lent the government in the year, and what it repaid them
         lent_by_party = {}                          # what each party other than firms lent the government, less what it repaid the party
         loans_received = {p: 0.0 for p in L.parties}   # loans and repayments that each party received, and paid
@@ -1865,6 +1874,8 @@ class Model:
                 elif t.loan and isinstance(t.receiver, str) and t.receiver == GOVERNMENT:
                     lent_by_firm[:] += paid_by_firms
                     loans["lent"] += float(paid_by_firms.sum())
+                if t.price:
+                    price_by_firm[:] += paid_by_firms
                 paid_by_firm[:] += paid_by_firms
                 row["paid_top"] = float(paid_by_firms[group].sum())
                 row["paid_side"] = float(paid_by_firms.sum())
@@ -1882,6 +1893,8 @@ class Model:
                 elif t.loan and isinstance(t.payer, str) and t.payer == GOVERNMENT:
                     lent_by_firm[:] -= share
                     loans["repaid"] += float(share.sum())
+                if t.price:
+                    price_by_firm[:] -= share
                 row["received_top"] = float(share[group].sum())
                 row["received_side"] = float(share.sum())
             else:
@@ -1932,6 +1945,12 @@ class Model:
             name = L.transfer_component(source)
             L.components[name] = np.where(L.n > 0, amounts / np.maximum(L.n, 1e-300), 0.0)
         L.refresh()
+        # What each firm paid as a price, less what it received as one. In a merger the buyer takes the sum.
+        if PAID_AS_PRICE not in L.extra and any(row["t"].price and (row["ask"] is not None or row["parts"] is not None)
+                                                for row in rows):
+            L.add_attribute(PAID_AS_PRICE, 0.0, 0.0, adds=True, owner="core")
+        if PAID_AS_PRICE in L.extra:
+            L.extra[PAID_AS_PRICE] = price_by_firm
         parties = {p: {"received": received[p], "paid": paid_out[p], "holds": L.holds.get(p),
                        "loans_received": loans_received[p], "loans_paid": loans_paid[p]}
                    for p in sorted(L.parties)}

@@ -56,6 +56,8 @@ firm's. Each check builds a small list of firms or a short run and tests one thi
 - 44: owners shut down a firm whose return to them fell short for 5 years in a row, whatever its size.
 - 45: the measures of spread over all firms, and the test that gives the privileges of the top 100 to another group.
 - 46: the coalitions module keeps a markup far below 1e-16 when it works out the war premium.
+- 47: a firm that pays a price pays all of it out of its own money, and lenders lend for prices and equipment
+  together no more than they kept.
 
 Check 6 also tests that the figures a module declares for the workbench are figures it supplies.
 
@@ -3189,6 +3191,128 @@ def check_owners_give_up():
           "of a levy that year.")
 
 
+def check_prices_by_firm():
+    """A firm that pays a price pays all of it out of its own money, and no other firm's money falls. What it cannot
+    pay, lenders lend it out of what they kept, and the failure module adds that to its debt. All that lenders lend,
+    for prices and equipment together, is no more than they kept. Owners' spending falls by the price."""
+    from modules.capacity import Capacity
+    from modules.sales import Sales, PRICE_LENT
+    from modules.failure import Failure
+    from core import PAID_AS_PRICE
+    BUYER = "agency"
+
+    def run(price, grow=1.0):
+        # The three firms of check 29. In the first year firm 1 doubles from 100 to 200, firm 0 grows by `grow`, and
+        # firm 2 pays `price` to a government agency that spends all it receives on what firms sell.
+        L = Ledger(employees=[1000.0, 100.0, 100.0], epe=0.15, industry=[0, 0, 0], sector_of_industry=[0],
+                   shared={"workforce": 1200.0})
+
+        class GrowAndCharge:
+            name, supplies = "grow", ("jobs_created",)
+
+            def __init__(self):
+                self.done = False
+
+            def start(self, L):
+                L.add_party(BUYER, buys=True)
+                return {"jobs_created": 0.0}
+
+            def propose(self, L, rng):
+                first, self.done = not self.done, True
+                out = [Publish("jobs_created", 100.0 + 1000.0 * (grow - 1.0) if first else 0.0, self.name)]
+                if first:
+                    out.append(Scale("employees", np.array([grow, 2.0, 1.0]), self.name))
+                    if price > 0:
+                        out.append(Transfer("a price", payer=np.array([0.0, 0.0, price]), receiver=BUYER,
+                                            source=self.name, price=True))
+                return out
+        sales = Sales(top=1, replaced=0.0, debt_by_size=False)
+        m = Model(L, [GrowAndCharge(), Capacity(), sales], top=1)
+        recorded = None
+        with np.errstate(divide="ignore"):
+            m.step()
+            recorded = L.extra[PAID_AS_PRICE].copy() if PAID_AS_PRICE in L.extra else np.zeros(3)
+            m.step()
+        return sales, recorded, m.L
+
+    none, _, _ = run(0.0)
+    some, paid, L_some = run(5.0)
+    much, paid_much, L_much = run(30.0)
+    # The core records each firm's price. Firm 2 earns 15, so of a price of 30 it can pay 15.
+    assert np.allclose(paid, [0.0, 0.0, 5.0]) and np.allclose(paid_much, [0.0, 0.0, 15.0])
+    # Without a price firm 2 keeps 1.875 of its own money. Each price comes out of it in full. Firms 0 and 1 have the
+    # same money of their own, and firm 1 buys the same equipment with it, whatever firm 2 pays.
+    base = none.firm["own_money"]
+    assert np.isclose(base[2], 1.875)
+    for s, price in ((some, 5.0), (much, 15.0)):
+        assert np.allclose(s.firm["own_money"], base - np.array([0.0, 0.0, price]))
+        assert np.allclose(s.firm["first"], none.firm["first"])
+    # What firm 2 could not pay, lenders lend it, and the failure module adds that to its debt and nobody else's.
+    assert np.allclose(L_some.extra[PRICE_LENT], [0.0, 0.0, 3.125]) and np.allclose(L_much.extra[PRICE_LENT], [0.0, 0.0, 13.125])
+    assert np.isclose(much.account["lent_for_price"], 13.125)
+    L = Ledger(employees=[1000.0, 100.0, 100.0], epe=0.15, industry=[0, 0, 0], sector_of_industry=[0],
+               shared={"workforce": 1200.0})
+    f = Failure()
+    f.register(L)
+    L.accounts["interest_share"] = 0.0
+    _, before, _, _ = f.year(L)
+    L.add_attribute(PRICE_LENT, [0.0, 0.0, 13.125], 0.0, adds=True)
+    _, after, _, _ = f.year(L)
+    assert np.allclose(after - before, [0.0, 0.0, 13.125])
+    # Lenders lend for the price and for equipment together no more than they kept and did not spend. Without a price
+    # firms 0 and 2 have 20.625 to lend, and firm 1 borrows all of it. With a price of 5, firm 0's 18.75 is all there
+    # is: lenders lend 3.125 to firm 2 and 15.625 to firm 1.
+    for s in (none, some, much):
+        a = s.account
+        assert a["lent_for_price"] + a["lent_for_plant"] + a["put_in_for_plant"] <= a["lenders_had"] * (1 + 1e-12)
+    assert np.isclose(none.account["lenders_had"], 20.625) and np.isclose(some.account["lenders_had"], 18.75)
+    assert np.allclose(some.firm["loans"], [0.0, 15.625, 0.0])
+    # When firm 0 grows to 1,100 as well, it spends all its own money on its own equipment, and nobody has money left
+    # to lend for the price. Firms 0 and 1 then buy less with their own money, in the same proportion, and lend firm 2
+    # the 3.125. The equipment bought is what owners could buy, and no more.
+    tight_free, _, _ = run(0.0, grow=1.1)
+    tight, _, _ = run(5.0, grow=1.1)
+    t, a = tight.firm, tight.account
+    assert np.allclose(t["price_lent"], [0.0, 0.0, 3.125]) and np.isclose(a["lenders_had"], 3.125)
+    ratio = t["first"][:2] / tight_free.firm["first"][:2]
+    assert np.isclose(ratio[0], ratio[1]) and ratio[0] < 1.0
+    assert np.isclose(t["first"].sum() + t["loans"].sum(), a["building"])
+    assert a["lent_for_price"] + a["lent_for_plant"] + a["put_in_for_plant"] <= a["lenders_had"] * (1 + 1e-12)
+    # The agency spends the price on goods, so owners buy that much less, equipment included, and spend no more than
+    # they had.
+    for s, price in ((some, 5.0), (much, 15.0)):
+        assert np.isclose(s.account["bought_by_owners"], none.account["bought_by_owners"] - price)
+        assert np.isclose(s.account["building"], none.account["building"] - price)
+        assert abs(s.account["owners_saved"]) < 1e-9
+    # With every module for 12 years from 3,000 firms, firms pay prices for public services taken over. In every year
+    # each firm's own money is its share less its own price, and lenders lend no more than they had.
+    import registry
+    from stage2 import starting_ledger
+    modules = registry.make(registry.plan())
+    sales = next(x for x in modules if x.name == "sales")
+    m = Model(starting_ledger(0, 3000), modules, seed=0)
+    prices = lent = 0.0
+    for _ in range(12):
+        record = m.L.extra[PAID_AS_PRICE].copy() if PAID_AS_PRICE in m.L.extra else np.zeros(len(m.L))
+        m.step()
+        a, s = sales.account, sales.firm
+        if s is None:
+            continue
+        prices += float(record.sum())
+        lent += a["lent_for_price"]
+        assert np.allclose(s["own_money"], s["share"] - record)
+        assert a["lent_for_price"] + a["lent_for_plant"] + a["put_in_for_plant"] <= a["lenders_had"] * (1 + 1e-9) + 1e-9
+        assert s["first"].sum() + s["loans"].sum() <= a["building"] * (1 + 1e-9) + 1e-9
+    assert prices > 0
+    print(f"46. Prices firm by firm: a firm with 1.88 of its own money pays a price of 5 and has -3.13; the other firms "
+          f"keep the same money and buy the same equipment with it. Lenders lend it the 3.13 out of the 18.75 that the "
+          f"others kept, and the failure module adds it to its debt alone. Lenders lend 15.63 to the firm that orders "
+          f"equipment, so they lend 18.75 in all, no more than they had. The agency that received the price spends it, "
+          f"and owners buy 5 less. When nobody has money left after their own equipment, the firms that buy with "
+          f"their own money buy less, in the same proportion, and lend it the 3.13. With every module for 12 years from 3,000 firms, firms pay {prices:,.0f} in prices, "
+          f"each out of its own money, and lenders lend {lent:,.0f} of it, within what they kept.")
+
+
 def check_privileged_group():
     """The measures of spread over all firms add up as their definitions say. By default the rules treat the 100
     largest firms of the year as dominant capital. In the test of `privileges` the core holds a group fixed from
@@ -3338,4 +3462,5 @@ if __name__ == "__main__":
     check_owners_give_up()
     check_privileged_group()
     check_war_premium_near_nothing()
-    print("All forty-six checks passed.")
+    check_prices_by_firm()
+    print("All forty-seven checks passed.")

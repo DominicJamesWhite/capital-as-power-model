@@ -32,7 +32,9 @@ THE RULE IN PLAIN WORDS
      shortfall, at the rate of the year, and its debt grows. So is a firm whose buyers did not
      pay back even its wages: the sales module reports what its lenders lent it for that loss.
      So is a firm that could not pay for its equipment from what it kept: the sales module reports
-     what lenders lent it for equipment, and that loan too is added at the rate of the year.
+     what lenders lent it for equipment, and that loan too is added at the rate of the year. So is
+     a firm that could not pay a price, such as for public services taken over, out of its own
+     money: the sales module reports what lenders lent it for the rest of the price.
   5. Lenders refuse to lend more when a firm has owed more than it is worth for three years
      in a row (`patience`). What it is worth is its capitalization, the price owners put on
      all its expected earnings. Owners then have had nothing left in the firm for years, and
@@ -212,7 +214,7 @@ do not follow its debt. Only a loan for equipment (sales module) pays for someth
 """
 import numpy as np
 from core import Dissolve, Scale, Publish, SetAttribute, WriteOff, OWNERS, dominant_positions
-from modules.sales import UNCOVERED, PLANT_LENT
+from modules.sales import UNCOVERED, PLANT_LENT, PRICE_LENT
 
 DEBT = "debt"            # each firm's debt, in money
 INTEREST = "interest"    # the interest a firm owes on it in a year, in money, at the rates at which it was lent
@@ -334,6 +336,9 @@ class Failure:
         # and what they lent it last year for equipment it could not pay for from what it kept (sales module, firm by firm)
         if PLANT_LENT in L.extra:
             short = short + L.extra[PLANT_LENT]
+        # and what they lent it last year for the part of a price it could not pay out of its own money (sales module)
+        if PRICE_LENT in L.extra:
+            short = short + L.extra[PRICE_LENT]
         new_interest = interest * (1.0 - 1.0 / self.term) + rate * (borrowed + short)
         return interest, planned + short, new_interest, interest > earnings
 
