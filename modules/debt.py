@@ -127,7 +127,19 @@ after 1984 (the rate fell from 22 to 14 per cent), and Hager and Baines ("The Ta
 Business", 2020) find from company accounts that after 1984 "the domestic ETR of the top decile
 increases slightly over the entire period, from 30 percent in 1984-89 to 34 percent in 2010-18",
 while the rate paid abroad fell from 47 to 25 per cent. So `owners_resist` may be too high by up
-to a third for a model with no abroad; the fit has not been redone on profits earned at home. In
+to a third for a model with no abroad. A fit on profits earned at home (all corporate profits less
+those received from the rest of the world), with the rise and the fall of military spending held
+apart in every part of the rule, gives other figures: a cut of 0.31 of a surplus (give or take
+0.16), a wearing down of 2.7 per cent a year (give or take 2.0), `kept_earnings` 0.18 (give or take
+0.18), `kept_wages` 0.060 (give or take 0.071), `war_earnings` 1.80 (give or take 0.51) and
+`war_wages` 0.28 (give or take 0.20). With them the default run from 30,000 firms gives the same
+unemployment over the last 20 years (4.93 per cent on average over seeds 0 to 5, against 4.92),
+and the rate on earnings ends 60 years at 0.63 to 0.82 of where it began, against 0.46 to 0.63. In
+US data the rate on profits earned at home fell from 45 per cent in 1951 to 17.5 per cent in 2017.
+They are not the defaults, because with them a run of the basic set and the sales module from
+3,000 firms (seed 0) stops in year 30. There one small firm's base markup, undercut by the same
+amount each year, falls below the smallest number the computer can hold. The same fault stops 4
+of 100 random mixes of modules at the present defaults. In
 terms of power: how much of what the government lacks owners let it take back, how much of what
 it does not need they take for themselves, and their steady power to resist being taxed.
 
