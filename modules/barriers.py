@@ -135,8 +135,8 @@ WHAT IS MISSING
 """
 import numpy as np
 from core import Scale, Found, Publish, Transfer, Exchange, OWNERS, ACQUISITION_PREMIUM, SUBSIDIARY_STOCK_PART
-from modules.failure import DEBT, INTEREST, WORTH_BEFORE
-from modules.sales import UNCOVERED, PLANT_LENT, PRICE_LENT
+from modules.failure import DEBT, INTEREST, WORTH_BEFORE, CORP_NET_CASH, HAS_BANK, LENDER_CUT
+from modules.sales import UNCOVERED, PLANT_LENT, PRICE_LENT, MONEY, SALES_BANK_LENT
 from modules.capacity import PLANT, SPLIT
 from modules.costcutting import CUT
 from modules.sales import PARTS
@@ -299,10 +299,16 @@ class Barriers:
                 for name in SPLIT + tuple(x for x in (CUT,) + PARTS if x in L.extra):
                     changes.append(Scale(name, factor, self.name))
                     extra[name] = L.extra[name][src] * np.array(new_n) / L.n[src]
-            # The new firm takes the debt, the interest and last year's loans that go with its employees (failure and
-            # sales modules), and its part of the seller's worth a year before, for the return to its owners.
+            if HAS_BANK in L.extra or LENDER_CUT in L.extra:
+                extra = {} if extra is None else extra
+                for name in (HAS_BANK, LENDER_CUT):
+                    if name in L.extra:
+                        extra[name] = L.extra[name][src].copy()
+            # The new firm takes the debt, the interest, the working money and last year's loans that go with its
+            # employees (failure and sales modules), and its part of the seller's worth a year before.
             part = np.array(new_n) / L.n[src]
-            split = tuple(x for x in (DEBT, INTEREST, WORTH_BEFORE, UNCOVERED, PLANT_LENT, PRICE_LENT) if x in L.extra)
+            split = tuple(x for x in (DEBT, INTEREST, WORTH_BEFORE, UNCOVERED, PLANT_LENT, PRICE_LENT,
+                                      MONEY, SALES_BANK_LENT, CORP_NET_CASH) if x in L.extra)
             changes.append(Found(np.array(new_n), None, L.h[src].copy(), L.d[src].copy(),
                                  np.array(new_ind, dtype=int), self.name, extra=extra,
                                  components=L.components_of(src), parent=src, part=part, split=split))

@@ -110,9 +110,10 @@ paid in the year of the sale. Every sale has a payer and a receiver, and the pay
   - A party that holds money can buy with what it has left at the end of the year (a sale marked
     `out_of_surplus`). It pays after the owners of firms have paid, out of what it still holds, and no
     more than it asked. If it has less left than it asked, it pays what it has and buys less. The funds
-    of the owners module use this to put into shares all the money they would otherwise keep. The
-    model creates no money and owners hold none from one year to the next, so money that a party keeps
-    is money that owners spent and did not have (the sales module, `owners_saved`).
+    of the owners module use this to put into shares all the money they would otherwise keep. When the
+    sales module keeps stocks of money (`Ledger.add_money`), firms, wage earners and non-bank owners
+    carry money from year to year and bank loans create deposits; without `money_stocks`, money that a
+    party keeps is money that owners spent and did not have (the sales module, `owners_saved`).
 
 A price can also be paid in the buyer's own shares: an exchange of ownership (Exchange). No money moves, so it is no
 transfer and changes nobody's money. The core records each exchange with its payer and receiver and the worth of the
@@ -293,6 +294,10 @@ PAID_IN_SHARES = "paid in shares"  # an added attribute: the worth of the shares
                                    # PAID_AS_PRICE is.
 PAID_FOR_FIRMS = "paid in sales"   # an added attribute: the part of PAID_AS_PRICE that the firm paid in sales, less what it
                                    # received in them: the price of firms, parts of firms and shares. Kept as PAID_AS_PRICE is.
+FIRM_NET_CASH = "net cash from transfers"   # an added attribute: all money each firm received in transfers, loans and sales in the
+                                            # last year, less all money it paid in them. Kept as PAID_AS_PRICE is.
+PAID_TO_OWNERS = "paid to owning parties"   # an added attribute: what each firm paid in the last year to parties that own parts of
+                                            # firms (`to_owner`, such as the sovereign fund). Kept as PAID_AS_PRICE is.
 
 # The premium paid in an acquisition, as a part of the target's worth. The offer premium averages 45 per cent of the
 # target's share price 42 trading days before the offer, in 6,150 control bids for US public targets, 1980 to 2008
@@ -706,6 +711,7 @@ class Ledger:
         self.extra_owner = {}    # the module that may set each owned attribute
         self.debts = {}          # the debts that firms hold and modules keep, by name (see add_debt)
         self.loans = {}          # the debts that firms owe, kept as books of loans, by name (see add_loans)
+        self.money = None        # the stocks of money that firms and parties hold in the sales account (see add_money)
         # Components of earnings per employee. At the start the whole markup is the base markup.
         base = np.broadcast_to(np.asarray(epe, dtype=float), size) / self.shared["wage"]
         self.components = {BASE: base.copy()}
@@ -779,6 +785,19 @@ class Ledger:
                               f"attribute must be one it added with itself as owner and with adds=True.")
         self.loans[name] = {"attribute": attribute, "owner": owner, "book": book, "flows": flows,
                             "interest_labels": tuple(interest_labels), "total": None}
+
+    def add_money(self, attribute, owner, state):
+        """Declare the stocks of money that firms and parties hold, so that the core checks them each year.
+        `attribute` is an added attribute, owned by `owner` and adding up in a merger, that holds each firm's money.
+        `state` is a function of no arguments that returns a dictionary for the last settled year: `ready` (True once a
+        year has been settled), `parties` (money held by each party outside `holds`), `holds_snapshot` (sum of `holds`
+        at the end of that year), `opening_total` (opening money before the first settled year, or None after),
+        `deposits_created` (bank deposits created by new loans in that year) and `deposits_repaid` (bank deposits
+        extinguished by loan repayments in that year)."""
+        if self.extra_owner.get(attribute) != owner or attribute not in self.extra_adds:
+            raise LedgerError(f"module '{owner}' declared money stocks on the attribute '{attribute}'. The attribute "
+                              f"must be one it added with itself as owner and with adds=True.")
+        self.money = {"attribute": attribute, "owner": owner, "state": state, "total": None}
 
     def hand_public_debt(self, parts):
         """Before the first year only: give parties other than firms their part of the opening public debt.
@@ -1544,6 +1563,42 @@ class Model:
                                  f"module publishes.", [d["owner"]])
                 self._flows[name] = {"lent": lent, "repaid": repaid, "written_off": written_off, "owed": owed}
             self._before_structure[name] = float(now.sum())
+        if L.money is not None:
+            m = L.money
+            a, owner = m["attribute"], m["owner"]
+            now = L.extra[a]
+            others = [c.source for c in changes if ((isinstance(c, Scale) and c.term == a)
+                      or (isinstance(c, SetAttribute) and c.name == a)) and c.source != owner]
+            ms = m["state"]()
+            firm_expected = float(ms["firm_total"])
+            self._unbalanced(float(now.sum()) - firm_expected, abs(firm_expected) + float(np.abs(now).sum()),
+                             f"What firms hold of '{a}' is not the money that '{owner}' accounted for.",
+                             others or [owner])
+            allowed_f = BOOKS_ROUNDING * (np.abs(now) + max(float(np.abs(now).sum()), self._income) / max(len(L), 1))
+            neg = now < -allowed_f
+            if neg.any():
+                worst = int(np.argmin(np.where(neg, now, 0.0)))
+                self._unbalanced(float(now[worst]), float(allowed_f[worst] / BOOKS_ROUNDING),
+                                 f"{int(neg.sum())} firms hold less than nothing in '{a}'. The gap is for the firm "
+                                 f"with the largest shortfall.", others or [owner], one_firm=True)
+            parties_m = dict(ms["parties"])
+            for p, val in sorted(parties_m.items()):
+                val = float(val)
+                if val < -BOOKS_ROUNDING * max(abs(val), self._income):
+                    self._unbalanced(val, abs(val), f"'{p}' holds less than nothing in money.", [owner])
+            if ms["ready"]:
+                prev = float(ms["opening_total"]) if m["total"] is None else m["total"]
+                created, repaid_m = float(ms["deposits_created"]), float(ms["deposits_repaid"])
+                total_now = float(now.sum()) + sum(float(v) for v in parties_m.values()) + float(ms["holds_snapshot"])
+                scale_m = abs(prev) + abs(total_now) + abs(created) + abs(repaid_m)
+                self._unbalanced(total_now - (prev + created - repaid_m), scale_m,
+                                 "All money held by firms and parties changed by more or less than the deposits "
+                                 "created by bank loans less the deposits extinguished by loan repayments.",
+                                 others or [owner])
+                m["total"] = total_now
+            self._money_before = float(now.sum())
+            self._money_ended = 0.0
+            self._money_state = ms
 
     def _check_loans(self, changes, closing):
         """After the year's transfers and before the year's mergers: each book of loans that firms owe (Ledger.add_loans).
@@ -1640,6 +1695,13 @@ class Model:
                              f"In the year's mergers the holdings of '{name}' did not pass to the buyers in full.",
                              merging)
             self._ended[name] = float(values[remove & ~bought].sum())
+        if L.money is not None:
+            values = L.extra[L.money["attribute"]]
+            before = self._money_before
+            self._unbalanced(float(values[~bought].sum()) - before, abs(before) + float(np.abs(values).sum()),
+                             f"In the year's mergers the holdings of '{L.money['attribute']}' did not pass to the "
+                             f"buyers in full.", merging)
+            self._money_ended = float(values[remove & ~bought].sum())
 
     def _check_books(self, opening, structural):
         """At the end of the year: what each firm and wage earners paid, every party's money and every debt that firms
@@ -1695,6 +1757,20 @@ class Model:
             if name == PUBLIC_DEBT:         # the holders that are not firms, and the whole debt
                 record[name]["held_by_parties"] = dict(sorted(L.public_debt_of_parties.items()))
                 record[name]["owed"] = end + sum(L.public_debt_of_parties.values())
+        if L.money is not None:
+            a = L.money["attribute"]
+            before, ended_m = self._money_before, self._money_ended
+            end_m = float(L.extra[a].sum())
+            self._unbalanced(end_m - (before - ended_m), abs(before) + abs(ended_m),
+                             f"New firms brought holdings of '{a}' that nobody lent or paid in.", founders)
+            ms = self._money_state
+            parties_m = {k: float(v) for k, v in sorted(ms["parties"].items())}
+            record["money"] = {"held_by_firms": end_m, "held_by_parties": parties_m,
+                               "holds_snapshot": float(ms["holds_snapshot"]),
+                               "deposits_created": float(ms["deposits_created"]),
+                               "deposits_repaid": float(ms["deposits_repaid"]),
+                               "ended_with_closing_firms": ended_m,
+                               "total": float(L.money["total"] or 0.0)}
         return record
 
     # ---- cancelling opposite moves in the markup components that multiply together
@@ -1920,7 +1996,7 @@ class Model:
         government = None
         recording = sorted(name for name, c in L.info.items() if c.settled)    # the components that record transfers
         self.settlement = {"transfers": [], "parties": {}}
-        for name in PAID_AS_PRICE, PAID_FOR_FIRMS, PAID_IN_SHARES:   # nothing was paid this year, unless the settlement says so
+        for name in PAID_AS_PRICE, PAID_FOR_FIRMS, PAID_IN_SHARES, FIRM_NET_CASH, PAID_TO_OWNERS:   # nothing was paid this year, unless the settlement says so
             if name in L.extra:
                 L.extra[name] = np.zeros(count)
         self.exchanges = self._settle_exchanges(exchanges, closing)
@@ -2394,6 +2470,8 @@ class Model:
         paid_by_firm = np.zeros(count)              # for the check of the books: all that each firm paid, loans too
         price_by_firm = np.zeros(count)             # what each firm paid as a price, less what it received as one
         sale_by_firm = np.zeros(count)              # the part of it paid and received in sales
+        cash_by_firm = np.zeros(count)              # all money each firm received in this settlement less all money it paid
+        to_owner_by_firm = np.zeros(count)          # what each firm paid to parties that own part of it (`to_owner`)
         prices = {p: {"price_received": 0.0, "price_paid": 0.0, "sale_received": 0.0, "sale_paid": 0.0}
                   for p in L.parties}                  # what each party received and paid as prices, and of that as sales
         loans = {"lent": 0.0, "repaid": 0.0}        # what firms lent the government in the year, and what it repaid them
@@ -2405,6 +2483,7 @@ class Model:
             t = row["t"]
             row["paid"] = float(total)
             if paid_by_firms is not None:
+                cash_by_firm[:] -= paid_by_firms
                 if not (t.loan or t.price or t.to_owner):   # money lent, paid as a price or paid to an owner does not lower earnings
                     net[t.source] = net.get(t.source, 0.0) - paid_by_firms
                 elif t.loan and isinstance(t.receiver, str) and t.receiver == GOVERNMENT:
@@ -2414,6 +2493,8 @@ class Model:
                     price_by_firm[:] += paid_by_firms
                 if t.sale:
                     sale_by_firm[:] += paid_by_firms
+                if t.to_owner:
+                    to_owner_by_firm[:] += paid_by_firms
                 # a sale is paid in full, beyond what the firm has (see the top of this file), and a payment out of
                 # what a firm received in the year is not paid out of its earnings before transfers
                 if not t.sale:
@@ -2445,6 +2526,7 @@ class Model:
                 elif t.loan and isinstance(t.payer, str) and t.payer == GOVERNMENT:
                     lent_by_firm[:] -= share
                     loans["repaid"] += float(share.sum())
+                cash_by_firm[:] += share
                 if t.price:
                     price_by_firm[:] -= share
                 if t.sale:
@@ -2598,6 +2680,14 @@ class Model:
             L.add_attribute(PAID_FOR_FIRMS, 0.0, 0.0, adds=True, owner="core")
         if PAID_FOR_FIRMS in L.extra:
             L.extra[PAID_FOR_FIRMS] = sale_by_firm
+        if FIRM_NET_CASH not in L.extra and rows:
+            L.add_attribute(FIRM_NET_CASH, 0.0, 0.0, adds=True, owner="core")
+        if FIRM_NET_CASH in L.extra:
+            L.extra[FIRM_NET_CASH] = cash_by_firm
+        if PAID_TO_OWNERS not in L.extra and any(row["t"].to_owner and row["ask"] is not None for row in rows):
+            L.add_attribute(PAID_TO_OWNERS, 0.0, 0.0, adds=True, owner="core")
+        if PAID_TO_OWNERS in L.extra:
+            L.extra[PAID_TO_OWNERS] = to_owner_by_firm
         parties = {p: {"received": received[p], "paid": paid_out[p], "holds": L.holds.get(p),
                        "loans_received": loans_received[p], "loans_paid": loans_paid[p], **prices[p]}
                    for p in sorted(L.parties)}
@@ -2784,9 +2874,16 @@ class Model:
                 given_by_firm += give
                 value = float(give.sum())
             if not isinstance(e.receiver, str):
-                parts = np.where(closing, 0.0, np.broadcast_to(np.asarray(e.receiver, dtype=float), count))
-                if value > 0 and parts.sum() <= 0:
+                raw_parts = np.broadcast_to(np.asarray(e.receiver, dtype=float), count)
+                if not np.all(np.isfinite(raw_parts)) or (raw_parts < 0).any() or (value > 0 and raw_parts.sum() <= 0):
                     raise LedgerError(f"the exchange '{e.label}' of module '{e.source}' names no firm to receive it")
+                parts = np.where(closing, 0.0, raw_parts)
+                if parts.sum() <= 0:                # no firm is left to receive it, so nobody gives or receives it
+                    if not isinstance(e.payer, str):
+                        given_by_firm -= give
+                    value = 0.0
+                elif isinstance(e.payer, str) and raw_parts.sum() > 0 and not np.array_equal(parts, raw_parts):
+                    value = value * (float(parts.sum()) / float(raw_parts.sum()))
                 if value > 0:
                     given_by_firm -= parts * (value / parts.sum())
             rows.append({"label": e.label, "source": e.source,

@@ -36,16 +36,19 @@ and employment come from the other modules, and the debt grows out of them.
      principal is what the lenders in the list hold. A bought firm's loans pass to its buyer,
      so a firm outside finance can hold some. The module declares the debt to the core, which
      checks each year that the holdings changed by what the module publishes as lent, less what
-     it publishes as repaid and written off, and come to the principal. No transfer backs these
-     numbers, and the module scales the holdings to its own principal, so the check cannot fail
-     for this module (see WHAT IS MISSING). Each firm
+     it publishes as repaid and written off, and come to the principal. With the sales module's
+     stocks of money on, new loans by finance firms create deposits in wage earners' money, and
+     principal repaid to finance firms extinguishes deposits; the failure module brings lenders'
+     deposit funding in line with the net change. Each firm
      receives the interest on what households owe it, whatever its other earnings. For example,
      two finance firms worth 300 and 100 that lend 40 in the year hold 30 and 10 of it.
-     With `finance_holds` off, each industry receives interest in proportion to its earnings
-     before interest, multiplied by a weight. The weight is 1 in an industry where dominant
-     capital holds nothing. It rises in proportion to `lender_weight` in an industry that the
-     100 largest firms hold entirely. Every firm in an industry receives the same proportion of
-     its other earnings, and a firm whose earnings are below zero receives nothing.
+     With `finance_holds` off, non-bank owners lend out of the money they hold (`owners_money`, up
+     to what they have) and receive principal repayments back into that money; each industry
+     receives interest in proportion to its earnings before interest, multiplied by a weight. The
+     weight is 1 in an industry where dominant capital holds nothing. It rises in proportion to
+     `lender_weight` in an industry that the 100 largest firms hold entirely. Every firm in an
+     industry receives the same proportion of its other earnings, and a firm whose earnings are
+     below zero receives nothing.
   8. The payment. The module proposes one transfer: wage earners pay the year's interest, and
      the firms receive it in the proportions of part 7. The core (the part of the code in
      core.py that keeps the list of firms and does the bookkeeping) settles it (see "The record
@@ -157,20 +160,19 @@ own choice. Three choices matter most:
   - The module measures the lag of wages against the best level of the last 10 years. So
     households forget a lower level as a grievance after 10 years.
   - Di Muzio and Robbins are not Nitzan and Bichler. They use the theory of capital as power
-    and add an account of money created as debt. This module uses that account only to say
-    that lending costs the lender nothing.
+    and add an account of money created as debt. With `finance_holds` on and the sales module's
+    money stocks active, household loans create deposits when lent and extinguish deposits when
+    repaid (see also McLeay, Radia and Thomas, "Money creation in the modern economy", Bank of
+    England Quarterly Bulletin, 2014 Q1).
 
 WHAT IS MISSING
 
-  - Lending and repayment move no money. Lenders pay nothing when they lend, and nobody receives
-    what households repay. The module only publishes the two amounts. The sales module still
-    adds what was lent, less what was repaid, to what wage earners spend, so firms receive sales
-    money that no party paid in a year when households borrow more than they repay. With the
-    sales module off, nothing follows from them.
-  - The core checks household debt only against the numbers this module publishes. The module
-    sets the principal to what lenders hold, works out the new principal from the year's
-    lending, repayment and write-offs, and scales the holdings to it (SetAttribute). So the
-    holdings match the published numbers by the module's own arithmetic.
+  - With the sales module off (or `money_stocks` off), nothing in the goods market follows from
+    what was lent or repaid.
+  - The core checks household debt against the numbers this module publishes, and checks the
+    resulting deposits in the sales module's money stocks. Within `finance_holds`, the module sets
+    the principal to what lenders hold, works out the new principal from the year's lending,
+    repayment and write-offs, and scales the holdings to it (SetAttribute).
   - Di Muzio and Robbins hold that the cost of interest forces growth and is passed into
     prices. The rule does neither.
   - Household debt is not traded. It has no price of its own apart from the published
@@ -201,12 +203,13 @@ class HouseholdDebt:
                 "household_debt_reach", "household_debt_shortfall", "household_debt_borrowing",
                 "household_debt_written_off", "household_debt_dominant", "household_debt_capital_share",
                 "household_debt_markup_part", "household_debt_placation", "household_debt_lent",
-                "household_debt_repaid", "household_debt_defaulted")
+                "household_debt_repaid", "household_debt_defaulted", "household_bank_lent",
+                "household_bank_repaid", "opening_household_deposits")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "household_debt": ("Household debt", "number", "Capitalized value of household interest, in money."),
         "household_debt_principal": ("Household debt owed", "number", "The money owed."),
-        "household_debt_lent": ("Money lent to households", "number", "New loans to households in the year. No money moves."),
-        "household_debt_repaid": ("Money repaid by households", "number", "Principal that households repaid in the year. No lender receives it."),
+        "household_debt_lent": ("Money lent to households", "number", "New loans to households in the year. Banks create deposits for them with finance_holds on; otherwise owners lend from their money."),
+        "household_debt_repaid": ("Money repaid by households", "number", "Principal that households repaid in the year. Repayment to banks extinguishes deposits; repayment to other holders returns to owners' money."),
         "household_debt_defaulted": ("Money written off", "number", "Household debt that lenders wrote off in the year."),
         "household_debt_pledged": ("Interest pledged from wages", "share", "Household interest as a part of the wage bill."),
         "household_debt_reach": ("Reach of household lending", "share", ""),
@@ -236,6 +239,7 @@ class HouseholdDebt:
         self.top = top
         self.reach = float(start_reach)
         self.principal = None                 # outstanding principal, in money
+        self._opening_deposits = 0.0          # opening deposits from household loans held by banks at the start
         self.pledged = 0.0                    # part of the wage bill paid as interest in the previous year
         self.kept = []                        # the wage that households keep, measured against prices, in recent years
 
@@ -244,10 +248,12 @@ class HouseholdDebt:
         L.add_component(INCOME, self.name, kind="income", transfers=True)   # the interest is a transfer that wage earners pay
         self.principal = (self.start_principal * L.shared["wage"] * L.n.sum() if not L.pays_own()
                           else self.start_principal * L.wage_bill())
+        self._opening_deposits = float(self.principal) if self.finance_holds else 0.0
         out = {key: 0.0 for key in self.supplies}
         out["household_debt_markup_part"] = np.ones(k)
         out["household_debt_reach"] = self.reach
         out["household_debt_principal"] = self.principal
+        out["opening_household_deposits"] = self._opening_deposits
         if self.finance_holds:
             # The firms in finance industries lend to households. A bought firm's loans pass to its buyer.
             self.finance = finance_industries(L)
@@ -300,10 +306,18 @@ class HouseholdDebt:
         if self.finance_holds:
             self.principal = float(np.maximum(L.extra[HOLDS], 0.0).sum())
 
-        # parts 3 and 4: borrowing and repayment
+        # parts 3 and 4: borrowing and repayment. With `finance_holds` off and money stocks kept, non-bank owners lend
+        # no more than the money they hold plus what households repay this year. Households repay no more than their
+        # money and half the wage bill plus new borrowing.
         borrowing = self.cover * self.reach * shortfall * wages
         repaid = self.principal * self.repay
-        self.principal = self.principal * (1 - self.repay) + borrowing
+        money_on = bool(A.get("money_stocks_on", 0.0))
+        if not self.finance_holds and money_on:
+            w_cap = min(repaid, max(0.5 * wages + float(A.get("wage_earners_money", 0.0)), 0.0))
+            borrowing = min(borrowing, 0.5 * max(float(A["owners_money"]), 0.0) + w_cap)
+        if money_on:
+            repaid = min(repaid, max(0.5 * wages + float(A["wage_earners_money"]) + borrowing, 0.0))
+        self.principal = max(self.principal - repaid, 0.0) + borrowing
 
         # parts 5 and 6: the interest, its limit, and default
         limit = self.ceiling * wages / rate
@@ -351,9 +365,12 @@ class HouseholdDebt:
             "household_debt_capital_share": float((base.sum() + interest) / (base.sum() + wages)),   # interest counted once
             "household_debt_markup_part": 1 / new,                                    # by industry; no module reads it
             "household_debt_placation": self.placate * borrowing / wages,             # part 9, read by the resistance module
-            "household_debt_lent": borrowing,                                         # the new loans of the year; no transfer backs them (WHAT IS MISSING)
-            "household_debt_repaid": repaid,                                          # the principal repaid this year; no transfer backs it, and no lender receives it
+            "household_debt_lent": borrowing,                                         # the new loans of the year
+            "household_debt_repaid": repaid,                                          # the principal repaid this year
             "household_debt_defaulted": written_off,                                  # the money written off this year
+            "household_bank_lent": borrowing if self.finance_holds else 0.0,
+            "household_bank_repaid": repaid if self.finance_holds else 0.0,
+            "opening_household_deposits": self._opening_deposits,
         }
         changes += [Publish(key, value, self.name) for key, value in out.items()]
 

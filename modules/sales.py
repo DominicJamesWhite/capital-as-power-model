@@ -28,19 +28,19 @@ firms sell.
   3a. People out of work. This module has the government pay each person out of work a part of
      the wage (`benefit`), from a tax at one rate on the wage bill and on earnings, set in law
      in the first year in the same way. Their pay is counted with what wage earners have.
-  4. Owners lay out on goods what firms pay out to them, kept level against the wage. Firms
-     decide two outlays: what they pay out, which moves each year part of the way toward a
-     part of what owners earned (`paid_out`), and the equipment of the year's new jobs, which
-     they order whatever they have kept. With the capacity module on, a job needs equipment only
-     where the firm's equipment did not already hold it. Firms also order the equipment that goes with
-     last year's cost cuts (cost cutting and capacity modules). Owners are paid first. Firms buy
-     equipment only with what is left after the payout (`plant_waits`), and the jobs whose equipment they
-     could not buy stay on order. The capacity module counts them again the next year, so equipment is counted
-     only when it is paid for. With the capacity module on, this is done firm by firm (`by_firm`; see
-     FIRM BY FIRM below). What firms keep is not decided. It is worked out at the
-     end of the year, as what owners earned less what was paid out to them, and published as a
-     result. Owners here are the owners of the firms and every party that receives payments as
-     a holder of debt.
+  4. Owners save `owners_save`, 0.15, of what firms pay out to them and lay out the rest on goods,
+     kept level against the wage. Firms decide two outlays: what they pay out, which moves each
+     year part of the way toward a part of what owners earned (`paid_out`), and the equipment of
+     the year's new jobs, which they order whatever they have kept. With the capacity module on, a
+     job needs equipment only where the firm's equipment did not already hold it. Firms also order
+     the equipment that goes with last year's cost cuts (cost cutting and capacity modules). Owners
+     are paid first. Firms buy equipment only with what is left after the payout (`plant_waits`),
+     and the jobs whose equipment they could not buy stay on order. The capacity module counts them
+     again the next year, so equipment is counted only when it is paid for. With the capacity
+     module on, this is done firm by firm (`by_firm`; see FIRM BY FIRM below). What firms keep is
+     not decided. It is worked out at the end of the year, as what owners earned less what was paid
+     out to them, and published as a result. Owners here are the owners of the firms and every
+     party that receives payments as a holder of debt.
   5. Firms buy from firms. A cost in a price that a module marks as laid out on what firms
      sell, such as the outlay on advertising, is collected from buyers and spent in the same
      year. It is on both sides of the account and is never unsold.
@@ -82,15 +82,40 @@ Owners then respond, and each response lowers the unsold amount:
     expect to earn at least the normal rate of return. Otherwise, shut down" (chapter 12, "Is
     free competition free of power?").
 
-Owners' money is accounted for in full. What owners had, after what they lent the government,
-households and firms, is what they bought plus what they saved (`owners_saved`). Owners save
-nothing unless wage earners and the government bought every good offered. The reason is that
-owners' income is the priced earnings less what was unsold, plus the transfers they received.
-In a year when something is unsold, that income equals what owners laid out. In a year when
-nothing is unsold, it equals the goods left after wage earners and the government bought. So
-owners never hold money that found no goods, and nothing is carried for them into the next
-year. When owners and firms plan to lay out more than is left, the part of the plan they could
-not carry out is reported (`owners_short`). It is a plan they had no money for, not money.
+With `money_stocks` on (the default), every firm and every group of buyers carries its money
+from year to year, and the core checks at the end of each year that all money held changed by
+the deposits that bank loans created less the deposits that loan repayments extinguished:
+
+  - Opening deposits equal the deposit funding of banks in the first year (`opening_deposits`
+    from the failure module, or `opening_deposits_share`, 0.224 of opening sales, when the
+    failure module is off), plus any opening bank loans to households. From the Federal
+    Reserve's Financial Accounts for the fourth quarter of 2019 (Z.1, tables F.2.2.s, F.2.3.s,
+    L.102, L.108, L.204 and L.205, $15,526 billion of private depository checkable, time and
+    savings deposits), firms start with `firm_deposit_share`, 0.27 ($4,158 billion, shared by
+    opening sales), wage earners with `wage_deposit_share`, 0.20 (about three tenths of
+    household deposits in the Distributional Financial Accounts, held as a transaction buffer
+    and not spent down in the first year), and non-bank owners and debt holders (`owners_money`,
+    treating equity and debt owners as one absentee pool after chapter 12, "Equity versus debt"
+    and "Fractions of capital", and Hager 2016, chapter 2, Table 3) with the remaining 0.53.
+  - Each bank loan by a finance firm (corporate rollovers, equipment loans, price loans,
+    operating-loss loans and household bank loans) creates a matching deposit ("whenever a bank
+    makes a loan, it simultaneously creates a matching deposit in the borrower's bank account":
+    McLeay, Radia and Thomas, Bank of England Quarterly Bulletin, 2014 Q1; Di Muzio and
+    Robbins, Debt as Power, 2016 — an account added to Capital as Power rather than given in
+    the 2009 book). Each principal repayment in cash to a finance firm extinguishes deposits.
+    Non-bank loans (`outside_part` in the failure module, or household debt with `finance_holds`
+    off) and new equity for equipment (`put_in_for_plant`) are paid out of `owners_money` and
+    create no money. When a firm's bank cuts lending after losses (failure module, `loss_cut`),
+    its bank loan for new equipment is cut in the same proportion, rationing its equipment and
+    jobs (Chodorow-Reich, Quarterly Journal of Economics, 2014). Cash held by a firm that
+    closes passes back into `owners_money`.
+  - In the flow account, what owners had, after what they lent the government, households and
+    firms, is what they bought plus `owners_saved`. Across firms and non-bank owners together,
+    their combined money balances plus what agencies hold for them rise each year by
+    `owners_saved` plus net bank deposit creation (`deposits_created` less `deposits_repaid`).
+    When owners and firms plan to lay out more than is bought, the shortfall is reported as
+    `owners_short`. With `money_stocks` off (and `owners_save` at 0), no money is carried for
+    firms or owners from one year to the next.
 
 When nothing is unsold, none of these happens. The module also reports each year whether the
 two conditions of accumulation hold: differential capitalization that is not falling, and a
@@ -157,8 +182,22 @@ from the national accounts of the United States for 1947 to 2019 (Bureau of Econ
     0.29 in half of the years), is the result that this module publishes as `kept_part`, and
     a test of the account, not a setting. In the accounts it is what others spent beyond what
     they received: firms' keeping less their building moved with the government's borrowing
-    (correlation 0.75 from year to year). The figures leave out what owners save out of the
-    income paid to them, which the accounts do not separate from the saving of wage earners.
+    (correlation 0.75 from year to year). The national accounts do not separate what owners save
+    out of the income paid to them from the saving of wage earners; that part is measured from
+    household tax and wealth data (`owners_save` below).
+  - `owners_save`, 0.15. The part of their payout that owners save into `owners_money` rather
+    than spending on consumer goods, measured from micro and tax data rather than given by
+    Nitzan and Bichler directly. Emmanuel Saez and Gabriel Zucman ("Wealth Inequality in the
+    United States since 1913: Evidence from Capitalized Income Tax Data", Quarterly Journal of
+    Economics, 2016, Figure VI) measure the average saving rate of the richest 1 per cent of
+    United States households at 35 to 36 per cent of distributional national income, which
+    already includes corporate retained earnings imputed to shareholders (`1 - paid_out = 0.25`
+    above). Removing corporate saving avoids double-counting: `(0.36 - 0.25) / 0.75 = 0.147`
+    (0.15), so capitalists retain in firms or save personally `0.25 + 0.75 x 0.15 = 0.36` of
+    capitalist income; Atif Mian, Ludwig Straub and Amir Sufi ("The Saving Glut of the Rich",
+    Quarterly Journal of Economics, 2021) find that this extra saving finances household and
+    public debt. In terms of power: owners accumulate liquid claims rather than consuming all
+    that firms pay out.
   - `job_cost`, 1.6. The net stock of private nonresidential fixed assets at current cost, as
     years of national income less corporate profit and net interest (Bureau of Economic
     Analysis, 1951 to 2019): median 1.62, half of the years between 1.46 and 1.74
@@ -392,7 +431,8 @@ they are not among the goods offered; their pay is counted with what wage earner
 """
 import numpy as np
 from core import (ScaleComponent, SetComponent, SetAttribute, Publish, Transfer, top_positions, concert_of, lend_to_government,
-                  WAGE_EARNERS, GOVERNMENT, OWNERS, RETIRED, ROUNDING, PAID_AS_PRICE, PAID_FOR_FIRMS)
+                  WAGE_EARNERS, GOVERNMENT, OWNERS, RETIRED, ROUNDING, PAID_AS_PRICE, PAID_FOR_FIRMS,
+                  FIRM_NET_CASH, PAID_TO_OWNERS)
 from industries import buyer_mix, finance_industries
 from modules.capacity import plant_held, cuts_held, cuts_ordered
 
@@ -435,6 +475,12 @@ PLANT_LENT = "lent for plant"           # what lenders lent the firm last year f
 PRICE_LENT = "lent for a price"         # what lenders lent the firm last year for the part of a price, such as for public
                                         # services taken over, that it could not pay out of its own money, in money;
                                         # the failure module adds it to the firm's debt
+MONEY = "money held"                    # each firm's stock of money at the end of the last year accounted (`money_stocks`)
+SALES_BANK_LENT = "bank part of sales loans"   # the bank-lent part of UNCOVERED + PLANT_LENT + PRICE_LENT (`money_stocks`)
+_CORP_NET_CASH = "net cash from corporate loans"
+_HAS_BANK = "bank share of new loans"
+_LENDER_CUT = "lender credit cut"
+_GOV_BUYERS = "government agencies that buy"
 # The jobs of each firm's order, and the equipment for cuts, that nobody paid for: these stay on order (capacity module).
 from modules.capacity import UNPAID, UNPAID_CUTS     # noqa: E402
 # Attributes for production held back firm by firm (`held_by_firm`). Each is in jobs, so that a buyer that adds its
@@ -474,7 +520,8 @@ class Sales:
     supplies = ("unsold", "sold_part", "sales_cut", "bought_not_built", "sales_account", "kept_part",
                 "deficit_part", "benefit_paid", "accumulation_differential", "accumulation_share", "crisis_of_capital",
                 "plant_unpaid", "payers_part", "plant_lent_part", "plant_debt_part", "sales_growth_top_percent",
-                "sales_growth_rest", "sales_growth_spread")
+                "sales_growth_rest", "sales_growth_spread", "money_stocks_on", "firms_money", "owners_money",
+                "wage_earners_money", "deposits_created", "deposits_repaid")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "unsold": ("Unsold part", "share", "Part of the value that firms offered last year that nobody bought."),
         "sold_part": ("Priced earnings received", "share", "Part of the earnings that firms priced for last year that owners received."),
@@ -493,13 +540,24 @@ class Sales:
         "sales_growth_top_percent": ("Sales growth of the largest firms", "rate", "Growth of what the largest 1 per cent of firms by last year's sales sold, from the year before to last year."),
         "sales_growth_rest": ("Sales growth of the other firms", "rate", "Growth of what the other 99 per cent of firms sold, from the year before to last year. Firms founded in the year are left out."),
         "sales_growth_spread": ("Spread of firms' sales growth", "rate", "Standard deviation, across firms, of the logarithm of each firm's sales against its sales the year before."),
+        "firms_money": ("Money held by firms", "number", "Working money balances held by firms at the end of last year."),
+        "owners_money": ("Money held by non-bank owners", "number", "Money held outside firms and banks by absentee owners and debt holders at the end of last year."),
+        "wage_earners_money": ("Money held by wage earners", "number", "Transaction balances and unspent money held by wage earners at the end of last year."),
+        "deposits_created": ("Bank deposits created", "number", "New bank deposits created by loans to firms and households last year."),
+        "deposits_repaid": ("Bank deposits repaid", "number", "Bank deposits extinguished by loan principal repayments last year."),
     }
 
     def __init__(self, job_cost=1.6, price_give=0.5, held_back=1.0, buy_instead=1.0, paid_out=0.75,
                  payout_follows=0.5, benefit=0.13, judged_over=5, significant=0.01, top=100,
                  replaced=0.08, plant_waits=True, by_firm=True, pays_below=1.0, growing_pays=0.74, debt_part=0.54,
                  debt_by_size=True, small_debt_part=0.47, middle_debt_part=0.76, large_debt_part=0.86,
-                 switching=3.9, named=True, held_by_firm=True):
+                 switching=3.9, named=True, held_by_firm=True, money_stocks=True, owners_save=0.15,
+                 firm_deposit_share=0.27, wage_deposit_share=0.20, opening_deposits_share=0.224):
+        self.money_stocks = money_stocks          # keep stocks of money for firms and parties, with bank deposit creation and repayment
+        self.owners_save = owners_save            # part of payouts saved into `owners_money` rather than spent on consumer goods (Saez and Zucman 2016: 0.36 total less 0.25 corporate saving, over 0.75 paid out)
+        self.firm_deposit_share = firm_deposit_share      # part of opening deposits held by firms (Financial Accounts, Z.1, 2019Q4: 0.27)
+        self.wage_deposit_share = wage_deposit_share      # part of opening deposits held by wage earners as a transaction buffer (Z.1 / DFA, 2019Q4: 0.20)
+        self.opening_deposits_share = opening_deposits_share  # opening deposits as a part of sales when the failure module is off (FDIC / Z.1, 2019Q4: 0.224)
         self.held_by_firm = held_by_firm  # each firm holds back its own production for its own unsold goods;
                                           # False: the firms that act in concert hold back the unsold part of their goods together, and no other firm holds back
         self.named = named              # a government agency that names the firms it buys from buys from them;
@@ -537,9 +595,25 @@ class Sales:
         self.agencies_held = 0.0        # the money agencies held at the end of the year before the year accounted
         self.dk, self.share = [], []    # differential capitalization and the capitalist share, year by year
         self.account = {}               # the last account, in money
+        self._step = 0
+        self._money_ready = False
+        self._opening_holds = 0.0
+        self._last_holds = 0.0
+        self._last_firm_total = 0.0
+        self._owners_money = 0.0
+        self._wages_money = 0.0
+        self._wages_buffer = 0.0
+        self._money_state = {"ready": False, "firm_total": 0.0,
+                             "parties": {WAGE_EARNERS: 0.0, OWNERS: 0.0, _GOV_BUYERS: 0.0},
+                             "holds_snapshot": 0.0, "opening_total": 0.0,
+                             "deposits_created": 0.0, "deposits_repaid": 0.0}
+        self._settled_money = None
 
     def register(self, L):
         L.add_attribute(UNCOVERED, 0.0, 0.0, adds=True, owner=self.name)
+        if self.money_stocks:
+            L.add_attribute(MONEY, 0.0, 0.0, adds=True, owner=self.name)
+            L.add_attribute(SALES_BANK_LENT, 0.0, 0.0, adds=True, owner=self.name)
         # A buyer keeps its own price of last year and adds the sales of the firms it buys.
         L.add_attribute(LAST_PRICE, 0.0, 0.0, owner=self.name)
         L.add_attribute(LAST_SALES, 0.0, 0.0, adds=True, owner=self.name)
@@ -557,19 +631,28 @@ class Sales:
         L.add_component(REPLACED, self.name, kind="cost", values=each, default=each, bought_from_firms=True)
 
     def cash_for_sales(self, L):
-        """What each firm can pay in cash this year for firms it buys without borrowing: its earnings less what it pays
-        out to its owners (`payout`, or the part `paid_out` of its earnings before the account firm by firm has one), less
-        what it paid last year as other prices. A buyer pays the rest of a price in its own shares (core.py)."""
+        """What each firm can pay in cash this year for firms it buys without borrowing: its money balance (`MONEY`,
+        when `money_stocks` is on) plus its earnings less what it pays out to its owners (`payout`, or the part
+        `paid_out` of its earnings before the account firm by firm has one), less what it paid last year as other
+        prices. A buyer pays the rest of a price in its own shares (core.py)."""
         earned = np.maximum(L.earnings(), 0.0)
         if PAYOUT in L.extra and self.payout_holders is not None:
             out = np.maximum(L.extra[PAYOUT], 0.0) * L.shared["wage"]
         else:
             out = self.paid_out * earned
         other = L.extra[PAID_AS_PRICE] - L.extra.get(PAID_FOR_FIRMS, 0.0) if PAID_AS_PRICE in L.extra else 0.0
-        return np.maximum(earned - out - np.maximum(other, 0.0), 0.0)
+        flow = np.maximum(earned - out - np.maximum(other, 0.0), 0.0)
+        if self.money_stocks and self._money_ready and MONEY in L.extra:
+            return np.maximum(L.extra[MONEY], 0.0) + flow
+        return flow
+
+    def money_state(self):
+        return self._money_state
 
     def start(self, L):
         L.set_cash_rule(self.cash_for_sales)
+        if self.money_stocks:
+            L.add_money(MONEY, self.name, self.money_state)
         L.add_component(PRICE_CUT, self.name)
         L.add_component(SHORTFALL, self.name, group=SHORTFALL, unpriced=True)
         L.add_component(CARRIED, self.name, kind="cost")
@@ -577,7 +660,8 @@ class Sales:
         return {"unsold": 0.0, "sold_part": 1.0, "sales_cut": 0.0, "bought_not_built": 0.0, "sales_account": {}, "kept_part": 0.0,
                 "deficit_part": 0.0, "benefit_paid": 0.0, "accumulation_differential": 1.0, "accumulation_share": 1.0, "crisis_of_capital": 0.0,
                 "plant_unpaid": 0.0, "payers_part": 1.0, "plant_lent_part": 0.0, "plant_debt_part": 0.0, "sales_growth_top_percent": 0.0,
-                "sales_growth_rest": 0.0, "sales_growth_spread": 0.0}
+                "sales_growth_rest": 0.0, "sales_growth_spread": 0.0, "money_stocks_on": 0.0, "firms_money": 0.0,
+                "owners_money": 0.0, "wage_earners_money": 0.0, "deposits_created": 0.0, "deposits_repaid": 0.0}
 
     def reckon(self, L, asked):
         """The account of the year just ended, in money. Returns it as a dictionary."""
@@ -638,6 +722,11 @@ class Sales:
         # What each party had to spend.
         # Retired people (ages module) spend all they receive, as wage earners do, so they are counted with them.
         retired = float(flows.get(RETIRED, {}).get("received", 0.0))
+        self._settled_money = None
+        if self.money_stocks and self._step >= 2:
+            return self._reckon_money(L, asked, wages, priced, outlays, goods, offered, flows, net, organs,
+                                      holders, to_firms, lent, repaid, borrowed, as_price, sold_for, bought_for,
+                                      into_funds, to_owning, agencies_rise, sales_to_firms, retired)
         has_wages = (max(wages + net.get(WAGE_EARNERS, 0.0) + lent - repaid, 0.0) + retired
                      + self.carried[WAGE_EARNERS])
         # The government buys through the agencies that a module names as buyers. What it collects and does not
@@ -694,7 +783,8 @@ class Sales:
         by_wages, by_government = has_wages * part, has_government * part
         self.carried = {WAGE_EARNERS: has_wages - by_wages, GOVERNMENT: has_government - by_government}
         rest = max(goods - by_wages - by_government, 0.0)
-        on_goods = max(outlay - into_funds, 0.0)          # owners lay out what they did not pay into funds
+        save_rate = self.owners_save if self._step >= 2 else 0.0
+        on_goods = max((1.0 - save_rate) * max(outlay - into_funds, 0.0), 0.0)   # owners lay out what they did not save or pay into funds
         by_owners = min(on_goods + building, rest)
         unsold = rest - by_owners
         if unsold < 1e-12 * offered:                      # a rounding error is not unsold goods
@@ -702,7 +792,7 @@ class Sales:
         if self.firm is not None:
             # What owners had left for equipment and to lend after the payout, with what they received for firms and
             # shares they sold, less what they paid for others, and what firms received for parts they sold.
-            self.firm["money"] = max(rest - min(outlay, rest) + sold_for - bought_for + sales_to_firms, 0.0)
+            self.firm["money"] = max(rest - min(on_goods, rest) + sold_for - bought_for + sales_to_firms, 0.0)
         if self.plant_waits:
             # Firms keep their payout and delay building: what owners had no money for is equipment not bought,
             # and its jobs stay on order for next year.
@@ -737,8 +827,288 @@ class Sales:
                 "bought_by_owners": by_owners, "bought_by_firms": outlays, "unsold": unsold,
                 "wage_earners_had": has_wages, "government_had": has_government,
                 "owners_had": had, "owners_income": income, "owners_saved": had - by_owners + agencies_rise,
+                "owners_on_goods": on_goods,
                 "held_for_owners_by_agencies": agencies_rise, "paid_to_owning_parties": to_owning,
                 "owners_short": max(on_goods + ordered - by_owners, 0.0), "lent_to_firms": beyond,
+                "paid_into_funds": into_funds, "owners_sold_for": sold_for, "owners_bought_for": bought_for,
+                "owners_outlay": outlay, "kept": income - outlay, "building": building, "building_ordered": ordered,
+                "building_for_cuts": self.job_cost * wage * for_cuts,
+                "replacement": replacement,
+                "net_building": net_building, "lent": lent, "repaid": repaid,
+                "borrowed_by_government": borrowed, "to_firms": to_firms, "paid_as_price": as_price,
+                "kept_for_next_year": self.carried[WAGE_EARNERS] + self.carried[GOVERNMENT]}
+
+    def _reckon_money(self, L, asked, wages, priced, outlays, goods, offered, flows, net, organs,
+                      holders, to_firms, lent, repaid, borrowed, as_price, sold_for, bought_for,
+                      into_funds, to_owning, agencies_rise, sales_to_firms, retired):
+        """Reckon the year just ended with stocks of money carried by firms and parties (`money_stocks` on)."""
+        A, wage, n, count = L.accounts, L.shared["wage"], L.n, len(L)
+        wages_firm = n * wage * L.own_pay()
+        priced_firm = n * wage * asked
+        outlays_firm = n * wage * L.outlays_on_firms()
+
+        # 1. Opening stocks of money at the start of the year accounted.
+        if self._step == 2:
+            M_0 = ((float(A["opening_deposits"]) if "opening_deposits" in A else self.opening_deposits_share * offered)
+                   + float(A.get("opening_household_deposits", 0.0)))
+            f_sh, w_sh = self.firm_deposit_share, self.wage_deposit_share
+            o_sh = max(1.0 - f_sh - w_sh, 0.0)
+            s0 = n * L.p
+            m_open = (f_sh * M_0) * s0 / s0.sum() if s0.sum() > 0 else np.full(count, (f_sh * M_0) / max(count, 1))
+            m_wages_open = w_sh * M_0
+            self._wages_buffer = m_wages_open
+            m_gov_open = 0.0
+            m_owners_open = o_sh * M_0
+            opening_total = M_0 + self._opening_holds
+        else:
+            m_open = np.maximum(L.extra[MONEY].copy(), 0.0)
+            ended_m = max(self._last_firm_total - float(m_open.sum()), 0.0)
+            m_owners_open = self._owners_money + ended_m
+            m_wages_open = self._wages_money
+            m_gov_open = self.carried[GOVERNMENT]
+            opening_total = None
+
+        holds_now = sum(float(v) for v in L.holds.values())
+        trans_firms = L.extra[FIRM_NET_CASH].copy() if FIRM_NET_CASH in L.extra else np.zeros(count)
+        to_owner_firm = L.extra[PAID_TO_OWNERS].copy() if PAID_TO_OWNERS in L.extra else np.zeros(count)
+        price_paid_firm = L.extra[PAID_AS_PRICE].copy() if PAID_AS_PRICE in L.extra else np.zeros(count)
+        corp_firms = L.extra[_CORP_NET_CASH].copy() if _CORP_NET_CASH in L.extra else np.zeros(count)
+        corp_bank_lent = float(A.get("corp_bank_lent", 0.0))
+        corp_bank_repaid = float(A.get("corp_bank_repaid", 0.0))
+        corp_nb_lent = float(A.get("corp_nb_lent", 0.0))
+        corp_nb_repaid = float(A.get("corp_nb_repaid", 0.0))
+        corp_wage_repaid = float(A.get("corp_wage_repaid", 0.0))
+        has_bank = L.extra[_HAS_BANK].copy() if _HAS_BANK in L.extra else np.full(count, 1.0 - 0.325)
+        lender_cut = L.extra[_LENDER_CUT].copy() if _LENDER_CUT in L.extra else np.ones(count)
+
+        hh_bank_lent = float(A["household_bank_lent"]) if "household_bank_lent" in A else 0.0
+        hh_bank_repaid = float(A["household_bank_repaid"]) if "household_bank_repaid" in A else 0.0
+        hh_nb_lent = lent - hh_bank_lent
+        hh_nb_repaid = repaid - hh_bank_repaid
+
+        wages_trans = net.get(WAGE_EARNERS, 0.0) + net.get(RETIRED, 0.0)
+        owner_parties = [p for p in sorted(flows) if p not in (WAGE_EARNERS, RETIRED)
+                         and p not in L.buyers and p not in L.holds]
+        owners_trans_cash = sum(net[p] for p in owner_parties)
+
+        # 2. Wage earners and government buying agencies.
+        total_wages_cash = m_wages_open + wages + wages_trans + lent - repaid + corp_wage_repaid
+        buf = min(self._wages_buffer, max(total_wages_cash, 0.0))
+        has_wages = max(total_wages_cash - buf, 0.0)
+        has_government = m_gov_open + organs
+        first_sum = has_wages + has_government
+        part = min(1.0, goods / first_sum) if first_sum > 0 else 1.0
+        by_wages, by_government = has_wages * part, has_government * part
+        self.carried = {WAGE_EARNERS: has_wages - by_wages, GOVERNMENT: has_government - by_government}
+        m_wages_end = total_wages_cash - by_wages
+        m_gov_end = self.carried[GOVERNMENT]
+        rest = max(goods - by_wages - by_government, 0.0)
+
+        # 3. Planned payouts and equipment orders.
+        held = plant_held(L)
+        added = float(A.get("jobs_created", 0.0)) if held is None else float(np.maximum(n - held, 0.0).sum())
+        cuts = cuts_ordered(L)
+        for_cuts = 0.0 if cuts is None else float(cuts.sum())
+        ordered = self.job_cost * wage * (added + for_cuts)
+        replacement = float((n * wage * L.components.get(REPLACED, 0.0)).sum())
+        idle = 0.0 if held is None else float(np.maximum(held - n, 0.0).sum())
+        outlay = max(self.payout, 0.0) * wage
+        self.firm = None
+        if self.by_firm and held is not None:
+            jobs = np.maximum(n - held, 0.0)
+            cut_jobs = np.zeros(count) if cuts is None else cuts
+            order = self.job_cost * wage * (jobs + cut_jobs)
+            usual = np.maximum(L.extra[PAYOUT], 0.0) if self.payout_holders is not None else n * asked
+            if self.payout_holders is None:
+                self.payout_holders = 0.0
+            earned = np.maximum(L.earnings(), 0.0)
+            pays = order <= self.pays_below * earned
+            paid = np.where(pays, 1.0, self.growing_pays) * usual * wage
+            price_o = L.extra[PAID_AS_PRICE] if PAID_AS_PRICE in L.extra else np.zeros(count)
+            gross = np.abs(price_o)
+            if PAID_FOR_FIRMS in L.extra:
+                price_o = price_o - L.extra[PAID_FOR_FIRMS]
+            price_o = np.where(price_o > ROUNDING * np.maximum(gross, earned), price_o, 0.0)
+            paid = np.where(price_o > 0, np.minimum(paid, np.maximum(earned - price_o, 0.0)), paid)
+            outlay = float(paid.sum()) + max(self.payout_holders, 0.0) * wage
+            self.firm = {"jobs": jobs, "cut_jobs": cut_jobs, "order": order, "usual": usual, "paid": paid, "pays": pays,
+                         "held": held}
+            target_priv = max(float(paid.sum()) - to_owning, 0.0)
+            w_priv = np.maximum(paid - to_owner_firm, 0.0)
+            want_priv_div = (target_priv * w_priv / w_priv.sum() if w_priv.sum() > 0
+                             else (paid * (target_priv / paid.sum()) if paid.sum() > 0 else np.zeros(count)))
+            d_p = self.debt_parts(L, held)
+        else:
+            target_priv = max(outlay - to_owning, 0.0)
+            w_priv = np.maximum(priced_firm, 0.0)
+            want_priv_div = (target_priv * w_priv / w_priv.sum() if w_priv.sum() > 0
+                             else np.full(count, target_priv / max(count, 1)))
+            d_p = None
+
+        named = []
+        if self.named:
+            for p in sorted(flows):
+                attribute = L.orders.get(p) if p in L.buyers else None
+                weight = np.maximum(L.extra[attribute], 0.0) if attribute in L.extra else None
+                if weight is not None and weight.sum() > 0 and flows[p]["received"] > 0:
+                    named.append((flows[p]["received"] * part, weight / weight.sum()))
+        on_named = sum(amount for amount, _ in named)
+
+        m_owners_pre = m_owners_open + owners_trans_cash + (corp_nb_repaid - corp_nb_lent) + (hh_nb_repaid - hh_nb_lent)
+        planned_on_goods = max((1.0 - self.owners_save) * max(outlay - into_funds, 0.0), 0.0)
+        pos_price = np.maximum(price_paid_firm, 0.0)
+
+        def eval_pass(on_g, pl, allow_snap=True):
+            by_o = min(on_g + pl, rest)
+            uns = rest - by_o
+            if allow_snap and uns < 1e-12 * offered:
+                by_o, uns = rest, 0.0
+            eff_on_g = max(by_o - pl, 0.0)
+            spent_p = {"consumption": by_wages + eff_on_g, "plant": pl + replacement,
+                       "government": max(by_government - on_named, 0.0), "firms": outlays - replacement, "named": named}
+            sold_res = self.sell(L, asked, spent_p, uns)
+            net_sales = sold_res["sold"] - wages_firm - outlays_firm
+            beyond_v = sold_res["beyond"]
+            after_b = m_open + net_sales + beyond_v + trans_firms + corp_firms
+            deficit = np.maximum(-after_b, 0.0)
+            price_lent = np.minimum(deficit, pos_price)
+            uncov = beyond_v + np.maximum(deficit - price_lent, 0.0)
+            adv_s = price_lent + uncov
+            cash0 = np.maximum(after_b, 0.0)
+            priv_div = np.minimum(want_priv_div, cash0)
+            cash1 = cash0 - priv_div
+            m_own_avail = m_owners_pre + float(priv_div.sum())
+            want_adv_nb = adv_s * (1.0 - has_bank)
+            if want_adv_nb.sum() <= max(m_own_avail, 0.0):
+                adv_nb = want_adv_nb
+            else:
+                # Non-bank owners lend up to what they hold; banked firms draw the rest from their banks.
+                banked = has_bank > 0
+                unbanked_need = float(adv_s[~banked].sum())
+                room_nb = max(m_own_avail - unbanked_need, 0.0)
+                banked_want = float(want_adv_nb[banked].sum())
+                scale_b = min(1.0, room_nb / banked_want) if banked_want > 0 else 0.0
+                adv_nb = np.where(banked, want_adv_nb * scale_b, np.minimum(adv_s, max(m_own_avail, 0.0) / max((~banked).sum(), 1)))
+                if adv_nb.sum() > max(m_own_avail, 0.0) and adv_nb.sum() > 0:
+                    adv_nb = adv_nb * (max(m_own_avail, 0.0) / adv_nb.sum())
+            adv_bank = adv_s - adv_nb
+            m_own_after_adv = max(m_own_avail - float(adv_nb.sum()), 0.0)
+            feasible_on_g = min(planned_on_goods, rest, m_own_after_adv)
+            m_own_for_plant = max(m_own_after_adv - min(eff_on_g, m_own_after_adv), 0.0)
+            if self.firm is not None:
+                order_v = self.firm["order"]
+                first_cap = np.minimum(order_v, cash1)
+                lack_cap = order_v - first_cap
+                ext_ratio = 1.0 - d_p * has_bank * (1.0 - lender_cut)
+                max_ext = lack_cap * ext_ratio
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    f_bank = np.where(ext_ratio > 0, d_p * has_bank * lender_cut / np.where(ext_ratio > 0, ext_ratio, 1.0), 0.0)
+                    f_nb_debt = np.where(ext_ratio > 0, d_p * (1.0 - has_bank) / np.where(ext_ratio > 0, ext_ratio, 1.0), 0.0)
+                f_own = 1.0 - f_bank
+                need_own = float((max_ext * f_own).sum())
+                s_own = min(1.0, m_own_for_plant / need_own) if need_own > 0 else 1.0
+                ext_avail = max_ext * s_own
+                fin_cap = float(first_cap.sum() + ext_avail.sum())
+                if first_cap.sum() >= pl:
+                    first_v = first_cap * (pl / first_cap.sum()) if pl > 0 and first_cap.sum() > 0 else np.zeros(count)
+                    loans_v = np.zeros(count)
+                else:
+                    first_v = first_cap
+                    rem_l = max(pl - float(first_v.sum()), 0.0)
+                    loans_v = ext_avail * (rem_l / float(ext_avail.sum())) if ext_avail.sum() > 0 else np.zeros(count)
+                plant_bank = f_bank * loans_v
+                plant_nb = f_nb_debt * loans_v
+                plant_lent = plant_bank + plant_nb
+                put_in = np.maximum(loans_v - plant_lent, 0.0)
+                owners_plant_out = float(plant_nb.sum() + put_in.sum())
+            else:
+                fin_cap = float(cash1.sum()) + m_own_for_plant
+                from_f = min(pl, float(cash1.sum()))
+                first_v = cash1 * (from_f / float(cash1.sum())) if from_f > 0 and cash1.sum() > 0 else np.zeros(count)
+                loans_v = plant_bank = plant_nb = plant_lent = put_in = np.zeros(count)
+                owners_plant_out = max(pl - float(first_v.sum()), 0.0)
+            goods_cap = max(rest - feasible_on_g, 0.0) if self.plant_waits else max(rest, 0.0)
+            feasible_pl = min(ordered, fin_cap, goods_cap)
+            return (by_o, uns, eff_on_g, sold_res, cash1, first_v, loans_v, price_lent, uncov,
+                    adv_bank, plant_bank, plant_nb, plant_lent, put_in, owners_plant_out,
+                    m_own_after_adv, feasible_on_g, fin_cap, feasible_pl)
+
+        on_goods = min(planned_on_goods, rest)
+        plant = min(ordered, max(rest - on_goods, 0.0) if self.plant_waits else rest)
+        allow_snap = True
+        tol_fp = 1e-12 * max(offered, 1.0)
+        for _ in range(80):
+            res = eval_pass(on_goods, plant, allow_snap=allow_snap)
+            (by_owners, unsold, eff_on_goods, sold_res, cash1, first_v, loans_v, price_lent, uncov,
+             adv_bank, plant_bank, plant_nb, plant_lent, put_in, owners_plant_out,
+             m_own_after_adv, feasible_on_g, fin_cap, feasible_pl) = res
+            if eff_on_goods > m_own_after_adv + tol_fp:
+                allow_snap = False
+            ok_g = eff_on_goods <= m_own_after_adv + tol_fp and abs(feasible_on_g - on_goods) <= tol_fp
+            ok_p = plant <= fin_cap + tol_fp and abs(feasible_pl - plant) <= tol_fp
+            if ok_g and ok_p:
+                break
+            on_goods = min(on_goods, feasible_on_g)
+            plant = min(plant, feasible_pl)
+        else:
+            res = eval_pass(on_goods, plant, allow_snap=allow_snap)
+            (by_owners, unsold, eff_on_goods, sold_res, cash1, first_v, loans_v, price_lent, uncov,
+             adv_bank, plant_bank, plant_nb, plant_lent, put_in, owners_plant_out,
+             m_own_after_adv, feasible_on_g, fin_cap, feasible_pl) = res
+
+        building = plant
+        on_goods = eff_on_goods
+        self.sold = sold_res
+        m_firms_end = np.maximum(cash1 - first_v, 0.0)
+        m_owners_end = max(m_own_after_adv - on_goods - owners_plant_out, 0.0)
+        sales_bank_lent = adv_bank + plant_bank
+        deposits_created = corp_bank_lent + hh_bank_lent + float(sales_bank_lent.sum())
+        deposits_repaid = corp_bank_repaid + hh_bank_repaid
+
+        self._money_ready = True
+        self._last_firm_total = float(m_firms_end.sum())
+        self._owners_money = float(m_owners_end)
+        self._wages_money = float(m_wages_end)
+        self._last_holds = holds_now
+        self._money_state = {
+            "ready": True,
+            "firm_total": self._last_firm_total,
+            "parties": {WAGE_EARNERS: float(m_wages_end), OWNERS: float(m_owners_end), _GOV_BUYERS: float(m_gov_end)},
+            "holds_snapshot": float(holds_now),
+            "opening_total": opening_total,
+            "deposits_created": float(deposits_created),
+            "deposits_repaid": float(deposits_repaid),
+        }
+        self._settled_money = {
+            "m_firms": m_firms_end, "sales_bank_lent": sales_bank_lent, "uncovered": uncov,
+            "price_lent": price_lent, "cash1": cash1, "first": first_v, "loans": loans_v,
+            "plant_lent": plant_lent, "put_in": put_in, "pos_price": pos_price,
+            "m_own_for_plant": max(m_own_after_adv - on_goods, 0.0), "plant_bank": plant_bank,
+            "deposits_created": deposits_created, "deposits_repaid": deposits_repaid,
+        }
+        if self.firm is not None:
+            self.firm["money"] = (float(cash1.sum() + pos_price.sum())
+                                  + max(m_own_after_adv - on_goods, 0.0) + float(plant_bank.sum()))
+
+        cut_plant = cuts_held(L)
+        worn = idle + (0.0 if cut_plant is None else float(cut_plant.sum()))
+        net_building = building - self.replaced * self.job_cost * wage * worn
+        beyond = float(self.sold["beyond"].sum())
+        income = priced - unsold + beyond + to_firms + holders
+        had = income - borrowed + repaid - lent - beyond - as_price - to_owning
+        self.payout += self.payout_follows * (self.paid_out * income / wage - self.payout)
+        return {"offered": offered, "wages": wages, "priced_earnings": priced,
+                "bought_by_wage_earners": by_wages, "bought_by_government": by_government,
+                "bought_by_owners": by_owners, "bought_by_firms": outlays, "unsold": unsold,
+                "wage_earners_had": has_wages, "government_had": has_government,
+                "owners_had": had, "owners_income": income, "owners_saved": had - by_owners + agencies_rise,
+                "owners_on_goods": planned_on_goods, "owners_feasible_on_goods": feasible_on_g,
+                "held_for_owners_by_agencies": agencies_rise, "paid_to_owning_parties": to_owning,
+                "owners_short": max(planned_on_goods + ordered - by_owners, 0.0), "lent_to_firms": beyond,
+                "uncovered_cash_shortfall": float(uncov.sum()),
+                "firms_money": self._last_firm_total, "owners_money": self._owners_money,
+                "wage_earners_money": self._wages_money,
+                "deposits_created": deposits_created, "deposits_repaid": deposits_repaid,
                 "paid_into_funds": into_funds, "owners_sold_for": sold_for, "owners_bought_for": bought_for,
                 "owners_outlay": outlay, "kept": income - outlay, "building": building, "building_ordered": ordered,
                 "building_for_cuts": self.job_cost * wage * for_cuts,
@@ -828,6 +1198,13 @@ class Sales:
         return differential, share
 
     def propose(self, L, rng):
+        self._step += 1
+        if self._step == 1:
+            self._opening_holds = sum(float(v) for v in L.holds.values())
+            self._money_state = {"ready": False, "firm_total": 0.0,
+                                 "parties": {WAGE_EARNERS: 0.0, OWNERS: 0.0, _GOV_BUYERS: 0.0},
+                                 "holds_snapshot": self._opening_holds, "opening_total": 0.0,
+                                 "deposits_created": 0.0, "deposits_repaid": 0.0}
         top = top_positions(L.cap(), np.arange(len(L)), self.top)     # a readout only: the conditions of accumulation
         concert = concert_of(L)       # the part of its price that each firm keeps, and of its unsold goods it holds back
         asked = L.markup_without(SHORTFALL)               # each firm's markup as priced, before any shortfall
@@ -849,6 +1226,7 @@ class Sales:
         if self.held_by_firm:
             held_back, holding = self.hold_back(L, s, concert)
         by_firm = self.plant_by_firm(L, a, asked, kept) if self.firm is not None else []
+        sm = self._settled_money
         changes = [Publish("unsold", float(unsold), self.name),
                    Publish("sold_part", float(sold), self.name),
                    # the green-field module takes this off the hiring rate of dominant firms next year; with
@@ -865,13 +1243,19 @@ class Sales:
                    Publish("deficit_part", float(a["borrowed_by_government"] / (a["wages"] + a["priced_earnings"])), self.name),
                    Publish("accumulation_differential", differential, self.name),
                    Publish("accumulation_share", share, self.name),
-                   Publish("crisis_of_capital", float(differential + share < 2.0), self.name)]
+                   Publish("crisis_of_capital", float(differential + share < 2.0), self.name),
+                   Publish("money_stocks_on", 1.0 if sm is not None else 0.0, self.name),
+                   Publish("firms_money", self._last_firm_total if sm is not None else 0.0, self.name),
+                   Publish("owners_money", self._owners_money if sm is not None else 0.0, self.name),
+                   Publish("wage_earners_money", self._wages_money if sm is not None else 0.0, self.name),
+                   Publish("deposits_created", sm["deposits_created"] if sm is not None else 0.0, self.name),
+                   Publish("deposits_repaid", sm["deposits_repaid"] if sm is not None else 0.0, self.name)]
         # A firm keeps the part of its price that its concert gives it, and books that part of its loss once, on this
         # year's earnings. Of the rest of its loss, it takes a part out of its price, where it stays until a later rise
         # restores it, and books the rest. A firm cannot book a loss larger than the earnings it priced for: its lenders
         # lend it the rest (sell), and the failure module then finds it with no cover for its interest.
         price_cut = self.price_give * lost * (1.0 - concert)
-        uncovered = self.sold["beyond"]
+        uncovered = sm["uncovered"] if sm is not None else self.sold["beyond"]
         top_rise, rest_rise, spread = self.growth(L, self.sold["sold"])
         changes += [SetAttribute(LAST_PRICE, L.p.copy(), self.name), SetAttribute(LAST_SALES, self.sold["sold"], self.name),
                     Publish("sales_growth_top_percent", top_rise, self.name), Publish("sales_growth_rest", rest_rise, self.name),
@@ -879,6 +1263,9 @@ class Sales:
         changes += [SetComponent(SHORTFALL, kept / (1.0 - price_cut), self.name),
                     SetComponent(CARRIED, asked * (lost - price_cut), self.name),
                     SetAttribute(UNCOVERED, uncovered, self.name)]
+        if self.money_stocks:
+            changes += [SetAttribute(MONEY, sm["m_firms"] if sm is not None else np.zeros(len(L)), self.name),
+                        SetAttribute(SALES_BANK_LENT, sm["sales_bank_lent"] if sm is not None else np.zeros(len(L)), self.name)]
         if total > 0:
             changes.append(ScaleComponent(PRICE_CUT, 1.0 - price_cut, self.name))
         return changes + holding + by_firm + self.pay_out_of_work(L) + self.pay_owning_parties(L, asked)
@@ -933,6 +1320,34 @@ class Sales:
         f, wage = self.firm, L.shared["wage"]
         order, paid = f["order"], f["paid"]
         income = np.maximum(L.n * wage * asked * kept + (L.earnings() - L.markup_earnings()), 0.0)
+        bought_all = a["building"]
+        sm = self._settled_money
+        if sm is not None:
+            first, loans, price_lent = sm["first"], sm["loans"], sm["price_lent"]
+            lent_part, put_in = sm["plant_lent"], sm["put_in"]
+            pos_price = sm["pos_price"]
+            price_own = pos_price - price_lent
+            bought = first + loans
+            a["lent_for_price"] = float(price_lent.sum())
+            a["lenders_had"] = sm["m_own_for_plant"] + float(sm["plant_bank"].sum())
+            a["price_unpaid"] = 0.0
+            a["price_lent_in_place_of_equipment"] = 0.0
+            f["own_money"], f["first"], f["loans"], f["price_lent"] = sm["cash1"], first, loans, price_lent
+            f["kept_own"] = sm["cash1"] + price_own
+            f["price_own"] = price_own
+            with np.errstate(divide="ignore", invalid="ignore"):
+                unpaid = np.where(order > 0, np.clip(1.0 - bought / order, 0.0, 1.0), 0.0)
+            a["lent_for_plant"], a["put_in_for_plant"] = float(lent_part.sum()), float(put_in.sum())
+            self.plant_debt = float(lent_part.sum() / loans.sum()) if loans.sum() > 0 else 0.0
+            usual = f["usual"] + self.payout_follows * (self.paid_out * income / wage - f["usual"])
+            holders = a["owners_income"] - float(income.sum())
+            self.payout_holders += self.payout_follows * (self.paid_out * holders / wage - self.payout_holders)
+            return [SetAttribute(PAYOUT, usual, self.name), SetAttribute(PLANT_LENT, lent_part, self.name),
+                    SetAttribute(PRICE_LENT, price_lent, self.name),
+                    SetAttribute(UNPAID, unpaid * f["jobs"], self.name), SetAttribute(UNPAID_CUTS, unpaid * f["cut_jobs"], self.name),
+                    Publish("payers_part", float(f["pays"].mean()) if len(L) else 0.0, self.name),
+                    Publish("plant_lent_part", float(loans.sum() / bought_all) if bought_all > 0 else 0.0, self.name),
+                    Publish("plant_debt_part", self.plant_debt, self.name)]
         own = np.maximum(income - paid, 0.0)
         # What each firm paid as a price last year, less what it received as one (the core's record). Each firm pays
         # its price out of what it kept, and only what is left after its price is its own money for equipment.

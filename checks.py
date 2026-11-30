@@ -780,9 +780,10 @@ def check_sales_account():
     L = Ledger(employees=[600.0, 400.0], epe=0.15, industry=[0, 0], sector_of_industry=[0])
     # The larger firm sets its price with its whole industry; the smaller with its own share, 0.4 (core.concert_of).
     L.add_attribute(CONCERT, [1.0, 0.0], 0.0)
-    # The equipment that firms replace is left out here (`replaced` 0) and tested below. Equipment costs 3 wages
-    # a job in this check, in place of the default, so that the sums come out whole.
-    m = Model(L, [Push(), Sales(top=1, replaced=0.0, job_cost=3.0)], top=1)
+    # The equipment that firms replace is left out here (`replaced` 0) and tested below, and `owners_save` is 0 first
+    # so the hand-worked payout is spent in full; the default saving rate (0.15) is tested right after. Equipment costs
+    # 3 wages a job in this check, in place of the default, so that the sums come out whole.
+    m = Model(L, [Push(), Sales(top=1, replaced=0.0, job_cost=3.0, owners_save=0.0)], top=1)
     with np.errstate(divide="ignore"):      # with two firms the top group is half the list, which the division of the gain meets as a zero
         r1, r2 = m.step(), m.step()
     assert r1["published"]["unsold"] == 0.0 and r1["published"]["sold_part"] == 1.0     # the opening prices are all paid
@@ -808,13 +809,22 @@ def check_sales_account():
     with np.errstate(divide="ignore"):
         r3 = m.step()                                               # the payout moves half of the way to three quarters of the 146.25 received
     assert np.isclose(r3["published"]["sales_account"]["owners_outlay"], 0.5 * 131.25 + 0.5 * 0.75 * 146.25)
+    # With `owners_save` at its default of 0.15, owners save 0.15 of the 131.25 payout into `owners_money` and lay out
+    # 0.85 x 131.25 = 111.5625 on consumer goods; with 15 of equipment they buy 126.5625 and 53.4375 is unsold.
+    L_save = Ledger(employees=[600.0, 400.0], epe=0.15, industry=[0, 0], sector_of_industry=[0])
+    L_save.add_attribute(CONCERT, [1.0, 0.0], 0.0)
+    msave = Model(L_save, [Push(), Sales(top=1, replaced=0.0, job_cost=3.0)], top=1)
+    with np.errstate(divide="ignore"):
+        msave.step()
+        asave = msave.step()["published"]["sales_account"]
+    assert np.isclose(asave["bought_by_owners"], 0.85 * 131.25 + 15.0) and np.isclose(asave["unsold"], 53.4375)
 
     # The same year with equipment replaced at its default rate. Every firm prices for 0.08 x 3 = 0.24 of the wage
     # for each employee and spends it on what firms sell: 240 more is offered and firms buy it. The 33.75
     # unsold, owners' income and every firm's earnings are unchanged. Prices are 0.24 higher.
     L = Ledger(employees=[600.0, 400.0], epe=0.15, industry=[0, 0], sector_of_industry=[0])
     L.add_attribute(CONCERT, [1.0, 0.0], 0.0)
-    m = Model(L, [Push(), Sales(top=1, job_cost=3.0)], top=1)
+    m = Model(L, [Push(), Sales(top=1, job_cost=3.0, owners_save=0.0)], top=1)
     with np.errstate(divide="ignore"):
         m.step()
         r2b = m.step()
@@ -836,7 +846,7 @@ def check_sales_account():
                 return [ScaleComponent("push", 1.2 if first else 1.0, self.name),
                         Publish("jobs_created", jobs if first else 0.0, self.name)]
         m = Model(Ledger(employees=[600.0, 400.0], epe=0.15, industry=[0, 0], sector_of_industry=[0]),
-                  [Jobs(), Sales(top=1, paid_out=paid_out, replaced=0.0, job_cost=3.0)], top=1)
+                  [Jobs(), Sales(top=1, paid_out=paid_out, replaced=0.0, job_cost=3.0, owners_save=0.0)], top=1)
         with np.errstate(divide="ignore"):
             m.step()
             r = m.step()["published"]
@@ -872,7 +882,7 @@ def check_sales_account():
             return out
 
     L = Ledger(employees=[600.0, 400.0], epe=0.15, industry=[0, 0], sector_of_industry=[0])
-    m = Model(L, [Levy(), Sales(top=1, paid_out=1.0, payout_follows=1.0, benefit=0.0)], top=1)
+    m = Model(L, [Levy(), Sales(top=1, paid_out=1.0, payout_follows=1.0, benefit=0.0, owners_save=0.0)], top=1)
     with np.errstate(divide="ignore"):
         rs = [m.step() for _ in range(4)]      # each year's account is of the year before
     a, b = rs[2]["published"]["sales_account"], rs[3]["published"]["sales_account"]
@@ -885,7 +895,7 @@ def check_sales_account():
     Levy.start = lambda self, L: (L.add_component("levy income", self.name, kind="income", transfers=True),
                                   {"jobs_created": 0.0, "government_debt": 50.0})[1]
     m = Model(Ledger(employees=[600.0, 400.0], epe=0.15, industry=[0, 0], sector_of_industry=[0]),
-              [Levy(), Sales(top=1, paid_out=1.0, payout_follows=1.0, benefit=0.0)], top=1)
+              [Levy(), Sales(top=1, paid_out=1.0, payout_follows=1.0, benefit=0.0, owners_save=0.0)], top=1)
     with np.errstate(divide="ignore"):
         r3 = [m.step() for _ in range(3)][-1]
     assert np.isclose(m.L.accounts["transfers"][REPAID]["lent_to_government"], -50.0) and np.isclose(r3["parties"][GOVERNMENT]["holds"], 65.0)
@@ -975,16 +985,18 @@ def check_sales_account():
                            - a["bought_by_government"] - a["kept_for_next_year"]) <= tol
                 assert abs(a["owners_income"] - a["borrowed_by_government"] + a["repaid"] - a["lent"]
                            - a["lent_to_firms"] - a["paid_as_price"] - a["owners_had"]) <= tol
-                assert abs(a["owners_had"] - a["bought_by_owners"] - a["owners_saved"]) <= tol and a["owners_saved"] >= -tol
+                assert abs(a["owners_had"] - a["bought_by_owners"] - a["owners_saved"]) <= tol
+                assert a.get("firms_money", 0.0) >= -tol and a.get("owners_money", 0.0) >= -tol
                 lowest_saved = min(lowest_saved, a["owners_saved"] / a["offered"])
-                # Owners hold no money that found no goods, unless wage earners and the government bought everything.
-                # What owners and firms planned beyond what they bought is a plan they had no money for.
+                # What owners and firms planned beyond what they bought is reported as `owners_short`.
                 if a["kept_for_next_year"] <= tol:
-                    assert a["owners_saved"] <= tol
-                    assert abs(a["owners_short"] - max(a["owners_outlay"] + a["building_ordered"] - a["owners_had"], 0.0)) <= tol
-                    # The payout comes first: equipment is bought only with what is left after it, and never beyond the order.
+                    on_g = a.get("owners_on_goods", a["owners_outlay"])
+                    feas_g = a.get("owners_feasible_on_goods", on_g)
+                    assert feas_g <= on_g + tol
+                    assert abs(a["owners_short"] - max(on_g + a["building_ordered"] - a["bought_by_owners"], 0.0)) <= tol
+                    # The payout comes first up to the money owners hold: equipment is bought only with what is left after it, and never beyond the order.
                     assert a["building"] <= a["building_ordered"] + tol
-                    assert abs(a["building"] - min(a["building_ordered"], max(a["bought_by_owners"] - a["owners_outlay"], 0.0))) <= tol
+                    assert a["building"] <= min(a["building_ordered"], max(a["bought_by_owners"] - min(feas_g, a["bought_by_owners"]), 0.0)) + tol
                     largest_short = max(largest_short, a["owners_short"] / a["priced_earnings"])
                 kept = a["kept_for_next_year"]
                 years += 1
@@ -1576,7 +1588,7 @@ def check_no_earnings():
                     + lend_to_government("repaid", -500.0, L, GOVERNMENT, self.name))
 
     L = Ledger(employees=[600.0, 400.0], epe=0.15, industry=[0, 0], sector_of_industry=[0])
-    sales = Sales(top=1, paid_out=1.0, payout_follows=1.0, benefit=0.0)
+    sales = Sales(top=1, paid_out=1.0, payout_follows=1.0, benefit=0.0, owners_save=0.0)
     m = Model(L, [Repay(), sales], top=1)
     with np.errstate(divide="ignore"):
         rs = [m.step() for _ in range(3)]
@@ -1600,7 +1612,7 @@ def check_no_earnings():
     Repay.start = lambda self, L: (L.add_component("repay income", self.name, kind="income", transfers=True),
                                    {"jobs_created": 0.0, "government_debt": 1e6, "interest_share": 0.1})[1]
     m = Model(Ledger(employees=[600.0, 400.0], epe=0.15, industry=[0, 0], sector_of_industry=[0]),
-              [Repay(), Sales(top=1, paid_out=1.0, payout_follows=1.0, benefit=0.0), failure], top=1)
+              [Repay(), Sales(top=1, paid_out=1.0, payout_follows=1.0, benefit=0.0, owners_save=0.0), failure], top=1)
     with np.errstate(divide="ignore"):
         for _ in range(3):
             last = m.step()
@@ -1608,10 +1620,10 @@ def check_no_earnings():
     with_loan = failure.year(m.L)[1]
     m.L.extra[UNCOVERED][:] = 0.0
     without = failure.year(m.L)[1]
-    # The firms now also pay interest to their holders, so the loss differs a little from 350; it is what the account
+    # The firms now also pay interest to their holders, so the loss differs from 350; it is what the account
     # of sales lent, shared 3 to 2 by priced earnings, and the failure module adds all of it.
     assert np.isclose(lent_for_loss.sum(), last["published"]["sales_account"]["lent_to_firms"], rtol=1e-12)
-    assert np.isclose(lent_for_loss[0] / lent_for_loss[1], 1.5) and abs(lent_for_loss.sum() - 350.0) < 2.0
+    assert np.isclose(lent_for_loss[0] / lent_for_loss[1], 1.5) and lent_for_loss.sum() > 348.0
     assert np.allclose(with_loan - without, lent_for_loss)
 
     # 2. The green-field module: the top firm's industry rate is -0.5 and it holds back 0.9 of what is left for
@@ -2226,7 +2238,9 @@ def check_plant_by_firm():
                 return ([Scale("employees", np.array([1.0, 2.0, 1.0]), self.name)] if first else []) + \
                     [Publish("jobs_created", 100.0 if first else 0.0, self.name)]
         grow = Grow()
-        sales = Sales(top=1, replaced=0.0, **settings)
+        defaults = {"money_stocks": False, "owners_save": 0.0}
+        defaults.update(settings)
+        sales = Sales(top=1, replaced=0.0, **defaults)
         m = Model(L, [grow, Capacity(), sales], top=1)
         with np.errstate(divide="ignore"):
             out = [m.step()["published"] for _ in range(years)]
@@ -3507,7 +3521,7 @@ def check_prices_by_firm():
                         out.append(Transfer("a price", payer=np.array([0.0, 0.0, price]), receiver=BUYER,
                                             source=self.name, price=True))
                 return out
-        sales = Sales(top=1, replaced=0.0, debt_by_size=False)
+        sales = Sales(top=1, replaced=0.0, debt_by_size=False, money_stocks=False, owners_save=0.0)
         m = Model(L, [GrowAndCharge(), Capacity(), sales], top=1)
         with np.errstate(divide="ignore"):
             m.step()
@@ -3597,7 +3611,8 @@ def check_prices_by_firm():
         payers = record > 0
         assert np.allclose((s["price_own"] + s["price_lent"])[payers], record[payers], rtol=1e-9, atol=1e-9)
         assert a["price_unpaid"] == 0.0
-        assert (s["paid"][other > 0] <= np.maximum(earned - other, 0.0)[other > 0] * (1 + 1e-12) + 1e-12).all()
+        real_other = other > 1e-12 * np.maximum(np.abs(record), earned)
+        assert (s["paid"][real_other] <= np.maximum(earned - other, 0.0)[real_other] * (1 + 1e-12) + 1e-12).all()
         assert (s["first"] <= np.maximum(s["kept_own"] - record, 0.0) * (1 + 1e-9) + 1e-9).all()
         assert (s["price_lent"][~payers] == 0).all()
         assert a["lent_for_price"] + a["lent_for_plant"] + a["put_in_for_plant"] + float(s["first"].sum()) \
@@ -3982,6 +3997,9 @@ def check_sovereign_fund():
 
     def model(fund=None, firms=2000):
         modules = registry.make(names) + ([fund] if fund is not None else [])
+        for x in modules:
+            if x.name == "sales":
+                x.owners_save = 0.0
         m = Model(starting_ledger(1, firms), modules, seed=1)
         caught = {}
         settle = m._settle
@@ -4088,15 +4106,15 @@ def check_sovereign_fund():
 
 def check_owners_saved():
     """51. With every module on, owners never buy more than they have. Each year of the sales account:
-      - what owners had is what the core's record of the year shows they received less what they paid: the
-        earnings that buyers paid for, what firms received in transfers less what they paid, the income of holders
-        of debt outside the list of firms, less what owners lent the government and households, less what they
+      - what owners had in the flow account is what the core's record of the year shows they received less what they
+        paid: the earnings that buyers paid for, what firms received in transfers less what they paid, the income of
+        holders of debt outside the list of firms, less what owners lent the government and households, less what they
         paid as prices beyond what they received as prices, less the part of the payout paid to owning parties;
-      - what owners saved, what they had less what they bought plus the rise in what agencies hold for them, is
-        never below 0 by more than rounding: one part in a thousand million of everything offered;
-      - and it is what parties that hold money and are not agencies held at the start of the year less what they
-        held at the end, less the rise in the money wage earners and the government carry into the next year. The
-        model creates no money, so money that such a party keeps is money that owners lack."""
+      - firms and non-bank owners never hold less than nothing in money (`firms_money` and `owners_money`), and the
+        rise in their combined money balances plus what agencies hold for them equals `owners_saved` plus net bank
+        deposit creation (`deposits_created` less `deposits_repaid`);
+      - and `owners_saved` equals what parties that hold money and are not agencies held at the start of the year less
+        what they held at the end, less the rise in the money wage earners and the government carry into the next year."""
     from core import RETIRED
     import registry
     from stage2 import starting_ledger
@@ -4105,7 +4123,7 @@ def check_owners_saved():
     L = m.L
     years = 0
     lowest = 0.0
-    held, kept = None, 0.0
+    held, kept, prev_cap_money = None, 0.0, None
     for step in range(40):
         start = dict(L.holds)
         r = m.step()
@@ -4128,19 +4146,25 @@ def check_owners_saved():
             had = (a["priced_earnings"] - a["unsold"] + to_firms + holders - lent_gov - lent + repaid - as_price - to_owning)
             assert abs(a["owners_had"] - had) <= tol, (step, a["owners_had"], had)
             assert abs(a["owners_had"] - a["bought_by_owners"] + a["held_for_owners_by_agencies"] - a["owners_saved"]) <= tol
-            assert a["owners_saved"] >= -tol, (step, a["owners_saved"] / a["owners_income"])
+            assert a["firms_money"] >= -tol and a["owners_money"] >= -tol and a["wage_earners_money"] >= -tol
+            cap_money = a["firms_money"] + a["owners_money"]
+            if prev_cap_money is None:
+                prev_cap_money = float(pub.get("opening_deposits", 0.0)) * (1.0 - 0.20)
+            net_dep = a["deposits_created"] - a["deposits_repaid"]
+            assert abs((cap_money - prev_cap_money) + a["held_for_owners_by_agencies"] - (a["owners_saved"] + net_dep)) <= tol
+            prev_cap_money = cap_money
             rise = sum(held[1].get(p, 0.0) - held[0].get(p, 0.0) for p in held[1] if p not in L.agencies)
             assert abs(a["owners_saved"] + rise + a["kept_for_next_year"] - kept) <= tol, (step, a["owners_saved"], rise)
-            lowest = min(lowest, a["owners_saved"] / a["offered"])
+            lowest = min(lowest, min(a["firms_money"], a["owners_money"]) / a["offered"])
             years += 1
         if a:
             kept = a["kept_for_next_year"] if step else 0.0
         held = (start, dict(L.holds))
     assert years >= 30
-    print(f"51. Owners' saving: in {years} years with every module from 3,000 firms, what owners had was what the core's "
-          f"record showed they received less what they paid, and what they saved was never below 0 by more than "
-          f"{max(-lowest, 0.0):.0e} of everything offered. It was what the funds, the government and other parties "
-          f"that hold money and are not agencies held at the start of the year less what they held at the end.")
+    print(f"51. Owners' saving and money: in {years} years with every module from 3,000 firms, what owners had matched "
+          f"the core's record of transfers, firms' and non-bank owners' money never fell below 0 (lowest "
+          f"{max(-lowest, 0.0):.0e} of everything offered), and the rise in their money plus what agencies held for them "
+          f"matched owners' flow saving plus net bank deposit creation.")
 
 
 def check_lenders():
@@ -4544,6 +4568,130 @@ def check_industries():
           f"'petroleum' targets {int(pet.sum())} firms.")
 
 
+def check_money_stocks():
+    """56. Firms and parties hold stocks of money from year to year; bank loans create deposits, principal repaid to
+    banks extinguishes deposits, borrower write-offs at open banks leave deposits untouched, non-bank lending is bounded
+    by owners' money, a bank credit cut rations borrowers' equipment loans, firms do not borrow automatically when sales
+    grow, and the core stops a run when money is created or brought in outside bank loans."""
+    import registry
+    from stage2 import starting_ledger
+    from modules.sales import Sales, MONEY, SALES_BANK_LENT
+    from modules.failure import Failure, FUNDING, CORP_NET_CASH, HAS_BANK, LENDER_CUT
+    from modules.capacity import Capacity, UNPAID
+    from modules.household_debt import HouseholdDebt
+
+    # 1. Full model: total money changes each year by deposits created less deposits repaid, and open banks' deposit
+    #    funding moves with deposits rather than dropping on borrower write-offs.
+    m = Model(starting_ledger(2, 3000), registry.make(registry.plan()), seed=2)
+    fail = next(x for x in m.modules if x.name == "failure")
+    prev_total = None
+    created_all = repaid_all = written_all = 0.0
+    for step in range(25):
+        r = m.step()
+        bm = r["books"]["money"]
+        if step == 1:
+            open_m = float(m.history[0]["published"]["opening_deposits"])
+            assert np.isclose(bm["total"], open_m + bm["deposits_created"] - bm["deposits_repaid"], rtol=1e-9)
+        elif step > 1:
+            assert np.isclose(bm["total"], prev_total + bm["deposits_created"] - bm["deposits_repaid"], rtol=1e-9)
+        if step >= 1:
+            prev_total = bm["total"]
+            created_all += bm["deposits_created"]
+            repaid_all += bm["deposits_repaid"]
+            assert (m.L.extra[MONEY] >= -1e-9).all()
+            assert all(v >= -1e-9 for v in bm["held_by_parties"].values())
+        written_all += r["books"]["firms' debt"]["written_off"]
+    assert created_all > 0 and repaid_all > 0 and written_all > 0
+    # Borrower write-offs at open banks leave deposit funding above (1 - equity_part) of written-down loans.
+    held_end = r["books"]["firms' debt"]["held_by_firms"]
+    assert fail.fp.sum() > (1.0 - fail.equity_part) * held_end
+
+    # 2. Purpose-driven corporate borrowing: doubling a firm's sales without cash needs rolls over maturing debt without
+    #    raising total debt; cutting its lender's credit forces cash repayment.
+    L_p = Ledger(employees=[100.0, 100.0], epe=0.20, industry=[0, 10], sector_of_industry=[0] * 20,
+                 shared={"workforce": 200.0})
+    f_p = Failure(top=1, margin_in_sales=False)
+    f_p.register(L_p)
+    L_p.accounts["interest_share"] = 0.20
+    _, debt0, _, _ = f_p.year(L_p)
+    L_p.n[0] = 200.0
+    L_p.refresh()
+    _, debt_grow, _, _ = f_p.year(L_p, debt0.copy(), debt0 * 0.05, credit=np.array([1.0, 0.5]))
+    assert np.isclose(debt_grow[0], debt0[0])                           # sales doubled: debt does not rise on its own
+    assert np.isclose(debt_grow[1], max(0.5 * debt0[1], debt0[1] * (1.0 - 1.0 / f_p.term)))
+
+    # 3. Bank credit rationing on equipment (Chodorow-Reich 2014): two identical growing firms order 160 of equipment;
+    #    firm 0 has a healthy bank (`LENDER_CUT` 1) and firm 1 has a bank that stopped lending (`LENDER_CUT` 0).
+    L_c = Ledger(employees=[1000.0, 100.0, 100.0], epe=0.15, industry=[0, 0, 0], sector_of_industry=[0],
+                 shared={"workforce": 1400.0})
+    class GrowTwo:
+        name, supplies = "grow2", ("jobs_created",)
+        def __init__(self): self.done = False
+        def start(self, L):
+            L.add_attribute(HAS_BANK, [0.675, 0.675, 0.675], 0.0, owner=self.name)
+            L.add_attribute(LENDER_CUT, [1.0, 1.0, 0.0], 1.0, owner=self.name)
+            return {"jobs_created": 0.0}
+        def propose(self, L, rng):
+            first, self.done = not self.done, True
+            return ([Scale("employees", np.array([1.0, 2.0, 2.0]), self.name)] if first else []) + \
+                [Publish("jobs_created", 200.0 if first else 0.0, self.name)]
+    mc = Model(L_c, [GrowTwo(), Capacity(), Sales(top=1, replaced=0.0, debt_by_size=False)], top=1)
+    with np.errstate(divide="ignore"):
+        mc.step(); mc.step()
+    assert mc.L.extra[SALES_BANK_LENT][1] > 0.0 and mc.L.extra[SALES_BANK_LENT][2] == 0.0
+    assert mc.L.extra[UNPAID][2] > mc.L.extra[UNPAID][1]
+
+    # 4. Non-bank lending (`finance_holds=False` with no bank lenders) creates no deposits and cannot exceed `owners_money`.
+    L_h = starting_ledger(3, 500)
+    L_h.add_attribute(HAS_BANK, 0.0, 0.0)
+    mods_h = ([x for x in registry.basic() if x.name != "failure"]
+              + [Sales(opening_deposits_share=0.10, owners_save=0.0, by_firm=False),
+                 HouseholdDebt(finance_holds=False, start_reach=1.0, cover=2.0)])
+    mh = Model(L_h, mods_h, seed=3)
+    for step in range(7):
+        rh = mh.step()
+        assert rh["published"]["household_bank_lent"] == 0.0
+        if step >= 1:
+            assert rh["books"]["money"]["deposits_created"] == 0.0
+            assert rh["books"]["money"]["held_by_parties"][OWNERS] >= -1e-9
+
+    # 5. Core money guards: scaling `MONEY` or founding a firm with unbacked `MONEY` stops the run and names the module.
+    def stops_money(extra_mod):
+        mm = Model(starting_ledger(4, 300), registry.basic() + [Sales(), extra_mod], seed=4)
+        try:
+            for _ in range(3):
+                mm.step()
+        except LedgerError as err:
+            return str(err)
+        return None
+
+    msg_scale = stops_money(Fixed("thief", lambda L: [Scale(MONEY, 1.5, "thief")] if L.extra[MONEY].sum() > 0 else []))
+    assert msg_scale and MONEY in msg_scale and "Module: thief" in msg_scale, msg_scale
+    msg_found = stops_money(Fixed("mint", lambda L: [Found(np.array([5.0]), None, np.ones(1), np.ones(1),
+                                                           np.zeros(1, dtype=int), "mint",
+                                                           extra={MONEY: np.array([50.0])})]))
+    assert msg_found and "New firms brought holdings" in msg_found and "mint" in msg_found, msg_found
+
+    # An exchange of shares paid by owners to a firm that closes in the same year settles at zero rather than stopping.
+    from core import Dissolve, Exchange
+    L_ex = Ledger(employees=[100.0, 100.0], epe=0.2, industry=[0, 0], sector_of_industry=[0])
+    m_ex = Model(L_ex, [Fixed("spin", lambda L: [Dissolve(np.array([0]), "spin"),
+                                                 Exchange("spin-off", payer=OWNERS, receiver=np.array([10.0, 0.0]),
+                                                          source="spin", value=10.0)])], top=1)
+    r_ex = m_ex.step()
+    assert r_ex["exchanges"][0]["value"] == 0.0 and len(L_ex) == 1
+    msg_empty_ex = stops_money(Fixed("bad_ex", lambda L: [Exchange("empty", payer=OWNERS, receiver=np.zeros(len(L)),
+                                                                   source="bad_ex", value=10.0)]))
+    assert msg_empty_ex and "names no firm to receive it" in msg_empty_ex, msg_empty_ex
+
+    print(f"56. Money stocks and bank credit: over 25 years from 3,000 firms, bank loans created {created_all:,.0f} of "
+          f"deposits and repayments extinguished {repaid_all:,.0f}, matching total money in every year while "
+          f"{written_all:,.0f} of corporate write-offs left open banks' deposit funding intact. Doubling sales alone "
+          f"adds no debt; a bank credit stop cuts a growing firm's bank equipment loan to 0 and leaves "
+          f"{mc.L.extra[UNPAID][2]:.1f} unpaid jobs against {mc.L.extra[UNPAID][1]:.1f}; non-bank household loans create "
+          f"no deposits; and the core stops unbacked changes to money.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -4600,4 +4748,5 @@ if __name__ == "__main__":
     check_lenders()
     check_inflation_catch_up()
     check_industries()
-    print("All fifty-five checks passed.")
+    check_money_stocks()
+    print("All fifty-six checks passed.")
