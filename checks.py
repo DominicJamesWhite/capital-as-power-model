@@ -1,4 +1,4 @@
-"""Fifty checks of the model's bookkeeping. They test the arithmetic, not the theory.
+"""Fifty-one checks of the model's bookkeeping. They test the arithmetic, not the theory.
 
 The core is the part of the code in core.py that keeps the list of firms and does the bookkeeping.
 Differential capitalization is the average capitalization of the largest firms against the average
@@ -65,6 +65,8 @@ firm's. Each check builds a small list of firms or a short run and tests one thi
 - 50: the sovereign fund holds what it received less what it paid, keeps nothing idle, pays owners for every
   share it takes, pays the government no more than it holds, keeps each stake within its limit and is given
   shares in the buyer for its part of a firm that is bought. Owners lay out less by its part of the payout.
+- 51: with every module, owners never buy more than they have, and what they had is what the core's record
+  shows they received less what they paid.
 
 Check 6 also tests that the figures a module declares for the workbench are figures it supplies.
 
@@ -3541,6 +3543,10 @@ def check_sales_of_firms():
         K0, numbers0 = m.L.cap(), m.L.extra[ID].copy()
         r = m.step()
         shares += sum(e["value"] for e in r["exchanges"])
+        # The owners of firms pay for parts sold under a barrier in cash out of money they received from parties in the
+        # year, and the rest in shares. In this run they receive none before they pay, so the price is all in shares.
+        forced_in_shares = sum(e["value"] for e in r["exchanges"] if e["label"] == "parts of firms sold under a barrier")
+        seen["parts of firms sold under a barrier"] = seen.get("parts of firms sold under a barrier", 0.0) + forced_in_shares
         # the owners of firms paid no more than the money they received in the year
         owners = r["parties"][OWNERS]
         assert owners["paid"] <= owners["received"] * (1 + 1e-12) + 1e-9, (year, owners)
@@ -3585,9 +3591,12 @@ def check_sales_of_firms():
             assert np.isclose(a["owners_sold_for"], owners["sale_received"])
             assert np.isclose(a["owners_bought_for"], owners["sale_paid"])
             assert np.isclose(a["paid_into_funds"], owners["price_paid"] - owners["sale_paid"])
+    # Funds buy shares on offer during the year and, with the money they have left, at the end of it.
+    from modules.owners import LEFT, DB, DC
     labels = ("firms bought in mergers", "parts of firms sold under a barrier", "firms bought across the border",
-              "shares bought by funds")
+              LEFT.format(DB), LEFT.format(DC))
     assert all(seen.get(x, 0.0) > 0 for x in labels), seen
+    by_funds = sum(v for k, v in seen.items() if k == "shares bought by funds" or k.endswith("with what they had left"))
     assert lent > 0, seen
     # Insiders trade with the owners' funds only out of money either side has, which can be none in a short run; without
     # the owners module they trade with the owners of firms, and every trade is paid as a sale.
@@ -3608,8 +3617,8 @@ def check_sales_of_firms():
           f"firms' owners, as the core records, and the new firms take {forced[1]:.3f} of its debt, the same debt for each "
           f"employee as it keeps. With every module for 15 years, the border open and every barrier high, every sale is "
           f"paid and received in full: mergers {seen['firms bought in mergers']:,.0f}, forced sales "
-          f"{seen['parts of firms sold under a barrier']:,.0f}, purchases across the border "
-          f"{seen['firms bought across the border']:,.0f}, shares bought by funds {seen['shares bought by funds']:,.0f}, and "
+          f"{seen['parts of firms sold under a barrier']:,.0f} in money and shares, purchases across the border "
+          f"{seen['firms bought across the border']:,.0f}, shares bought by funds {by_funds:,.0f}, and "
           f"insiders' trades {insiders:,.0f}. What firms paid less what they received is what the core records for each "
           f"firm, each party holds what it received less what it paid, and each firm that paid a price paid it out of its "
           f"own money or with the {lent:,.0f} that lenders lent. {shares:,.0f} was paid in the buyers' own shares, and for "
@@ -3810,6 +3819,63 @@ def check_sovereign_fund():
           f"and owners plan to lay out that much less on goods than without the fund. A fund with nothing, and the default, change nothing.")
 
 
+def check_owners_saved():
+    """51. With every module on, owners never buy more than they have. Each year of the sales account:
+      - what owners had is what the core's record of the year shows they received less what they paid: the
+        earnings that buyers paid for, what firms received in transfers less what they paid, the income of holders
+        of debt outside the list of firms, less what owners lent the government and households, less what they
+        paid as prices beyond what they received as prices, less the part of the payout paid to owning parties;
+      - what owners saved, what they had less what they bought plus the rise in what agencies hold for them, is
+        never below 0 by more than rounding: one part in a thousand million of everything offered;
+      - and it is what parties that hold money and are not agencies held at the start of the year less what they
+        held at the end, less the rise in the money wage earners and the government carry into the next year. The
+        model creates no money, so money that such a party keeps is money that owners lack."""
+    from core import RETIRED
+    import registry
+    from stage2 import starting_ledger
+    modules = registry.make(registry.plan())
+    m = Model(starting_ledger(0, 3000), modules, seed=0)
+    L = m.L
+    years = 0
+    lowest = 0.0
+    held, kept = None, 0.0
+    for step in range(40):
+        start = dict(L.holds)
+        r = m.step()
+        a = r["published"]["sales_account"]
+        if step and a:
+            last = m.history[-2]          # the account is of the year before
+            parties, T, pub = last["parties"], last["transfers"], last["published"]
+            tol = 1e-9 * a["offered"]
+            owning = [p for p in parties if p not in (WAGE_EARNERS, GOVERNMENT, OWNERS, RETIRED)
+                      and p not in L.buyers and p not in L.holds]
+            to_firms = sum(t["paid"] * ((t["receiver"] == "firms") - (t["payer"] == "firms"))
+                           for t in T if not (t["loan"] or t["price"] or t["to_owner"]))
+            holders = sum(parties[p]["received"] - parties[p]["loans_received"] - parties[p]["price_received"] for p in owning)
+            lent_gov = sum(t["paid"] * ((t["payer"] in ["firms"] + owning) - (t["receiver"] in ["firms"] + owning))
+                           for t in T if t["loan"])
+            as_price = sum(t["paid"] * ((t["payer"] in ("firms", OWNERS)) - (t["receiver"] in ("firms", OWNERS)))
+                           for t in T if t["price"])
+            to_owning = sum(t["paid"] for t in T if t["to_owner"])
+            lent, repaid = pub.get("household_debt_lent", 0.0), pub.get("household_debt_repaid", 0.0)
+            had = (a["priced_earnings"] - a["unsold"] + to_firms + holders - lent_gov - lent + repaid - as_price - to_owning)
+            assert abs(a["owners_had"] - had) <= tol, (step, a["owners_had"], had)
+            assert abs(a["owners_had"] - a["bought_by_owners"] + a["held_for_owners_by_agencies"] - a["owners_saved"]) <= tol
+            assert a["owners_saved"] >= -tol, (step, a["owners_saved"] / a["owners_income"])
+            rise = sum(held[1].get(p, 0.0) - held[0].get(p, 0.0) for p in held[1] if p not in L.agencies)
+            assert abs(a["owners_saved"] + rise + a["kept_for_next_year"] - kept) <= tol, (step, a["owners_saved"], rise)
+            lowest = min(lowest, a["owners_saved"] / a["offered"])
+            years += 1
+        if a:
+            kept = a["kept_for_next_year"] if step else 0.0
+        held = (start, dict(L.holds))
+    assert years >= 30
+    print(f"51. Owners' saving: in {years} years with every module from 3,000 firms, what owners had was what the core's "
+          f"record showed they received less what they paid, and what they saved was never below 0 by more than "
+          f"{max(-lowest, 0.0):.0e} of everything offered. It was what the funds, the government and other parties "
+          f"that hold money and are not agencies held at the start of the year less what they held at the end.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -3861,4 +3927,5 @@ if __name__ == "__main__":
     check_sales_of_firms()
     check_ages_and_funds()
     check_sovereign_fund()
-    print("All fifty checks passed.")
+    check_owners_saved()
+    print("All fifty-one checks passed.")

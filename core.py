@@ -107,6 +107,12 @@ paid in the year of the sale. Every sale has a payer and a receiver, and the pay
   - A party that holds money pays its sales first, in full, and its other transfers out of the rest.
   - A party that holds money pays a sale out of what it holds. If it cannot pay a sale in full, the
     core stops the run.
+  - A party that holds money can buy with what it has left at the end of the year (a sale marked
+    `out_of_surplus`). It pays after the owners of firms have paid, out of what it still holds, and no
+    more than it asked. If it has less left than it asked, it pays what it has and buys less. The funds
+    of the owners module use this to put into shares all the money they would otherwise keep. The
+    model creates no money and owners hold none from one year to the next, so money that a party keeps
+    is money that owners spent and did not have (the sales module, `owners_saved`).
 
 A price can also be paid in the buyer's own shares: an exchange of ownership (Exchange). No money moves, so it is no
 transfer and changes nobody's money. The core records each exchange with its payer and receiver and the worth of the
@@ -179,7 +185,8 @@ flows of the year:
   - each declared debt changed by what its module publishes as lent, less what it publishes as
     repaid and written off, and comes to the debt owed that the module publishes;
   - a merger passes every holding to the buyer, and a new firm holds nothing;
-  - every sale was paid in full, and what the payer paid is what the receivers received.
+  - every sale was paid in full, except a sale paid out of what is left at the end of the year, and what
+    the payer paid is what the receivers received.
 
 Two more checks guard the core's own arithmetic in Model._settle, and cannot catch a module's
 fault: in each transfer the receivers got what the payer paid, no more than was asked, and each
@@ -463,7 +470,8 @@ class Transfer:
               owner of that part of each firm. A firm's earnings are already its owners' income, so
               they do not fall. The receiver must be a party.
     out_of_surplus  True when a party pays this only out of what it has left after all its other
-              transfers of the year, such as the government's payment of its surplus to a fund.
+              transfers of the year, such as the government's payment of its surplus to a fund. A sale
+              marked so is paid after the owners of firms have paid, out of what the party still holds.
     The core pays out no more than the payer has (see Model._settle). The proposing module must
     have registered an income component with transfers=True if firms pay or receive: the core
     enters there, for each firm, what it received less what it paid, for each employee."""
@@ -2201,7 +2209,10 @@ class Model:
             if row["ask"] is None and row["t"].payer == WAGE_EARNERS:
                 give(row, row["asked"] * able_wages)
         # 3. parties that hold money pay out of what they hold and what they have received this year
-        waiting = [row for row in rows if row["paid"] is None and not (isinstance(row["t"].payer, str) and row["t"].payer == OWNERS)]
+        def at_end(row):          # a sale paid out of what is left at the end of the year, after the owners of firms (5.)
+            return row["ask"] is None and row["t"].sale and row["t"].out_of_surplus
+        waiting = [row for row in rows if row["paid"] is None and not (isinstance(row["t"].payer, str) and row["t"].payer == OWNERS)
+                   and not at_end(row)]
         while waiting:
             payers = sorted({row["t"].payer for row in waiting})
             # the owners of firms pay last, so nobody waits for what they pay
@@ -2259,6 +2270,18 @@ class Model:
                     swaps.append(Exchange(t.label, payer=OWNERS, receiver=t.receiver if row["parts"] is None else row["parts"],
                                           source=t.source, value=float(rest)))
         self.owner_swaps = swaps
+        # 5. parties that hold money buy out of what they still hold, after the owners of firms have paid. An agency
+        # still pays only out of what it held at the start of the year.
+        for p in sorted({row["t"].payer for row in rows if at_end(row)}):
+            mine = [row for row in rows if at_end(row) and row["t"].payer == p]
+            if p not in L.holds:
+                raise LedgerError(f"module '{mine[0]['t'].source}' asked '{p}' to pay the sale '{mine[0]['t'].label}' out "
+                                  f"of what it has left. Only a party that holds money has anything left.")
+            left = max(L.holds[p] + (0.0 if p in L.agencies else received[p]) - paid_out[p], 0.0)
+            asked = sum(row["asked"] for row in mine)
+            able_e = min(1.0, left / asked) if asked > 0 else 1.0
+            for row in mine:
+                give(row, row["asked"] * able_e)
 
         for p in L.holds:
             L.holds[p] = L.holds[p] + received[p] - paid_out[p]
@@ -2293,8 +2316,9 @@ class Model:
                            "received_by_top": row.get("received_top", 0.0)})   # the part they received
         # For the check of the books at the end of the year (Model._check_books).
         def asked_of(row):
-            # what the owners of firms paid in shares counts as paid; what they did not buy was not asked
-            if not (isinstance(row["t"].payer, str) and row["t"].payer == OWNERS):
+            # what the owners of firms paid in shares counts as paid; what they did not buy was not asked. So does
+            # what a party did not buy out of what it had left at the end of the year.
+            if not (isinstance(row["t"].payer, str) and row["t"].payer == OWNERS) and not at_end(row):
                 return row["asked"]
             return row["paid_side"]      # the rest was paid in shares (an exchange) or not bought
         check = {"rows": [(row["t"], asked_of(row), row["paid_side"], row["received_side"]) for row in rows],

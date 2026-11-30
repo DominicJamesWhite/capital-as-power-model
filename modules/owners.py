@@ -21,7 +21,8 @@ moves money into and out of the funds, and shares between the funds and the dire
   4. Defined benefit pension funds. Wage earners and firms pay in a part of the wage bill, and the fund
      pays retired people another part of it, spread over them. Both parts are what US private plans took
      in and paid out against the wage bill, so the net flow follows the data whatever the fund holds.
-     What the fund cannot pay in a year, firms make up. Firms pay in proportion to their wage bill times
+     What the fund cannot pay in a year with the money it holds and what wage earners and firms pay in,
+     firms make up. Firms pay in proportion to their wage bill times
      the part of US workers who have such a plan in establishments of their size, because defined benefit
      plans are sponsored mostly by large employers.
   5. Defined contribution accounts. Wage earners pay in a part of the wage bill while they work, and the
@@ -35,14 +36,19 @@ moves money into and out of the funds, and shares between the funds and the dire
      not spend it on goods.
   7. Every fund pays out first with the money it holds and what wage earners and firms pay in.
      Owners pay last in the year, out of the money they received in it for firms and shares they
-     sold (core.py), so what they pay a fund is money it has the next year. A fund that lacks money
-     pays out less this year and sells shares to the direct owners for the rest; owners who lack the
-     money pay for those shares with other shares, which the fund holds the next year. When more comes in
-     than goes out, it buys shares on offer from the direct owners. When more goes out, it sells
-     shares to the direct owners. Each purchase and sale is paid as a sale in the core's record.
-     Money that finds no shares stays with the fund, which does not spend it. A defined benefit
-     fund that has sold all its shares and still cannot pay its pensions is made up by firms in
-     the same year. The other funds then pay out less.
+     sold (core.py). A defined benefit fund that lacks money is made up by firms in the same year.
+     The other funds pay out less this year and sell shares to the direct owners for the rest; owners
+     who lack the money pay for those shares with other shares, which the fund holds the next year.
+     When wage earners pay in more than the fund pays out, it buys shares on offer from the direct
+     owners. Each purchase and sale is paid as a sale in the core's record.
+ 7a. At the end of the year, after the owners of firms have paid, each fund buys shares from the
+     direct owners with all the money it still has: interest and repayments of the public debt, the
+     price of its part of firms that were sold, and what owners paid it. The core settles this last
+     (a sale out of what is left, core.py). The fund holds the shares from the next year, taken from
+     the direct owners' holdings above the controlling block of listed firms. So no fund keeps money
+     from one year to the next. The model creates no money and owners hold none from year to year, so
+     money that a fund kept would be money that owners spent and did not have (the sales account,
+     `owners_saved`).
   8. Insiders (hype module) trade the shares of dominant capital with the owners' funds. Each
      year the module moves into direct holdings the part of the insiders' position, as the hype
      module last recorded it, that has not moved yet, within the controlling block and the whole
@@ -172,8 +178,10 @@ source:
   - direct owners offer 5 per cent a year of what they hold above the block
   - funds pay and are paid the worth of the shares, with no premium
   - each fund's part of every listed firm is the same: the funds' holdings are one mix
-  - a fund buys only with money it held at the start of the year or that wage earners and owners
-    paid in during it, because what firms pay may fall short
+  - during the year a fund buys only with what wage earners pay in, and it buys with the rest of its
+    money at the end of the year, when what firms, the government and owners paid it is known
+  - at the end of the year direct owners sell to the funds any shares above the controlling block,
+    beyond what they usually offer
   - the start part of the defined contribution accounts held by retired people
   - each fund's shares are the same part of every firm
   - insiders trade with the owners' funds only
@@ -200,6 +208,7 @@ DB = "defined benefit pension funds"    # parties that hold money and shares
 DC = "defined contribution accounts"
 OF = "owners' funds"
 FUNDS = (DB, DC, OF)
+LEFT = "shares bought by {} with what they had left"   # the label of each fund's purchase at the end of the year
 INSIDERS = "insiders"           # the party of the hype module
 BOOK = "hype_insider_book"      # the hype module's record: one plus the part of a firm that insiders hold beyond their usual part
 FIRMS_PAY = "pension contributions by firms"   # the component that records what firms pay into defined benefit funds
@@ -261,7 +270,6 @@ class Owners:
         self.mix = {f: 0.0 for f in FUNDS}   # each fund's part of the shares that funds hold
         self.dc_retired = 0.0                # the part of the accounts that belongs to retired people
         self.shift = 0.0                     # running sum of what insiders' trades moved into direct holdings
-        self.expected = None                 # the money each fund would hold now from its own payments of last year
 
     def listed(self, L, K):
         return top_positions(K, np.arange(len(L)), max(self.top, len(L) // self.listed_one_in))
@@ -332,6 +340,9 @@ class Owners:
         for e in A.get("exchanges", []):
             if e["payer"] == OWNERS and e["receiver"] in back:
                 back[e["receiver"]] += float(e["value"])
+        # and shares that each fund bought last year with the money it had left at the end of the year (part 7a)
+        for f in FUNDS:
+            back[f] += float(A.get("transfers", {}).get(LEFT.format(f), {}).get("paid", 0.0))
         d = d.copy()
         given = 0.0
         if sum(back.values()) > 0:
@@ -368,23 +379,22 @@ class Owners:
         of_in, of_out = self.of_in * value[OF], self.of_out * value[OF]
         of_net = of_in - of_out
 
-        # part 7: each fund pays out with the money it holds and what wage earners pay in. Owners pay last in the year
-        # (core.py), so what they pay a fund is money it has the next year.
+        # part 7: each fund pays out with the money it holds and what wage earners pay in, and a defined benefit fund
+        # also with what firms pay in. Owners pay last in the year (core.py).
         certain = {DB: in_wages, DC: dc_in, OF: 0.0}
         paid_out = {DB: pension, DC: draw, OF: max(-of_net, 0.0)}
         sell, spare = {}, {}
         for f in FUNDS:
-            need = paid_out[f] - cash[f] - certain[f]
+            need = paid_out[f] - cash[f] - certain[f] - (in_firms if f == DB else 0.0)
             sell[f] = 0.0
             if need > 0 and f == DB:
                 firm_pay += need                   # firms make up what the fund cannot pay this year
             elif need > 0:
                 paid_out[f] -= need                # the other funds pay out less this year, and sell shares to the
                 sell[f] = min(need, shares[f])     # direct owners for money they will have next year
-            # What came in beyond what went out buys shares: this year's payments in, less what the fund pays out, and
-            # what came in last year beyond the fund's own plan (what firms paid, and its part of firms that were sold).
-            extra = max(cash[f] - self.expected[f], 0.0) if self.expected else 0.0
-            spare[f] = max(min(-need, certain[f] - paid_out[f] + extra), 0.0)
+            # What came in beyond what went out buys shares: this year's payments in by wage earners, less what the fund
+            # pays out. The rest of what the fund has at the end of the year buys shares then (below).
+            spare[f] = max(min(-need, certain[f] - paid_out[f]), 0.0)
         # the direct owners buy what the funds sell, in proportion to what the funds hold of each firm
         sold = sum(sell.values())
         d1 = d.copy()
@@ -468,10 +478,17 @@ class Owners:
                 pays.append(Transfer("shares sold by funds", payer=OWNERS, receiver=f, source=self.name,
                                      amount=float(sell[f]), sale=True))
 
-        # the money each fund will hold from this year's own plan, to find next year what came in beyond it
-        self.expected = {f: cash[f] + certain[f] - paid_out[f] - bought[f] for f in FUNDS}
-        self.expected[DB] += in_firms + funding + firm_pay
-        self.expected[OF] += net
+        # part 7a: each fund buys shares with all the money it has left at the end of the year, after the owners of firms
+        # have paid: what firms paid in, interest and repayments of the public debt, its part of firms that were sold,
+        # and what owners paid it (core.py, a sale out of what is left). It holds the shares from next year. So a fund
+        # keeps no money from one year to the next.
+        # Each fund asks for no more than its part of the shares of listed firms above the controlling blocks. Direct
+        # owners never sell the block, but they sell more than their usual offer to take up the funds' money.
+        room = float((np.maximum(d_new[listed] - self.control_block, 0.0) * K[listed]).sum())
+        for f in FUNDS:
+            if room > 0:
+                pays.append(Transfer(LEFT.format(f), payer=f, receiver=OWNERS, source=self.name,
+                                     amount=room / len(FUNDS), sale=True, out_of_surplus=True))
         # the funds' holdings after the year's moves: the mix, and the retired part of the accounts
         for f in FUNDS:
             shares[f] += bought[f] - sell[f]
