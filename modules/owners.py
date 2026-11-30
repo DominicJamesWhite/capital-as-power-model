@@ -8,8 +8,11 @@ owners hold directly. Three kinds of fund hold the rest. A fund is a party that 
 shares. The module changes no price, earnings per employee, employment or capitalization. It
 moves money into and out of the funds, and shares between the funds and the direct owners.
 
-  1. The listed firms are the largest by capitalization: 1 firm in every 500, and never fewer
-     than the top 100. Funds buy only listed firms. A new firm is held wholly by its owners.
+  1. The listed firms are those whose shares are traded. Every firm of the first year is
+     listed, because the funds already hold part of each (part 2). A new firm is held wholly by
+     its owners and is not listed. A firm comes to be listed in the year after it pays part of a
+     price in its own shares (core.py), and stays listed until it closes or is bought. Funds buy
+     only listed firms. No firm is listed by its rank.
   2. At the start each fund holds the part of all firms' worth that US funds of its kind held of US
      corporate equities, and each pension fund the part of the public debt that US plans of its kind
      held of the marketable Treasury debt; it holds no money. Its part of the public debt comes out of what firms hold of it, so the debt keeps
@@ -174,7 +177,7 @@ RULES MADE FOR THIS MODEL
 The literature says who the owners are and how much they hold at certain dates. It gives no rule
 for how ownership passes from direct owners to funds. These are this model's own choices, with no
 source:
-  - 1 firm in 500 is listed, and funds hold only listed firms
+  - every firm of the first year is listed, a firm that pays in its own shares comes to be listed, and funds hold only listed firms
   - direct owners offer 5 per cent a year of what they hold above the block
   - funds pay and are paid the worth of the shares, with no premium
   - each fund's part of every listed firm is the same: the funds' holdings are one mix
@@ -199,10 +202,11 @@ WHAT IS MISSING
   - The richest 1 per cent also receive salaries, and the module counts those as wages.
 """
 import numpy as np
-from core import Scale, SetAttribute, Publish, Transfer, top_positions, WAGE_EARNERS, OWNERS, RETIRED, HELD
+from core import Scale, SetAttribute, Publish, Transfer, top_positions, WAGE_EARNERS, OWNERS, RETIRED, HELD, PAID_IN_SHARES
 from modules.greenfield import census_new_firms
 
 ATTRIBUTE = "held_directly"     # the part of a firm that its own large owners hold directly
+LISTED = "listed"               # 1 for a firm whose shares are traded, so that funds can buy them; 0 otherwise
 INSIDER = "held directly by insiders"   # the part of a firm that insiders' trades have moved into direct holdings
 DB = "defined benefit pension funds"    # parties that hold money and shares
 DC = "defined contribution accounts"
@@ -242,13 +246,12 @@ class Owners:
         "owners_db_funded": ("Defined benefit funding", "times", "What defined benefit funds hold against the pensions they owe to people already retired."),
     }
 
-    def __init__(self, listed_one_in=500, sell_rate=0.05, control_block=0.10, db_in=0.0071, db_firms_part=0.970,
+    def __init__(self, sell_rate=0.05, control_block=0.10, db_in=0.0071, db_firms_part=0.970,
                  db_out=0.0168, dc_in=0.0368, dc_out=0.0390, dc_start_retired=None, of_in=0.265,
                  of_out=0.261, start_db=0.0172, start_dc=0.0328, start_of=0.2238, db_bonds=0.0162, dc_bonds=0.0102,
                  db_access=(0.06, 0.13, 0.36), rich_direct=0.513, rich_wage_funds=0.153, rich_profit_funds=0.47, top=100):
         self.db_access = db_access           # part of private workers with a defined benefit plan in establishments of under 100, 100 to 499 and 500 or more workers (BLS, March 2025)
         self.census_per_firm = census_new_firms()[2]   # employees of the average US firm, 1978 to 2023 (Census), as the green-field module uses it
-        self.listed_one_in = listed_one_in   # 1 firm in this many is listed and can be held by funds (never fewer than the top 100)
         self.sell_rate = sell_rate           # part of their holding above the controlling block that direct owners of a listed firm offer each year
         self.control_block = control_block   # the block that direct owners never sell; 10 per cent is the upper figure Baines and Hager report from Zeitlin
         self.db_in = db_in                   # what defined benefit funds take in, as a part of the wage bill (private plans, Form 5500, 2014 to 2023)
@@ -272,7 +275,17 @@ class Owners:
         self.shift = 0.0                     # running sum of what insiders' trades moved into direct holdings
 
     def listed(self, L, K):
-        return top_positions(K, np.arange(len(L)), max(self.top, len(L) // self.listed_one_in))
+        """The listed firms: those whose shares are traded (LISTED). Every firm of the first year is listed, because the
+        funds already hold part of each. A new firm is held wholly by its owners and is not listed. A firm comes to be
+        listed in the year after it pays part of a price in its own shares (core.py, PAID_IN_SHARES): its shares then
+        pass to outside owners. Public bidders paid all or part of 4,042 of 6,755 purchases of private firms in their
+        shares (Dessaint, Eckbo and Golubov 2024, as core.py's STOCK_PART reports), and the acquirers that Moeller,
+        Schlingemann and Stulz (2004) count are all listed. A listed firm stays listed until it closes or is bought.
+        No firm is listed by its rank, and no count of firms enters the rule."""
+        flag = L.extra[LISTED] > 0.5
+        if PAID_IN_SHARES in L.extra:
+            flag = flag | (L.extra[PAID_IN_SHARES] > 0.0)
+        return np.flatnonzero(flag)
 
     def measure(self, L):
         """The readouts, from the list of firms as it stands."""
@@ -298,6 +311,7 @@ class Owners:
         # part 2: the funds' holdings at the start, the same part of every firm, and the pension funds' part of the public debt
         d = np.full(len(L), 1.0 - sum(self.start_parts.values()))
         L.add_attribute(ATTRIBUTE, d, 1.0)       # a new firm is wholly held by its own owners
+        L.add_attribute(LISTED, 1.0, 0.0, owner=self.name)   # every firm of the first year is listed; a new firm is not
         L.add_attribute(INSIDER, 0.0, 0.0, owner=self.name)
         total = sum(self.start_parts.values())
         self.mix = {f: (v / total if total > 0 else 0.0) for f, v in self.start_parts.items()}
@@ -508,6 +522,9 @@ class Owners:
                    owners_given_back=float(given))
         changes = [Publish(key, value_, self.name) for key, value_ in out.items()] + pays
         changes.append(SetAttribute(INSIDER, L.extra[INSIDER] + trade, self.name))
+        listed_now = np.zeros(count)
+        listed_now[self.listed(L, K)] = 1.0
+        changes.append(SetAttribute(LISTED, listed_now, self.name))     # a firm that paid in its own shares stays listed
         d0 = L.extra[ATTRIBUTE]
         if (d_new != d0).any():
             changes.append(Scale(ATTRIBUTE, np.where(d0 > 0, d_new / np.where(d0 > 0, d0, 1.0), 1.0), self.name))
