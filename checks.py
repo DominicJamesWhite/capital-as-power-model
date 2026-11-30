@@ -1444,7 +1444,13 @@ def check_second_country_purchases():
     from core import Dissolve
     sc = SecondCountry(start_permeability=1.0, takeover=0.5)
     closer = Fixed("closer", lambda L: [Dissolve(np.flatnonzero(np.random.default_rng(len(L)).random(len(L)) < 0.1), "closer")])
-    m = Model(starting_ledger(0, 3000), [sc, closer], seed=0)
+    # Firms of similar size, so that the first country does not buy up the second in the first years and the counts
+    # are compared in all 15. With the Census spread of sizes its largest firms buy 273 of the 282 firms of the second
+    # country in the first year.
+    even = starting_ledger(0, 3000)
+    even.n[:] = np.random.default_rng(0).lognormal(np.log(100), 0.8, len(even))
+    even.shared["workforce"] = even.n.sum() / 0.95
+    m = Model(even, [sc, closer], seed=0)
     made = np.zeros(3)                  # employees bought inside the second country, inward and outward
     planned_out = 0.0
     r_expected = 0.0

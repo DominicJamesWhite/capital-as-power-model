@@ -1,10 +1,11 @@
 """Three ways to start a run.
 
-- stated: conditions set in the model's code, with no data. Many small firms of similar size, as in
-  what the book calls "the golden age of 'free competition'" (chapter 12). Years are counted from 0.
-  With draws on, each seed takes the unemployment, the growth of the working population and the
-  part of employees in a union of one year picked at random from the US data of 1950 to 2025.
-- 1950: the conditions of the United States in 1950, from the files in data/.
+- stated: conditions set in the model's code, and firm sizes drawn from the Census table of US
+  employer firms in 1978, the first year of the table. Years are counted from 0. With draws on,
+  each seed takes the unemployment, the growth of the working population and the part of employees
+  in a union of one year picked at random from the US data of 1950 to 2025.
+- 1950: the conditions of the United States in 1950, from the files in data/. The Census table
+  starts in 1978, so the firm sizes are those of 1978.
 - present: the conditions of the United States in the last five years of data, from data/.
 
 A start from 1950 or the present takes only the first year from US data. The modules make every
@@ -32,6 +33,9 @@ COUNT = 300_000      # firms in a run unless the run says otherwise
 NAMES = ("stated", "1950", "present")
 PRESENT = range(2021, 2026)   # the last five years of data
 SIZES_YEAR = 2023             # the last year of the Census table of firm sizes
+SIZES_FIRST = 1978            # the first year of the Census table of firm sizes: the sizes of the stated start. Size is a
+                              # result of power over a run, so the stated start takes the earliest year of data. The
+                              # largest 1 per cent of US firms then employed 0.554 of employees, against 0.609 in 2023
 TAXES_PRESENT = range(2013, 2018)   # the last five years of the federal tax on corporate income in data/federal_tax_rates.csv
 SECTORS = 20                  # sectors in a run, whatever its number of firms; each holds a twentieth of the industries
 
@@ -74,22 +78,35 @@ def size_classes(year=SIZES_YEAR):
 def census_sizes(rng, count, year=SIZES_YEAR):
     """Employees of `count` firms drawn with the spread of sizes of US employer firms in one year.
 
-    Each firm falls in a size class with the part of firms the Census counts in it. Inside a class
-    of fixed bounds, its size is drawn evenly on a log scale between them. Inside the open top class,
-    it is drawn from a Pareto curve whose mean is that class's employees for each firm."""
+    The US firms of that year are ranked by size and cut into `count` slices with equal numbers of
+    firms. Each firm of the run is drawn from one slice, at a random point inside it, so that every
+    part of the ranking has its share of the run's firms at any number of firms. A slice falls in a
+    Census size class. Inside a class of fixed bounds, sizes are even on a log scale between them.
+    Inside the open top class, they follow a Pareto curve whose mean is that class's employees for
+    each firm. The firms are then put in a random order.
+
+    A draw of each firm's class at random, with no slices, gives a small run too much or too little of
+    the few largest firms. For 1978 and 12 seeds: from 30,000 firms the largest 1 per cent employ 0.50
+    to 0.74 of employees and the Gini index of employees is 0.81 to 0.90; with slices, 0.55 to 0.59
+    and 0.83 to 0.85. The Census table gives 0.554 and 0.842. A share of the largest part of the firms
+    of a run is the same at any number of firms. A share of a count of firms, such as the 100 largest,
+    is not: they employ 0.46 of employees from 30,000 firms and 0.27 from 300,000."""
     classes = size_classes(year)
     firms = np.array([c[2] for c in classes], float)
-    which = rng.choice(len(classes), size=count, p=firms / firms.sum())
+    edges = np.concatenate([[0.0], np.cumsum(firms) / firms.sum()])
+    rank = (np.arange(count) + rng.random(count)) / count     # one point in each slice of the ranking
+    which = np.clip(np.searchsorted(edges, rank, side="right") - 1, 0, len(classes) - 1)
+    inside = (rank - edges[which]) / (edges[which + 1] - edges[which])
     sizes = np.empty(count)
     for i, (lo, hi, n, e) in enumerate(classes):
         here = which == i
-        k = int(here.sum())
         if hi is not None:
-            sizes[here] = np.exp(rng.uniform(np.log(lo), np.log(hi + 1), k))
+            sizes[here] = np.exp(np.log(lo) + inside[here] * (np.log(hi + 1) - np.log(lo)))
         else:
             mean = e / n
             shape = mean / (mean - lo)       # a Pareto curve from `lo` with this mean
-            sizes[here] = lo * (1 - rng.random(k)) ** (-1 / shape)
+            sizes[here] = lo * (1 - inside[here]) ** (-1 / shape)
+    rng.shuffle(sizes)
     return sizes
 
 
@@ -133,7 +150,7 @@ def conditions(name="stated", seed=0, draws=False):
     sab = Sabotage()
     if name == "stated":
         c = {"name": name, "year": 0, "unemployment": sab.labour_holds_at, "growth": 0.017,
-             "organised": None, "taxed_excess": None, "sizes": "stated", "drawn_from": None}
+             "organised": None, "taxed_excess": None, "sizes": SIZES_FIRST, "drawn_from": None}
         if draws:
             us = us_conditions()
             year = sorted(us)[np.random.default_rng([seed, 57]).integers(len(us))]
@@ -142,7 +159,7 @@ def conditions(name="stated", seed=0, draws=False):
     us = us_conditions()
     if name == "1950":
         return {"name": name, "year": 1950, **us[1950], "taxed_excess": taxed_excess(range(1950, 1951)),
-                "sizes": "stated", "drawn_from": None}
+                "sizes": SIZES_FIRST, "drawn_from": None}
     mean = {k: float(np.mean([us[y][k] for y in PRESENT])) for k in ("unemployment", "growth", "organised")}
     return {"name": name, "year": PRESENT[-1], **mean, "taxed_excess": taxed_excess(TAXES_PRESENT),
             "sizes": SIZES_YEAR, "drawn_from": None}
@@ -155,15 +172,11 @@ def starting_ledger(seed=0, count=None, industries=None, sectors=SECTORS, start=
     industries = industries or industries_for(count, sectors)
     start = start or conditions()
     rng = np.random.default_rng(seed)
-    if start["sizes"] == "stated":
-        employees = rng.lognormal(np.log(100), 0.8, count)    # many small firms of similar size
-    else:
-        employees = census_sizes(rng, count, start["sizes"])
+    employees = census_sizes(rng, count, start["sizes"])
     sab = Sabotage()
     shared = {"workforce": employees.sum() / (1 - start["unemployment"]),
-              "workforce_growth": start["growth"], "perm_sector": 0.0, "perm_nation": 0.0}
-    if start["sizes"] != "stated":
-        shared["us_employee"] = 1.0       # the sizes are counts of Census employees (greenfield.us_employee)
+              "workforce_growth": start["growth"], "perm_sector": 0.0, "perm_nation": 0.0,
+              "us_employee": 1.0}         # the sizes are counts of Census employees (greenfield.us_employee)
     return Ledger(employees=employees, epe=sab.normal_markup, risk=2.0,
                   industry=rng.integers(0, industries, count),
                   sector_of_industry=np.arange(industries) % sectors, shared=shared)

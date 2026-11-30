@@ -307,9 +307,14 @@ class Sabotage:
         if self.undercut_by_margin:
             # Undercutting wears every seller's margin down by the same part: a firm is undercut in proportion to its
             # own markup against its industry's average markup, weighted by employees. A firm at the average is
-            # undercut by the whole amount, and a firm with almost no margin left by almost nothing.
+            # undercut by the whole amount, and a firm with almost no margin left by almost nothing. Only a fall is
+            # shared so, as with press_by_margin. Where the industry's firms hired more slowly than the working
+            # population grew, the markup rises, and every firm's by the same amount: a rise in proportion to a firm's
+            # markup against an average that one large firm with almost no margin holds down would multiply the
+            # markups of the small firms of its industry many times in a year.
             average = np.bincount(ind, L.n * m, k) / safe
-            undercut = undercut * np.where(at(average) > 0, m / np.where(at(average) > 0, at(average), 1.0), 1.0)
+            ratio = np.where(at(average) > 0, m / np.where(at(average) > 0, at(average), 1.0), 1.0)
+            undercut = np.where(undercut < 0, undercut * ratio, undercut)
         target = self.target_markup * grip + self.normal_markup * (1 - grip)
         held_rise = acts_with * self.hold * (at(target) - m)                          # part 4
         change = wages + undercut + held_rise

@@ -133,7 +133,7 @@ Four modules change the most:
 
 A run can start in one of three ways. `starts.py` holds them, and `python full.py 30000 60 0 --start 1950` picks one.
 
-- **Stated** (the default). The model states its own conditions, set out in the table below.
+- **Stated** (the default). The model states its own conditions, set out in the table below, and draws firm sizes from the Census table of US employer firms in 1978.
 - **1950.** The conditions of the United States in 1950, taken from the files in `data/`.
 - **Present.** The conditions of the United States in the last five years of data, 2021 to 2025, and the firm sizes of 2023.
 
@@ -141,14 +141,14 @@ A start sets only states: how many people are out of work, how fast the working 
 
 ### The stated start
 
-The stated start is meant to resemble what the book calls "the golden age of 'free competition'" (chapter 12, "From price taking to price making"): many small firms of similar size and no large ones. Apart from the number of firms, all of these figures are this model's own choices.
+The stated start draws its firm sizes from the Census table of US employer firms in 1978, the first year of the table. Size is a result of power over a run, so the start takes the earliest year of data. Apart from the number of firms and their sizes, all of these figures are this model's own choices.
 
 With `--draws`, each seed takes the unemployment, the growth of the working population and the organised part of employees of one year picked at random from the US data of 1950 to 2025. The three figures come from the same year, so they fit together. This gives the stated start a spread, so a result can be shown for several draws. The firms and every other figure stay as in the table.
 
 | What | Value at the start |
 |---|---|
 | Number of firms | 300,000, about the number of corporations in the United States in the 1910s: the IRS counted 341,253 in 1916 (`data/corporations.csv`). |
-| Employees of each firm | Drawn at random. The middle firm has 100. About two thirds of firms have between 45 and 220. |
+| Employees of each firm | Drawn with the spread of sizes of US employer firms in 1978 (`firm_sizes.csv`, Census; see "How a start draws firm sizes"). 89.9 per cent of firms have fewer than 20 employees, and the average firm has 21.6, against 19.6 in the data. |
 | Industries and sectors | 20 sectors, each with the same number of industries, at least 2: as many as give each industry the firms of the median US industry, 1,189 firms (899 six-digit industries, 2022 Economic Census, `data/concentration_industries_2022.csv`). So 30,000 firms have 40 industries, 100,000 have 80 and 300,000 have 260. Each firm is placed in an industry at random. |
 | Markup | 0.10 for every firm |
 | Hype | 1 for every firm |
@@ -169,56 +169,37 @@ The 1950 and present starts change five figures of the stated start. Everything 
 | Unemployment | 5.2 per cent | 4.2 per cent, the mean of 2021 to 2025 | `unemployment.csv` (BLS) |
 | Growth of the working population | 1.2 per cent a year | 1.2 per cent a year, the mean of 2021 to 2025 | `labour_force.csv` (BLS) |
 | Organised employees, the labour module's `start` | 30.4 per cent | 10.1 per cent, the mean of 2021 to 2025 | `union_membership.csv`: union members as a part of wage and salary workers (Mayer 2004; BLS) |
-| Employees of each firm | as the stated start | drawn with the spread of US employer firms in 2023 | `firm_sizes.csv` (Census) |
+| Employees of each firm | as the stated start: the spread of US employer firms in 1978, the first year of the table | drawn with the spread of US employer firms in 2023 | `firm_sizes.csv` (Census) |
 | The law of redistribution, module 44's `strength` | 0.94: federal taxes took 38.7 per cent of corporate profits and 14.3 per cent of the compensation of employees, 24.4 points more, and the law takes 0.26 of earnings at full strength | 0: in 2013 to 2017, the last five years of the series, wages paid 13.6 points more than profits | `federal_tax_rates.csv` (Bureau of Economic Analysis) |
 
-For the present start, each firm falls in one of the Census size classes with the part of firms that the Census counts in that class. Inside a class it is drawn evenly on a log scale between the bounds of the class. Inside the open top class, 10,000 employees or more, it is drawn from a Pareto curve whose mean is that class's employees for each firm, 33,972. In a draw of 200,000 firms, 59.9 per cent have fewer than 5 employees, against 59.7 per cent in the data. The mean firm has 27.7 employees, against 24.5.
+### How a start draws firm sizes
+
+Every start draws its firms from the Census table of one year (`starts.census_sizes`). The US firms of that year are ranked by size and cut into as many slices as the run has firms, each with the same number of US firms. Each firm of the run is drawn at a random point inside one slice. A slice falls in one of the Census size classes. Inside a class, sizes are even on a log scale between the bounds of the class. Inside the open top class, 10,000 employees or more, they follow a Pareto curve whose mean is that class's employees for each firm (33,972 in 2023). The model's employees are then counts of Census employees, so one Census employee is one of the model's employees for the whole run (`greenfield.us_employee`).
+
+A run has far fewer firms than the United States: 30,000 against 3.6 million in 1978. Drawing each firm's class at random, with no slices, gives a small run too much or too little of the few largest firms. The slices give every part of the ranking its share of the run's firms at any number of firms. For 1978 and 12 seeds:
+
+| Draw | Firms | Largest 1 per cent: part of employees | Gini index of employees |
+|---|---|---|---|
+| Census table, 1978 | 3.6 million | 0.554 | 0.842 |
+| Each class at random | 30,000 | 0.50 to 0.74 | 0.81 to 0.90 |
+| Each class at random | 300,000 | 0.55 to 0.62 | 0.83 to 0.86 |
+| One firm from each slice | 30,000 | 0.55 to 0.59 | 0.83 to 0.85 |
+| One firm from each slice | 300,000 | 0.57 to 0.61 | 0.84 to 0.86 |
+
+A share of the largest part of a run's firms is the same at any number of firms. A share of a count of firms is not: the 100 largest employ 0.46 of employees from 30,000 firms and 0.27 from 300,000. No rule reads a count of firms.
+
+In a draw of 200,000 firms for 2023, 59.7 per cent have fewer than 5 employees, as in the data. The mean firm has 26.5 employees, against 24.5.
+
 
 What the historical starts leave as in the stated start, and why:
 
-- **Firm sizes in 1950.** The Census series of firm sizes starts in 1978, so the 1950 start keeps the stated sizes. Its 100 largest firms earn 2.7 per cent of all earnings in the first year, against 26.4 per cent of all corporate profit in 1954 in the data (30,000 firms).
+- **Firm sizes in 1950.** The Census series of firm sizes starts in 1978, so the 1950 start takes the sizes of 1978, as the stated start does.
 - **The markup.** The capitalist share of income is a result, so the start does not set it. At the start it is 9.1 per cent, against 14.7 per cent in 1950 and 17.7 per cent in 2021 to 2025.
 - **The number of firms.** It stays the first number given to `full.py`. The data count 629,314 corporations in 1950 and 6.8 million in 2022. With fewer firms than the data, the 100 largest are a bigger part of the whole, so differential capitalization cannot be compared with the data directly.
 - **Public and corporate debt.** The debt module sets the government's debt from its interest setting, which also fixes the interest of every later year. Each firm's debt follows from the failure module's settings. Neither can take a total from the data yet.
 - **Boundaries, public employees and household debt.** No figure for them is in `data/`, so they start as in the stated start.
 
-What runs from each start show, with every module, from 30,000 firms over 60 years:
-
-| Start | Seeds | Unemployment, last 20 years | Differential capitalization at the end | Firms at the end |
-|---|---|---|---|---|
-| Stated | 0 to 5 | 3.4 to 4.0 per cent | 482 to 510 | 83,563 to 88,692 |
-| Stated, with draws | 0 to 5 | 3.5 to 5.0 per cent | 410 to 489 | 66,142 to 83,688 |
-| 1950 | 0 to 3 | 4.9 per cent | 379 to 411 | 70,035 to 74,012 |
-| Present | 0 to 2 | 12.9 to 36.1 per cent | 2 to 31 | 246 to 3,659 |
-
-The 1950 start begins with the law of redistribution at 0.94. With the law at 0, unemployment over the last 20 years is 3.8 to 4.0 per cent, differential capitalization 458 to 491 and 76,875 to 82,144 firms are left (seeds 0 to 3).
-
-The present start falls into a slump from year 2. By year 10, 10 to 25 per cent of people are out of work, and up to 10,000 firms close in one year. No run stops.
-
-The cause is the largest firms of the Census draw, not the many small ones. Runs from 30,000 firms with the stated conditions and the Census sizes of 2023, every module, seeds 0 and 2:
-
-- With the Census sizes, unemployment reaches 22.8 and 27.5 per cent.
-- With the firms of 500 or more employees left out of the draw, unemployment over the last 20 years is 4.8 and 4.5 per cent, and 67 and 68 per cent of firms have fewer than 20 employees after 60 years.
-- With every firm drawn around 4 employees, as the stated start draws around 100, unemployment is 4.9 and 5.2 per cent.
-
-With 30,000 firms, the 100 largest of a Census draw are the largest 0.3 per cent of firms. In US data the largest 0.3 per cent of employer firms employ about 48 per cent of employees (1978 to 2023). At the start of a draw they employ 38 to 76 per cent (4 seeds). The 100 largest US firms employ about 14 per cent. That figure is worked out from the Census tables: in 2021 the 517 firms of 20,000 or more employees employed 31.7 million of 128.3 million people, and a Pareto curve with their mean puts 18.5 million in the largest 100 (Statistics of US Businesses 2021; the Business Dynamics Statistics for 2023 give the same 14 per cent). A run of 30,000 firms with the Census spread of sizes cannot match both figures. About 128 of its firms have 500 or more employees, and in US data such firms employ 54 per cent of employees (2023).
-
-The slump comes from the regime module (module 7), not from the number of firms bought.
-
-- **Firms bought.** A test drew the firms to buy in proportion to their employees. Firms bought in the first 10 years fell from 3.7 to 5.6 per cent of firms a year to 0.4 to 0.8. Unemployment over the last 20 years did not fall.
-- **Cause.** In the basic set from Census sizes, seed 1, the 100 largest employ 80 per cent of employees by year 20. Their buying then falls, the regime module turns to raising prices, and stagflation cuts every firm's hiring rate by up to 6 points. Unemployment rises from 6.8 to 34 per cent in 11 years.
-- **Run size.** The regime module decides for the 100 largest as one group. The 100 largest of 30,000 firms employ 38 to 76 per cent of employees in the first year, of 300,000 firms 25 to 37 per cent, and of 3 million firms 12 to 19 per cent (4 seeds each).
-
-The scorecard test "Employees in the largest 1 per cent of firms" measures the spread of sizes in a way that does not depend on the number of firms. In US data the largest 1 per cent of employer firms employ 0.57 of employees (0.55 to 0.59 in the middle half of the years 1978 to 2023). Runs with every module over 60 years give:
-
-| Start | Firms | Seeds | First year | Last 20 years | Unemployment, last 20 years |
-|---|---|---|---|---|---|
-| Stated | 30,000 | 0 to 5 | 0.07 | 0.26 to 0.27 | 4.8 to 4.9 per cent |
-| Stated | 300,000 | 0 and 1 | 0.07 | 0.25 | 4.6 and 4.7 per cent |
-| Stated conditions, Census sizes of 2023 | 30,000 | 0 to 3 | 0.52 to 0.81 | 0.37 to 0.54 | 5.9 to 12.9 per cent |
-| Stated conditions, Census sizes of 2023 | 300,000 | 0 and 1 | 0.58 to 0.66 | 0.47 to 0.50 | 3.0 and 1.8 per cent |
-
-From the stated start the spread widens over the run but stays below half the US figure. From Census sizes it narrows. After 60 years of the default run, the 1 per cent of firms worth the most hold 0.60 to 0.64 of all capitalization (the readout `cap_top_percent`).
+The runs from each start that this section gave before were measured from firms of similar size, and are not repeated here. What the default run gives from the Census sizes is under "How results depend on the number of firms". The 1950 and present starts have not been run again.
 
 ## What happens in one year
 
@@ -398,7 +379,7 @@ The module works industry by industry. For each industry it first measures two t
    - A member of its industry's body sets its price with the body. Its part is the part the members hold. So does a firm that dominant capital across a border owns (module 36) and a firm of the second country's own group (module 35), with the part their group holds. This part is the firm's concert, which other modules read (`concert` in the list of firms).
    - Any other firm sets its price alone. Its part is its own share of the industry's employees.
    - Step 1 moves each firm's share of its own income by the same amount, so a firm's markup rises by that amount times one plus its own markup, squared. When wage earners press and the share falls, each firm's fall is that amount times its own markup divided by its industry's average markup (setting `press_by_margin`): wage earners take back only what owners still hold, so a firm with almost no margin left gives up almost nothing.
-   - Step 2 undercuts a firm by one minus its part, times its own markup divided by its industry's average markup (setting `undercut_by_margin`). A small firm on its own is undercut in full. A member is undercut as much as the part the members do not hold. So undercutting wears every seller's margin down by the same part, as it does with step 7 off. A firm at its industry's average markup is undercut by the whole amount of step 2, a firm at twice the average by twice that, and a firm with almost no margin left by almost nothing.
+   - Step 2 undercuts a firm by one minus its part, times its own markup divided by its industry's average markup (setting `undercut_by_margin`). A small firm on its own is undercut in full. A member is undercut as much as the part the members do not hold. So undercutting wears every seller's margin down by the same part, as it does with step 7 off. A firm at its industry's average markup is undercut by the whole amount of step 2, a firm at twice the average by twice that, and a firm with almost no margin left by almost nothing. Only a fall is shared in this way, as in step 1 (`press_by_margin`). Where the industry's firms set out to hire more slowly than the working population grew, step 2 raises the markup, and it raises every firm's by the same amount, times one minus its part. A rise in proportion to a firm's markup against the industry's average would divide by an average that one large firm with almost no margin can hold down. In a default run from the Census sizes (seed 1), one firm of 10,559 employees held 98 per cent of its industry at a markup of 0.003 after its goods went unsold. The base markups of its small rivals then rose from about 0.3 to 7.5 in one year, and one of them reached 25 million three years later. With the rise in proportion, firms' markups reach 8 and 15 times the wage in default runs (seeds 0 and 1) and 826 in the basic set; with the same rise for every firm, at most 1.5 and 4.7.
    - Step 3 moves a firm one tenth of the way to the target, times its part. A firm with a tenth of an industry that nobody holds closes a hundredth of the gap each year.
    - The industry's markup is then the average of its firms' markups, weighted by employees. Steps 5 and 6 read it.
    - The module proposes each firm's change as an amount. The core adds it to the amounts that the stagflation and coalitions modules propose for the same firm in the year, and takes a fall out of the margin once, from the sum (see "How markup components combine").
@@ -435,7 +416,7 @@ With only markups as income, the capitalist share of income is the average marku
 | `labour_holds_at` | 0.05 | The level of unemployment at which wages keep pace with prices. It measures the strength of labour. | This model's own choice, inside the range the same fit allows when it chooses the break itself (4.5 to 6.3 per cent, best at 5.5). In the same accounts the share neither rose nor fell on average at 5.6 per cent unemployment. |
 | `dues` | 4.7 | What belonging to a body costs a firm each year, in years of a US employee's pay (step 8) | Kerr, Lincoln and Mishra, "The dynamics of firm lobbying" (NBER working paper 17577, 2011), Table 1: the median yearly lobbying spending of the US listed firms that lobby, 1998 to 2006, was $164,000 in dollars of 1998. BEA national accounts table 6.6D: wages and salaries were $35,038 for each full-time employee of private industries in 1998. They find that "lobbying status is strongly associated with firm size" and "highly persistent", and explain both by "up-front costs". Lobbying is one thing a body does; the sources give no figure for trade association dues or for the cost of keeping prices up together, and no size for the up-front cost. |
 | `press_by_margin` | on | With step 7 on, whether a fall from wage earners' pressing in step 1 takes the same part of every margin, in proportion to the firm's markup against its industry's average. Off, every firm's markup falls by the same amount, and a fall larger than a firm's markup leaves about m² ÷ 2F of it each year: in a check of every module from 3,000 firms, a lender whose markup from sales was 1e-11 squared it each year to 7e-216 and then below what the computer can hold. | This model's own choice, as for `undercut_by_margin`. The book: "Wage earners take back only what owners still hold" is this model's own reading of chapter 12. |
-| `undercut_by_margin` | on | With step 7 on, whether step 2 undercuts each firm in proportion to its own markup against its industry's average. Off, every firm is undercut by the same amount, times one minus its part. Off, a fall larger than a firm's markup leaves about m² ÷ 2F of a markup m each year, so a small firm's markup can square each year until it falls below what the computer can hold. | This model's own choice. It makes step 7 undercut as step 2 does with step 7 off, where every firm of an industry falls in the same proportion |
+| `undercut_by_margin` | on | With step 7 on, whether step 2 undercuts each firm in proportion to its own markup against its industry's average. A rise from step 2 is the same amount for every firm, times one minus its part, whether the setting is on or off. Off, every firm is undercut by the same amount, times one minus its part. Off, a fall larger than a firm's markup leaves about m² ÷ 2F of a markup m each year, so a small firm's markup can square each year until it falls below what the computer can hold. | This model's own choice. It makes step 7 undercut as step 2 does with step 7 off, where every firm of an industry falls in the same proportion |
 | `own_markups` | on | Whether each firm moves its own markup (step 7). Off, every firm of an industry follows the industry's markup. | Chapter 14, "Regimes of differential accumulation": "Dominant capital, to the extent that it acts in concert, can benefit from higher prices ... But small companies have little political leverage and usually are unable to collude". Chapter 12, "The markup and the target rate of return", on Kalecki: "the higher the markup and its associated rate of return, the greater the implied power of those who set it". That markups rise with a firm's share inside an industry comes from US data. De Loecker, Eeckhout and Unger (2020) write of listed firms that "within narrowly defined industries ... we confirm the positive relationship between markups and firm size". Hottman, Redding and Weinstein (2014) find for consumer goods that most firms are close to constant markups, but "the largest firms that account for most of aggregate sales depart substantially from this benchmark". Traina (2018), also on listed firms, finds the opposite: his findings are consistent with markups that "are equal within industries". Using the share itself as a firm's part is this model's own choice. |
 
 One more number is fixed in the code and is not yet a setting you can change: `resistance_shift`, 0.05, the rise in `labour_holds_at` at full popular resistance.

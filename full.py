@@ -55,8 +55,7 @@ def describe(c):
              f"Start from the US data of {'1950' if c['name'] == '1950' else 'the last five years'}. "
              "Only the first year comes from the data. The modules make every later year.")
     return (f"{first} Unemployment {c['unemployment']:.1%}, growth of the working population {c['growth']:.1%}, "
-            f"employees in a union {c['organised']:.1%}, firm sizes "
-            f"{'stated' if c['sizes'] == 'stated' else 'of US employer firms in ' + str(c['sizes'])}.")
+            f"employees in a union {c['organised']:.1%}, firm sizes of US employer firms in {c['sizes']}.")
 
 
 def run(count=300_000, years=119, seed=0, modules=None, every=5, quiet=False, overlap=None, discounts_overlap=(),

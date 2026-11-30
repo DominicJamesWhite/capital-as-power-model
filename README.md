@@ -45,7 +45,7 @@ The model uses these terms from the book.
 
 ### Firms
 
-The model holds a list of firms. A run usually starts with 300,000 of them.
+The model holds a list of firms. A run usually starts with 300,000 of them. Their sizes are drawn from the Census table of US employer firms in 1978, so 9 in 10 have fewer than 20 employees and the largest 1 per cent employ about 55 per cent of employees.
 
 The model records four numbers for each firm:
 
