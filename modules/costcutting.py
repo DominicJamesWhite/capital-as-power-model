@@ -18,10 +18,11 @@ are sized each year so that all the firms of an industry, large and small togeth
 the drift back has acted. They are also what sets a firm
 behind its neighbours, so that some firms come to owe more than they are worth (see the failure module).
 
-The module owns one markup component, the cost-cutting edge. The drift back is reckoned on the
-part of a firm's markup that any firm can have (see "How modules share a quantity" in modules.md).
-Premiums that depend on a hold on buyers, and income that is not a markup, do not drift back. That
-choice has no source.
+The module owns one markup component, the cost-cutting edge, and tracks each firm's standing cost
+advantage (before the core's netting of opposite moves) in its own attribute. The drift back acts
+on that cost advantage alone, so advantages that come from power — the degree of monopoly in the
+base, a price lead from stagflation, a war premium, a resource premium, or a hold on buyers — are
+never worn down by the copying of methods.
 
 The module also owns one cost component, the cost difference. Chapter 16 writes earnings per
 employee as "(unit price - unit cost) x units per employee" and lists "lowering unit cost faster
@@ -41,9 +42,7 @@ cost. It does so in two steps. The book gives no rule, so neither step has a sou
      those of its industry loses that saving as "improvements ... proliferate". The drift back
      takes away no more saving than the firm has, and it turns no saving into a lag. Whatever
      the drift back moves beyond that is a movement of the firm's price toward the prices of
-     its industry. This matters for a firm that stands above its industry for another reason,
-     such as the lead from price rises: the wearing away of that lead is a fall of its price
-     against the wage, and not a rise of its costs.
+     its industry.
 
 A cut is paid for with equipment. A firm whose cost of production falls in a year, by its draw or by
 copying the methods of its industry when it lags, sells more units for each employee at the same
@@ -80,6 +79,10 @@ COST = "cost difference"
 # capacity module adds it to the firm's equipment the next year, and the sales module has owners buy it. An attribute.
 CUT = "plant for a cost cut"
 
+# Each firm's standing cost advantage from past draws and copying, kept apart from Model._net so that netting
+# opposite moves in the markup record never changes the drift back. An attribute.
+OWN_EDGE = "standing cost edge"
+
 
 def normal_below(z):
     """The part of a normal distribution with mean 0 and spread 1 that lies below z, from the approximation to the error
@@ -96,8 +99,8 @@ class CostCutting:
     supplies = ()
     figures = {}           # nothing it supplies is a single yearly figure
 
-    def __init__(self, gap=0.651, spread=0.3, size_scale=0.18, whole_spread=True, gain=0.18, wears_holds=False,
-                 deepening=0.83, drift_as_amount=True, saving_by_cost=True):
+    def __init__(self, gap=0.651, spread=0.3, size_scale=0.18, whole_spread=True, gain=0.18,
+                 deepening=0.83, drift_as_amount=True, saving_by_cost=True, erode_only_cost=True):
         self.saving_by_cost = saving_by_cost     # on: a saving (step 1) is the gain times the cost of production divided by
                                                  # that cost plus the gain. Off: every firm takes the whole amount its markup
                                                  # rose out of its cost. This model's own choice, no source
@@ -123,10 +126,12 @@ class CostCutting:
                                        # size to the power -0.18 +/- 0.03, measured in employees. Independent parts
                                        # would give 0.5; 0 gives every firm the same draw. Using a power measured on
                                        # employees for changes of a markup is this model's own choice
-        self.wears_holds = wears_holds   # a switch for comparisons, off unless a run asks for it.
-                                         # Off: the drift back is reckoned on the part of the markup that any firm can have,
-                                         # so a premium that depends on a hold on buyers is not worn down. On: the drift back is
-                                         # reckoned on the whole markup, premiums included.
+        self.erode_only_cost = erode_only_cost   # on: the drift back acts on each firm's standing cost advantage only,
+                                                 # leaving power advantages untouched. Off, kept for comparisons: the
+                                                 # drift back is reckoned on the whole stacking markup.
+        self._prev_s = None
+        self._prev_w = None
+        self._seen_mt = None
 
     def typical_gain(self, shrink):
         """The draw of a firm of median size that sets all firms `gap` apart (step 1b). A firm whose draws have a spread
@@ -147,17 +152,44 @@ class CostCutting:
         L.add_component(EDGE, self.name)
         L.add_component(COST, self.name, kind="cost")
         L.add_attribute(CUT, 0.0, 0.0, adds=True, owner=self.name)
+        L.add_attribute(OWN_EDGE, 1.0, 1.0, owner=self.name)
+        self._prev_s = None
+        self._prev_w = None
+        self._seen_mt = None
         return {}
+
+    def _current_edge(self, L):
+        s = L.extra[OWN_EDGE].copy()
+        mt = L.accounts.get("moved_to")
+        if (self._prev_s is not None and mt is not None and mt is not self._seen_mt
+                and self._prev_s.size == mt.size):
+            self._seen_mt = mt
+            bought = L.accounts.get("moved_bought")
+            if bought is not None and bought.any():
+                alive = mt >= 0
+                w_sum = np.bincount(mt[alive], self._prev_w[alive], len(L))
+                ws_sum = np.bincount(mt[alive], self._prev_w[alive] * self._prev_s[alive], len(L))
+                mb = np.unique(mt[bought & alive])
+                mb = mb[w_sum[mb] > 0]
+                s[mb] = ws_sum[mb] / w_sum[mb]
+            for child, parent, _, _ in L.accounts.get("split_from", ()):
+                ok = parent >= 0
+                s[child[ok]] = s[parent[ok]]
+        return s
 
     def propose(self, L, rng):
         k = L.sector_of.size
-        # The drift back is reckoned on the part of the markup that any firm can have: the base, the
-        # lead from price rises and this module's own edge. Premiums that depend on a hold on buyers
-        # (the group of three premiums that hold the same buyers) and income that is not a markup are left alone: the spread of methods does not
-        # wear them down. The whole change is made to this module's own component.
-        m = L.markup() if self.wears_holds else L.stacking_markup()
-        level = np.bincount(L.ind, L.n * m, k) / np.maximum(np.bincount(L.ind, L.n, k), 1e-12)
-        back = (level[L.ind] / m) ** self.spread
+        # The drift back is reckoned on each firm's standing cost advantage alone, so the spread of
+        # production methods wears down only cost advantages and leaves every power advantage alone.
+        if self.erode_only_cost and OWN_EDGE in L.extra:
+            s = self._current_edge(L)
+            level = np.bincount(L.ind, L.n * s, k) / np.maximum(np.bincount(L.ind, L.n, k), 1e-12)
+            back = (level[L.ind] / np.maximum(s, 1e-300)) ** self.spread
+        else:
+            s = None
+            m = L.stacking_markup()
+            level = np.bincount(L.ind, L.n * m, k) / np.maximum(np.bincount(L.ind, L.n, k), 1e-12)
+            back = (level[L.ind] / m) ** self.spread
         # A firm is many parts, and the luck of its parts partly averages out: the typical (median) firm draws a gain g,
         # and a firm k times its size draws g / k^size_scale (step 1a). A firm with no employees has no parts to average.
         # g is set so that all the firms together lie as far apart as Syverson's plants (step 1b), so firms smaller
@@ -196,14 +228,20 @@ class CostCutting:
         # for each employee rises by `deepening` times that, in logarithms, from the equipment of a standard job.
         more_units = np.log(unit / (1.0 + cost - removed))
         cut = L.n * (np.exp(self.deepening * np.maximum(more_units, 0.0)) - 1.0)
+        priced = L.priced_markup()
         if self.drift_as_amount:
             # A ratio worked out on the markup at the start of the year would act on the markup after the year's
             # amounts. On a markup near zero that the amounts raise again, the ratio would multiply the new markup by
             # as much as 1e27. Proposed as an amount, the drift back is what the ratio would add to the markup at the
             # start of the year, and it adds to the other amounts.
-            priced = L.priced_markup()
             moves = [MoveMarkup(EDGE, priced * (back - 1.0), self.name), ScaleComponent(EDGE, draw, self.name)]
         else:
             moves = [ScaleComponent(EDGE, back * draw, self.name)]
-        return moves + [SetComponent(COST, cost - removed, self.name),
-                SetAttribute(CUT, cut, self.name)]
+        tail = [SetComponent(COST, cost - removed, self.name), SetAttribute(CUT, cut, self.name)]
+        if s is not None:
+            eff_back = squeeze(np.ones(len(L)), back - 1.0) if self.drift_as_amount else back
+            s_next = s * eff_back * draw
+            self._prev_s = s_next.copy()
+            self._prev_w = (L.n * np.maximum(priced, 1e-30)).copy()
+            tail.append(SetAttribute(OWN_EDGE, s_next, self.name))
+        return moves + tail

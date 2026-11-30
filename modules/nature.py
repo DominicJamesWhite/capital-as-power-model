@@ -140,8 +140,9 @@ no rule. These things are this model's own choices:
   - Using the "three to four times" of the late 1980s as the price at full cohesion. The
     1995 paper also reports an "eighteen-fold rise" of the money price from 1972 to 1982, so
     3.5 is a low reading.
-  - The speed at which the markup closes the gap, the employees given up for a price rise
-    (the figure of the sabotage module), and the linear form of parts 5 and 7.
+  - Moving each resource firm's own priced markup toward its industry's cohesion aim (`MoveMarkup`),
+    at the speed `speed`, with the employees given up for a price rise (the figure of the sabotage
+    module), and the linear form of parts 5 and 7.
 
 WHAT IS MISSING
 
@@ -156,7 +157,7 @@ is not told of it either. Things that have no owner, which the book says "cannot
 'scarce'", have no firm in the list of firms and so do not appear at all.
 """
 import numpy as np
-from core import Scale, ScaleComponent, Publish, top_positions
+from core import Scale, ScaleComponent, MoveMarkup, Publish, top_positions, squeeze
 import industries as ind_table
 from industries import RESOURCE_CODES
 
@@ -197,7 +198,7 @@ class Nature:
 
     def __init__(self, industries=None, part=3 / 400, core_owners=7, free_flow_markup=0.10,
                  price_multiple=3.5, speed=0.25, alarm=1.0, diffusion=0.3, volume_cost=0.5,
-                 keep=0.5, top=100):
+                 keep=0.5, top=100, per_firm_aim=True):
         self.industries = None if industries is None else tuple(industries)   # BEA codes, names or indices of the resource industries; None: industries.RESOURCE_CODES (211, 212, 213, 324)
         self.part = part                           # fallback part of all industries on hand-made test ledgers with no industry table
         self.core_owners = core_owners             # the number of largest firms whose part of the industry measures tight ownership; 7 for the "Seven Sisters" (1995 paper); the measure is this model's own, and so is the number: seven is the count of one historical group of oil companies, and the paper does not give it as a measure of tight ownership
@@ -209,6 +210,7 @@ class Nature:
         self.volume_cost = volume_cost             # employees given up per unit of proportional price rise; the figure of the sabotage module; this model's own choice
         self.keep = keep                           # smallest part of its employees a firm keeps in one year of restriction; this model's own choice
         self.top = top                             # the number of largest firms that count as dominant capital
+        self.per_firm_aim = per_firm_aim           # True: move each resource firm's own priced markup toward `aim`; False: comparison industry ratio
         self.atmosphere = 0.0                      # the atmosphere of crisis, from 0 to 1
         self.last_violence = 0.0                   # the violence of the year before
 
@@ -285,8 +287,19 @@ class Nature:
             return changes
 
         # Part 5: the markup follows the cohesion of the owners.
-        markup = m["markup"]
         aim = self.free_flow_markup + (self.limited_flow_markup() - self.free_flow_markup) * m["cohesion"]
+        if self.per_firm_aim:
+            pm = L.priced_markup()
+            in_res = m["owner"]
+            move = np.where(in_res, self.speed * (aim[L.ind] - pm), 0.0)
+            new_pm = squeeze(pm, move)
+            # Part 6: a price rise is paid for with restriction.
+            price = (1.0 + new_pm) / (1.0 + pm)
+            limit = np.where(in_res, np.maximum(1.0 - self.volume_cost * np.maximum(price - 1.0, 0.0), self.keep), 1.0)
+            changes += [MoveMarkup(PREMIUM, move, self.name),
+                        Scale("employees", limit, self.name)]
+            return changes
+        markup = m["markup"]
         new = markup.copy()
         new[res] = markup[res] + self.speed * (aim[res] - markup[res])   # between the markup and the aim, both above zero
         # Part 6: a price rise is paid for with restriction.

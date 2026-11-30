@@ -2836,17 +2836,25 @@ def check_markup_amounts():
 
 
 def check_drift_as_amount():
-    """Cost cutting's drift back toward the industry adds to the year's other moves of the markup by an amount. Two
-    firms of one industry have markups of 0.10 and 0.000001, and the draws are 0."""
-    from modules.costcutting import CostCutting
-    def one_year(as_amount, rise):
+    """Cost cutting's drift back toward the industry's cost level adds to the year's other moves of the markup by an
+    amount, and leaves differences in the base markup alone. Two firms of one industry have cost edges of 1 and 1e-5 on
+    a base markup of 0.10 (markups 0.10 and 0.000001), and the draws are 0."""
+    from modules.costcutting import CostCutting, EDGE, OWN_EDGE
+    def one_year(as_amount, rise, in_cost=True):
         L = Ledger(employees=[100.0, 100.0], epe=0.10, industry=[0, 0], sector_of_industry=[0])
-        L.components[BASE][1] = 1e-6
-        L.refresh()
-        level = float(L.stacking_markup().mean())
-        back = (level / L.markup()) ** 0.3
+        cc = CostCutting(whole_spread=False, gain=0.0, drift_as_amount=as_amount)
         up = Fixed("up", lambda L: [MoveMarkup("up part", np.array([0.0, rise]), "up")], lambda L: L.add_component("up part", "up"))
-        Model(L, [CostCutting(whole_spread=False, gain=0.0, drift_as_amount=as_amount), up], top=1, netting=False).step()
+        m = Model(L, [cc, up], top=1, netting=False)
+        if in_cost:
+            L.components[EDGE][1] = 1e-5
+            L.extra[OWN_EDGE][1] = 1e-5
+        else:
+            L.components[BASE][1] = 1e-6
+        L.refresh()
+        s = L.extra[OWN_EDGE]
+        level = float(s.mean())
+        back = (level / s) ** 0.3
+        m.step()
         return L.markup(), back
     # With another module adding 0.05 to the low markup, the drift back as a ratio multiplies the new markup by about
     # 26. As an amount it adds about 0.000026.
@@ -2854,13 +2862,16 @@ def check_drift_as_amount():
     amount, _ = one_year(True, 0.05)
     assert np.isclose(ratio[1], (1e-6 + 0.05) * back[1], rtol=1e-9) and ratio[1] > 1.0
     assert np.isclose(amount[1], 1e-6 * back[1] + 0.05, rtol=1e-9)
-    # With no other move, the firm below its industry drifts up by the same ratio either way.
+    # With no other move, the firm below its industry's cost level drifts up by the same ratio either way; a difference
+    # in the base markup alone does not drift back.
     ratio_alone, _ = one_year(False, 0.0)
     amount_alone, _ = one_year(True, 0.0)
+    base_only, _ = one_year(True, 0.0, in_cost=False)
     assert np.isclose(ratio_alone[1], amount_alone[1], rtol=1e-9) and np.isclose(amount_alone[1], 1e-6 * back[1], rtol=1e-9)
-    print(f"36. Cost cutting's drift back: on a markup of 0.000001 that another module raises by 0.05 in the same year, "
-          f"the drift back as an amount gives {amount[1]:.4f}, where as a ratio it gives {ratio[1]:.2f}. With no other "
-          f"move, both give {amount_alone[1]:.2g}.")
+    assert np.allclose(base_only, [0.10, 1e-6], rtol=1e-14)
+    print(f"36. Cost cutting's drift back: on a markup of 0.000001 from a cost lag that another module raises by 0.05 in "
+          f"the same year, the drift back as an amount gives {amount[1]:.4f}, where as a ratio it gives {ratio[1]:.2f}. "
+          f"With no other move, both give {amount_alone[1]:.2g}, while a base difference alone stays at {base_only[1]:.0e}.")
 
 
 def check_held_by_firm():
@@ -3730,45 +3741,50 @@ def check_privileged_group():
 
 
 def check_war_premium_near_nothing():
-    """The coalitions module moves the markup of an oil and arms firm by an amount it works out directly, so a markup
-    far below the computer's rounding of 1 plus the markup is neither lost nor cut. Firm 0, of the oil and arms
-    sector 0, has a markup of 1e-19. Firm 1, of the same sector, has a markup of 5. Firm 2, with no label, has a
-    markup of 1. All three set their prices with their whole industries (concert 1)."""
-    from modules.coalitions import Coalitions, PREMIUM
+    """The coalitions module moves the markup of an oil and arms firm by an amount it works out directly from its own
+    war gain, so a markup far below the computer's rounding of 1 plus the markup is neither lost nor cut, and a
+    peacetime markup with no war gain is untouched."""
+    from modules.coalitions import Coalitions, PREMIUM, WAR
 
-    def year(intensity):
+    def year(intensity, war_gain=0.0):
         L = Ledger(employees=[100.0, 1000.0, 1000.0], epe=0.10, industry=[0, 0, 4], sector_of_industry=[0, 1, 2, 3, 4])
         L.add_attribute(CONCERT, 1.0, 0.0)
         L.components[BASE][:] = [1e-19, 5.0, 1.0]
         L.refresh()
         c = Coalitions(top=3)
         m = Model(L, [c], top=3)
+        m.L.extra[WAR][1] = war_gain
         m.L.accounts["stagflation_intensity"] = intensity
         return [x for x in c.propose(m.L, np.random.default_rng(0)) if isinstance(x, MoveMarkup)][0].amount
 
-    # In a quiet year the oil and arms firms earn more per employee than the top 3, so there is no conflict. Firm 0
-    # holds no premium over firm 2 and its markup does not move. Working out 1 plus the markup and taking 1 away gave
-    # a move of -1e-19, which the core's rule for a fall turned into a cut of 59 per cent of the markup.
-    move = year(0.0)
-    assert move[0] == 0.0 and move[2] == 0.0
+    # In a quiet year with no war gain, neither firm 0 (1e-19) nor firm 1 (peacetime markup 5) moves. Working out 1
+    # plus the markup and taking 1 away gave a move of -1e-19, which cut firm 0's markup by 59 per cent.
+    move_peace = year(0.0, war_gain=0.0)
+    assert np.all(move_peace == 0.0)
     assert ((1 + 1e-19) * 1.0 - 1) - 1e-19 == -1e-19                    # the old reckoning on firm 0
-    assert np.isclose(move[1], -0.2 * (5.0 - 1.0), rtol=1e-12)           # firm 1 loses a fifth of its premium of 4
-    # A full run of the quiet year keeps firm 0's markup and its war premium exactly.
+    # When firm 1's price of 6 (1 + 5) carries a war gain of ln(3) over a peacetime price of 2, it loses a fifth of
+    # that log war gain in a quiet year.
+    move = year(0.0, war_gain=np.log(3.0))
+    expected_fade = 6.0 * np.expm1(-0.2 * np.log(3.0))
+    assert move[0] == 0.0 and move[2] == 0.0 and np.isclose(move[1], expected_fade, rtol=1e-12)
+    # A full run of the quiet year keeps firm 0's 1e-19 markup and its war premium component at 1 exactly.
     L = Ledger(employees=[100.0, 1000.0, 1000.0], epe=0.10, industry=[0, 0, 4], sector_of_industry=[0, 1, 2, 3, 4])
     L.add_attribute(CONCERT, 1.0, 0.0)
     L.components[BASE][:] = [1e-19, 5.0, 1.0]
     L.refresh()
-    Model(L, [Coalitions(top=3)], top=3).step()
+    c_run = Coalitions(top=3)
+    m_run = Model(L, [c_run], top=3)
+    L.extra[WAR][1] = np.log(3.0)
+    m_run.step()
     assert L.priced_markup()[0] == 1e-19 and L.components[PREMIUM][0] == 1.0
-    assert np.isclose(L.priced_markup()[1], squeeze(np.array([5.0]), -0.8)[0], rtol=1e-12)
-    # At full violence the price of every oil and arms firm rises by 6 per cent and its premium does not fade. Firm 0's
-    # markup becomes 1e-19 plus 0.06 times (1 + 1e-19). For an ordinary markup the move is what the old reckoning gave.
-    move = year(1.0)
-    assert move[0] == 0.06 * (1 + 1e-19) and move[2] == 0.0
+    assert np.isclose(L.priced_markup()[1], squeeze(np.array([5.0]), expected_fade)[0], rtol=1e-12)
+    # At full violence the price of every oil and arms firm rises by 6 per cent and its war gain does not fade.
+    move = year(1.0, war_gain=np.log(3.0))
+    assert np.isclose(move[0], 0.06 * (1 + 1e-19), rtol=1e-15) and move[2] == 0.0
     assert np.isclose(move[1], (1 + 5.0) * 1.06 - 1 - 5.0, rtol=1e-12)
-    print("46. The war premium near nothing: in a quiet year an oil and arms firm with a markup of 1e-19 and no premium "
-          "keeps that markup exactly, where working out 1 plus the markup would have cut it by 59 per cent. At full "
-          "violence its markup rises by 0.06, and a firm with a markup of 5 moves as before.")
+    print("46. The war premium near nothing: in a quiet year an oil and arms firm with a markup of 1e-19 and no war gain "
+          "keeps that markup exactly, and a peacetime markup of 5 with no war gain does not move; a war gain of ln(3) "
+          "fades by a fifth in log price, and at full violence markups rise by 0.06 x (1 + m).")
 
 
 def check_sales_of_firms():
@@ -5286,6 +5302,101 @@ def check_hold_on_buyers_conservation():
           f"{max(ind_lw, ind_lpw, ind_ov5, ind_ov1):.1e} across overlap 0, 0.5 and 1.")
 
 
+def check_cost_cutting_erodes_only_cost():
+    """Cost cutting erodes only cost advantages (leaving power markups untouched, with `wears_holds` removed), while
+    `coalitions` fades each firm's own war gain even below other firms' markups and `nature` bounds each resource firm
+    at its industry's cohesion aim."""
+    import inspect
+    from modules.costcutting import CostCutting, EDGE, OWN_EDGE
+    from modules.coalitions import Coalitions
+    from modules.nature import Nature
+    from modules.sabotage import Sabotage
+
+    assert "wears_holds" not in inspect.signature(CostCutting.__init__).parameters
+
+    # 1. Cost cutting erodes a standing cost edge and leaves base, stagflation, war and resource differences untouched.
+    def run_cc(erode_only, with_cost_edge):
+        L = Ledger(employees=[100.0, 100.0], epe=0.10, industry=[0, 0], sector_of_industry=[0])
+        cc = CostCutting(whole_spread=False, gain=0.0, erode_only_cost=erode_only)
+        m = Model(L, [cc], top=1)
+        L.components[BASE][:] = [0.25, 0.10]
+        L.add_component("stag", "other", values=[1.40, 1.00])
+        L.add_component("war", "other", values=[1.30, 1.00])
+        if with_cost_edge:
+            L.components[EDGE][:] = [2.00, 1.00]
+            L.extra[OWN_EDGE][:] = [2.00, 1.00]
+        L.refresh()
+        start_ratio = float(L.markup()[0] / L.markup()[1])
+        for _ in range(25):
+            m.step()
+        return start_ratio, float(L.markup()[0] / L.markup()[1])
+
+    r0_on, r1_on = run_cc(True, False)
+    r0_off, r1_off = run_cc(False, False)
+    _, r1_cost = run_cc(True, True)
+    assert np.isclose(r0_on, 0.25 * 1.40 * 1.30 / 0.10) and np.isclose(r1_on, r0_on, rtol=1e-13)
+    assert r1_off < 1.01
+    assert np.isclose(r1_cost, r0_on, rtol=1e-3)
+
+    # 2. Coalitions fades a war gain back to peacetime even when the oil/arms firm stays below non-coalition `usual`
+    #    and even if its concert later drops, without eroding peacetime advantages.
+    def run_war(own_war):
+        L = Ledger(employees=[500.0, 500.0], epe=0.10, industry=[0, 4], sector_of_industry=[0, 1, 2, 3, 4])
+        L.add_attribute(CONCERT, [1.0, 1.0], 0.0)
+        L.components[BASE][:] = [0.10, 0.35]   # firm 0 is below firm 2 (`usual = 0.35`)
+        L.refresh()
+        c = Coalitions(rise=0.0, fall=1.0, spark=0.0, own_war_premium=own_war, top=1)
+        m = Model(L, [c], top=1)
+        # Two years of stagflation-driven violence raise firm 0 from 0.10 to ~0.236 (still below 0.35).
+        L.accounts["stagflation_intensity"] = 1.0
+        m.step()
+        m.step()
+        peak = float(L.priced_markup()[0])
+        assert 0.20 < peak < 0.30
+        # Now peace returns and firm 0's body breaks up (concert drops to 0.02).
+        L.accounts["stagflation_intensity"] = 0.0
+        L.extra[CONCERT][0] = 0.02
+        for _ in range(40):
+            m.step()
+        return peak, float(L.priced_markup()[0]), float(L.priced_markup()[1])
+
+    peak_on, end_on, other_on = run_war(True)
+    peak_off, end_off, _ = run_war(False)
+    assert np.isclose(end_on, 0.10, atol=2e-4) and np.isclose(other_on, 0.35, rtol=1e-13)
+    assert np.isclose(end_off, peak_off, rtol=1e-12)      # the old comparison rule left war gains below `usual` frozen
+
+    # 3. Nature moves each resource firm toward `aim` without compounding unconcerted small resource firms past `aim`.
+    class QuietSab(Sabotage):
+        reads = ()
+        supplies = Sabotage.supplies + ("stagflation_intensity",)
+
+        def propose(self, L, rng):
+            L.accounts["unemployment"] = self.labour_holds_at
+            L.accounts.setdefault("industry_growth", np.zeros(L.sector_of.size))
+            return super().propose(L, rng)
+
+    def run_nat(per_firm):
+        L = Ledger(employees=[900.0, 10.0, 500.0], epe=0.10, industry=[0, 0, 1], sector_of_industry=[0, 1])
+        sab = QuietSab()
+        nat = Nature(industries=[0], core_owners=1, per_firm_aim=per_firm)
+        cc = CostCutting(whole_spread=False, gain=0.0, erode_only_cost=True)
+        m = Model(L, [sab, nat, cc], top=1)
+        L.accounts["stagflation_intensity"] = 0.0
+        for _ in range(30):
+            m.step()
+        aim0 = 0.10 + (nat.limited_flow_markup() - 0.10) * float(L.n[0] / (L.n[0] + L.n[1]))
+        return float(L.priced_markup()[1]), aim0
+
+    small_on, aim0 = run_nat(True)
+    small_off, _ = run_nat(False)
+    assert small_on <= aim0 + 1e-3 and small_off > aim0 * 3.0
+    print(f"62. Cost-only erosion and bounded premiums: a {r0_on:.2f}x power ratio in one industry stays at {r1_on:.2f}x "
+          f"after 25 years of cost cutting (against {r1_off:.3f}x when cost cutting pulled back the whole stacking markup), "
+          f"while a 2x cost edge erodes back to {r1_cost:.2f}x; a war gain peaking at {peak_on:.3f} below `usual` (0.35) "
+          f"fades to {end_on:.4f} in peace (frozen at {end_off:.3f} under the old rule); and a small resource firm stays "
+          f"at {small_on:.2f} <= aim {aim0:.2f} (against {small_off:.2f} under an industry ratio).")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -5348,4 +5459,5 @@ if __name__ == "__main__":
     check_same_year_and_post_change_taxes()
     check_hiring_and_workforce_growth()
     check_hold_on_buyers_conservation()
-    print("All sixty-one checks passed.")
+    check_cost_cutting_erodes_only_cost()
+    print("All sixty-two checks passed.")

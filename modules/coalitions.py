@@ -138,8 +138,9 @@ no rates. Every number below is this model's own choice. The book gives no rule 
     measure of depth.
   - Measuring which coalition leads by its part of all capitalization, each firm weighted by its
     concert. The 2002 book measured the coalitions within the largest firms, after the fact.
-  - Working out the war premium against the other firms, weighted by concert. This treats any
-    advantage of an oil and arms firm over those firms as a premium that fades.
+  - Tracking each firm's accumulated war gain on top of its peacetime basis (Nitzan and Bichler
+    1995, section 4), and fading that war gain at rate `fade * (1 - violence)` as violence subsides,
+    whether the firm's markup sits above or below other firms' and without touching peacetime gains.
   - Scaling the spark by the employees' average concert. This copies module 7, which limits
     the intensity of stagflation in the same way.
   - The form of the extra appetite of the technology and takeover firms for buying firms. The
@@ -158,11 +159,12 @@ WHAT IS MISSING
     that a module for boundaries or for the armed forces would need to read the coalitions.
 """
 import numpy as np
-from core import Scale, MoveMarkup, Publish, top_positions, concert_of
+from core import Scale, MoveMarkup, SetAttribute, Publish, top_positions, concert_of
 import industries as ind_table
 from industries import OIL_CODES, TECH_CODES, ARMS, arms_firms
 
 PREMIUM = "war premium"    # this module's part of the markup. It multiplies the other parts
+WAR = "war gain"           # each firm's accumulated war price gain in logarithms, kept apart from Model._net
 
 NONE, CONFLICT, TAKEOVER = 0, 1, 2
 UNSET = -1          # a firm founded after the start; it takes the label of its industry and arms mark
@@ -186,7 +188,8 @@ class Coalitions:
 
     def __init__(self, oil_industries=OIL_CODES, include_arms=True, takeover_industries=TECH_CODES,
                  conflict_sectors=None, takeover_sectors=None, rise=0.5, fall=0.15,
-                 price_rise=0.06, fade=0.2, volume_cost=0.5, spark=0.5, concert=4.0, takeover_edge=0.5, top=100):
+                 price_rise=0.06, fade=0.2, volume_cost=0.5, spark=0.5, concert=4.0, takeover_edge=0.5, top=100,
+                 own_war_premium=True):
         # top: for the readouts of each coalition's part of the 100 largest firms only; no rule uses it
         self.oil_industries = tuple(oil_industries)          # BEA codes or names of the oil industries in the oil and arms coalition
         self.include_arms = include_arms                     # True: firms marked as arms makers (industries.ARMS) also belong to the oil and arms coalition
@@ -202,7 +205,11 @@ class Coalitions:
         self.concert = concert          # the spark is complete when the employees' average concert (sabotage module) is 1 part in this many (as in module 7)
         self.takeover_edge = takeover_edge   # extra buying sought by the technology and takeover firms in a year without violence (0.5 means half as much again)
         self.top = top
+        self.own_war_premium = own_war_premium  # True: fade each firm's own accumulated war gain; False: comparison rule against other firms
         self.conflict = 0.0             # the level of conflict, from 0 to 1
+        self._prev_war = None
+        self._prev_w = None
+        self._seen_mt = None
 
     def _by_sectors(self, L):
         return (self.conflict_sectors is not None or self.takeover_sectors is not None
@@ -271,11 +278,34 @@ class Coalitions:
     def start(self, L):
         L.add_attribute("coalition", self.firm_labels(L), UNSET)
         L.add_component(PREMIUM, self.name)      # the war premium: this module's part of the markup. It multiplies the other parts
+        L.add_attribute(WAR, 0.0, 0.0, owner=self.name)
+        self._prev_war = None
+        self._prev_w = None
+        self._seen_mt = None
         m = self.measure(L)
         return {"conflict": 0.0, "conflict_spark": 0.0, "danger_zone": 0.0,
                 "merger_appetite": self.appetite(L, 0.0),
                 "coalition_conflict_share": m["conflict_share"], "coalition_takeover_share": m["takeover_share"],
                 "coalition_conflict_top": m["conflict_top"], "coalition_takeover_top": m["takeover_top"]}
+
+    def _current_war(self, L):
+        war = L.extra[WAR].copy()
+        mt = L.accounts.get("moved_to")
+        if (self._prev_war is not None and mt is not None and mt is not self._seen_mt
+                and self._prev_war.size == mt.size):
+            self._seen_mt = mt
+            bought = L.accounts.get("moved_bought")
+            if bought is not None and bought.any():
+                alive = mt >= 0
+                w_sum = np.bincount(mt[alive], self._prev_w[alive], len(L))
+                ww_sum = np.bincount(mt[alive], self._prev_w[alive] * self._prev_war[alive], len(L))
+                mb = np.unique(mt[bought & alive])
+                mb = mb[w_sum[mb] > 0]
+                war[mb] = ww_sum[mb] / w_sum[mb]
+            for child, parent, _, _ in L.accounts.get("split_from", ()):
+                ok = parent >= 0
+                war[child[ok]] = war[parent[ok]]
+        return war
 
     def propose(self, L, rng):
         A = L.accounts
@@ -299,22 +329,45 @@ class Coalitions:
                    Publish("coalition_conflict_top", m["conflict_top"], self.name),
                    Publish("coalition_takeover_top", m["takeover_top"], self.name)]
         r = self.price_rise * violence
+        if self.own_war_premium and WAR in L.extra:
+            war = self._current_war(L)
+            if m["active"] or np.any(war > 1e-15):
+                in_coal, w = m["members"], m["weight"]
+                markup = L.priced_markup()    # the markup in each firm's price. The module works out the price rise on it
+                # Each oil and arms firm adds ln(1 + w * r) to its war gain during violence and loses
+                # fade * (1 - violence) of its own accumulated war gain as violence subsides. Working in
+                # expm1 keeps a markup near 0 exact without losing 1e-19 to rounding of 1 + markup - 1.
+                gain_i = np.where(in_coal, np.log1p(w * r), 0.0)
+                fade_part = self.fade * (1.0 - violence)
+                delta = gain_i - fade_part * war
+                move = (1.0 + markup) * np.expm1(delta)
+                # Where a peacetime fall is softened by `squeeze`, subtract only the log price drop actually taken so
+                # the remaining war gain continues to fade in subsequent years back to the peacetime basis.
+                from core import squeeze
+                after_m = squeeze(markup, move)
+                actual_delta = np.where(move < 0.0, np.log((1.0 + after_m) / (1.0 + markup)), delta)
+                rem = war + actual_delta
+                new_war = np.where(rem > 1e-16, rem, 0.0)
+                self._prev_war = new_war.copy()
+                self._prev_w = (L.n * np.maximum(markup, 1e-30)).copy()
+                changes += [MoveMarkup(PREMIUM, move, self.name),
+                            SetAttribute(WAR, new_war, self.name),
+                            Scale("employees", np.where(in_coal, 1.0 - self.volume_cost * r * w, 1.0), self.name)]
+            elif np.any(war != 0.0):
+                zeros = np.zeros(len(L))
+                self._prev_war = zeros
+                self._prev_w = np.maximum(L.n, 1e-30)
+                changes.append(SetAttribute(WAR, zeros, self.name))
+            return changes
         if m["active"]:
             mine, w = m["members"], m["weight"]
             markup = L.priced_markup()        # the markup in each firm's price. The module works out the price rise on it
-            # The war premium: how far an oil and arms firm's markup is above the markup of the other
-            # firms, weighted by concert. It fades in a year without violence.
+            # Comparison rule: how far an oil and arms firm's markup is above the markup of the other firms.
             rest_w = (L.n * w)[~mine].sum()
             usual = (L.n * w * markup)[~mine].sum() / rest_w if rest_w > 0 else np.inf
             premium = np.where(mine, np.maximum(markup - usual, 0.0), 0.0)
-            # The price, 1 plus the markup, loses the faded part of the premium and then rises by r. The wage does
-            # not rise. The change of the markup is worked out directly. Taking 1 plus the markup and subtracting 1
-            # again would lose a markup below about 1e-16 to rounding: a firm with a markup of 1e-20 would get a new
-            # markup of 0.
             move = r * (1 + markup) - self.fade * (1 - violence) * premium * (1 + r)
             move = np.where(mine, w * move, 0.0)       # each firm as far as it acts in concert
-            # The module moves its own part of the markup by the amount of the change, and the price follows. The
-            # core adds the amount to what other modules propose for the same firm in the year.
             changes += [MoveMarkup(PREMIUM, move, self.name),
                         Scale("employees", np.where(mine, 1 - self.volume_cost * r * w, 1.0), self.name)]
         return changes
