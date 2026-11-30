@@ -3584,8 +3584,22 @@ def check_sales_of_firms():
     labels = ("firms bought in mergers", "parts of firms sold under a barrier", "firms bought across the border",
               "shares bought by funds")
     assert all(seen.get(x, 0.0) > 0 for x in labels), seen
-    insiders = seen.get("shares bought by insiders", 0.0) + seen.get("shares sold by insiders", 0.0)
-    assert insiders > 0 and lent > 0, seen
+    assert lent > 0, seen
+    # Insiders trade with the owners' funds only out of money either side has, which can be none in a short run; without
+    # the owners module they trade with the owners of firms, and every trade is paid as a sale.
+    modules = registry.make(registry.plan(without=["owners"]))
+    m = Model(starting_ledger(0, 3000), modules, seed=0)
+    insiders = 0.0
+    for year in range(15):
+        r = m.step()
+        for t, asked, paid, got in m.settlement["check"]["rows"]:
+            if t.label in ("shares bought by insiders", "shares sold by insiders"):
+                assert np.isclose(got, paid, rtol=1e-9, atol=1e-9)
+                insiders += paid
+        insiders += sum(e["value"] for e in r["exchanges"] if "insiders" in e["label"])
+        owners = r["parties"][OWNERS]
+        assert owners["paid"] <= owners["received"] * (1 + 1e-12) + 1e-9
+    assert insiders > 0
     print(f"48. Sales of firms and shares: a firm forced to sell parts of what it bought is paid {forced[0]:,.0f} by the new "
           f"firms' owners, as the core records, and the new firms take {forced[1]:.3f} of its debt, the same debt for each "
           f"employee as it keeps. With every module for 15 years, the border open and every barrier high, every sale is "

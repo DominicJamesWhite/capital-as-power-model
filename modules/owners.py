@@ -18,18 +18,17 @@ moves money into and out of the funds, and shares between the funds and the dire
      same part of every firm.
   3. Each year the direct owners of a listed firm offer for sale a fixed part of what they hold
      above a controlling block. They never sell the controlling block.
-  4. Defined benefit pension funds. Wage earners and firms pay in a part of the wage bill. The
-     fund pays each retired person a pension that is a part of the wage. Firms make up a
-     shortfall as the US minimum funding rule asks: each year a seventh of what the fund lacks to
-     cover the pensions it owes to people already retired. Firms pay their part in proportion to
-     their wage bill times the part of US workers who have such a plan in establishments of their
-     size, because defined benefit plans are sponsored mostly by large employers.
-  5. Defined contribution accounts. Wage earners pay in a part of the wage bill while they work.
-     The module keeps two pools: the accounts of people of working age and the accounts of
-     retired people. Each year the part of the working pool that belongs to the people who retire
-     (the ages module) moves to the retired pool. Both pools are drawn at the rate that US plans paid
-     out against their holdings: retired people spend what they draw, and so do people of working
-     age, who draw when they leave a job.
+  4. Defined benefit pension funds. Wage earners and firms pay in a part of the wage bill, and the fund
+     pays retired people another part of it, spread over them. Both parts are what US private plans took
+     in and paid out against the wage bill, so the net flow follows the data whatever the fund holds.
+     What the fund cannot pay in a year, firms make up. Firms pay in proportion to their wage bill times
+     the part of US workers who have such a plan in establishments of their size, because defined benefit
+     plans are sponsored mostly by large employers.
+  5. Defined contribution accounts. Wage earners pay in a part of the wage bill while they work, and the
+     accounts pay retired people another part of it. The module keeps the accounts of people of working
+     age apart from those of retired people: each year the part of the working pool that belongs to the
+     people who retire (the ages module) moves to the retired pool, and the payments come out of the
+     retired pool.
   6. Owners' funds, such as mutual funds, are owners' funds for accumulation. Each year owners pay
      in a part of what the fund holds, and take out another part; the two are set against each
      other, and only the difference is paid. It is a price: the money is no income, and owners do
@@ -73,27 +72,25 @@ more participants). The private wage bill of 2022 is BEA wages and salaries per 
 private industries ($77,540, table 6.6) times the employed labour force (BLS) times the private part of
 payroll employment (0.849, BLS, 2018): $10.4 trillion.
 
-  - `db_in`, 0.0077: what private defined benefit plans took in, $80.1 billion, against the wage bill.
-  - `db_firms_part`, 0.970: the part of it that employers paid, $69.2 billion of $71.3 billion in plans
-    with 100 or more participants.
-  - `db_pension`, 0.0645: the pension for each retired person, as a part of the wage. Private defined
-    benefit plans paid $287.4 billion in 2022, against 57.5 million people of 65 and over (Census) and
-    the wage of a full-time employee of private industries.
+  - The payments in and out are from Tables E13 and E16 of the Department of Labor's Private Pension Plan
+    Bulletin Historical Tables and Graphs, 1975-2023: contributions of employers and employees (rollovers
+    in are not counted as contributions), and benefits disbursed, which include payments directly to
+    participants, direct rollovers out of the plan, and premiums paid to insurers for benefits. Each is set
+    against national income less corporate profit and net interest, the income that matches the model's
+    wage bill (scorecard.py), and averaged over 2014 to 2023.
+  - `db_in`, 0.0071, and `db_out`, 0.0168: what private defined benefit plans took in and paid out. The
+    net flow was -0.0097 of the wage bill a year. The pension for each retired person of 2022, 0.0645 of
+    the wage, came to about the same total in the first year, so the module now pays the measured total and
+    spreads it over the retired.
+  - `db_firms_part`, 0.970: the part of what defined benefit plans took in that employers paid, $69.2
+    billion of $71.3 billion in plans with 100 or more participants in 2022 (Bulletin for 2022, Table C8).
   - `db_access`, 0.06, 0.13 and 0.36: the parts of private workers who had a defined benefit plan in
     establishments of under 100, 100 to 499, and 500 or more workers (BLS, Employee Benefits in the United
     States, March 2025). The model counts firms, not establishments.
-  - `db_years`, 7: the years over which firms make up a shortfall. The Pension Protection Act of 2006 has
-    a plan's sponsor pay off a funding shortfall over seven years. The shortfall here is what the fund
-    lacks to pay the pensions of people already retired, valued at the normal rate of return and the
-    death rate of retired people; the rights of people still at work are left out.
-  - `dc_in`, 0.0613: what private defined contribution plans took in from employers and participants,
-    against the wage bill. All plans took in $710.9 billion in 2022, of which rollovers from other plans
-    were about a tenth (Table C8: $558.7 billion of $621.4 billion in large plans came from employers,
-    participants and gifts in kind). Rollovers move money between accounts and are left out.
-  - `dc_draw`, 0.0886: what private defined contribution plans paid out, $716.0 billion, against their
-    holdings of $8.08 trillion. It counts benefits paid to people who left a job or retired, including
-    money rolled over into individual retirement accounts, which the model treats as spent. Individual
-    retirement accounts are not in the model.
+  - `dc_in`, 0.0368, and `dc_out`, 0.0390: what private defined contribution plans took in and paid out.
+    The net flow was -0.0023 of the wage bill a year. The payments out include money rolled over into
+    individual retirement accounts, which the model does not keep, and money paid to people who left a job;
+    the model pays all of it to retired people.
   - `dc_start_retired`: the part of the accounts that belongs to retired people at the start. No
     source was found. It is set to retired people's part of all people of 20 and over at the start.
   - `start_db`, 0.0172, `start_dc`, 0.0328, and `start_of`, 0.2238: the parts of all US corporate equities
@@ -236,8 +233,8 @@ class Owners:
         "owners_db_funded": ("Defined benefit funding", "times", "What defined benefit funds hold against the pensions they owe to people already retired."),
     }
 
-    def __init__(self, listed_one_in=500, sell_rate=0.05, control_block=0.10, db_in=0.0077, db_firms_part=0.970,
-                 db_pension=0.0645, db_years=7.0, dc_in=0.0613, dc_draw=0.0886, dc_start_retired=None, of_in=0.265,
+    def __init__(self, listed_one_in=500, sell_rate=0.05, control_block=0.10, db_in=0.0071, db_firms_part=0.970,
+                 db_out=0.0168, dc_in=0.0368, dc_out=0.0390, dc_start_retired=None, of_in=0.265,
                  of_out=0.261, start_db=0.0172, start_dc=0.0328, start_of=0.2238, db_bonds=0.0162, dc_bonds=0.0102,
                  db_access=(0.06, 0.13, 0.36), rich_direct=0.513, rich_wage_funds=0.153, rich_profit_funds=0.47, top=100):
         self.db_access = db_access           # part of private workers with a defined benefit plan in establishments of under 100, 100 to 499 and 500 or more workers (BLS, March 2025)
@@ -245,12 +242,11 @@ class Owners:
         self.listed_one_in = listed_one_in   # 1 firm in this many is listed and can be held by funds (never fewer than the top 100)
         self.sell_rate = sell_rate           # part of their holding above the controlling block that direct owners of a listed firm offer each year
         self.control_block = control_block   # the block that direct owners never sell; 10 per cent is the upper figure Baines and Hager report from Zeitlin
-        self.db_in = db_in                   # what defined benefit funds take in, as a part of the wage bill (private plans, Form 5500, 2022)
+        self.db_in = db_in                   # what defined benefit funds take in, as a part of the wage bill (private plans, Form 5500, 2014 to 2023)
         self.db_firms_part = db_firms_part   # the part of it that employers pay (private plans, Form 5500, 2022)
-        self.db_pension = db_pension         # the pension for each retired person, as a part of the wage (private plans, Form 5500, 2022)
-        self.db_years = db_years             # years over which firms make up a shortfall (Pension Protection Act of 2006)
-        self.dc_in = dc_in                   # what wage earners pay into accounts, as a part of the wage bill (private plans, Form 5500, 2022)
-        self.dc_draw = dc_draw               # part of both pools drawn in a year: what private plans paid out against their holdings (Form 5500, 2022)
+        self.db_out = db_out                 # what defined benefit funds pay retired people, as a part of the wage bill (Form 5500, 2014 to 2023)
+        self.dc_in = dc_in                   # what wage earners pay into accounts, as a part of the wage bill (private plans, Form 5500, 2014 to 2023)
+        self.dc_out = dc_out                 # what the accounts pay out, as a part of the wage bill (private plans, Form 5500, 2014 to 2023)
         self.dc_start_retired = dc_start_retired   # part of the accounts held by retired people at the start (no source; None: their part of all people)
         self.of_in = of_in                   # what owners pay into owners' funds, as a part of their holdings (ICI, 2010 to 2019)
         self.of_out = of_out                 # what owners take out, as a part of their holdings (ICI, 2010 to 2019)
@@ -357,16 +353,16 @@ class Owners:
         # part 4: defined benefit funds
         in_wages = self.db_in * bill * (1.0 - self.db_firms_part)
         in_firms = self.db_in * bill * self.db_firms_part
-        pension = self.db_pension * wage * R
+        pension = self.db_out * bill if R > 0 else 0.0       # paid to retired people, spread over them
         years = 1.0 / (float(A.get("retired_death", 0.0424)) + L.shared["nrr"])   # what a pension of 1 a year is worth
-        owed = pension * years
-        funding = max(owed - value[DB], 0.0) / self.db_years
-        # part 5: defined contribution accounts; those who retire take their part of the working pool with them. Both
-        # pools are drawn at the measured rate: retired people draw from theirs, and people of working age from theirs.
+        owed = pension * years                              # for the readout of funding only
+        funding = 0.0
+        # part 5: defined contribution accounts; those who retire take their part of the working pool with them, and the
+        # accounts pay retired people the measured part of the wage bill, out of the money they hold and what is paid in
         dc_in = self.dc_in * bill
         retired_pool = self.dc_retired * value[DC]
         retired_pool += (value[DC] - retired_pool) * float(A.get("retiring_part", 0.0))
-        draw = self.dc_draw * value[DC]
+        draw = self.dc_out * bill if R > 0 else 0.0
         # part 6: owners' funds. What owners pay in and take out in a year is set against each other: the fund is paid the
         # difference, or pays it.
         of_in, of_out = self.of_in * value[OF], self.of_out * value[OF]
@@ -456,10 +452,9 @@ class Owners:
         if of_net > 0:
             pays.append(Transfer("paid into owners' funds", payer=OWNERS, receiver=OF, source=self.name,
                                  amount=float(of_net), sale=True, if_short="less"))     # owners who lack the money put in less
-        retired_part = retired_pool / value[DC] if value[DC] > 0 else 0.0
+        retired_part = 1.0                                  # every withdrawal comes from the retired pool
         for f, label, who, part in ((DB, "pensions paid", RETIRED, 1.0),
-                                    (DC, "drawn from defined contribution accounts by retired people", RETIRED, retired_part),
-                                    (DC, "drawn from defined contribution accounts at working age", WAGE_EARNERS, 1.0 - retired_part)):
+                                    (DC, "drawn from defined contribution accounts by retired people", RETIRED, 1.0)):
             if paid_out[f] * part > 0:
                 pays.append(Transfer(label, payer=f, receiver=who, source=self.name, amount=float(paid_out[f] * part)))
         if paid_out[OF] > 0:
