@@ -230,10 +230,10 @@ HOLDERS what was charged to firms and to each party.
 Transfers in pairs. Interest on a loan goes to the holder of that loan. A transfer from firms to firms
 can name, for each payment, the firm that pays and the firm that receives (Transfer, `pairs`). A firm
 that pays a part of what it is asked pays that part of each of its pairs, and each receiver gets what
-its own payers paid. A transfer that firms pay can be paid out of what each firm received in the year
-under another named transfer (Transfer, `out_of_received`), as a lender pays the interest on its
-funding out of the interest its borrowers paid it. Such payments come after all the firms' other
-payments, and a firm pays all of them in the same part. A module can ask to be told what each firm
+its own payers paid. Interest can be marked to be paid first (Transfer, `first`): firms and wage
+earners pay it before any other transfer of the year, and what a firm receives under it adds to what
+it has for its other transfers, as a lender pays its taxes and the interest on its funding out of the
+interest it receives. Interest is paid before profit, and profit is what is taxed. A module can ask to be told what each firm
 paid of a transfer once it is settled (Transfer, `on_paid`), so that it can lend a payer what it could
 not pay in the same year. A book of loans names the labels of the transfers that pay its interest, and
 the core checks that the interest paid, the interest lent and the interest written off come to the
@@ -499,11 +499,11 @@ class Transfer:
               paired_transfer. Each receiver gets what its own payers paid on its pairs: a payer that pays
               a part of what it is asked pays that part of each of its pairs. Every receiver must take part
               in the year's transfers, and no firm may pay itself.
-    out_of_received  for a transfer that firms pay: the label of another transfer whose receipts pay for it. Each
-              firm pays it out of what it received in the year under that label, and not out of its earnings, as
-              a lender pays the interest on its funding out of the interest its borrowers paid it.
     on_paid   for a transfer that firms pay: a function that the core calls with what each firm paid, once the
               transfer is settled, so that the module can lend a payer what it could not pay.
+    first     for interest that firms or wage earners pay: it is paid before any other transfer of the year,
+              and what a firm receives under it, it can pay its other transfers with, as a lender pays its
+              taxes out of the interest it receives. Interest is paid before profit, and profit is taxed.
     The core pays out no more than the payer has (see Model._settle). The proposing module must
     have registered an income component with transfers=True if firms pay or receive: the core
     enters there, for each firm, what it received less what it paid, for each employee."""
@@ -520,8 +520,8 @@ class Transfer:
     to_owner: bool = False
     out_of_surplus: bool = False
     pairs: tuple = None
-    out_of_received: str = None
     on_paid: object = None
+    first: bool = False
 
     def __post_init__(self):
         if self.sale:
@@ -1927,9 +1927,13 @@ class Model:
             # What a firm has is its earnings without last year's transfers, which the settlement replaces.
             settled = sum((L.components[name] for name in recording), np.zeros(count))
             means = np.where(closing, 0.0, np.maximum(L.n * (L.e - settled), 0.0) * (1.0 - ROUNDING))
+            # Interest paid first comes out of what firms have, and what they receive under it adds to it, as in
+            # Model._settle (step 0).
+            means = self._after_first(transfers, means, closing, settled)
             # A sale is paid in full whatever the firm earns, so it is left out of what the firm has to pay with.
             by_firms = [(t, np.broadcast_to(np.asarray(t.payer, dtype=float), count))
-                        for t in transfers if not isinstance(t.payer, str) and not t.sale and t.out_of_received is None]
+                        for t in transfers if not isinstance(t.payer, str) and not t.sale
+                        and not t.first]
             asked_all = sum((np.where(closing, 0.0, ask) for _, ask in by_firms), np.zeros(count))
             able = np.where(asked_all > means, means / np.maximum(asked_all, 1e-300), 1.0)
             uncollected = sum(float(ask.sum() - (np.where(closing, 0.0, ask) * able).sum())
@@ -2200,6 +2204,46 @@ class Model:
                                                 amount=min(-need, owed), loan=True))
         return record
 
+    def _after_first(self, transfers, means, closing, settled):
+        """What each firm has for the year's other transfers once the interest paid first is settled (step 0 of
+        Model._settle): its earnings less what it paid first, plus what it received first. The same arithmetic as the
+        settlement, worked out before it, so that the government borrows only the tax that will go uncollected."""
+        L = self.L
+        count = len(L)
+        firsts = [t for t in transfers if t.first]
+        if not firsts:
+            return means
+        takes_part = ~closing & (L.n > 0)
+        wage_bill = L.wage_bill(~closing)
+        asked_w0 = sum(float(t.amount) for t in firsts if isinstance(t.payer, str) and t.payer == WAGE_EARNERS)
+        able_w0 = min(1.0, wage_bill / asked_w0) if asked_w0 > 0 else 1.0
+        asks = [(t, np.where(closing, 0.0, np.broadcast_to(np.asarray(t.payer, dtype=float), count)))
+                for t in firsts if not isinstance(t.payer, str)]
+        asked0 = sum((ask for _, ask in asks), np.zeros(count))
+        able0 = np.where(asked0 > means, means / np.maximum(asked0, 1e-300), 1.0)
+        paid0, got0 = np.zeros(count), np.zeros(count)
+
+        def receive(t, paid_by_firms, total):
+            if isinstance(t.receiver, str):
+                return np.zeros(count)
+            if t.pairs is not None and paid_by_firms is not None:
+                payers, receivers, amounts = t.pairs
+                ask = np.where(closing, 0.0, np.broadcast_to(np.asarray(t.payer, dtype=float), count))
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    part = np.where(ask > 0, paid_by_firms / ask, 0.0)
+                return np.bincount(receivers, amounts * part[payers], count)
+            parts = np.where(takes_part, np.broadcast_to(np.asarray(t.receiver, dtype=float), count), 0.0)
+            return parts * (total / parts.sum()) if parts.sum() > 0 and total > 0 else np.zeros(count)
+
+        for t, ask in asks:
+            paid = ask * able0
+            paid0 += paid
+            got0 += receive(t, paid, float(paid.sum()))
+        for t in firsts:
+            if isinstance(t.payer, str) and t.payer == WAGE_EARNERS:
+                got0 += receive(t, None, float(t.amount) * able_w0)
+        return np.maximum(means + got0 * (1.0 - ROUNDING) - paid0, 0.0)
+
     def _settle(self, transfers, group, closing=None):
         """Settle the year's transfers, and enter the firms' side in the components that record them.
 
@@ -2287,6 +2331,10 @@ class Model:
                 if not np.all(np.isfinite(parts)) or (parts < 0).any() or (asked > 0 and parts.sum() <= 0):
                     raise LedgerError(f"the transfer '{t.label}' of module '{t.source}' divides what is received "
                                       f"among firms in parts that are negative, missing or all zero")
+            if t.first and (t.sale or t.price or t.loan or t.to_owner
+                            or (not by_firms and t.payer != WAGE_EARNERS)):
+                raise LedgerError(f"the transfer '{t.label}' of module '{t.source}' is marked to be paid first, and only "
+                                  f"interest that firms or wage earners pay can be")
             if t.pairs is not None:
                 payers, receivers, amounts = t.pairs
                 if not (by_firms and to_firms) or t.loan or t.price or t.to_owner:
@@ -2346,7 +2394,7 @@ class Model:
                     sale_by_firm[:] += paid_by_firms
                 # a sale is paid in full, beyond what the firm has (see the top of this file), and a payment out of
                 # what a firm received in the year is not paid out of its earnings before transfers
-                if not t.sale and t.out_of_received is None:
+                if not t.sale:
                     paid_by_firm[:] += paid_by_firms
                 row["paid_top"] = float(paid_by_firms[group].sum())
                 row["paid_side"] = float(paid_by_firms.sum())
@@ -2394,39 +2442,47 @@ class Model:
                     if isinstance(t.payer, str) and t.payer == GOVERNMENT:
                         lent_by_party[t.receiver] = lent_by_party.get(t.receiver, 0.0) - float(total)
 
+        # 0. interest that comes first (Transfer, `first`): wage earners pay it out of the wage bill, and firms out of
+        # their earnings, before any other transfer. What a firm receives under it, it can pay its other transfers with.
+        firsts = [row for row in rows if row["t"].first]
+        asked_w0 = sum(row["asked"] for row in firsts if row["ask"] is None and row["t"].payer == WAGE_EARNERS)
+        able_w0 = min(1.0, wage_bill / asked_w0) if asked_w0 > 0 else 1.0
+        for row in firsts:
+            if row["ask"] is None and row["t"].payer == WAGE_EARNERS:
+                give(row, row["asked"] * able_w0)
+        wage_bill_left = max(wage_bill - asked_w0 * able_w0, 0.0)
+        asked0 = sum((row["ask"] for row in firsts if row["ask"] is not None), np.zeros(count))
+        able0 = np.where(asked0 > means, means / np.maximum(asked0, 1e-300), 1.0)
+        paid0 = np.zeros(count)
+        for row in firsts:
+            if row["ask"] is not None:
+                paid = row["ask"] * able0
+                paid0 = paid0 + paid
+                give(row, paid.sum(), paid)
+                if row["t"].on_paid is not None:
+                    row["t"].on_paid(paid)
+        received0 = sum((row["share"] for row in firsts if "share" in row), np.zeros(count))
+        had = means + received0 * (1.0 - ROUNDING)       # what each firm had: its earnings and what it received first
+        means = np.maximum(had - paid0, 0.0)
         # 1. firms pay out of their earnings. A firm pays a sale in full: what it lacks, lenders lend it.
         asked_of_firms = np.zeros(count)
         for row in rows:
-            if row["ask"] is not None and not row["t"].sale and row["t"].out_of_received is None:
+            if (row["ask"] is not None and not row["t"].sale
+                    and not row["t"].first):
                 asked_of_firms = asked_of_firms + row["ask"]
         able = np.where(asked_of_firms > means, means / np.maximum(asked_of_firms, 1e-300), 1.0)
         for row in rows:
-            if row["ask"] is not None and row["t"].out_of_received is None:
+            if row["ask"] is not None and not row["t"].first:
                 paid = row["ask"] if row["t"].sale else row["ask"] * able
                 give(row, paid.sum(), paid)
                 if row["t"].on_paid is not None:
                     row["t"].on_paid(paid)
-        # 1a. firms pay what they owe out of what they received in the year under a named transfer, such as a lender's
-        # interest on its funding out of the interest its borrowers paid it. What a firm received does not run short
-        # by the order of the transfers: every such payment comes after all the firms' other payments.
-        # A firm asked for more than it received under the label pays every such transfer in the same part.
-        for source in sorted({row["t"].out_of_received for row in rows
-                              if row["ask"] is not None and row["t"].out_of_received is not None}):
-            mine = [row for row in rows if row["ask"] is not None and row["t"].out_of_received == source]
-            got = sum((r["share"] for r in rows if r["t"].label == source and "share" in r), np.zeros(count))
-            got = got * (1.0 - ROUNDING)           # an allowance for rounding, as for what a firm has (see above)
-            asked_r = sum((row["ask"] for row in mine), np.zeros(count))
-            able_r = np.clip(np.where(asked_r > got, got / np.maximum(asked_r, 1e-300), 1.0), 0.0, 1.0)
-            for row in mine:
-                paid = row["ask"] * able_r
-                give(row, paid.sum(), paid)
-                if row["t"].on_paid is not None:
-                    row["t"].on_paid(paid)
         # 2. wage earners pay out of the wage bill
-        asked_of_wages = sum(row["asked"] for row in rows if row["ask"] is None and row["t"].payer == WAGE_EARNERS)
-        able_wages = min(1.0, wage_bill / asked_of_wages) if asked_of_wages > 0 else 1.0
+        asked_of_wages = sum(row["asked"] for row in rows if row["ask"] is None and row["t"].payer == WAGE_EARNERS
+                             and not row["t"].first)
+        able_wages = min(1.0, wage_bill_left / asked_of_wages) if asked_of_wages > 0 else 1.0
         for row in rows:
-            if row["ask"] is None and row["t"].payer == WAGE_EARNERS:
+            if row["ask"] is None and row["t"].payer == WAGE_EARNERS and not row["t"].first:
                 give(row, row["asked"] * able_wages)
         # 3. parties that hold money pay out of what they hold and what they have received this year
         def at_end(row):          # a sale paid out of what is left at the end of the year, after the owners of firms (5.)
@@ -2543,7 +2599,7 @@ class Model:
             return row["paid_side"]      # the rest was paid in shares (an exchange) or not bought
         check = {"rows": [(row["t"], asked_of(row), row["paid_side"], row["received_side"]) for row in rows],
                  "owners_paid": paid_out[OWNERS], "owners_received": received[OWNERS],
-                 "means": means, "paid_by_firm": paid_by_firm, "wage_bill": wage_bill,
+                 "means": had, "paid_by_firm": paid_by_firm, "wage_bill": wage_bill,
                  "wages_paid": paid_out[WAGE_EARNERS], "holds_start": holds_start, "received": dict(received),
                  "paid_out": dict(paid_out), "to_firms": {s: float(np.sum(a)) for s, a in net.items()},
                  }

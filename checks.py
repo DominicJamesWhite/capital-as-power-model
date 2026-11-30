@@ -199,6 +199,9 @@ def check_formula():
         holds = np.stack([c[name] for name in c if info[name].group == HOLD_ON_BUYERS])
         up, down = np.maximum(holds, 1.0), np.minimum(holds, 1.0)
         markup = stacking * up.max(axis=0) * down.prod(axis=0)       # only the largest premium counts; discounts count in full
+        for name in c:              # a group of its own, such as the lending margin in what finance sells, counts as it is
+            if info[name].kind == "markup" and info[name].group == name:
+                markup = markup * c[name]
         other = sum(c[name] for name in c if info[name].kind == "income")
         by_hand = L.shared["wage"] * markup + other
         assert np.allclose(L.e, by_hand, rtol=1e-12, atol=0.0)
@@ -1034,9 +1037,11 @@ def check_failure():
         def propose(self, L, rng):
             return []
 
+    # In this hand-made list the one finance industry is too small for its sales to hold the lending margin, so the
+    # rule that folds the margin into what finance sells (margin_in_sales) is off here; check 52 tests it.
     # The first year: the interest of all firms is the total; a small firm owes 5.92 for each 1.90 that a large firm
     # owes on the same sales, and borrows at 7.8 for each 3.9; a firm in between borrows at the normal rate of return.
-    f = Failure(top=10)
+    f = Failure(top=10, margin_in_sales=False)
     L = ledger()
     L.accounts["interest_share"] = 0.2
     interest, debt, owed, short = f.year(L)
@@ -1052,7 +1057,7 @@ def check_failure():
     # more than they owe: lenders lend the shortfall, they stay, and they owe more. The next 50 owe more than they are
     # worth. Lenders carry them for two years and refuse them in the third, and they close. What every other firm owes
     # is unchanged.
-    m = Model(ledger(), [Lenders(), Failure(top=10)], seed=0)
+    m = Model(ledger(), [Lenders(), Failure(top=10, margin_in_sales=False)], seed=0)
     r = m.step()
     assert r["published"]["failures"] == 0 and len(m.L) == 400
     d1, i1 = m.L.extra[DEBT].copy(), m.L.extra[INTEREST].copy()
@@ -1110,7 +1115,7 @@ def check_failure():
     # earnings leave after interest; lenders lend it the rest again. A firm whose sales are unchanged owes the same.
     L = ledger()
     L.accounts["interest_share"] = 0.2
-    f = Failure(top=10)
+    f = Failure(top=10, margin_in_sales=False)
     f.register(L)
     i0, d0, _, _ = f.year(L)
     L.extra[DEBT], L.extra[INTEREST] = d0, i0
@@ -1143,7 +1148,7 @@ def check_failure():
     # largest by capitalization, so it is dominant capital.
     L.components[BASE][-1] = 0.020
     L.refresh()
-    m = Model(L, [Lenders(), Failure(top=50)], seed=0)
+    m = Model(L, [Lenders(), Failure(top=50, margin_in_sales=False)], seed=0)
     for _ in range(2):
         m.step()
     owed_before = m.modules[1].year(m.L)[1]
@@ -1164,7 +1169,7 @@ def check_failure():
     L = ledger()
     L.components[BASE][-1] = 0.003
     L.refresh()
-    m = Model(L, [Lenders(), Failure(top=40)], seed=0)
+    m = Model(L, [Lenders(), Failure(top=40, margin_in_sales=False)], seed=0)
     for _ in range(2):
         r = m.step()
         assert r["published"]["failures"] == 0 and r["published"]["restructurings"] == 0
@@ -1541,7 +1546,7 @@ def check_no_earnings():
     assert 0.0 <= rs[3]["published"]["sales_account"]["owners_outlay"] < 1e-6
     assert rs[3]["published"]["sales_account"]["bought_by_owners"] >= 0.0
     # The failure module adds what was lent to each firm's debt, beside the interest the firm cannot pay.
-    failure = Failure()
+    failure = Failure(margin_in_sales=False)    # the one industry of this list is a finance industry; check 52 tests that rule
     Repay.supplies = ("jobs_created", "government_debt", "interest_share")
     Repay.start = lambda self, L: (L.add_component("repay income", self.name, kind="income", transfers=True),
                                    {"jobs_created": 0.0, "government_debt": 1e6, "interest_share": 0.1})[1]
@@ -3159,7 +3164,8 @@ def check_owners_give_up():
     from modules.failure import Failure, DEBT, TO_LENDERS, TO_OUTSIDE, FUND_OUTSIDE, FUND_HOUSEHOLDS
     from core import Dissolve, HOLDERS
 
-    # Industry 10 is the one finance industry of 20. None of the first 100 firms is in it, so no lender closes.
+    # Industry 10 is the one finance industry of 20. None of the first 100 firms is in it, so no lender closes. It is
+    # too small for its sales to hold the lending margin, so that rule is off here (check 52 tests it).
     def ledger():
         n = np.concatenate([np.full(200, 10.0), np.full(160, 100.0), np.full(40, 5000.0)])
         ind = np.arange(400) % 20
@@ -3204,7 +3210,7 @@ def check_owners_give_up():
                        levy_begin)]
     results = {}
     for gives_up in True, False:
-        m = Model(ledger(), [Lenders(), Failure(top=10, owners_give_up=gives_up)] + (stand_ins if gives_up else []), seed=0)
+        m = Model(ledger(), [Lenders(), Failure(top=10, owners_give_up=gives_up, margin_in_sales=False)] + (stand_ins if gives_up else []), seed=0)
         m.L.add_attribute("check_number", np.arange(400.0), -1.0)
         years = []
         for year in range(1, 8):
@@ -3971,8 +3977,10 @@ def check_lenders():
         assert np.allclose(np.bincount(fm.b, fm.i, len(L)), L.extra[INTEREST], rtol=1e-12, atol=1e-12)
 
     # 1. A run of five years. The markups of firms 100 to 149 fall to a twentieth in the second year, and they close in
-    #    the fourth. Each year the interest that each firm receives less what it pays is what its own loans say.
-    m = Model(ledger(), [Lenders(), Failure(top=10)], seed=0)
+    #    the fourth. Each year the interest that each firm receives less what it pays is what its own loans say. The one
+    #    finance industry of this list is too small for its sales to hold the lending margin, so that rule is off
+    #    here; part 6 tests it.
+    m = Model(ledger(), [Lenders(), Failure(top=10, margin_in_sales=False)], seed=0)
     fm = m.modules[1]
     m.step()
     whole(fm, m.L)
@@ -4008,10 +4016,11 @@ def check_lenders():
         if year < 4:       # nobody closes: positions stay, and each firm's income from interest is exact
             whole(fm, m.L)
             got = np.bincount(h[h >= 0], (i * part[b])[h >= 0], len(L))
-            # each lender pays the interest on its funding out of what its borrowers paid it
+            # each lender pays the interest on its funding in full here: what it has takes in the interest it received first
             fask = np.bincount(fb, fi, len(L))
-            with np.errstate(divide="ignore", invalid="ignore"):
-                fpart = np.where(fask > 0, np.minimum(1.0, got / np.where(fask > 0, fask, 1.0)), 0.0)
+            fpart = (fask > 0).astype(float)
+            assert all(np.isclose(t["paid"], t["asked"], rtol=1e-12) for t in r["transfers"]
+                       if t["label"].startswith("interest on lenders' funding"))
             assert np.allclose(m.L.n * m.L.components[INCOME], got - ask * part - fask * fpart, rtol=1e-9,
                                atol=1e-9 * ask.max())
             for code, party in enumerate((OUTSIDE, WAGE_EARNERS)):
@@ -4135,11 +4144,45 @@ def check_lenders():
     taxed = sum(float(np.sum(t.payer)) if t.label == PRESSED_EARNINGS else float(t.amount)
                 for t in d.propose(L, np.random.default_rng(0)) if isinstance(t, Transfer) and t.label in (PRESSED_EARNINGS, PRESSED_WAGES))
     assert np.isclose(taxed, 0.05 * 100.0)
+
+    # 6. The lending margin is part of what finance sells (BEA: financial services furnished without payment). Half
+    #    of the 40 largest firms are in the finance industry, so its sales can hold the margin. Each year the markups
+    #    of its firms fall in one part, so that what the industry earns from its sales and its margins together is
+    #    what it would earn from its sales alone; in a list where they cannot hold it, they fall to almost nothing.
+    def big_finance():
+        L = ledger()
+        L.ind[360:400:2] = 10
+        L.refresh()
+        return L
+
+    from modules.failure import MARGIN_IN_SALES
+    for make, holds in ((big_finance, True), (ledger, False)):
+        m = Model(make(), [Lenders(), Failure(top=10)], seed=0)
+        fm = m.modules[1]
+        m.step()
+        L = m.L
+        b, h, i, fb, fi = fm.b.copy(), fm.h.copy(), fm.i.copy(), fm.fb.copy(), fm.fi.copy()
+        margin = np.bincount(h[h >= 0], i[h >= 0], len(L)) - np.bincount(fb, fi, len(L))
+        fin = finance[L.ind]
+        m.step()                                    # nobody closes in the second year
+        assert m.history[-1]["published"]["failures"] == 0
+        sales = L.n * L.shared["wage"] * L.markup_without(MARGIN_IN_SALES)
+        earned = L.n * L.shared["wage"] * L.markup()
+        if holds:
+            assert margin[fin].sum() < sales[fin].sum()
+            assert np.isclose(earned[fin].sum() + margin[fin].sum(), sales[fin].sum(), rtol=1e-9)
+            assert np.allclose(L.components[MARGIN_IN_SALES][~fin], 1.0)
+            share = 1.0 - margin[fin].sum() / sales[fin].sum()
+            assert np.allclose(L.components[MARGIN_IN_SALES][fin], share, rtol=1e-12)
+        else:
+            assert margin[fin].sum() > sales[fin].sum()
+            assert np.allclose(L.components[MARGIN_IN_SALES][fin], 1e-12, rtol=1e-9)
+            assert m.history[-1]["published"]["margin_beyond_sales"] > 0
     print(f"52. Lenders: every loan to a firm is held by a finance firm or by the holders outside the list of firms "
           f"({fm.outside_part:.3f} of each), and the loans come to what each firm owes. Each lender receives what its own "
           f"borrowers paid on its loans, as far as their earnings reached, and lends them the rest, so interest paid and lent "
           f"comes to interest owed. Each lender funds all but {fm.equity_part:.3f} of its loans and pays its funders out of "
-          f"what its borrowers paid it. When 50 firms close, {lost:,.0f} is written off "
+          f"what it has, the interest it received first included; its margin is part of what finance sells. When 50 firms close, {lost:,.0f} is written off "
           f"and charged to their lenders and the outside holders, and each lender lends less the next year by 7.5 times its "
           f"loss against what it held. A closed lender's loans pass to its creditors as far as they cover its debt, and "
           f"a firm that comes to hold its own debt cancels it. The core stops the run for a lender closed with its loans, "

@@ -99,8 +99,41 @@ THE RULE IN PLAIN WORDS
      from lending are its margin: the interest it is owed less the interest on its funding. The
      book of funding is checked by the core as the book of loans is.
 
+ 12. What finance sells (`margin_in_sales`). A lender's margin is part of what its finance industry
+     sells, not an addition to it. Each year, in each finance industry, the markups of all its
+     firms fall in one part, so that what the industry earns from its sales and the margins of its
+     firms together come to what it would earn from its sales alone. A firm's margin is the interest
+     it is owed this year on the loans it holds, less the interest on its funding, and the interest
+     households paid it last year (household debt module). The part is a level that this module
+     sets each year: it is in the firms' markups but not in their prices, so buyers pay the same
+     price and the firms receive less from sales. When the margins are more than the industry's
+     sales could hold, the markups fall to almost nothing and the rest of the margin stays an
+     addition (`margin_beyond_sales`). Interest on firms' debt is paid before the year's other
+     transfers, so a lender pays its taxes and its funding out of the interest it receives (core.py,
+     Transfer `first`).
+
 Lending and repaying move no money: a loan adds to what the borrower owes and to what its
 holders hold, and a repayment takes from both. The same holds for funding.
+
+WHAT FINANCE SELLS
+
+The Bureau of Economic Analysis counts most of what banks and similar lenders produce as
+financial services furnished without payment: the interest they receive less the interest they
+pay, measured against a reference rate (Fixler, Reinsdorf and Smith, "Measuring the services of
+commercial banks in the NIPAs: changes in concepts and methods", Survey of Current Business,
+September 2003). So a lender's margin is the value of what it sells. The model's finance industries
+get their place among buyers' purchases from the BEA input-output use tables, 1997 to 2019
+(data/final_uses_by_industry.csv, commodities beginning 52), which already count those services:
+finance and insurance are 0.060 of the final purchases in the file. Part 12 keeps the finance
+industries' whole earnings at what those sales give. Two limits. The BEA counts the services that
+borrowing firms buy as their intermediate purchases, which the final-use mix of the model does not
+include. The rule takes the margin on firms' loans out of the industry's sales as well, which is
+this model's own choice and takes out more than the BEA's final uses hold. And the BEA
+measures the services against a reference rate, so part of a lender's margin is property income on
+its owners' money; the model counts all of it as sales. In the default run the finance industries'
+part of firms' earnings is set beside the BEA's financial corporations' part of domestic corporate
+profits: 0.28 in 2019, between 0.11 (2008) and 0.38 (2002) from 1998 to 2025 (BEA via FRED, series
+A587RC1A027NBEA against A445RC1A027NBEA).
 
 WHO HOLDS THE LOANS
 
@@ -322,17 +355,17 @@ matching deposit in the borrower's bank account": McLeay, Radia and Thomas, "Mon
 modern economy", Bank of England Quarterly Bulletin, 2014 Q1). Either needs the sales module to keep
 stocks of money.
 
-Finance firms fill more of the top 100 than in US data. A lender keeps its margin, about 0.8 of
-the interest it is owed, as earnings; US banks paid their staff, premises and losses out of a
-margin of the same size, while in the model a lender's employees are paid out of its own sales. In
-the default run from 30,000 firms, finance firms are 0.56 to 0.67 of the top 100 over the last 20
-years (six seeds), and 0.69 from 100,000 firms. Financials were 23 of the 100 largest companies in
-the world by market value on 31 March 2018 (PwC, Global Top 100 companies by market
-capitalisation, 2018).
+The finance industries' margins are more than their sales could hold. In the default run from
+30,000 firms (six seeds, last 20 years) their markups fall to almost nothing, and the margin beyond
+their sales is about 0.10 of all firms' earnings. Their part of firms' earnings is 0.10 to 0.13,
+against 0.28 for financial corporations in US data for 2019 (0.11 to 0.38 from 1998 to 2025), and
+finance firms are 0.29 to 0.40 of the top 100, against 23 of the world's 100 largest companies by
+market value on 31 March 2018 (PwC, Global Top 100 companies by market capitalisation, 2018). Lending
+is concentrated in the largest lenders, because a firm draws its lender by capitalization.
 """
 import numpy as np
-from core import (Dissolve, Scale, Publish, SetAttribute, WriteOff, Transfer, HOLDERS, LedgerError, dominant_positions,
-                  paired_transfer, WAGE_EARNERS)
+from core import (Dissolve, Scale, Publish, SetAttribute, SetComponent, WriteOff, Transfer, HOLDERS, LedgerError,
+                  dominant_positions, paired_transfer, WAGE_EARNERS, ROUNDING as CORE_ROUNDING)
 from modules.sales import UNCOVERED, PLANT_LENT, PRICE_LENT, finance_industries
 
 DEBT = "debt"            # each firm's debt, in money
@@ -358,6 +391,8 @@ FUND_HOUSEHOLDS = "interest on lenders' funding, to households"
 PARTIES = (OUTSIDE, WAGE_EARNERS)        # the parties that hold loans and funding: holder -1 and holder -2 in the books
 LOAN_INTEREST = (TO_LENDERS, TO_OUTSIDE, TO_HOUSEHOLDS)
 FUNDING_INTEREST = (FUND_OUTSIDE, FUND_HOUSEHOLDS)
+MARGIN_IN_SALES = "lending margin in what finance sells"   # a markup component of firms in finance industries
+HOUSEHOLD_INTEREST = "household interest"   # the household debt module's income component, read here
 FUNDING_WRITTEN_OFF = "funding of lenders that closed"   # this module's write-off of funding in the core's record
 FLOWS = ("lent", "repaid", "written_off", "cancelled", "interest_owed", "interest_lent", "interest_written_off")
 
@@ -369,7 +404,8 @@ class Failure:
                 "debt_owed", "debt_lost", "short_of_cover", "interest_cover", "zombie_share", "zombie_stay", "new_firms",
                 "five_year_survivors", "owners_return", "short_of_normal", "given_up", "given_up_employees",
                 "lenders_finance_part", "lenders_outside_part", "lenders_top_part", "rate_small", "rate_middle",
-                "rate_large", "interest_lent", "lenders_cut", "lenders_margin", "finance_in_top")
+                "rate_large", "interest_lent", "lenders_cut", "lenders_margin", "finance_in_top",
+                "finance_earnings_part", "margin_beyond_sales")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "failures": ("Firms that failed", "number", "Firms that closed in the year: firms outside the top 100 that lenders refused, and firms that owners gave up."),
         "failed_employees": ("Employees of failed firms", "share", "Employees of the firms that closed in the year, as a part of all employees."),
@@ -397,13 +433,16 @@ class Failure:
         "lenders_cut": ("Lending cut after losses", "share", "The part of lenders' holdings held by lenders that cut their lending this year because of last year's losses, weighted by the cut."),
         "lenders_margin": ("Lenders' margin", "share", "The interest that lenders are owed this year less the interest they owe on their funding, as a part of the interest they are owed. US banks in 2019: 0.78 (FDIC)."),
         "finance_in_top": ("Finance firms in the top 100", "share", "The part of the 100 largest firms by capitalization that are in finance industries."),
+        "finance_earnings_part": ("Finance firms' part of earnings", "share", "The earnings of firms in finance industries last year, as a part of all firms' earnings. BEA: financial corporations earned 0.28 of domestic corporate profits in 2019, and 0.11 to 0.38 from 1998 to 2025."),
+        "margin_beyond_sales": ("Lending margin beyond finance sales", "share", "The lending margin of the finance industries above what they would earn from their sales alone, as a part of all firms' earnings: the part the rule cannot fold into their sales."),
     }
 
     def __init__(self, on=True, small_burden=5.92, medium_burden=3.48, large_burden=1.90,
                  small_rate=7.8, medium_rate=5.1, large_rate=3.9, small_part=0.5, large_part=0.1,
                  term=7.5, patience=3, restructuring_risk=0.5, top=100, zombie_years=3, zombie_age=10,
                  owners_give_up=True, owners_span=5, outside_part=0.325, loss_cut=7.5, equity_part=0.113,
-                 funding_rate=0.188, household_funding=0.60):
+                 funding_rate=0.188, household_funding=0.60, margin_in_sales=True):
+        self.margin_in_sales = margin_in_sales        # the lending margin is part of what finance industries sell, not an addition to it (BEA: financial services furnished without payment)
         self.equity_part = equity_part                # the part of the loans a lender holds that it funds with its owners' money (FDIC, 2019: equity capital 11.32 per cent of assets)
         self.funding_rate = funding_rate              # the rate on a lender's funding, as a part of the normal rate of return (FDIC, 2019: interest expense 0.96 per cent of liabilities, against 5.1 per cent for the firms in between)
         self.household_funding = household_funding    # the part of a lender's funding that households lend it (FDIC, 2019: deposits 0.88 of liabilities; Z.1: households 0.68 of deposits)
@@ -411,6 +450,7 @@ class Failure:
         self.flows = dict.fromkeys(FLOWS, 0.0)        # the year's flows in the book of loans, for the core's check
         self.fund_flows = dict.fromkeys(FLOWS, 0.0)   # the same for the book of funding
         self.last_lent_part = 0.0                     # the part of last year's interest that borrowers were lent
+        self.margin_over = 0.0                        # the finance industries' margin beyond what they would earn from sales
         self.on = on                                  # False switches the module off: no firm fails and nothing else changes
         self.small_burden = small_burden              # interest paid by a small firm for each 100 of its sales in the first year; only the proportions among the three count
         self.medium_burden = medium_burden            # the same for a firm that is neither small nor large
@@ -454,6 +494,8 @@ class Failure:
     def start(self, L):
         if self.on:
             L.add_component(INCOME, self.name, kind="income", transfers=True)
+            # a level that this module sets each year, in a group of its own so that no other move cancels it
+            L.add_component(MARGIN_IN_SALES, self.name, kind="markup", group=MARGIN_IN_SALES, unpriced=True)
             L.add_party(OUTSIDE)
             L.add_loans(LOANS, DEBT, self.name, self.book, lambda: self.flows, LOAN_INTEREST)
             L.add_loans(FUNDING_LOANS, FUNDING, self.name, self.funding_book, lambda: self.fund_flows, FUNDING_INTEREST)
@@ -935,16 +977,17 @@ class Failure:
         if to_firm.any():
             t = paired_transfer(TO_LENDERS, pb[to_firm], ph[to_firm], pi[to_firm], count, self.name)
             t.on_paid = self.unpaid_handler(L, pb[to_firm], ph[to_firm], pi[to_firm], loans=True)
+            t.first = True          # interest is paid before profit, and a lender pays its other transfers out of it
             changes.append(t)
         for code, (label, party) in enumerate(((TO_OUTSIDE, OUTSIDE), (TO_HOUSEHOLDS, WAGE_EARNERS))):
             sel = pay & (ph == -1 - code)
             if sel.any():
                 changes.append(Transfer(label, payer=np.bincount(pb[sel], pi[sel], count), receiver=party, source=self.name,
-                                        on_paid=self.unpaid_handler(L, pb[sel], ph[sel], pi[sel], loans=True)))
+                                        on_paid=self.unpaid_handler(L, pb[sel], ph[sel], pi[sel], loans=True), first=True))
         asked_in = np.bincount(ph[to_firm], pi[to_firm], count)
         asked_out = np.bincount(pb[pay], pi[pay], count)
-        # Each lender pays the interest on its funding, as at the start of the year, out of the interest its borrowers
-        # paid it. What it cannot pay, its funders lend it. A lender that closes pays none: it is written off.
+        # Each lender pays the interest on its funding, as at the start of the year, out of what it has, which takes in
+        # the interest its borrowers paid it first (core.py, Transfer `first`). What it cannot pay, its funders lend it. A lender that closes pays none: it is written off.
         fb0, fh0, fp0, fi0 = fund_start
         self.fund_flows["interest_owed"] = float(fi0.sum())
         self.fund_flows["interest_written_off"] = s["fund_interest_gone"]
@@ -952,10 +995,26 @@ class Failure:
             sel = ~closes[fb0] & (fh0 == -1 - code) & (fi0 > 0)
             if sel.any():
                 changes.append(Transfer(label, payer=np.bincount(fb0[sel], fi0[sel], count), receiver=party,
-                                        source=self.name, out_of_received=TO_LENDERS,
+                                        source=self.name,
                                         on_paid=self.unpaid_handler(L, fb0[sel], fh0[sel], fi0[sel], loans=False)))
         asked_in = asked_in - np.bincount(fb0[~closes[fb0]], fi0[~closes[fb0]], count)
         margin = (float(pi[to_firm].sum()) - float(fi0[~closes[fb0]].sum())) / float(pi[to_firm].sum()) if to_firm.any() else 0.0
+        # The margin is part of what finance sells. Each firm's margin is the interest it is owed this year on the loans
+        # it holds less the interest on its funding, and the interest households paid it last year. In each finance
+        # industry the firms' markups fall in the same part, so that what the industry earns from its sales and its
+        # margins together is what it would earn from its sales alone (see WHAT FINANCE SELLS).
+        firm_margin = np.bincount(ph[to_firm], pi[to_firm], count) - np.bincount(fb0[~closes[fb0]], fi0[~closes[fb0]], count)
+        if HOUSEHOLD_INTEREST in L.components:
+            firm_margin = firm_margin + L.n * L.components[HOUSEHOLD_INTEREST]
+        fin = self.finance[L.ind] & ~closes
+        registered = MARGIN_IN_SALES in L.info
+        sales_part = n * L.shared["wage"] * (L.markup_without(MARGIN_IN_SALES) if registered else L.markup())
+        M = np.bincount(L.ind[fin], firm_margin[fin], k)
+        P = np.bincount(L.ind[fin], sales_part[fin], k)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            part = np.where(P > 0, np.clip(1.0 - M / np.where(P > 0, P, 1.0), CORE_ROUNDING, 1.0), 1.0)
+        in_sales = np.where(self.finance[L.ind] & self.margin_in_sales, part[L.ind], 1.0)
+        self.margin_over = float(np.maximum(M - P, 0.0).sum()) if self.margin_in_sales else float(M.sum())
         # Each lender's funding comes to the part 1 - `equity_part` of the loans it holds at the end of the year: its
         # funders lend it more or are repaid. New funding is lent at this year's rate. No money moves.
         debt = np.bincount(self.b, self.p, count)
@@ -1018,10 +1077,15 @@ class Failure:
         holders = np.bincount(self.h[held_in], self.p[held_in], count)
         holding = np.sort(holders[holders > 0])
         top_part = float(holding[-max(1, int(round(0.01 * holding.size))):].sum() / holding.sum()) if holding.size else 0.0
+        E = np.maximum(L.earnings(), 0.0)
+        finance_earnings = float(E[self.finance[L.ind]].sum() / E.sum()) if E.sum() > 0 else 0.0
         top100 = dominant_positions(L, 100)
         finance_in_top = float(self.finance[L.ind[top100]].mean()) if len(top100) else 0.0
         changes += [SetAttribute(DEBT, debt, self.name), SetAttribute(INTEREST, owed, self.name),
                     SetAttribute(FUNDING, np.bincount(self.fb, self.fp, count), self.name),
+                    Publish("finance_earnings_part", finance_earnings, self.name),
+                    Publish("margin_beyond_sales", self.margin_over / max(float(np.maximum(L.earnings(), 0.0).sum()), 1e-300),
+                            self.name),
                     SetAttribute(UNDER, under, self.name),
                     SetAttribute(AGE, age, self.name), SetAttribute(BELOW, below, self.name),
                     SetAttribute(WORTH_BEFORE, worth_before, self.name),
@@ -1066,6 +1130,8 @@ class Failure:
         if s["fund_write"].sum() > 0:
             changes.append(WriteOff(FUNDING_WRITTEN_OFF, s["fund_write"], self.name, HOLDERS,
                                     charged_parties=s["fund_lost_parties"]))
+        if registered:
+            changes.append(SetComponent(MARGIN_IN_SALES, in_sales, self.name))
         if restructured.any():
             changes.append(Scale("risk", np.where(restructured, 1.0 + self.restructuring_risk, 1.0), self.name))
         if closes.any():

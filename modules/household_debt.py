@@ -50,7 +50,9 @@ and employment come from the other modules, and the debt grows out of them.
      the firms receive it in the proportions of part 7. The core (the part of the code in
      core.py that keeps the list of firms and does the bookkeeping) settles it (see "The record
      of transfers" in modules.md). It enters what each firm receives in an income component
-     that this module owns. Wage earners cannot pay more than the wage bill. The module
+     that this module owns. Wage earners cannot pay more than the wage bill. The interest is paid
+     before the year's other transfers (Transfer `first`), so a lender can pay its own taxes out of
+     it, and the failure module counts it as part of what finance sells. The module
      replaces the amount each year, so interest is never added twice. The interest is not a
      markup, and the core keeps it apart from the markup. Lenders lose no money when they lend.
   9. Placation. New borrowing wears down popular resistance. The module publishes a number, a
@@ -356,6 +358,7 @@ class HouseholdDebt:
 
         # part 8: wage earners pay this year's interest, and the firms receive it
         if interest > 0 and parts.sum() > 0:
+            # paid first, so that a lender can pay its own transfers out of it (core.py, Transfer `first`)
             changes.append(Transfer(INTEREST, payer=WAGE_EARNERS, receiver=parts,
-                                    source=self.name, amount=interest))
+                                    source=self.name, amount=interest, first=True))
         return changes
