@@ -18,6 +18,7 @@ Each file is a small CSV table, most with one row for each year. A blank cell me
 | `union_membership.csv` | Union members, and members as a part of wage and salary workers, of workers outside farming, and of all employed people | thousands; per cent | 1930 to 2003 (no 1982); BLS from 1983 to 2025 | Gerald Mayer, *Union Membership Trends in the United States*, Congressional Research Service report RL32553 (2004), Table A1; Bureau of Labor Statistics, series LUU0204899600 |
 | `public_debt.csv` | Federal debt held by the public, as a part of GDP, by fiscal year | per cent | 1939 to 2025 | Office of Management and Budget and Federal Reserve Bank of St. Louis, series FYPUGDA188S, through FRED |
 | `corporate_debt.csv` | Debt securities and loans owed by nonfinancial corporations at the end of the year, and the same as a part of GDP | millions of dollars; per cent | 1946 to 2025 | Federal Reserve, Financial Accounts of the United States, series BCNSDODNS; GDP from the Bureau of Economic Analysis, series GDPA; both through FRED |
+| `corporate_debt_losses.csv` | Nonfinancial corporate bonds at the end of the year before, defaults and recovery prices on straight corporate bonds outside finance, bank net charge-off rates on commercial and industrial loans and commercial mortgages, and blended yearly credit loss across all nonfinancial corporate debt | millions of dollars; per cent | 1978 to 2025 (bond defaults 1978 to 2011; bank charge-offs 1985 to 2025; blended loss 1985 to 2011) | Edward I. Altman and Brenda J. Kuehne, *Defaults and Returns in the High-Yield Bond and Distressed Debt Market: The Year 2011 in Review and Outlook*, NYU Salomon Center Special Report (2012), Figures 9 and 15; Federal Reserve, Financial Accounts of the United States (Z.1, table S.5.a, series FL104122005.Q, FL103163005.Q, FL104135005.Q, FL103168005.Q and FL103165005.Q) and Call Report Charge-Off and Delinquency Rates on Loans and Leases at Commercial Banks |
 | `mergers.csv` | Money spent on mergers and acquisitions, as a part of money spent on new buildings and equipment: the "buy-to-build" indicator | per cent | 1887 to 2017 | Nitzan and Bichler's series (1895 to 2007) and Joseph Francis's two series (to 2012 and to 2017), from the workbooks of Bichler and Nitzan (2013) and Francis (2018) at bnarchives.net |
 | `kept_and_borrowed.csv` | Corporate profit before tax plus net interest (owners' income); the net saving of domestic business; the net lending of government at all levels; and the saving and the government's net borrowing as parts of owners' income | billions of dollars; part of 1 | 1929 to 2025 | Bureau of Economic Analysis, series A053RC, W255RC, A127RC and A922RC, through FRED |
 | `federal_tax_rates.csv` | Federal taxes on corporate income as a part of corporate profits before tax; federal personal taxes and contributions for social insurance as a part of the compensation of employees; the first less the second; and the top rate of the federal income tax | per cent; points | 1929 to 2017 | Bureau of Economic Analysis, series A678RC (federal taxes on corporate income, which stops in 2017), A053RC, A074RC, FRSI and A033RC, through FRED; Internal Revenue Service, Statistics of Income, Historical Table 23 |
@@ -89,6 +90,7 @@ Figures that are results, to compare a run with:
 - unemployment
 - what firms keep of owners' income, and what the government borrows
 - the part of firms that close in a year, and the part of new firms still there after five years
+- the debt of firms that lenders lose in a year, as a part of all debt owed by firms
 - what firms spend on equipment, and the net addition to equipment, as parts of all income other than profit and interest
 - equipment ordered and not yet delivered, in years of what firms spend on equipment
 - the part of equipment in use
@@ -96,7 +98,7 @@ Figures that are results, to compare a run with:
 - the 100 largest firms against the average
 - concentration in each sector and industry
 
-`scorecard.py` sets the first seven lines of this list beside a run, with the count of firms kept alive by lenders from Banerjee and Hofmann (2018). A firm in the Census tables is a whole company with employees. A firm bought by another is not counted as closed, in the data or in the model.
+`scorecard.py` sets the first eight lines of this list beside a run, with the count of firms kept alive by lenders from Banerjee and Hofmann (2018) and the pay gap between large and small firms. A firm in the Census tables is a whole company with employees. A firm bought by another is not counted as closed, in the data or in the model.
 
 ## Cautions
 

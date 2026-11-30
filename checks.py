@@ -1103,7 +1103,7 @@ def check_failure():
     # more than they owe: lenders lend the shortfall, they stay, and they owe more. The next 50 owe more than they are
     # worth. Lenders carry them for two years and refuse them in the third, and they close. What every other firm owes
     # is unchanged.
-    m = Model(ledger(), [Lenders(), Failure(top=10, margin_in_sales=False)], seed=0)
+    m = Model(ledger(), [Lenders(), Failure(top=10, margin_in_sales=False, by_trouble=False)], seed=0)
     r = m.step()
     assert r["published"]["failures"] == 0 and len(m.L) == 400
     d1, i1 = m.L.extra[DEBT].copy(), m.L.extra[INTEREST].copy()
@@ -4255,7 +4255,7 @@ def check_lenders():
     #    the fourth. Each year the interest that each firm receives less what it pays is what its own loans say. The one
     #    finance industry of this list is too small for its sales to hold the lending margin, so that rule is off
     #    here; part 6 tests it.
-    m = Model(ledger(), [Lenders(), Failure(top=10, margin_in_sales=False)], seed=0)
+    m = Model(ledger(), [Lenders(), Failure(top=10, margin_in_sales=False, by_trouble=False)], seed=0)
     fm = m.modules[1]
     m.step()
     whole(fm, m.L)
@@ -5668,6 +5668,114 @@ def check_corporate_interest_level():
           f"and closures from {cl20:.0f} to {cl36:.0f}.")
 
 
+def check_lender_trouble_and_spread():
+    """Lenders tighten credit and raise new-loan rate spreads the year after corporate borrowers fall short of interest
+    (before closures write debt off) or after household loans on their books are written off, and the scorecard checks
+    corporate debt losses against US data."""
+    import scorecard
+    from core import HOLDERS, OWNERS, WAGE_EARNERS
+    from modules.failure import Failure
+    from modules.household_debt import HouseholdDebt, LOST as HH_LOST
+    from modules.sales import finance_industries
+
+    def ledger():
+        n = np.concatenate([np.full(200, 10.0), np.full(160, 100.0), np.full(40, 5000.0)])
+        ind = np.arange(400) % 20
+        ind[:150] = np.where(ind[:150] == 10, 11, ind[:150])
+        return Ledger(employees=n, epe=0.10, industry=ind, sector_of_industry=np.repeat(np.arange(5), 4),
+                      shared={"workforce": float(n.sum())})
+
+    class Lenders:
+        name, supplies = "lenders", ("interest_share",)
+
+        def start(self, L):
+            return {"interest_share": 0.2}
+
+        def propose(self, L, rng):
+            return []
+
+    # 1. Forward timing and bank spread on troubled corporate loans.
+    m = Model(ledger(), [Lenders(), Failure(top=10, margin_in_sales=False)], seed=0)
+    m_nospread = Model(ledger(), [Lenders(), Failure(top=10, margin_in_sales=False, trouble_spread=0.0)], seed=0)
+    fm, fm0 = m.modules[1], m_nospread.modules[1]
+    r1 = m.step(); m_nospread.step()
+    assert r1["published"]["lenders_cut"] == 0.0 and r1["published"]["lenders_spread"] == 0.0
+    m.L.components[BASE][100:150] *= 0.05; m.L.refresh()
+    m_nospread.L.components[BASE][100:150] *= 0.05; m_nospread.L.refresh()
+    ask_y2 = np.bincount(fm.b, fm.i, len(m.L))
+    means_y2 = np.maximum(m.L.n * (m.L.e - m.L.components["interest on firms' debt"]), 0.0)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        miss_y2 = np.where(ask_y2 > 0, np.clip(1.0 - np.minimum(1.0, means_y2 / ask_y2), 0.0, 1.0), 0.0)
+    r2 = m.step(); m_nospread.step()
+    assert r2["published"]["failures"] == 0.0 and not r2["written_off"]
+    held_corp = np.bincount(fm.h[fm.h >= 0], fm.p[fm.h >= 0], len(m.L))
+    tr_corp = np.bincount(fm.h[fm.h >= 0], (fm.p * miss_y2[fm.b])[fm.h >= 0], len(m.L))
+    tr_ratio = np.where(held_corp > 0, tr_corp / np.where(held_corp > 0, held_corp, 1.0), 0.0)
+    assert np.allclose(fm.cut, np.clip(1.0 - 2.4 * tr_ratio, 0.0, 1.0), rtol=1e-9) and (fm.cut < 1.0).any()
+    assert np.allclose(fm.spread, 1.3 * tr_ratio, rtol=1e-9) and (fm.spread > 0.0).any()
+    spread_y2 = fm.spread.copy()
+    r3 = m.step(); m_nospread.step()
+    assert r3["published"]["failures"] == 0.0 and not r3["written_off"]
+    assert r3["published"]["lenders_cut"] > 0.0 and r3["published"]["lenders_spread"] > 0.0
+    # A healthy borrower whose bank had troubled loans pays the bank's spread on its new bank rollover, and nothing extra outside.
+    fin20 = finance_industries(20)
+    q = int(next(x for x in range(200, 400) if not fin20[m.L.ind[x]] and fm.main[x] >= 0 and spread_y2[fm.main[x]] > 0))
+    bk = int(fm.main[q])
+    bank_mask = (fm.b == q) & (fm.h == bk)
+    bank_mask0 = (fm0.b == q) & (fm0.h == bk)
+    out_mask = (fm.b == q) & (fm.h == -1)
+    out_mask0 = (fm0.b == q) & (fm0.h == -1)
+    assert np.isclose(fm.p[bank_mask].sum(), fm0.p[bank_mask0].sum(), rtol=1e-12)
+    assert np.isclose(fm.i[out_mask].sum(), fm0.i[out_mask0].sum(), rtol=1e-12)
+    assert fm.i[bank_mask].sum() > fm0.i[bank_mask0].sum()
+
+    # 2. Household debt write-offs enter r["written_off"] and tighten finance lenders' corporate terms next year.
+    fin400 = finance_industries(400)
+    fa, nfa = int(np.flatnonzero(fin400)[0]), int(np.flatnonzero(~fin400)[0])
+
+    class FixedMacro:
+        name, supplies = "fixed_macro", ("unemployment", "in_concert", "interest_share")
+
+        def start(self, L):
+            return {"unemployment": 0.05, "in_concert": 0.0, "interest_share": 0.05}
+
+        def propose(self, L, rng):
+            return [Publish("unemployment", 0.05, self.name), Publish("in_concert", 0.0, self.name)]
+
+    L_hh = Ledger(employees=[300.0, 100.0, 600.0], epe=0.50, industry=[fa, fa, nfa],
+                  sector_of_industry=np.arange(400) % 20, shared={"workforce": 1000.0})
+    hd = HouseholdDebt(start_principal=2.0, repay=0.0, ceiling=0.15, rate_multiple=2.0, finance_holds=True, placate=0.0)
+    fh = Failure(top=1, margin_in_sales=False)
+    mh = Model(L_hh, [FixedMacro(), hd, fh], top=1, seed=0)
+    rh1 = mh.step()
+    (wh,) = rh1["written_off"]
+    assert wh["debtor"] == WAGE_EARNERS and wh["holder"] == HOLDERS
+    assert np.isclose(wh["amount"], rh1["published"]["household_debt_defaulted"], rtol=1e-12) and wh["amount"] > 0.0
+    assert np.isclose(wh["charged_to_firms"], wh["amount"], rtol=1e-12)
+    assert np.isclose(L_hh.extra[HH_LOST][0], 3.0 * L_hh.extra[HH_LOST][1], rtol=1e-12) and L_hh.extra[HH_LOST][2] == 0.0
+    assert (fh.cut[:2] < 1.0).all() and (fh.spread[:2] > 0.0).all()
+    rh2 = mh.step()
+    assert rh2["published"]["lenders_cut"] > 0.0 and rh2["published"]["lenders_spread"] > 0.0
+
+    L_off = Ledger(employees=[300.0, 100.0, 600.0], epe=0.50, industry=[fa, fa, nfa],
+                   sector_of_industry=np.arange(400) % 20, shared={"workforce": 1000.0})
+    hd_off = HouseholdDebt(start_principal=2.0, repay=0.0, ceiling=0.15, rate_multiple=2.0, finance_holds=False, placate=0.0)
+    moff = Model(L_off, [FixedMacro(), hd_off], top=1, seed=0)
+    (woff,) = moff.step()["written_off"]
+    assert woff["debtor"] == WAGE_EARNERS and woff["holder"] == OWNERS and woff["amount"] > 0.0
+
+    # 3. Scorecard benchmark for corporate debt losses.
+    tests = {t["key"]: t for t in scorecard.TESTS}
+    dl = tests["debt_lost"]
+    assert 0.0070 < dl["us"] < 0.0072 and 0.0025 < dl["low"] < 0.0026 and 0.0085 < dl["high"] < 0.0087
+    print(f"66. Lender trouble and spread: troubled corporate loans tighten bank lending (2.4x) and raise new-loan "
+          f"spreads (1.3x nrr) a full year before closures ({100*r3['published']['lenders_cut']:.2f}% cut, "
+          f"+{10000*r3['published']['lenders_spread']:.1f} bps spread in year 3 with 0 closures); household write-offs "
+          f"({wh['amount']:,.1f}) record WAGE_EARNERS losses on finance books and tighten next-year corporate credit "
+          f"({100*rh2['published']['lenders_cut']:.2f}% cut, +{10000*rh2['published']['lenders_spread']:.1f} bps); "
+          f"scorecard debt_lost benchmark is {100*dl['us']:.2f}% ({100*dl['low']:.2f}%-{100*dl['high']:.2f}%).")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -5734,4 +5842,5 @@ if __name__ == "__main__":
     check_markup_spread_and_readouts()
     check_newcomer_markup_and_founding_finance()
     check_corporate_interest_level()
-    print("All sixty-five checks passed.")
+    check_lender_trouble_and_spread()
+    print("All sixty-six checks passed.")

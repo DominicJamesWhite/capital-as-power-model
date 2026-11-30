@@ -23,7 +23,12 @@ and employment come from the other modules, and the debt grows out of them.
      times the principal.
   6. The limit and default. Interest cannot take more than a set part of the wage bill. When it
      would, the module writes off the principal above the limit. A fall in employment shrinks
-     the wage bill, so lay-offs bring write-offs once the limit is near.
+     the wage bill, so lay-offs bring write-offs once the limit is near. The module reports the
+     write-off to the core as a loss on wage earners' debt (`WriteOff`), charged to each firm
+     that holds the debt in proportion to what it holds (`finance_holds` on) or to owners outside
+     the list of firms (`finance_holds` off). The failure module counts each finance firm's loss
+     on household loans when it cuts that lender's corporate lending and widens its loan spread
+     next year.
   7. Who lends and who receives the interest (`finance_holds`, on by default). Firms in finance
      industries lend to households: the 24 of the 400 industries whose commodity in the US
      input-output tables is finance or insurance (banks and other lenders, dealers in
@@ -188,12 +193,14 @@ WHAT IS MISSING
     2000 to 2010.
 """
 import numpy as np
-from core import Transfer, Publish, SetAttribute, top_positions, concert_of, WAGE_EARNERS
+from core import Transfer, Publish, SetAttribute, WriteOff, top_positions, concert_of, WAGE_EARNERS, OWNERS, HOLDERS
 from industries import finance_industries
 
 INCOME = "household interest"   # interest from households, for each employee of the firm; the core (core.py, which keeps the list of firms and does the bookkeeping) sets it from the transfer below
 INTEREST = "interest on household debt"
 HOLDS = "household debt held"   # an added attribute: the money that households owe each firm (with `finance_holds`)
+LOST = "household debt lost"    # an added attribute: the household debt written off on each firm's book this year (with `finance_holds`)
+WRITTEN_OFF = "household debt above the wage limit"
 
 
 class HouseholdDebt:
@@ -261,6 +268,7 @@ class HouseholdDebt:
             weight = self.lenders(L)
             held = self.principal * weight / weight.sum() if weight.sum() > 0 else np.zeros(len(L))
             L.add_attribute(HOLDS, held, 0.0, adds=True, owner=self.name)
+            L.add_attribute(LOST, np.zeros(len(L)), 0.0, adds=True, owner=self.name)
             L.add_debt("household debt", HOLDS, self.name, owed="household_debt_principal", lent="household_debt_lent",
                        repaid="household_debt_repaid", written_off="household_debt_defaulted")
         return out
@@ -273,14 +281,19 @@ class HouseholdDebt:
         weight = np.where(self.finance[L.ind], K, 0.0)
         return weight if weight.sum() > 0 else K
 
-    def holdings(self, L, borrowing):
-        """Each firm's holdings of household debt this year. Each lender's part of the new loans is its part of
-        the lenders' capitalization. Then every holding is valued at one price, so that together they come to
-        the principal: repayments and write-offs fall on every holder by what it holds."""
+    def _pool(self, L, borrowing):
+        """Each firm's holdings before repayments and write-offs are scaled out."""
         held = np.maximum(L.extra[HOLDS], 0.0)
         weight = self.lenders(L)
         if weight.sum() > 0:
             held = held + borrowing * weight / weight.sum()
+        return held
+
+    def holdings(self, L, borrowing):
+        """Each firm's holdings of household debt this year. Each lender's part of the new loans is its part of
+        the lenders' capitalization. Then every holding is valued at one price, so that together they come to
+        the principal: repayments and write-offs fall on every holder by what it holds."""
+        held = self._pool(L, borrowing)
         if held.sum() > 0:
             held = held * self.principal / held.sum()
         return held
@@ -334,9 +347,16 @@ class HouseholdDebt:
         base_firm = L.earnings() - L.n * L.components[INCOME]                        # each firm's earnings before household interest
         base = np.bincount(L.ind, base_firm, k)                                      # the same for each industry
         if self.finance_holds:
-            # Each firm receives the interest on what households owe it.
-            holding = self.holdings(L, borrowing)
-            changes = [SetAttribute(HOLDS, holding, self.name)]
+            # Each firm receives the interest on what households owe it, and bears its share of any write-off.
+            pool = self._pool(L, borrowing)
+            pool_sum = float(pool.sum())
+            holding = pool * (self.principal / pool_sum) if pool_sum > 0 else pool
+            lost = pool * (written_off / pool_sum) if written_off > 0 and pool_sum > 0 else np.zeros(len(L))
+            changes = [SetAttribute(HOLDS, holding, self.name), SetAttribute(LOST, lost, self.name)]
+            if written_off > 0:
+                changes.append(WriteOff(WRITTEN_OFF, written_off, self.name,
+                                        HOLDERS if pool_sum > 0 else OWNERS,
+                                        charged=lost if pool_sum > 0 else None, debtor=WAGE_EARNERS))
             parts = holding
             got = interest * holding / holding.sum() if holding.sum() > 0 else np.zeros(len(L))
             to_top = float(got[dominant].sum())
@@ -349,7 +369,8 @@ class HouseholdDebt:
             # A firm whose earnings are below zero, which its lenders may still carry, receives no part.
             parts = (new[L.ind] - 1) * np.maximum(base_firm, 0.0)
             to_top = (base_firm[dominant] * (new[L.ind[dominant]] - 1)).sum()
-            changes = []
+            changes = ([WriteOff(WRITTEN_OFF, written_off, self.name, OWNERS, debtor=WAGE_EARNERS)]
+                       if written_off > 0 else [])
 
         # part 10: readouts
         risk = 1 + self.layoff_risk * A["unemployment"]

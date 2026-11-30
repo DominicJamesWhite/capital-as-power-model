@@ -82,15 +82,25 @@ THE RULE IN PLAIN WORDS
      owners, who hold them outside the list of firms. The module publishes what was written off, as a part of all debt owed, the
      interest that the firms left owe, as a part of their earnings before the interest they pay,
      and the debt that they owe, and the debt module reports the last two.
-  9. A lender that lost money lends less the next year. Its new loans to the firms it lends to
-     are `loss_cut` times smaller, in proportion, than its loss as a part of what it held at the
-     start of the year: a loss of 1 per cent of its loans cuts its lending by 7.5 per cent. A
-     loss of more than about 13 per cent of its loans stops its new lending for a year. Its
-     borrowers then roll over less of their maturing debt and must repay the difference in cash,
-     and with the sales module's money stocks on they also receive smaller bank loans for new
-     equipment, leaving unpaid equipment on order (Chodorow-Reich 2014). They are still lent what
-     they cannot pay on shortfalls (part 4), until their lenders refuse them (part 5). A lender
-     that lends less also counts for less when firms draw a new lender (part 2a).
+  9. Lenders tighten their terms when loans on their books run into trouble (`by_trouble`, on by
+     default). Next year a lender cuts its usual lending by `trouble_cut`, 2.4, times the
+     unserviced part of its corporate loan book (each surviving borrower's loan weighted by the
+     part of its interest that it could not pay in cash this year), and by `loss_cut`, 7.5, times
+     the part of its loan book written off on household loans this year (household debt module).
+     It also adds a spread to the rate it charges on the bank part of its new corporate loans and
+     unpaid-interest advances: `trouble_spread`, 1.3, times that troubled corporate share (plus
+     `loss_cut / trouble_cut` times the household write-off share), multiplied by the normal rate
+     of return. For example, a bank with 0.05 of its loan book unserviced lends 0.88 of its usual
+     amount next year and adds 0.065 of the normal rate of return (about 0.33 percentage points
+     when the normal rate is 5.1 per cent) to the rate on its new loans. With `by_trouble` off, a
+     lender keeps its rate unchanged and cuts its new lending only after corporate debts are
+     written off, by `loss_cut` times its corporate loss as a part of what it held at the start of
+     the year. Either way, its borrowers roll over less of their maturing debt and must repay the
+     difference in cash, and with the sales module's money stocks on they also receive smaller bank
+     loans for new equipment, leaving unpaid equipment on order (Chodorow-Reich 2014). They are
+     still lent what they cannot pay on shortfalls (part 4), until their lenders refuse them
+     (part 5). A lender that lends less also counts for less when firms draw a new lender
+     (part 2a).
  10. Interest. Each year every firm pays the interest on each of its loans, at the rates at which
      they were lent, to the holder of the loan: to its lender, as a transfer from firm to firm in
      pairs, and to the parties that hold loans: the holders outside the list of firms, and
@@ -202,15 +212,33 @@ interest rates. US banks paid their staff and premises out of the margin; in the
 employees are paid out of its own sales, as in any firm. In terms of power: the lender's
 differential earnings come from "interest rate differentials and credit volumes" (chapter 13).
 
-How much a lender cuts after a loss: Joe Peek and Eric Rosengren ("The international transmission
-of financial shocks: the case of Japan", American Economic Review, 1997; Federal Reserve Bank of
-Boston working paper 96-1, page 18): "a 1 percentage point reduction in the risk-based capital
-ratio of the parent would result in loan growth relative to assets at that bank's U.S. branches
-being reduced by 2.2 percent per six-month period", which "would roughly correspond to a decline of
-7.5 percent of loans at an annual rate". The model has no capital ratio for a lender. It reads a
-loss of 1 per cent of what the lender holds as a fall of 1 point in its ratio of capital to loans,
-which is this model's own reading. In terms of power: lenders that lose money ration the firms
-that depend on them.
+When and how much a lender cuts lending and raises loan spreads: in the Federal Reserve's Senior
+Loan Officer Opinion Survey and Call Reports from 1990 to 2026 (FRED series DRTSCILM, DRISCFLM and
+CORBLACBS), the net share of US banks tightening standards on commercial and industrial loans and
+the net share widening loan rate spreads move together (correlation 0.90) and peak four quarters
+before business loan net charge-offs (correlations 0.73 and 0.75, against 0.32 one quarter after
+charge-offs). In matched bank-borrower loan data, R. Glenn Hubbard, Kenneth N. Kuttner and Darius
+N. Palia ("Are there bank effects in borrowers' costs of funds? Evidence from a matched sample of
+borrowers and banks", Journal of Business, 2002; Federal Reserve Bank of New York Staff Report 78,
+Tables 2 and 6) find that when lagged nonperforming loans and net charge-offs are entered together,
+nonperforming loans raise next year's loan spread while realized charge-offs do not: across all
+2,763 loans, each 1 percentage point of nonperforming assets raises the loan spread by 6.68 basis
+points against a mean real loan rate of 5.15 per cent (0.0668 / 5.15 = 0.0130, so `trouble_spread`
+is 1.3 of the normal rate of return per unit of troubled loans). Joe Peek and Eric Rosengren ("The
+international transmission of financial shocks: the case of Japan", American Economic Review, 1997;
+Federal Reserve Bank of Boston working paper 96-1, page 18) find that "a 1 percentage point
+reduction in the risk-based capital ratio of the parent" cuts lending at an annual rate of 7.5 per
+cent (`loss_cut`). Across 1990 to 2026 in Federal Reserve Call Reports, net business loan
+charge-offs averaged 0.68 per cent while delinquent business loans (series DRBLACBS) averaged 2.16
+per cent, or 0.316 points of annual loss per point of delinquent loans; 7.5 times 0.316 gives 2.37,
+rounded to 2.4 (`trouble_cut`). Household debt write-offs have no multi-year grace period before
+default, so they enter a lender's cut at `loss_cut` (7.5) and its spread with weight
+`loss_cut / trouble_cut` (3.125, giving 4.06 of the normal rate, or 20.7 basis points per 1 per
+cent of write-offs when the normal rate is 5.1 per cent; João A. C. Santos, "Bank corporate loan
+pricing following the subprime crisis", Review of Financial Studies, 2011, finds 21 to 41 basis
+points per 1 per cent of bank charge-offs). In terms of power: lenders tighten volume and price
+together as soon as borrowers fall behind on interest, shifting the cost of incipient credit
+trouble onto the firms that depend on them.
 
 WHAT IT IS BASED ON
 
@@ -382,6 +410,7 @@ from core import (Dissolve, Scale, Publish, SetAttribute, SetComponent, WriteOff
                   top_positions, paired_transfer, WAGE_EARNERS, ROUNDING as CORE_ROUNDING)
 from industries import finance_industries
 from modules.sales import UNCOVERED, PLANT_LENT, PRICE_LENT, SALES_BANK_LENT
+from modules.household_debt import HOLDS as HOUSEHOLD_HOLDS, LOST as HOUSEHOLD_LOSS
 
 DEBT = "debt"            # each firm's debt, in money
 INTEREST = "interest"    # the interest a firm owes on it in a year, in money, at the rates at which it was lent
@@ -424,8 +453,9 @@ class Failure:
                 "five_year_survivors", "owners_return", "short_of_normal", "given_up", "given_up_employees",
                 "lenders_finance_part", "lenders_outside_part", "lenders_top_part", "rate_small", "rate_middle",
                 "rate_large", "burden_small", "burden_middle", "burden_large", "interest_lent", "lenders_cut",
-                "lenders_margin", "finance_in_top", "finance_earnings_part", "margin_beyond_sales", "opening_deposits",
-                "corp_bank_lent", "corp_bank_repaid", "corp_nb_lent", "corp_nb_repaid", "corp_wage_repaid")
+                "lenders_spread", "lenders_margin", "finance_in_top", "finance_earnings_part", "margin_beyond_sales",
+                "opening_deposits", "corp_bank_lent", "corp_bank_repaid", "corp_nb_lent", "corp_nb_repaid",
+                "corp_wage_repaid")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "failures": ("Firms that failed", "number", "Firms that closed in the year: firms outside the top 100 that lenders refused, and firms that owners gave up."),
         "failed_employees": ("Employees of failed firms", "share", "Employees of the firms that closed in the year, as a part of all employees."),
@@ -453,7 +483,8 @@ class Failure:
         "burden_middle": ("Interest in sales of firms in between", "share", "The same for the firms between the smaller half and the largest tenth by sales. Baines and Hager: 3.48 per cent."),
         "burden_large": ("Interest in sales of large firms", "share", "The same for the largest tenth of firms by sales. Baines and Hager: 1.90 per cent."),
         "interest_lent": ("Interest lent to borrowers", "share", "The part of last year's interest on firms' debt that borrowers could not pay out of their earnings, which the holder of each loan lent them."),
-        "lenders_cut": ("Lending cut after losses", "share", "The part of lenders' holdings held by lenders that cut their lending this year because of last year's losses, weighted by the cut."),
+        "lenders_cut": ("Lending cut by lenders", "share", "The part of lenders' holdings held by lenders that cut their lending this year because of troubled loans or losses on their books, weighted by the cut."),
+        "lenders_spread": ("Rate spread from troubled loans", "rate", "Average rise in the rate on new bank loans this year because of troubled corporate loans and household write-offs on lenders' books, weighted by lenders' holdings."),
         "lenders_margin": ("Lenders' margin", "share", "The interest that lenders are owed this year less the interest they owe on their funding, as a part of the interest they are owed. US banks in 2019: 0.78 (FDIC)."),
         "finance_in_top": ("Finance firms in the top 100", "share", "The part of the 100 largest firms by capitalization that are in finance industries."),
         "finance_earnings_part": ("Finance firms' part of earnings", "share", "The earnings of firms in finance industries last year, as a part of all firms' earnings. BEA: financial corporations earned 0.28 of domestic corporate profits in 2019, and 0.11 to 0.38 from 1998 to 2025."),
@@ -466,7 +497,11 @@ class Failure:
                  owners_give_up=True, owners_span=5, outside_part=0.325, loss_cut=7.5, equity_part=0.113,
                  funding_rate=0.188, household_funding=0.60, margin_in_sales=True,
                  purpose_borrowing=True, deposit_funding=True,
-                 startup_debt=True, startup_job_cost=0.66, startup_debt_part=0.54):
+                 startup_debt=True, startup_job_cost=0.66, startup_debt_part=0.54,
+                 by_trouble=True, trouble_cut=2.4, trouble_spread=1.3):
+        self.by_trouble = by_trouble                  # True: lenders cut volume and raise loan spreads after borrowers fall short of interest or household loans are written off; False: cut volume only after corporate write-offs
+        self.trouble_cut = trouble_cut                # lending cut per unit of troubled corporate loans on a lender's book (Peek and Rosengren 1997 7.5 times 0.316 charge-off-to-delinquency ratio in Fed Call Reports 1990-2026)
+        self.trouble_spread = trouble_spread          # rise in new bank loan rate, in multiples of `nrr`, per unit of troubled corporate loans on a lender's book (Hubbard, Kuttner and Palia 2002, Table 6 col f: 6.68 bps per 1% NPL against 5.15% loan rate)
         self.startup_debt = startup_debt              # when the sales module does not supply `PLANT_LENT`, put a newborn firm's initial debt (`startup_debt_part` of `startup_job_cost` per job) onto its book in its first year
         self.startup_job_cost = startup_job_cost
         self.startup_debt_part = startup_debt_part
@@ -509,7 +544,12 @@ class Failure:
         self.b = self.h = None
         self.p = self.i = None
         self.main = None                              # each firm's own lender, which makes its new loans (-1: none yet)
-        self.cut = None                               # each lender's part of its usual lending this year, after last year's losses
+        self.cut = None                               # each lender's part of its usual lending this year
+        self.spread = None                            # each lender's rate spread on new bank loans this year, in multiples of `nrr`
+        self.spread_now = None
+        self._trouble_short = None
+        self._closes_now = None
+        self._on_paid_ran = False
         self.finance = None
         self.last_roll = None
         self.last_adv = None
@@ -539,7 +579,7 @@ class Failure:
         return {"failures": 0.0, "failed_employees": 0.0, "failed_by_industry": np.zeros(L.sector_of.size),
                 "closed_employees": np.zeros(L.sector_of.size), "restructurings": 0.0, "debt_lost": 0.0, "short_of_cover": 0.0,
                 "interest_cover": 0.0, "zombie_share": 0.0, "zombie_stay": 0.0, "new_firms": 0.0, "five_year_survivors": 0.0, "owners_return": 0.0,
-                "short_of_normal": 0.0, "given_up": 0.0, "given_up_employees": 0.0,
+                "short_of_normal": 0.0, "given_up": 0.0, "given_up_employees": 0.0, "lenders_spread": 0.0,
                 "corp_bank_lent": 0.0, "corp_bank_repaid": 0.0, "corp_nb_lent": 0.0,
                 "corp_nb_repaid": 0.0, "corp_wage_repaid": 0.0}
 
@@ -618,6 +658,18 @@ class Failure:
                 debt, interest = L.extra[DEBT].copy(), L.extra[INTEREST].copy()
         g = self.groups(L)
         lends = self.lend[g] * L.n * L.p              # what lenders lend against the firm's sales
+        if credit is None and self.main is not None and self.cut is not None:
+            to = L.accounts.get("moved_to")
+            if to is not None and to.size == self.main.size:
+                credit = np.ones(len(L))
+                bought = L.accounts.get("moved_bought", np.zeros(to.size, dtype=bool))
+                src = np.flatnonzero((to >= 0) & ~bought)
+                m_cur = np.where(self.main[src] >= 0, to[np.maximum(self.main[src], 0)], -1)
+                c_cur = np.ones(len(L))
+                c_cur[to[src]] = self.cut[src]
+                credit[to[src]] = np.where(m_cur >= 0, c_cur[np.maximum(m_cur, 0)], 1.0)
+            elif self.main.size == len(L):
+                credit = np.where(self.main >= 0, self.cut[np.maximum(self.main, 0)], 1.0)
         if credit is not None:
             lends = lends * credit
         rate = self.rates()[g] * L.shared["nrr"]      # this year's rate for a firm of its size
@@ -685,6 +737,7 @@ class Failure:
         firm's loans. Returns what was cancelled because a firm came to hold its own debt."""
         to = L.accounts.get("moved_to")
         count = len(L)
+        short_prev = None
         if to is not None and len(to) == self.main.size:
             b, h = to[self.b], np.where(self.h >= 0, to[np.maximum(self.h, 0)], -1)
             if (b < 0).any() or ((self.h >= 0) & (h < 0)).any():
@@ -694,14 +747,21 @@ class Failure:
             if (fb < 0).any():
                 raise LedgerError("The book of lenders' funding names a firm that closed last year.")
             self.fb = fb
-            # A firm keeps its own lender and its cut, and a buyer keeps its own. A lender that was bought is now its buyer.
+            # A firm keeps its own lender, cut and spread, and a buyer keeps its own. A lender that was bought is now its buyer.
             main = np.full(count, -1, dtype=int)
             cut = np.ones(count)
+            spread = np.zeros(count)
             bought = L.accounts.get("moved_bought", np.zeros(to.size, dtype=bool))
             src = np.flatnonzero((to >= 0) & ~bought)
             main[to[src]] = np.where(self.main[src] >= 0, to[np.maximum(self.main[src], 0)], -1)
             cut[to[src]] = self.cut[src]
-            self.main, self.cut = main, cut
+            if self.spread is not None:
+                spread[to[src]] = self.spread[src]
+            if self._trouble_short is not None and self._trouble_short.size == to.size:
+                short_prev = np.zeros(count)
+                surv = np.flatnonzero(to >= 0)
+                np.maximum.at(short_prev, to[surv], self._trouble_short[surv])
+            self.main, self.cut, self.spread = main, cut, spread
         elif self.main.size != count:
             raise LedgerError("The book of firms' debt has lost track of where the firms are.")
         for child, parent, part, split in L.accounts.get("split_from", []):
@@ -732,7 +792,13 @@ class Failure:
                            atol=1e-9 * max(float(L.extra[FUNDING].sum()) / max(count, 1), 1e-300)):
             raise LedgerError("The book of lenders' funding does not come to what lenders owe after the year's mergers.")
         self._tidy_funding()
-        return self._tidy()
+        cancelled = self._tidy()
+        if self.by_trouble and not self._on_paid_ran:
+            if short_prev is None:
+                short_prev = (self._trouble_short if self._trouble_short is not None and self._trouble_short.size == count
+                              else np.zeros(count))
+            self._set_trouble_terms(L, short_prev, np.zeros(count, dtype=bool))
+        return cancelled
 
     def open_book(self, L, debt, interest, rng):
         """The book of the first year: each firm owes `outside_part` of its debt to holders outside the list of firms
@@ -740,6 +806,7 @@ class Failure:
         count = len(L)
         self.main = np.full(count, -1, dtype=int)
         self.cut = np.ones(count)
+        self.spread = np.zeros(count)
         self.b = np.zeros(0, dtype=int); self.h = np.zeros(0, dtype=int)
         self.p = np.zeros(0); self.i = np.zeros(0)
         self.fb = np.zeros(0, dtype=int); self.fh = np.zeros(0, dtype=int)
@@ -772,29 +839,33 @@ class Failure:
             pick[mine] = lenders[nxt]
         self.main[idx] = np.where(pick == idx, -1, pick)
 
-    def lend_new(self, amount, interest, bank_amount=None):
+    def lend_new(self, amount, interest, bank_amount=None, bank_spread=None):
         """Add the year's new loans of each firm to the book: `bank_amount` from the firm's own lender and the rest from
-        holders outside the list of firms (or `outside_part` from outside when `bank_amount` is not given)."""
+        holders outside the list of firms (or `outside_part` from outside when `bank_amount` is not given). When
+        `bank_spread` is given, each borrower's bank adds that rate spread to its part of the new loan."""
         n = amount.size
         firms = np.arange(n)
         if bank_amount is None:
             has = amount > 0
             inside = np.where(self.main >= 0, 1.0 - self.outside_part, 0.0)
             a = firms[has & (self.main >= 0)]
+            bank_p = amount[a] * inside[a]
+            bank_i = interest[a] * inside[a] + (bank_p * bank_spread[a] if bank_spread is not None else 0.0)
             self.b = np.concatenate([self.b, a, firms[has]])
             self.h = np.concatenate([self.h, self.main[a], np.full(int(has.sum()), -1)])
-            self.p = np.concatenate([self.p, amount[a] * inside[a], amount[has] * (1.0 - inside[has])])
-            self.i = np.concatenate([self.i, interest[a] * inside[a], interest[has] * (1.0 - inside[has])])
+            self.p = np.concatenate([self.p, bank_p, amount[has] * (1.0 - inside[has])])
+            self.i = np.concatenate([self.i, bank_i, interest[has] * (1.0 - inside[has])])
             return
         bank = np.where(self.main >= 0, np.clip(bank_amount, 0.0, amount), 0.0)
         nb = np.maximum(amount - bank, 0.0)
         with np.errstate(divide="ignore", invalid="ignore"):
             b_sh = np.where(amount > 0, bank / np.where(amount > 0, amount, 1.0), 0.0)
         a, o = firms[bank > 0], firms[nb > 0]
+        bank_i = (interest * b_sh)[a] + (bank[a] * bank_spread[a] if bank_spread is not None else 0.0)
         self.b = np.concatenate([self.b, a, o])
         self.h = np.concatenate([self.h, self.main[a], np.full(o.size, -1)])
         self.p = np.concatenate([self.p, bank[a], nb[o]])
-        self.i = np.concatenate([self.i, (interest * b_sh)[a], (interest * (1.0 - b_sh))[o]])
+        self.i = np.concatenate([self.i, bank_i, (interest * (1.0 - b_sh))[o]])
 
     def successors(self, closes, held, owed, funded):
         """Where the loans held by each firm that closes go. First to the parties that fund it, each by its part of
@@ -866,6 +937,26 @@ class Failure:
                 "fund_write": fund_write, "fund_lost_parties": fund_lost_parties, "fund_recovered": took_f,
                 "fund_interest_gone": fund_interest_gone, "passes": passes, "cancelled": self._tidy()}
 
+    def _set_trouble_terms(self, L, miss_b, closes):
+        """Set next year's lending cut and rate spread for each surviving lender from the unserviced corporate loans and
+        household debt write-offs on its book."""
+        count = len(L)
+        firm_h = self.h >= 0
+        held_corp = np.bincount(self.h[firm_h], self.p[firm_h], count)
+        troubled_corp = np.bincount(self.h[firm_h], (self.p * miss_b[self.b])[firm_h], count)
+        hh_held = np.maximum(L.extra[HOUSEHOLD_HOLDS], 0.0) if HOUSEHOLD_HOLDS in L.extra else np.zeros(count)
+        hh_lost = np.maximum(L.extra[HOUSEHOLD_LOSS], 0.0) if HOUSEHOLD_LOSS in L.extra else np.zeros(count)
+        hh_held = np.where(closes, 0.0, hh_held)
+        hh_lost = np.where(closes, 0.0, hh_lost)
+        total_book = held_corp + hh_held + hh_lost
+        with np.errstate(divide="ignore", invalid="ignore"):
+            denom = np.where(total_book > 0, total_book, 1.0)
+            tr_ratio = np.where(total_book > 0, troubled_corp / denom, 0.0)
+            hh_ratio = np.where(total_book > 0, hh_lost / denom, 0.0)
+        self.cut = np.clip(1.0 - self.trouble_cut * tr_ratio - self.loss_cut * hh_ratio, 0.0, 1.0)
+        hh_w = self.loss_cut / self.trouble_cut if self.trouble_cut > 0 else 0.0
+        self.spread = self.trouble_spread * (tr_ratio + hh_w * hh_ratio)
+
     def unpaid_handler(self, L, payers, holders, amounts, loans):
         """A function for the core to call once a transfer of interest is settled (Transfer, `on_paid`): each payer
         paid each holder the same part of what it was asked, and the holder lends it the rest."""
@@ -874,12 +965,18 @@ class Failure:
             with np.errstate(divide="ignore", invalid="ignore"):
                 part = np.clip(np.where(ask > 0, paid / np.where(ask > 0, ask, 1.0), 0.0), 0.0, 1.0)
             self.lend_unpaid(L, payers, holders, amounts * (1.0 - part[payers]), loans)
+            if loans and self.by_trouble:
+                self._on_paid_ran = True
+                miss = np.where((ask > 0) & ~self._closes_now, np.clip(1.0 - part, 0.0, 1.0), 0.0)
+                self._trouble_short = np.maximum(self._trouble_short, miss)
+                self._set_trouble_terms(L, self._trouble_short, self._closes_now)
         return on_paid
 
     def lend_unpaid(self, L, payers, holders, unpaid, loans, attributes=True):
         """The holder of each loan lends the borrower the interest it could not pay, at this year's rate for the
-        borrower's size (`loans`), or the parties that fund a lender lend it the interest on its funding that it could
-        not pay, at the rate on funding. With `attributes`, what each firm owes is brought up to date at once."""
+        borrower's size plus any troubled-loan spread of the holder (`loans`), or the parties that fund a lender lend it
+        the interest on its funding that it could not pay, at the rate on funding. With `attributes`, what each firm owes
+        is brought up to date at once."""
         keep = unpaid > 0
         if not keep.any():
             return
@@ -887,6 +984,8 @@ class Failure:
         count = len(L)
         if loans:
             rate = self.rate_now[payers]
+            if self.by_trouble and self.spread_now is not None:
+                rate = rate + np.where(holders >= 0, self.spread_now[np.maximum(holders, 0)] * L.shared["nrr"], 0.0)
             self.b, self.h = np.concatenate([self.b, payers]), np.concatenate([self.h, holders])
             self.p, self.i = np.concatenate([self.p, unpaid]), np.concatenate([self.i, rate * unpaid])
             if attributes:
@@ -995,6 +1094,9 @@ class Failure:
         needs = (self.main < 0) | ~can[np.maximum(self.main, 0)]
         self.choose(L, needs & ~closes, closes, rng)
         cut_active = self.cut.copy()
+        spread_active = self.spread.copy()
+        bank_spread = (np.where(self.main >= 0, spread_active[np.maximum(self.main, 0)] * L.shared["nrr"], 0.0)
+                       if self.by_trouble else None)
         # The year's loans: one part in `term` of every loan falls due, and the firm's own lender lends it the new loans.
         borrowed_roll, short_repay = self.last_roll
         adv = self.last_adv
@@ -1034,10 +1136,10 @@ class Failure:
             if money_on or SALES_BANK_LENT in L.extra:
                 new = np.where(closes, roll + adv, roll_surv_bank + roll_surv_nb + adv)
                 bank_new = np.where(closes, (roll + adv) * inside, roll_surv_bank + adv_bank)
-                self.lend_new(new, rate * new, bank_amount=bank_new)
+                self.lend_new(new, rate * new, bank_amount=bank_new, bank_spread=bank_spread)
             else:
                 new = borrowed + lent_short
-                self.lend_new(new, rate * new)
+                self.lend_new(new, rate * new, bank_spread=bank_spread)
         lent, repaid = float(new.sum()) + (float(p0.sum()) if first else 0.0), float(p0.sum() / self.term)
         cancelled += self._tidy()
         debt = np.bincount(self.b, self.p, count)
@@ -1058,12 +1160,22 @@ class Failure:
         before = float(debt.sum())
         debt = np.bincount(self.b, self.p, count)
         owed = np.bincount(self.b, self.i, count)
-        # Next year each lender lends less by its losses (Peek and Rosengren 1997).
-        with np.errstate(divide="ignore", invalid="ignore"):
-            ratio = np.where(held_start > 0, lost_firms / np.where(held_start > 0, held_start, 1.0), 0.0)
-        cut_next = np.clip(1.0 - self.loss_cut * ratio, 0.0, 1.0)
-        cut_now = float((held_start * (1.0 - self.cut)).sum() / held_start.sum()) if held_start.sum() > 0 else 0.0
-        self.cut = cut_next
+        hh_open = np.maximum(L.extra[HOUSEHOLD_HOLDS], 0.0) if HOUSEHOLD_HOLDS in L.extra else np.zeros(count)
+        book_w = held_start if held_start.sum() > 0 else hh_open
+        book_sum = float(book_w.sum())
+        cut_now = float((book_w * (1.0 - cut_active)).sum() / book_sum) if book_sum > 0 else 0.0
+        spread_now = float((book_w * spread_active * float(L.shared["nrr"])).sum() / book_sum) if book_sum > 0 else 0.0
+        if self.by_trouble:
+            self._on_paid_ran = False
+            self._closes_now = closes
+            self._trouble_short = np.zeros(count)
+            self._set_trouble_terms(L, self._trouble_short, closes)
+        else:
+            # Next year each lender lends less by its losses (Peek and Rosengren 1997).
+            with np.errstate(divide="ignore", invalid="ignore"):
+                ratio = np.where(held_start > 0, lost_firms / np.where(held_start > 0, held_start, 1.0), 0.0)
+            self.cut = np.clip(1.0 - self.loss_cut * ratio, 0.0, 1.0)
+            self.spread = np.zeros(count)
 
         # The interest of the year, paid by each borrower to the holder of each of its loans at the start of the year.
         # The loans of a lender that closes pass to its successors before the interest is paid.
@@ -1076,6 +1188,7 @@ class Failure:
         to_firm = pay & (ph >= 0) & (L.n[np.maximum(ph, 0)] > 0)
         idle = pay & (ph >= 0) & ~to_firm                    # a holder with no employees cannot be paid this year
         self.rate_now = rate
+        self.spread_now = spread_active
         self.flows["interest_owed"] = float(pi.sum())
         self.flows["interest_written_off"] = float(pi[gone].sum())
         self.lend_unpaid(L, pb[idle], ph[idle], pi[idle], loans=True, attributes=False)
@@ -1270,6 +1383,7 @@ class Failure:
                     Publish("burden_large", group_burden[2], self.name),
                     Publish("interest_lent", self.last_lent_part, self.name),
                     Publish("lenders_cut", cut_now, self.name),
+                    Publish("lenders_spread", spread_now, self.name),
                     Publish("lenders_margin", margin, self.name),
                     Publish("finance_in_top", finance_in_top, self.name)]
         if written_total > 0:

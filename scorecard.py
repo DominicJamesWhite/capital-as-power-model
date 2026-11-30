@@ -165,6 +165,12 @@ def zombies(year):
     return published(year, "zombie_share"), 1.0
 
 
+def debt_lost(year):
+    if "debt_lost" not in year["published"]:
+        return None
+    return published(year, "debt_lost"), 1.0
+
+
 def pay_gap(year):
     gap = published(year, "hierarchy_pay_large_small")
     return None if gap <= 0 else (gap, 1.0)
@@ -183,6 +189,7 @@ def make_tests():
     use = column("capacity_utilisation", "manufacturing_utilisation_pct")
     use = spread(use.values(), 1.0 / float(np.mean(list(use.values()))))
     top = spread(largest_part(y) for y in range(1978, 2024))
+    dlost = spread(column("corporate_debt_losses", "corporate_debt_loss_pct", 1985, 2011).values(), 0.01)
     return [
         dict(key="capitalist_share", label="Capitalist share of income", unit="share",
              model="Owners' earnings as a part of all income, each income counted once.",
@@ -276,6 +283,15 @@ def make_tests():
                   "with that class's mean.",
              source="Census Bureau, Business Dynamics Statistics, 2023 release, table by firm size, in data/firm_sizes.csv.",
              us=top[0], low=top[1], high=top[2], span="1978 to 2023", yearly=largest_employ),
+        dict(key="debt_lost", label="Debt lost by lenders on firms' debt", unit="rate",
+             model="Debt of firms that closed, and debt written off in restructurings, less what lenders recovered from "
+                   "the loans that closed lenders held, as a part of all debt owed by firms before them.",
+             data="Blended yearly credit loss across nonfinancial corporate bonds (defaults less recoveries on straight "
+                  "corporate bonds outside finance) and bank commercial and industrial loans and commercial mortgages "
+                  "(net charge-offs), weighted by instrument balances at the end of the year before.",
+             source="Altman and Kuehne, NYU Salomon Center Special Report (2012), Figures 9 and 15; Federal Reserve, "
+                    "Financial Accounts (Z.1, table S.5.a) and Call Report Charge-Off Rates, in data/corporate_debt_losses.csv.",
+             us=dlost[0], low=dlost[1], high=dlost[2], span="1985 to 2011", yearly=debt_lost),
     ]
 
 

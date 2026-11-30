@@ -597,14 +597,15 @@ def sale_of_firms(L, label, source, prices, payer):
 
 @dataclass
 class WriteOff:
-    """Debt of firms that their lenders write off in this year. It is no payment: no money moves and
+    """Debt of firms or of a party that their lenders write off in this year. It is no payment: no money moves and
     nobody receives anything. The core lists it (see the top of this file).
 
     firms     an array with the debt written off for each firm, in money, for the firms as they stand at
-              the start of the year.
+              the start of the year; or, when `debtor` names a party, the total amount written off in money.
     holder    who held the debt: OWNERS, the name of a party, or HOLDERS when the module names each holder.
     charged   with HOLDERS: an array with the loss charged to each firm that held the debt, in money.
     charged_parties  with HOLDERS: the loss charged to each party that held the debt, by name.
+    debtor    optional party that owed the debt (such as WAGE_EARNERS for household debt); None when firms owe it.
     With HOLDERS the core checks that the losses charged come to the debt written off."""
     label: str
     firms: object
@@ -612,6 +613,7 @@ class WriteOff:
     holder: str = OWNERS
     charged: object = None
     charged_parties: dict = None
+    debtor: str = None
 
 
 @dataclass
@@ -1989,9 +1991,12 @@ class Model:
                 elif isinstance(c, (Transfer, GovernmentGap, WriteOff, Exchange)):
                     if c.source != m.name:
                         raise LedgerError(f"module '{m.name}' proposed a transfer under the name '{c.source}'")
-                    if isinstance(c, WriteOff) and c.holder not in (OWNERS, HOLDERS) and c.holder not in L.parties:
-                        raise LedgerError(f"module '{m.name}' wrote off debt held by '{c.holder}', which is neither "
-                                          f"the owners of firms nor a party that a module has registered")
+                    if isinstance(c, WriteOff):
+                        if c.holder not in (OWNERS, HOLDERS) and c.holder not in L.parties:
+                            raise LedgerError(f"module '{m.name}' wrote off debt held by '{c.holder}', which is neither "
+                                              f"the owners of firms nor a party that a module has registered")
+                        if c.debtor is not None and c.debtor not in (WAGE_EARNERS, OWNERS, GOVERNMENT) and c.debtor not in L.parties:
+                            raise LedgerError(f"module '{m.name}' wrote off debt owed by '{c.debtor}', which is not a party")
                 elif isinstance(c, Scale) and c.term == "price":
                     raise LedgerError(f"module '{m.name}' proposed Scale('price', ...). The price is worked out from "
                                       f"the wage, the markup and the cost components and cannot be scaled directly. "
@@ -2063,13 +2068,20 @@ class Model:
         written_off = []
         for c in changes:
             if isinstance(c, WriteOff):
-                amount = np.broadcast_to(np.asarray(c.firms, dtype=float), count)
-                if not np.all(np.isfinite(amount) & (amount >= 0)):
-                    raise LedgerError(f"module '{c.source}' wrote off debt that is below zero or not finite")
-                gone = closing & (amount > 0)
-                row = {"label": c.label, "source": c.source, "holder": c.holder,
-                       "amount": float(amount.sum()), "of_closing": float(amount[gone].sum()),
-                       "worth_of_closing": float(K0[gone].sum())}
+                if c.debtor is None:
+                    amount = np.broadcast_to(np.asarray(c.firms, dtype=float), count)
+                    if not np.all(np.isfinite(amount) & (amount >= 0)):
+                        raise LedgerError(f"module '{c.source}' wrote off debt that is below zero or not finite")
+                    gone = closing & (amount > 0)
+                    row = {"label": c.label, "source": c.source, "holder": c.holder,
+                           "amount": float(amount.sum()), "of_closing": float(amount[gone].sum()),
+                           "worth_of_closing": float(K0[gone].sum())}
+                else:
+                    total_amt = float(c.firms)
+                    if not (np.isfinite(total_amt) and total_amt >= 0):
+                        raise LedgerError(f"module '{c.source}' wrote off debt that is below zero or not finite")
+                    row = {"label": c.label, "source": c.source, "debtor": c.debtor, "holder": c.holder,
+                           "amount": total_amt, "of_closing": 0.0, "worth_of_closing": 0.0}
                 if c.holder == HOLDERS:
                     # The module names each holder's loss. The losses charged must come to the debt written off.
                     charged = np.broadcast_to(np.asarray(0.0 if c.charged is None else c.charged, dtype=float), count)
