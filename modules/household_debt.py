@@ -186,7 +186,7 @@ WHAT IS MISSING
     2000 to 2010.
 """
 import numpy as np
-from core import Transfer, Publish, SetAttribute, dominant_positions, WAGE_EARNERS
+from core import Transfer, Publish, SetAttribute, top_positions, concert_of, WAGE_EARNERS
 from modules.sales import finance_industries
 
 INCOME = "household interest"   # interest from households, for each employee of the firm; the core (core.py, which keeps the list of firms and does the bookkeeping) sets it from the transfer below
@@ -313,9 +313,10 @@ class HouseholdDebt:
         self.pledged = interest / wages
 
         # part 7: who receives the interest
-        dominant = dominant_positions(L, self.top)
+        dominant = top_positions(L.cap(), np.arange(len(L)), self.top)     # readouts only
         n = np.bincount(L.ind, L.n, k)
-        held = np.bincount(L.ind[dominant], L.n[dominant], k) / np.maximum(n, 1e-12)
+        # the part of each industry held by firms acting in concert, each firm by its employees times its concert
+        held = np.bincount(L.ind, L.n * concert_of(L), k) / np.maximum(n, 1e-12)
         base_firm = L.earnings() - L.n * L.components[INCOME]                        # each firm's earnings before household interest
         base = np.bincount(L.ind, base_firm, k)                                      # the same for each industry
         if self.finance_holds:
