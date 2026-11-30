@@ -115,7 +115,7 @@ In a full run, three of these ten are replaced by fuller versions. Only one modu
 |---|---|---|
 | Buying other firms | Second country: the merger rule, applied to each of two countries | Mergers, with one country |
 | Choosing between buying firms and raising prices | The version that waits for a consensus among the firms that act in concert | The basic set's version, and two others |
-| Opening and closing boundaries | The contest over a boundary | The basic set's boundary module |
+| Opening and closing boundaries | Opening and closing merger boundaries (`boundary_contest`) | The basic set's boundary module (`envelope`) |
 
 Each default is the one closer to the book. `modules.md` says why, under "Which modules run".
 
@@ -142,7 +142,7 @@ python full.py 30000 60
 
 The three numbers you can give are the number of firms, the number of years and a seed for the random numbers. If you leave them out, the model runs 300,000 firms for 119 years. From 300,000 firms, 60 years take about 13 minutes, and 119 years take longer. From 30,000 firms, 60 years take under a minute.
 
-Run a module in place of another by naming it. For example, run `envelope`, the basic set's boundary module, in place of the contest over a boundary:
+Run a module in place of another by naming it. For example, run `envelope`, the basic set's boundary module, in place of `boundary_contest`:
 
 ```
 python full.py 30000 60 0 --with envelope

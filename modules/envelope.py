@@ -3,7 +3,7 @@ and 15).
 
 The book calls such a boundary an "envelope".
 
-It can run in place of the contest over a boundary (module 14), which runs by default.
+It can run in place of module 14 (opening and closing merger boundaries), which runs by default.
 
 Dominant capital opens its own boundaries: "to take advantage of this broader pool, dominant
 capital has to break through its original 'envelope'". The model is not told when.

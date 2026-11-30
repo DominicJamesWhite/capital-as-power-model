@@ -73,14 +73,15 @@ const signed = (v, d = 2) => v == null ? "–" : (v > 0 ? "+" : v < 0 ? "−" : 
 
 // ================================================ modules
 const HUB = "ledger";
-const SHORT = { sabotage: "Sabotage", debt: "Debt", greenfield: "Green-field growth", mergers: "Mergers", "cost cutting": "Cost cutting",
-  stagflation: "Stagflation", regime: "Merger slump", resistance: "Resistance", envelope: "Boundaries", turnover: "Changes in the top 100",
-  regime_targets: "Targets left", regime_ahead: "Merger pace", regime_consensus: "Price consensus",
-  boundary_contest: "Boundary contest", second_country: "Second country", public_debt: "Public debt", household_debt: "Household debt",
-  risk_shaping: "Risk shaping", policy_rate: "Policy rate", sovereign_funds: "Sovereign funds", cross_border: "Cross-border",
+const SHORT = { sabotage: "Sabotage", debt: "Debt", greenfield: "Green-field growth", mergers: "Mergers", "cost cutting": "Cost cutting", cost_cutting: "Cost cutting",
+  stagflation: "Stagflation", regime: "Merger slump", resistance: "Resistance", failure: "Firm failure", envelope: "Boundaries", turnover: "Changes in the top 100",
+  regime_targets: "Targets left", regime_ahead: "Merger pace", regime_consensus: "Price consensus", "regime by consensus": "Price consensus",
+  boundary_contest: "Merger boundaries", "boundary contest": "Merger boundaries", second_country: "Second country", public_debt: "Public debt", household_debt: "Household debt",
+  risk_shaping: "Risk shaping", "risk shaping": "Risk shaping", policy_rate: "Policy rate", sovereign_funds: "Sovereign funds", cross_border: "Cross-border",
   concentration_measures: "Concentration", proletarianization: "Proletarianization", labour: "Organised labour", force: "Armed forces",
-  sales: "Sales", leaders: "Price leaders", coalitions: "Coalitions", owners: "Owners", hype: "Hype", protections: "Protections",
-  privatisation: "Privatisation", barriers: "Barriers", hierarchy: "Hierarchy", wants: "Wants", eruptions: "Eruptions", energy: "Energy",
+  sales: "Sales", capacity: "Capacity", leaders: "Price leaders", coalitions: "Coalitions", owners: "Owners", hype: "Hype", protections: "Protections",
+  privatisation: "Privatisation", slump_spending: "Stimulus spending", redistribution: "Redistribution", barriers: "Barriers", ages: "Demographics",
+  hierarchy: "Hierarchy", wants: "Wants", eruptions: "Eruptions", energy: "Energy",
   externalisation: "Externalisation", nature: "Nature", currencies: "Currencies", synchronisation: "Synchronisation", fear: "Fear", plant: "Equipment",
   orthodox: "Orthodox measures" };
 const LINE = {
@@ -89,26 +90,35 @@ const LINE = {
   greenfield: "Firms hire new workers, and new small firms are founded.",
   mergers: "Large firms buy other firms they can reach.",
   "cost cutting": "Firms lower their costs. Rivals copy them, so the gain does not last.",
+  cost_cutting: "Firms lower their costs. Rivals copy them, so the gain does not last.",
   stagflation: "Firms that act together push prices ahead of wages while a bout lasts.",
   regime: "Turns to price rises when recent mergers fall below the last 20 years.",
   resistance: "People push back against price rises, unemployment and mergers.",
+  failure: "Tracks corporate debt, restructuring and the closure of insolvent or unprofitable firms.",
   envelope: "Opens the boundaries between industries, sectors and countries.",
   sales: "Works out how much of what firms offer can be sold.",
+  capacity: "Tracks each firm's productive capacity, equipment orders and idle equipment.",
   leaders: "Splits each industry into price leaders and followers.",
-  boundary_contest: "Sets each boundary by a contest between pressure to open it and the hold that keeps it shut.",
+  boundary_contest: "Opens or closes sector and national merger boundaries through a contest between corporate lobbying and regulatory roadblocks.",
+  "boundary contest": "Opens or closes sector and national merger boundaries through a contest between corporate lobbying and regulatory roadblocks.",
   regime_targets: "Turns to price rises when firms to buy run out.",
   regime_ahead: "Turns to price rises when buying firms falls behind the growth of jobs.",
   regime_consensus: "Turns to price rises when firms to buy run out and people are too weak to resist.",
+  "regime by consensus": "Turns to price rises when firms to buy run out and people are too weak to resist.",
   coalitions: "Groups large firms into coalitions that cooperate or fight.",
   force: "Sets the strength of the armed forces, which rises with stagflation.",
   owners: "Records who owns each firm, directly or through funds.",
   hype: "Lets owners' expectations run ahead of earnings and fall back.",
   risk_shaping: "Lets large firms use ties to government to lower their risk.",
+  "risk shaping": "Lets large firms use ties to government to lower their risk.",
   public_debt: "Records who holds the public debt and who pays the interest.",
   policy_rate: "Moves the normal rate of return with employment and resistance.",
   protections: "Lets firms with ties to government bar others from their industry.",
   privatisation: "Moves jobs from public employment to firms.",
+  slump_spending: "Adds deficit-financed government purchases during downturns when popular resistance rises.",
+  redistribution: "Taxes corporate earnings and transfers the revenue to wage earners when resistance wins.",
   barriers: "Lets resistance win barriers against buying in some sectors.",
+  ages: "Tracks the population by age from 20 to 100, retirement at 65 and pay-as-you-go Social Security.",
   proletarianization: "Moves people from outside wage work into the working population.",
   labour: "Organises employees by industry. Organised labour pushes against markups.",
   household_debt: "Lends to wage earners and records what they owe.",
@@ -131,7 +141,8 @@ const LINE = {
 const SETTING_LABEL = { new_claim_share: "Share to new firms", new_claim_size: "New firm size", base_rate: "Base rate", max_rise: "Maximum price rise",
   government_part: "Government share", from_mergers: "From mergers", from_inflation: "From inflation",
   limit_per_cohesion: "Limit per unit of cohesion", reach_held_to_turn: "Reach held before turning", rise_if_resisted: "Rise while people resist",
-  cannot_resist_gap: "Unemployment gap that stops resistance", price_war_fall: "Fall from a price war", resistance_fall: "Fall from resistance" };
+  cannot_resist_gap: "Unemployment gap that stops resistance", price_war_fall: "Fall from a price war", resistance_fall: "Fall from resistance",
+  lasts: "Programme duration (years)" };
 const firmify = t => String(t || "").replace(/\bdominant capital\b/gi, "the top 100").replace(/\bclaims\b/g, "firms").replace(/\bclaim\b/g, "firm").replace(/\bClaims\b/g, "Firms").replace(/\bClaim\b/g, "Firm");
 const human = n => { const t = n.replace(/_/g, " ").replace(/\bclaim\b/g, "firm"); return t.charAt(0).toUpperCase() + t.slice(1); };
 const setLabel = n => SETTING_LABEL[n] || human(n);
@@ -139,7 +150,8 @@ const MODS = {};
 const CORE_ORDER = [];   // every module that runs by default, in running order, as the model lists them
 const keyOf = mid => mid.replace(/^(core|opt):/, "");
 const midOf = name => (MODS[name] && MODS[name].core ? "core:" : "opt:") + name;
-const modName = n => n === HUB ? "List of firms" : SHORT[keyOf(n)] || (MODS[keyOf(n)] || {}).title || human(keyOf(n));
+const modName = n => { const k = keyOf(n), m = MODS[k] || {}; return n === HUB ? "List of firms" : SHORT[k] || SHORT[m.key] || m.title || human(k); };
+const modLine = n => { const k = keyOf(n), m = MODS[k] || {}; return LINE[k] || LINE[m.key] || ""; };
 const optGroup = m => (m.replaces && m.replaces.length) ? "instead" : (/\breadout\b|changes nothing|changes no term/i.test(m.doc_note || "") ? "measure" : "rule");
 function defaultOf(mid, name) { const m = MODS[keyOf(mid)]; const st = m && m.settings.find(x => x.name === name); return st ? st.default : undefined; }
 function valueIn(spec, mid, name) { const v = ((spec.settings || {})[mid] || {})[name]; return v !== undefined ? v : defaultOf(mid, name); }
@@ -922,7 +934,7 @@ function drawMap(ctx) {
       : blank ? (changed ? `${changed} changed` : "") : off ? "Not in this run" : !hasGain(A0, n) ? (changed ? `No direct gain · ${changed} changed` : "No direct gain")
       : signed(vals[n]) + (changed ? ` · ${changed} changed` : "") + (ctx.measure === "diff" && B0 && !inRun(B0, n) ? " (only in this run)" : "");
     g.append(val);
-    g.dataset.tip = n === HUB ? "Figures the list of firms works out each year, such as unemployment. Modules read them." : (ctx.tipSuffix ? (LINE[n] || m.title) + " " + ctx.tipSuffix : LINE[n] || m.title);
+    g.dataset.tip = n === HUB ? "Figures the list of firms works out each year, such as unemployment. Modules read them." : (ctx.tipSuffix ? (modLine(n) || m.title) + " " + ctx.tipSuffix : modLine(n) || m.title);
     g.addEventListener("click", () => ctx.onSelect(n));
     g.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); ctx.onSelect(n); } });
     N.append(g);
@@ -998,7 +1010,7 @@ function drawInspector() {
     const wrap = el("div", { class: "pic" }, pic); pic.querySelector("img").addEventListener("error", () => wrap.remove()); kids.push(wrap);
   }
   const kind = m.core ? "Runs by default." : `Runs in place of ${(m.replaces || []).filter(r => MODS[r] && MODS[r].core).map(r => modName(r).toLowerCase()).join(", ") || "another module"}.`;
-  kids.push(el("h2", { text: modName(n) }), el("p", { class: "kind", text: kind }), el("p", { class: "sum", text: LINE[n] || "" }));
+  kids.push(el("h2", { text: modName(n) }), el("p", { class: "kind", text: kind }), el("p", { class: "sum", text: modLine(n) }));
   if (marks.added.has(n)) kids.push(el("p", { class: "replaced-note", text: "Added in your set-up. Not run yet." }));
   if (marks.removed.has(n)) kids.push(el("p", { class: "replaced-note", text: "Removed in your set-up. Not run yet." }));
   kids.push(el("h3", {}, term("gain", "Gain")));
@@ -1290,7 +1302,7 @@ function moduleCard(m) {
     m.image ? el("img", { src: m.image, alt: "", loading: "lazy", onerror: e => e.target.remove() }) : null,
     el("div", {}, el("h4", {}, el("button", { class: "modlink", type: "button", "data-tip": "Show on the map", onclick: () => { form.view = "map"; form.mapSel = m.name; renderSetup(); } }, modName(m.name)), badge), el("div", { class: "kind", text: m.core ? "Runs by default" : `Runs in place of ${(m.replaces || []).filter(r => MODS[r] && MODS[r].core).map(r => modName(r).toLowerCase()).join(", ") || "another module"}` }))),
     ...(m.core ? [] : [el("button", { class: "x", type: "button", "aria-label": `Remove ${modName(m.name)}`, "data-tip": "Remove this module", text: "×", onclick: () => { form.optional.delete(m.name); afterDraftChange(); } })]),
-    el("p", { class: "what", text: LINE[m.name] || "" }));
+    el("p", { class: "what", text: modLine(m.name) }));
   if (rep) { card.append(el("p", { class: "replaced-note", text: `Replaced by ${modName(rep)}.` })); refreshLater(refresh); return card; }
   if (m.core) {
     const off = form.without.has(m.name);
@@ -1539,7 +1551,7 @@ function openPicker() {
   const addBtn = el("button", { class: "btn primary", type: "button", onclick: addPicked });
   const allBtn = el("button", { class: "btn", type: "button" });
   const note = el("p", { class: "summary muted", "aria-live": "polite" });
-  const matches = () => { const t = q.value.trim().toLowerCase(); return CAT.optional.filter(m => !m.error && (!t || (m.name + " " + modName(m.name) + " " + (LINE[m.name] || "")).toLowerCase().includes(t))); };
+  const matches = () => { const t = q.value.trim().toLowerCase(); return CAT.optional.filter(m => !m.error && (!t || (m.name + " " + modName(m.name) + " " + modLine(m.name)).toLowerCase().includes(t))); };
   const free = () => matches().filter(m => !form.optional.has(m.name));
   // Two modules that run in place of the same module cannot run together, so Select all
   // keeps the first of them and leaves the others out.
@@ -1561,7 +1573,7 @@ function openPicker() {
     const keep = body.scrollTop, t = q.value.trim().toLowerCase();
     const grpTitles = [["instead", "Run in place of a module"], ["rule", "Add a rule"], ["measure", "Measure only. Changes no results."]];
     body.replaceChildren(...grpTitles.flatMap(([gk, title]) => {
-      const ms = CAT.optional.filter(m => optGroup(m) === gk && (!t || (m.name + " " + modName(m.name) + " " + (LINE[m.name] || "")).toLowerCase().includes(t)));
+      const ms = CAT.optional.filter(m => optGroup(m) === gk && (!t || (m.name + " " + modName(m.name) + " " + modLine(m.name)).toLowerCase().includes(t)));
       if (!ms.length) return [];
       return [el("h3", { text: `${title} (${ms.length})` }), el("div", { class: "ptiles" }, ms.map(m => {
         const on = form.optional.has(m.name), picked = form.pick.has(m.name), id = "pk-" + m.name;
@@ -1579,7 +1591,7 @@ function openPicker() {
         return el("label", { class: "ptile" + (picked ? " picked" : "") + (on ? " added" : "") + (errs[m.name] ? " has-err" : ""), for: id },
           el("div", { class: "img" }, m.image ? el("img", { src: m.image, alt: "", loading: "lazy", onerror: e => e.target.remove() }) : null), box,
           el("div", { class: "t" }, modName(m.name), on ? el("span", { class: "on", text: " · Added" }) : null),
-          el("div", { class: "l", text: LINE[m.name] || "" }),
+          el("div", { class: "l", text: modLine(m.name) }),
           errs[m.name] ? el("p", { class: "err", id: id + "-err", text: errs[m.name] }) : null);
       }))];
     }));
@@ -1691,7 +1703,7 @@ function toolForm(base) {
     t.name = t.name && opts.some(o => o.name === t.name) ? t.name : opts[0].name;
     const setSel = el("select", { class: "select", id: "c-set", onchange: e => { t.name = e.target.value; renderExpSetup(); } }, opts.map(o => el("option", { value: o.name, text: o.label, selected: o.name === t.name || null })));
     const st = m.settings.find(x => x.name === t.name);
-    const hint = t.name === "__onoff" ? `${LINE[m.name] || ""} ${isOn(base, m.name) ? "On" : "Off"} in ${base.name}.`
+    const hint = t.name === "__onoff" ? `${modLine(m.name)} ${isOn(base, m.name) ? "On" : "Off"} in ${base.name}.`
       : `${st && st.note ? firmify(st.note.charAt(0).toUpperCase() + st.note.slice(1)) + ". " : ""}Default ${st ? st.default : "–"}. In ${base.name}: ${valueIn(base, t.mod, t.name)}.`;
     return el("div", { class: "inline-form" },
       el("div", { class: "field" }, el("label", { for: "c-mod", text: "Module" }), modSel),

@@ -73,7 +73,7 @@ Each default is the one closer to the book. The results played no part in the ch
 
 - **Buying other firms.** "For amalgamation to run ahead of overall growth, dominant capital must successively break its 'envelopes', spreading from the industry, to the sector, to the national economy, and ultimately to the world as a whole" (chapter 14, Proposition 5). "Without the globalization of ownership, dominant capital cannot break its national envelope; and if it cannot go global, its differential breadth is bound to collapse" (chapter 15, "Foreign investment and differential accumulation"). Module 4 has one country, so its largest firms have no boundary beyond the national one to open.
 - **Choosing between buying firms and raising prices.** Module 7 compares the mergers of the last 5 years with those of the last 20. Nothing in the book says that the largest firms compare recent years with earlier years, and the book says of the two regimes that "there is nothing automatic or equilibrating about them" (chapter 17, "A new type of cycle"). The version in module 15 that waits for a consensus among the largest firms follows chapter 16, "The stagflation norm": crises "undermine the ability of most people to resist price increases" and "enable a consensus to emerge within dominant capital that inflation can be used with relative impunity".
-- **Opening and closing boundaries.** Module 9 opens a boundary when the largest firms hold most of what they can reach. The contest over a boundary also follows the book on who pushes and what holds a boundary shut. Dominant capital is "the leading corporate–government coalitions" (chapter 14, "Dominant capital"). It "is often half-hearted about indiscriminate deregulation, particularly when such deregulation allows competitors to undermine its differential margins" (chapter 15, "Capital flow and the creorder of global power"). Module 14 gives the details.
+- **Opening and closing boundaries.** Module 9 opens a boundary automatically when the largest firms hold most of what they can reach. Module 14 (`boundary_contest`) models the political contest over merger boundaries: corporate–government coalitions push for deregulation while regulatory roadblocks hold boundaries shut or re-close them. Dominant capital is "the leading corporate–government coalitions" (chapter 14, "Dominant capital"), and it "is often half-hearted about indiscriminate deregulation, particularly when such deregulation allows competitors to undermine its differential margins" (chapter 15, "Capital flow and the creorder of global power"). Module 14 gives the details.
 
 To run a replacement, name it with `--with`, for example `python full.py 30000 60 0 --with envelope`. To leave a module out for a test, name it with `--without`, for example `--without failure`.
 
@@ -547,7 +547,7 @@ The book gives no rule for how large the government's debt is, and no figure for
 1. It reports the interest part of owners' income: the interest that firms owed last year as a part of their earnings, which the failure module publishes. Each firm owes interest on its own debt, at the rate at which the debt was lent, so when profit falls interest does not fall with it, and the part rises. Without the failure module the part stays at its first value, 20 per cent.
 2. It reports corporate debt: the debt that firms owed last year, which the failure module publishes. Without the failure module it is the interest part × the earnings of all firms ÷ the normal rate of return. Debt is a promised return, so it is given a risk of 1.
 3. It reports the government's debt: what its holders lent it and were not repaid, at the start of the year (step 9). The first year's debt is the government's interest in that year, taken to be 2 per cent of all income, priced at the normal rate of return: 2 per cent of all income ÷ the normal rate of return. After that the debt grows only when holders lend, and does not grow with income.
-4. Owners lend the government what it is short of, and it repays the holders with what it has to spare. Dominant capital pays the government for the public services it takes over (the privatisation module), and the government repays the holders with it in the same year. A bailout adds nothing: the risk shaping module books it as a fall in the top 100's risk, and no money moves. What owners lent and were repaid is in the core's record of transfers. The government has one account, which the core keeps: each module that taxes at a rate set in law (public debt, privatisation, the armed forces and sales), and step 5 of this module, reports how far its tax falls short of what it makes the government pay, or how much it has to spare. The module for spending in a slump (module 43) raises no tax, so all it spends is a shortfall. The redistribution module (module 44) pays out exactly what its tax asks, so it leaves no gap. The core adds these up. The government first uses the money it holds, owners lend it the rest, and anything to spare repays its debt, no more than its holders hold. What is left after that the government holds and uses before it borrows. With those modules off, all of these are zero.
+4. Owners lend the government what it is short of, and it repays the holders with what it has to spare. Dominant capital pays the government for the public services it takes over (the privatisation module), and the government repays the holders with it in the same year. A bailout adds nothing: the risk shaping module books it as a fall in the top 100's risk, and no money moves. What owners lent and were repaid is in the core's record of transfers. The government has one account, which the core keeps: each module that taxes at a rate set in law (public debt, privatisation, the armed forces and sales), and step 5 of this module, reports how far its tax falls short of what it makes the government pay, or how much it has to spare. The counter-cyclical spending module (module 43, `slump_spending`) raises no tax, so all it spends is a shortfall. The redistribution module (module 44) pays out exactly what its tax asks, so it leaves no gap. The core adds these up. The government first uses the money it holds, owners lend it the rest, and anything to spare repays its debt, no more than its holders hold. What is left after that the government holds and uses before it borrows. With those modules off, all of these are zero.
 5. **The firms that hold the public debt press for repayment.** Each firm presses by what it holds above what it held in the first year. A firm repaid below its first holdings presses for nothing and does not offset the others. A new firm held nothing in the first year, and a buyer takes on its targets' first holdings. Households and the holders outside the list of firms lend nothing after the first year and do not press. Hager finds that large corporations hold most of what corporations hold of the debt ("Corporate ownership of the public debt", 2015, Table 1), and names "dominant owners" as the force that resists cutting it before a recovery (2016, chapter 4). With `press_by_holdings` off, all holders press by the added debt: the debt above the first year's, what holders lent since, less what they were repaid and what ended with firms that closed. In a lasting recovery, the module has the government tax one twentieth of the debt that presses (`holders_press`), at one rate on all wages, the pay of public employees among them, and on every firm's earnings. A recovery counts as lasting when unemployment has fallen in each of the last two years (`recovery_years`). In other years the holders press for nothing, as Hager says they resist cutting the debt sharply before a sustained recovery. The tax goes into the government's one account, so it first pays for whatever the other taxes do not cover, such as interest on the debt. What is left repays the holders of the debt, each in proportion to what it holds (see step 9). Repayment is not income, so it raises no firm's earnings. With nothing added, there is no such tax.
 6. **The government never refuses to pay.** Hager writes that the first holders of the United States debt were a strong force against any refusal to pay it (*Public Debt, Inequality, and Power*, chapter 1). He reports the argument that a government can instead lower its debt quietly, by inflation (chapter 5). Here the debt is kept in money, so rising prices and wages make it smaller as a part of income. When the taxes do not reach, the core pays holders only what the government has. What it does not repay stays owed, and interest it does not pay is lost to them.
 7. It reports the government's debt held by dominant capital: what each firm holds times its concert, the part of its industry with which it acts (step 9). The boundary contest reads it with the whole debt. With `holdings` off, firms are taken to hold the debt in proportion to their capitalization, weighted by concert.
@@ -1163,7 +1163,7 @@ It publishes two numbers.
 | `resistance` (popular resistance) | Sabotage | Weakens dominant capital's hold on its target markup. Without the labour module, it also raises the unemployment at which wages keep pace with prices |
 | | Stagflation | Raises the part of each price rise that wages obtain, only when the labour module is off. With it on, as by default, the strength of labour takes its place |
 | | Choosing between buying firms and raising prices (module 7, and module 15, which runs by default) | Lowers cohesion. In module 15 it also lowers the intensity of stagflation, and with slack sets how far people cannot resist |
-| | Spending in a slump (module 43) | Presses government agencies to buy from firms when unemployment is above 5 per cent |
+| | Counter-cyclical government spending (module 43) | Presses government agencies to buy from firms when unemployment exceeds 5 per cent |
 | | Redistribution (module 44) | Wins a law that taxes firms' earnings and pays wage earners, and slows owners in weakening it |
 | | Policy rate (module 22) | Brings about the change of policy once it passes a level |
 | | Risk shaping (20) and protections (23) | Limits what government agencies grant, and weakens enforcement |
@@ -1171,7 +1171,7 @@ It publishes two numbers.
 | | Barriers (25) | Adds to the counter-force that raises barriers |
 | | Proletarianization, eruptions, energy and costs shifted onto others | Stalls the drawing in of new workers; sets when an eruption can start; raises the energy that command takes; limits the burdens firms can shift and returns some of them |
 | `roadblocks` | Mergers, the second country (35) and cross-border ownership (36) | Cuts how much each buyer seeks |
-| | Opening boundaries (module 9) and the boundary contest (14) | Keeps boundaries shut. In module 9 it can also close them |
+| | Opening boundaries (module 9) and merger boundaries (module 14) | Keeps boundaries shut, and closes open boundaries when roadblocks outweigh the push |
 | | Barriers (25) | Adds to the counter-force that raises barriers |
 
 It also reads, from other modules, `protection_anger`, `energy_grievance` and `externalisation_grievance` (each adds to popular resistance), `repression`, `eruption_stays_force` and `household_debt_placation` (each wears it down) and `sovereign_relief` (wears roadblocks down).
@@ -1204,7 +1204,7 @@ What should happen: resistance is what ends a period of stagflation and what mak
 
 Name in the model: `envelope`
 
-This module runs in the basic set. In a full run the contest over a boundary (module 14) takes its place. To run this module in its place, add `--with envelope` to the command.
+This module runs in the basic set. In a full run module 14 (`boundary_contest`) takes its place. To run this module instead, add `--with envelope` to the command.
 
 ### What it is about
 
@@ -2114,7 +2114,7 @@ Its own figures, averaged over the last 20 years and the six seeds: unsold part 
 - **The measured figures are for one country and one period.** They are averages for the United States from 1947 to 2019. `paid_out` counts as kept by firms only corporate saving (0.25); `owners_save` (0.15 of the 0.75 paid out) adds the remaining 0.11 that rich households save out of distributed payouts to reach Saez and Zucman's 0.36 total saving rate (Saez and Zucman 2016; Mian, Straub and Sufi 2021). The book's own figure for buildings and equipment is a ratio to capitalization (chapter 10: Tobin's Q has averaged 1.24) and gives no cost for each job without a figure for capitalization for each employee, so it was not used.
 - **In a collapse, firms can be left with almost no earnings for decades.** With the proletarianization module as well, from 30,000 firms, the tax that the holders of the public debt press for came to 21 to 29 per cent of the wage bill in the 40th to 42nd years, and the government used it to repay them. They do not spend what is repaid, so wage earners could not buy back the wage bill, and more was unsold than firms priced as earnings. From then on the top 100 are the only firms left, each keeps only the allowance for rounding of its markup, and unemployment over the last 20 years was 92 per cent with two seeds. Nothing in the model lets the government default or the holders take less.
 - **Sales firm by firm leave out three things.**
-  - The government buys from industries by its mix in the use tables, except for military orders and services taken over from it, which it buys from the firms that hold them. Spending in a slump goes by the mix: the slump spending module does not say from whom the agencies buy.
+  - The government buys from industries by its mix in the use tables, except for military orders and services taken over from it, which it buys from the firms that hold them. Counter-cyclical spending (`slump_spending`) follows the general government industry mix rather than targeting specific contractors.
   - The mix of each industry is fixed. A firm that buys a firm of another industry keeps its own industry's mix.
   - Firms buy no materials or parts from each other. Only their other outlays, such as advertising, and the equipment they replace are bought from firms. So the use tables' purchases between industries are not used.
 - **Wage earners and owners buy by one mix of industries.** Better-paid households spend in a different mix, but not by enough to change which industries sell. In the Consumer Expenditure Survey for 2023 (Bureau of Labor Statistics, table 2, quintiles of income before taxes), 9 per cent of the spending of the highest fifth of households would have to move between 13 kinds of goods to match the mix of the other four fifths. The highest fifth spends more on vehicles (10 against 7 per cent), education and entertainment, and less on food at home, utilities and health care. Owners' payout buys about 12 per cent of what consumers buy in the model, so a mix of their own would move about 1 per cent of consumers' spending between industries. The highest fifth is not the same as owners, so this gives only the size of the effect.
@@ -2137,82 +2137,71 @@ What should happen: while firms hire, everything is sold and the module does not
 
 ---
 
-## 12. Equipment that stands idle
+## 12. Productive capacity and idle equipment
 
 Name in the model: `capacity`
 
-It matters only together with the sales module (module 11). Without that module it changes nothing and only reports.
+This module alters simulation dynamics only when the sales module (module 11) is active; without `sales`, it acts purely as a readout.
 
 ### What it is about
 
-A firm that dismissed people in a slump still has their machines and buildings. When it takes people back on, it needs no new equipment. A firm must buy equipment only when it grows beyond the equipment it already has. This module keeps, for each firm, the number of jobs its equipment can hold. The sales module then counts as new buying only the jobs that the firm's equipment did not already hold.
+A firm that lays off workers in a slump still owns their machines and buildings. When it hires workers back, it can put that idle capacity back into use without ordering new capital goods; a firm must buy new equipment only when its workforce grows past the capacity it already owns. This module tracks each firm's paid-for productive capacity (measured in jobs supported at normal business utilization) so the sales module charges investment outlays only for net capacity expansions and cost-cutting equipment.
 
-For example, a firm with equipment for 100 jobs dismisses 50 people. The next year it takes 30 back on and buys nothing. A firm next to it with equipment for 100 jobs hires 20 more people. It equips 20 jobs, at 1.6 years of the wage each. That is 32 wages of spending on what other firms sell.
+For example, suppose two firms each hold equipment for 100 jobs. The first lays off 50 workers and hires 30 back the following year: because it already has capacity for 100 jobs, it buys no new equipment. The second firm expands from 100 to 120 workers: it must equip 20 additional jobs at `job_cost = 1.6` annual wages per job, generating 32 wages of capital-goods demand for equipment-producing industries.
 
 ### What the theory says
 
-Chapter 12, "The pace of industry", "In sum" and an endnote. Chapter 14, on mergers, and Proposition 3.
+Chapter 12, "The pace of industry", "In sum" and endnotes; Chapter 14, on mergers and Proposition 3.
 
-- **Business does not run its equipment to the full.** The book says that "business can tolerate neither full-capacity utilization nor maximum growth" (chapter 12). Owners limit industry "by pricing products toward earning a target rate of return at some standard capacity utilization". An endnote adds that conventional measures "usually estimate normal utilization to be in the 70–90 per cent range". The module counts a firm's equipment at that standard use, so "idle" means idle beyond the standard.
-- **Buying a firm adds no equipment, and building new equipment adds to the risk of too much.** In a merger "no new capacity is created", and "Mergers and acquisitions alleviate the problem whereas greenfield aggravates it" (chapter 14). In the module a buyer takes over its target's equipment and buys nothing for it.
+- **Normal utilization includes deliberate spare capacity.** *Capital as Power* argues that "business can tolerate neither full-capacity utilization nor maximum growth" (chapter 12), pricing products "toward earning a target rate of return at some standard capacity utilization" — typically estimated in the 70–90 per cent range. Because this module measures capacity at that standard utilization rate, "idle capacity" means unused capacity beyond normal spare capacity.
+- **Mergers add no new capacity, whereas green-field expansion does.** In a merger "no new capacity is created", and "Mergers and acquisitions alleviate the problem whereas greenfield aggravates it" (chapter 14, Proposition 3). Accordingly, an acquiring firm inherits its target's equipment without placing new capital-goods orders.
 
-The book gives no rule for how much equipment a firm holds, how fast idle equipment wears out, or what happens to the equipment of a firm that closes. The rules below are this model's, with their sources.
+The book states no quantitative rules for capacity tracking, depreciation of idle equipment, or asset disposal on firm closure; the rules below are specific to this model.
 
 ### What the module does each year
 
-1. **At the start of a run** every firm has equipment for the people it employs. Nothing is idle.
-2. **It counts what was ordered.** A firm that employs more people than its equipment holds ordered equipment for the difference in the year just ended. The module publishes those jobs as a part of all employees. It counts the equipment as in place and keeps the order.
-3. **Idle equipment wears out.** A firm that employs fewer people than its equipment holds has idle equipment. Each year 8 per cent of it wears out and is not replaced (`wear`). Firms keep up the equipment in use. They pay for its upkeep in their prices and buy the replacement from other firms (the sales module, step 1a).
-4. **Equipment moves with firms.**
-   - A buyer takes over its target's equipment, idle or not.
-   - A firm that closes takes its equipment with it. The sabotage module counts a closed firm's capacity as capacity that left its industry.
-   - A new firm buys all of its equipment.
-   - When the top 100 take over public services (privatisation module), the public employees arrive with their equipment.
-5. **The sales module reads the equipment.** It counts the cost of equipping only the jobs that the firm's equipment did not hold, at 1.6 years of the wage each (its `job_cost`). Without this module it counts the cost of every job added by firms that grew.
-6. **Equipment counts only when it is paid for.** The sales module records, firm by firm, how much of each order nobody paid for (its step 4a). The next year this module and the sales module take that much off the firm's equipment. The firm then orders those jobs again. With the sales module's `by_firm` off, every order loses the same part: the part of all orders that owners had no money for (`plant_unpaid`). For example, a firm orders equipment for 20 jobs and owners pay for half. The next year its equipment holds 10 jobs fewer than it employs, and it orders them again.
-   - The firm keeps the 10 people. It works the equipment it has above the standard use until the rest is bought.
-   - Each year's order is the jobs that paid-for equipment does not hold. So an order that lapsed would be placed again the next year.
-8. **It publishes the use of equipment a year late.** Owners pay for each year's order in that year. The module learns what part they had no money for only the next year. So each year it publishes last year's figures: the people firms employed last year against the equipment paid for by the end of it (`plant_use`), and the part of that equipment that stood idle (`idle_part`). A firm that closed last year is in neither number. For example, a firm employs 100 people with equipment for 100 jobs and hires 20 more. The next year owners buy equipment for the 20 jobs. If they pay for all of it, the use of equipment that year is 120 against 120, so 1. If they pay for half, it is 120 against 110, so 1.09.
-7. **Equipment for cost cuts.** A firm that cut its costs last year orders the equipment that goes with the cut (cost cutting module, step 6). This module keeps that equipment apart from the equipment for jobs. It counts it in jobs' worth of standard equipment and keeps the order.
-   - Owners buy it together with the equipment for jobs. The part they had no money for stays on order in the same way.
-   - It wears out at `wear` and is not replaced, because prices pay for the replacement of standard equipment only.
-   - It holds no jobs.
-   - The module publishes it as a part of all equipment (`cuts_part`).
+1. **Initial state.** At the start of a run, every firm holds paid-for job capacity equal to its initial workforce (`plant_use = 1.0`, `idle_part = 0.0`).
+2. **Capacity orders for expansion.** A firm employing more workers than its paid-for capacity (`plant_held`) orders new equipment for the excess jobs (`ORDERED`), published in aggregate as `places_built` (a share of total employment).
+3. **Depreciation of idle capacity.** Active equipment is maintained continuously through routine replacement built into firm prices (sales module, step 1a). Any capacity exceeding current employment (`idle_plant`) is not maintained and depreciates by `wear` (8 per cent per year by default).
+4. **Transfers of equipment across firms.**
+   - An acquiring firm inherits all of its target's equipment, active or idle.
+   - A closing firm's equipment exits the industry with it, matching the sabotage module's capacity accounting.
+   - Newly founded firms start with zero paid-for equipment and order capacity for their entire workforce.
+   - Public-sector jobs transferred to private firms (privatisation module) arrive with their existing equipment, distributed across acquiring firms in proportion to employees times concert.
+5. **Interaction with the sales module.** When `capacity` is active, the sales module charges `job_cost` (1.6 annual wages per job) only for jobs exceeding paid-for capacity (`ORDERED`), rather than for all employment growth.
+6. **Reconciling unpaid orders (one-year lag).** During settlement, the sales module records how much of each firm's equipment order went unfunded (`UNPAID`, or aggregate `plant_unpaid` when firm-level sales accounts are off). At the start of the next step, `plant_held` deducts that unpaid portion from `PLANT`, so unfunded capacity is automatically re-ordered while existing employees work the paid-for equipment above normal utilization (`plant_use > 1.0`) until the order backlog clears. For example, if a firm expands from 100 to 120 workers and only half of its 20-job order is funded, its paid-for capacity is 110 (`plant_use = 120 ÷ 110 ≈ 1.09`) and the remaining 10 jobs are re-ordered the following year.
+7. **Lagged utilization readouts.** Because funding outcomes for a year's orders are settled at the end of that step, `plant_use` and `idle_part` report the prior year's employees (`EMPLOYED`) relative to the equipment paid for by the end of that prior year (excluding firms that closed during the step).
+8. **Cost-cutting equipment.** Firms that reduced unit costs in the prior step (cost-cutting module, step 6) order dedicated equipment (`DEEP`, `DEEP_ORDERED`), measured in job-equivalents of standard equipment and funded alongside job-capacity orders (with unfunded portions carried forward in the same way). Because firm prices cover replacement of standard job equipment only, cost-cutting equipment depreciates at `wear` without automatic replacement, supports no additional jobs, and is reported as a share of total paid-for equipment (`cuts_part`).
 
 ### Settings
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `wear` | 0.08 | The part of idle equipment, and of equipment bought for cost cuts, that wears out in a year | Bureau of Economic Analysis, fixed assets of the United States, 1951 to 2019: the depreciation of private nonresidential fixed assets at current cost, divided by the net stock at the end of the year before. The median year is 0.081, and every year lies between 0.064 and 0.092 (0.072 before 1980 and 0.086 after). That idle equipment wears out at the rate of all equipment is this model's own choice. |
+| `wear` | 0.08 | Annual depreciation rate applied to idle job capacity and paid-for cost-cutting equipment | BEA US fixed assets (1951–2019): current-cost depreciation of private nonresidential fixed assets divided by prior-year net stock (median 0.081, range 0.064–0.092; 0.072 before 1980 and 0.086 after). Applying the overall depreciation rate to idle capacity is this model's choice. |
+| `top` | 100 | Kept so saved runs load; unused by any rule | Legacy parameter |
 
-The cost of equipping a job is the sales module's `job_cost`: 1.6 years of the wage. This is the equipment behind each job in US data, measured against the income that the model's wage bill represents.
+The capital cost of equipping one additional job (`job_cost = 1.6` annual wages) is a setting of the sales module.
 
 ### What it reads from other modules and what it gives them
 
-It reads:
+When present in the ledger, the module inspects:
 
-- `privatisation_jobs`, from the privatisation module when it is on: the public employees the top 100 take over this year
-- each firm's unpaid order from the sales module when it is on, or `plant_unpaid` when the sales module's `by_firm` is off
-- the cost cutting module's "plant for a cost cut" for each firm: the equipment that goes with its cut
+- `privatisation_jobs` (privatisation module): public-sector employees transferred to private firms this year
+- `UNPAID` and `UNPAID_CUTS` (or aggregate `plant_unpaid` when `sales.by_firm` is off) from the sales module: unfunded portions of last year's equipment orders
+- `"plant for a cost cut"` (cost-cutting module): equipment required by last year's unit-cost reductions
 
-It keeps five numbers for each firm. The sales module reads the first four.
-
-- "plant in place": the jobs its equipment holds at standard use
-- "plant ordered": the jobs it ordered equipment for last year
-- "plant for cuts": the equipment it bought for cost cuts
-- "plant for cuts ordered": its order of that equipment last year
-- "employees when equipment was counted": the people it employed last year, with any public employees who arrived with their equipment
+It maintains five per-firm attributes (`"plant in place"`, `"plant ordered"`, `"plant for cuts"`, `"plant for cuts ordered"`, and `"employees when equipment was counted"`), the first four of which are read by the sales module, and publishes four scalar figures:
 
 | Name in the code | What it is | Who reads it |
 |---|---|---|
-| `plant_use` | Last year's employees of firms against the jobs that the equipment they had paid for by the end of that year holds at the standard use. Above 1, firms worked their equipment above the standard | The scorecard's test "Equipment in use" |
-| `idle_part` | The part of that equipment that stood idle beyond the standard use last year | Nobody |
-| `places_built` | The jobs that firms order equipment for this year because their equipment did not hold them, as a part of all employees | Nobody |
-| `cuts_part` | The part of all paid-for equipment that firms bought for cost cuts | Nobody |
+| `plant_use` | Ratio of prior-year employees to paid-for job capacity at normal utilization (above 1.0 indicates above-normal utilization) | Scorecard test "Equipment in use" |
+| `idle_part` | Share of paid-for job capacity standing idle beyond normal spare capacity at the end of last year | Nobody |
+| `places_built` | New job capacity ordered this year as a share of current employment | Nobody |
+| `cuts_part` | Share of total paid-for equipment acquired for cost-cutting | Nobody |
 
 ### What it changes in the default run
 
-Left out of the default run from 30,000 firms over 60 years, seeds 0 to 5, it changes these figures. Each gives the average without the module, then with it:
+Left out of the default run from 30,000 firms over 60 years, seeds 0 to 5, it changes these figures (average without the module, then with it):
 
 - unemployment over the last 20 years 5.8 per cent against 4.7 per cent
 - differential capitalization in the last year 203 against 162
@@ -2234,32 +2223,21 @@ Left out of the default run from 30,000 firms over 60 years, seeds 0 to 5, it ch
 - openness of the national boundary 0.99 against 0.25
 - popular resistance 0.24 against 0.18
 
-Its own figures, averaged over the last 20 years and the six seeds: use of equipment 1.04; idle equipment 0.1 per cent; jobs ordered 5.7 per cent.
+Its own figures, averaged over the last 20 years across the six seeds: capacity utilization (`plant_use`) 1.04; idle capacity (`idle_part`) 0.1 per cent; new capacity ordered (`places_built`) 5.7 per cent.
 
-"What each module changes in the default run", near the start of this file, says how these figures were measured.
+See "What each module changes in the default run" near the start of this file for the measurement protocol.
 
 ### What is known to be wrong or untested
 
-- **With the sales module alone, the module makes the slump a little longer.** In a slump firms dismiss people and their equipment stands idle: up to 12 per cent of all equipment beyond the standard use, from 30,000 firms. In the recovery firms take people back on to that equipment. In years when more than 1 per cent of equipment stood idle, firms spent a tenth to a fifth less than equipping every new job would have cost. Before the slump nothing is idle, and the module changes nothing. From 30,000 firms over 60 years, unemployment over the last 20 years was 22.2 and 21.1 per cent without the module and 24.8 and 22.8 per cent with it (two seeds). From 300,000 firms (one seed) it was 19.2 per cent without and 20.3 per cent with.
-- **With other modules it moves results little.**
-  - With the public debt, privatisation, armed forces and household debt modules as well, unemployment over the last 20 years was 12.3 and 15.4 per cent without this module and 13.4 and 14.8 with it. From 300,000 firms it was 10.3 without and 10.4 with.
-  - With the proletarianization module as well it stayed at about 31 per cent. In that run 36 per cent of equipment stands idle for decades and nobody buys more.
-  - With every module on it was 5.4 and 5.3 per cent without this module and 5.4 and 5.1 with it. Firms closed in 60 years rose from about 28,000 to about 34,000.
-  - In 50 random mixes with the sales module (one seed), the median did not move (6.9 and 6.8 per cent). Nine moved by more than 2 points (four up, five down) and no run stopped.
-- **In US data most net buying of equipment is not tied to hiring. In the model almost all of it is.** In the United States, 1951 to 2019, net investment by business came to 0.077 of the private wage bill in a year plus 0.59 years of the wage for each person newly hired (Bureau of Economic Analysis and Bureau of Labor Statistics). In the sales module alone, the same measure gives 0.026 plus 1.5.
-  - The replacement of worn equipment (sales module, step 1a) goes on whatever the hiring, as gross investment does in US data. But prices pay for it, so it adds nothing to what owners spend.
-  - In US data the net investment not tied to hiring comes with more equipment for each employee. In the model firms also order equipment for their cost cuts (cost cutting module, step 6). Over the last 20 of 60 years of the default run from 30,000 firms, this is 0.012 of the wage bill a year. In US data the part of net investment that came from more equipment for each employee was 0.040. Owners have no money for most of it.
-  - Over those 20 years firms buy equipment for 0.27 of the wage bill (0.32 in US data, 1951 to 2019) and add 0.02 net (0.09).
-  - Equipment bought for cost cuts is 2.9 per cent of all equipment. Each employee has equipment worth about 3.1 years of the wage, against 2.7 to 3.3 in US data.
-- **Equipment waits to be paid for in most years.** Each firm's unpaid order stays on order for that firm (sales module, step 4a). In the default run from 30,000 firms, equipment for 3 to 4 per cent of all jobs is on order at the end of 60 years (6 per cent from 300,000 firms). Equipment ordered and not yet paid for is 0.39 to 0.50 years of what firms spend on equipment. US data shows 0.24 years of unfilled orders of capital goods. Nothing cancels an order, and a firm employs people whose equipment is still on order. A rule that let an order lapse would change nothing, because the firm orders again the jobs its paid-for equipment does not hold. The model has no rule on whether a firm should hire only up to the equipment it has.
-- **Firms work their equipment above the standard in the later years of a run.** The scorecard's test "Equipment in use" compares `plant_use` with capacity use in US manufacturing (Federal Reserve, release G.17), divided by its mean of 79.8 per cent. In US data it lay between 0.96 and 1.04 in half of the years from 1948 to 2025. It was 1.14 at its highest (1966) and 0.82 at its lowest (2009). In the default run from 30,000 firms (six seeds):
-  - In the first 30 years the use of equipment lies between 1.00 and 1.03.
-  - Over the last 20 years it averages 1.04 to 1.05 and lies between 1.01 and 1.10, slumps included. In those years owners have no money for 68 to 74 per cent of orders, on average.
-  - 0.1 per cent of equipment stands idle beyond the standard.
-  - Firms that work their equipment above 1.14 times the standard employ 4 to 6 per cent of all employees over the last 20 years. A few firms work their equipment at hundreds or thousands of times the standard.
-  - In most years every firm that employed people had some paid-for equipment at the end of the year. In up to 4 of the last 20 years of a run owners paid for no orders at all. In those years 1,300 to 3,300 new firms, none of whose orders had been paid for, had no equipment.
-- **The equipment of a closed firm is lost.** In US data a failed firm's equipment is often sold. In the model the firms that take on its buyers buy new equipment.
-- **People hired for military orders need new equipment.** Only the public employees whom the top 100 take over arrive with their equipment. A holding that a firm is forced to sell (barriers module) takes its part of the seller's equipment.
+- **Paired with `sales` alone, idle capacity slightly prolongs recoveries.** Firms that lay off workers in a slump re-hire into idle equipment (up to 12 per cent of capacity in 30,000-firm runs), cutting capital-goods demand by 10–20 per cent while idle capacity exceeds 1 per cent. Over the last 20 of 60 years, unemployment with `sales` alone was 24.8 and 22.8 per cent with `capacity` on vs 22.2 and 21.1 per cent without it (30,000 firms, two seeds), and 20.3 vs 19.2 per cent from 300,000 firms (one seed).
+- **Across broader module combinations its net effect on unemployment is small.**
+  - Adding `public_debt`, `privatisation`, `force`, and `household_debt` gave 13.4 and 14.8 per cent unemployment with `capacity` vs 12.3 and 15.4 per cent without (30,000 firms), and 10.4 vs 10.3 per cent (300,000 firms).
+  - Adding `proletarianization` left unemployment near 31 per cent, with 36 per cent of capacity standing idle for decades.
+  - Across 50 random module subsets containing `sales` (one seed), median unemployment barely moved (6.8 vs 6.9 per cent), and no run halted.
+- **Net investment in the model is tied much more tightly to hiring than in US data.** Regressing US net private nonresidential fixed investment (1951–2019, BEA and BLS) on private employment growth yields an intercept of 0.077 of the wage bill plus 0.59 annual wages per net hire, compared with 0.026 plus 1.5 in the `sales` module alone. Routine depreciation replacement is funded inside prices, and cost-cutting equipment orders average 0.012 of the wage bill per year over the last 20 years of the default run (vs 0.040 for capital deepening in US data), with much of that backlog awaiting funding. Gross equipment spending averages 0.27 of the wage bill (US: 0.32) and net additions 0.02 (US: 0.09); cost-cutting equipment accounts for 2.9 per cent of paid-for equipment, and total equipment per worker is roughly 3.1 annual wages (US: 2.7–3.3).
+- **Persistent order backlogs and above-normal utilization.** Unfunded equipment orders roll forward indefinitely, leaving 3–4 per cent of job capacity on order at year 60 in 30,000-firm runs (6 per cent at 300,000 firms), or 0.39–0.50 years of equipment spending (US unfilled capital-goods orders: 0.24 years). Because no rule caps hiring at paid-for capacity, `plant_use` averages 1.04–1.05 over the last 20 years (range 1.01–1.10; US G.17 normalized range: 0.82 in 2009 to 1.14 in 1966, interquartile 0.96–1.04), and 4–6 per cent of employees work at firms operating above 1.14 times standard utilization.
+- **Closed firms' equipment is scrapped rather than resold,** whereas failed firms' physical assets are often purchased second-hand in reality.
+- **Military-contract hires require new equipment;** only privatised public-sector jobs bring existing equipment with them (forced spin-offs under `barriers` carry their proportional share of the seller's equipment).
 
 ---
 
@@ -2342,102 +2320,73 @@ What should happen: at default settings the module leaves every firm's size prem
 
 ---
 
-## 14. The contest over a boundary
+## 14. Opening and closing merger boundaries
 
 Name in the model: `boundary_contest`
 
-It runs by default. Module 9, which opens the boundaries around a sector or a country by a simpler rule, can run in its place with `--with envelope`. The two cannot run together, because both move the boundaries around sectors and around the country.
+Runs by default. Module 9 (`envelope`) provides a simpler threshold-based alternative and can replace it via `--with envelope`; the two cannot run together because both govern the sector and national merger boundaries.
 
 ### What it is about
 
-Two boundaries limit which firms a firm can buy: one around its sector and one around its country. Module 9 opens a boundary when the large firms have bought most of what they can reach. This module treats the opening as a contest with two sides:
+Two regulatory boundaries restrict which takeover targets a firm can buy beyond its own industry: a sector boundary (`perm_sector`) around its two-digit NAICS sector and a national boundary (`perm_nation`) around the wider domestic economy. Whereas module 9 opens boundaries automatically once reachable targets run low, this module models deregulation and re-regulation as a tug-of-war:
 
-- the large firms, with the parts of government they are tied to, push to open the boundary
-- roadblocks, such as laws against mergers, hold it shut
+- **Corporate–government push for opening:** firms acting in concert, backed by their sway over government agencies, press to open boundaries when nearby acquisition targets are exhausted and stagflation is low.
+- **Regulatory roadblocks holding boundaries shut:** opposition stirred up by prior merger waves (`roadblocks`) resists further opening and can re-close open boundaries when corporate push subsides.
 
-Whichever side is stronger moves the boundary.
-
-Think of large banks pressing for a law that would let them buy insurers. How hard they press depends on how few banks are left to buy, on how much sway they have over government, and on whether they are busy making money another way. Whether the law passes depends on how much opposition earlier mergers have stirred up.
+For example, large banks that have consolidated commercial banking may lobby to repeal restrictions on buying insurers. How hard they lobby depends on how few banks remain to buy, how much influence they hold over government, and whether they are already profiting through inflationary price hikes; whether deregulation passes depends on the regulatory roadblocks accumulated from earlier mergers.
 
 ### What the theory says
 
-Chapter 14, "Dominant capital" and Propositions 2, 4 and 5. Chapter 15, "Differential advantage", "Three transformations", "Breaking the envelope" and "Globalization", with footnotes. Chapter 17, "Amalgamation versus stagflation" and "Coalitions". Jonathan Nitzan, "Regimes of differential accumulation: mergers, stagflation and the logic of globalization" (2001), the concluding section and notes 20 and 21. Sandy Brian Hager, "What Happened to the Bondholding Class?" (2013).
+Chapter 14, "Dominant capital" and Propositions 2, 4 and 5; Chapter 15, "Differential advantage", "Three transformations", "Breaking the envelope" and "Globalization"; Chapter 17, "Amalgamation versus stagflation" and "Coalitions"; Jonathan Nitzan, "Regimes of differential accumulation: mergers, stagflation and the logic of globalization" (2001); Sandy Brian Hager, "What Happened to the Bondholding Class?" (2013).
 
-Dominant capital is the book's name for the largest firms and the government agencies allied with them. The book's "envelope" is a boundary around an industry, sector or country. The book calls merger "amalgamation".
+In the book, an "envelope" is a boundary around an industry, sector, or country, and "amalgamation" means growth through mergers and acquisitions.
 
-Why the large firms push:
+- **Why concerted firms push outward:** "For amalgamation to run ahead of overall growth, dominant capital must successively break its 'envelopes', spreading from the industry, to the sector, to the national economy, and ultimately to the world as a whole" (chapter 14, Proposition 5). Without deregulation, dominant capital reaches "the boundaries of its own corporate universe with few or no takeover targets to speak of" (chapter 15).
+- **Corporate–government coalitions:** chapter 14 defines dominant capital as "the leading corporate–government coalitions", and chapter 15 notes that mergers leave large firms "increasingly intertwined with other larger firms and government bodies, and more involved in setting policies and regulations". Hager (2013), citing Henry Carter Adams, highlights concentrated public-debt ownership as a channel of corporate sway over the state.
+- **Roadblocks and reversals:** "as amalgamation builds up momentum, it also generates higher and higher roadblocks, contradictions and counter-forces" (chapter 15), such as the 1933 Glass-Steagall Act ("which reversed an earlier diversification trend", Nitzan 2001) and antitrust thresholds. A footnote on South Africa under exchange controls illustrates why sector boundaries open before national ones. Meanwhile, the general public is largely "impartial to breadth", so `resistance` plays no direct part here.
+- **Hesitation during stagflation and rival competition after opening:** dominant capital "is often half-hearted about indiscriminate deregulation, particularly when such deregulation allows competitors to undermine its differential margins" (chapter 15), and jurisdictional integration "pits dominant capital against new rivals under new circumstances".
 
-- "For amalgamation to run ahead of overall growth, dominant capital must successively break its 'envelopes', spreading from the industry, to the sector, to the national economy, and ultimately to the world as a whole" (chapter 14, Proposition 5).
-- Dominant capital "is bound to reach its 'envelope', namely the boundaries of its own corporate universe with few or no takeover targets to speak of" (chapter 15, "Three transformations").
-- "Amalgamation is simply too important to give up", and "to take advantage of this broader pool, dominant capital has to break through its original 'envelope'" (chapter 15, "Breaking the envelope").
-
-Who pushes:
-
-- Chapter 14 defines dominant capital as "the leading corporate–government coalitions".
-- Mergers make the merged firms "increasingly intertwined with other larger firms and government bodies, and more involved in setting polices and regulations" (chapter 15, "Differential advantage").
-- Chapter 17 describes the opening of the 1990s as the work of an alliance of merger firms "backed by Third-Way governments", under which "capital controls gave way to deregulation".
-- Hager reports the argument of Henry Carter Adams that "through concentrated ownership of government bonds, the bondholding class exerts control over the government apparatus".
-
-What holds a boundary:
-
-- Amalgamation "is restricted by the ability of broader state institutions to quickly accommodate the new corporate formations", and "as amalgamation builds up momentum, it also generates higher and higher roadblocks, contradictions and counter-forces" (chapter 15, "Three transformations").
-- A footnote gives examples: "The 1933 Glass-Steagall Act, for instance, barred US banks from making industrial investments", and "similar transformational effects were brought on by the post-war dismantling of the Japanese Zaibatsu". The 2001 paper says the Act "reversed an earlier diversification trend".
-- The 2001 paper expects that "the more immediate barrier on further global amalgamation will likely be regulatory", and names "antitrust thresholds".
-- A second footnote shows the inner boundary giving way while the outer one holds. In South Africa under exchange controls, "with capital trapped at home, they gobbled up all available companies in their industries before acquiring companies in other sectors and becoming conglomerates".
-- The people at large take no side over mergers. The book calls the population "impartial to breadth".
-
-Why the push is not constant, and what an opening costs:
-
-- Dominant capital "is often half-hearted about indiscriminate deregulation, particularly when such deregulation allows competitors to undermine its differential margins" (chapter 15, "Globalization").
-- "The power processes that support one type of differential accumulation tend to undermine the other" (chapter 17). Differential accumulation is the book's name for growing faster than the average. Its two types are buying other firms and raising prices.
-- Mergers "create a strong drive toward 'jurisdictional integration', to use Olson's terminology (1982). Yet this very integration pits dominant capital against new rivals under new circumstances" (chapter 15).
-- A footnote criticises studies that treat deregulation "as external societal 'shocks' to which business 'responds' with amalgamation".
-
-The book says who opens a boundary, why, and what holds it. It gives no rule for who wins and no rates. It says that "this merger-driven creordering of power is yet to be theorized and empirically investigated". Creorder is the book's word for an order that is always being remade. The form of the contest below is a rule made for this model.
+The literature identifies the actors, motives, and counter-forces without specifying an equation or parameter values; the multiplicative contest below is this model's formulation.
 
 ### What the module does each year
 
-1. **It works out the push to open a boundary.** The push is three numbers multiplied together. Each lies between 0 and 1.
-   - The need: the part of what firms acting in concert can reach that they already hold (module 4's `pool_open`).
-   - The sway: how far firms acting in concert and the government act as one. It is the part of the government's debt that firms hold, each weighted by its concert (the part of its industry with which it acts), divided by 0.25, and never more than 1. No firm sways the government because of its rank.
-   - The commitment: one minus the intensity of stagflation. While firms acting in concert are gaining by raising prices, they do not press for openings.
-2. **It works out what holds the boundary shut.** This hold is the level of roadblocks, a number between 0 and 1 that the resistance module raises with the volume of mergers. Popular resistance plays no part.
-3. **If the push is larger than the hold, a boundary opens.** Its openness rises by 0.3 times the difference. The sector boundary opens first. The national boundary opens only when the sector boundary is fully open.
-4. **If the hold is larger than the push by more than 0.3, a boundary closes.** Its openness falls by 0.3 times the excess over 0.3. The national boundary closes first, then the sector boundary.
-5. **An opening costs firms acting in concert some markup.** In a year in which a boundary opens, every firm loses a part of its markup times its concert, because the wider field brings new rivals to the prices it held with others. A full opening of one boundary, from 0 to 1, costs a firm acting with its whole industry 10 per cent of its markup. A smaller opening costs in proportion.
+1. **Corporate push to open (`boundary_push`).** Computed as the product of three factors in `[0, 1]`:
+   - **Target exhaustion (`pressure`):** `1 - pool_open`, the share of reachable employment already held by firms acting in concert.
+   - **Government sway (`sway`):** the concert-weighted share of public debt held by firms (`government_debt_dominant ÷ government_debt`, or `in_concert` if public debt is zero), divided by `full_sway` (0.25) and capped at 1.0. No firm gains sway from its size rank.
+   - **Commitment to mergers:** `1 - stagflation_intensity`, reflecting reduced appetite for deregulation during inflationary depth regimes.
+2. **Hold against opening (`boundary_hold`).** Set to `hold × roadblocks × (1 - barrier_bargain)`, where `roadblocks` comes from the resistance module and `barrier_bargain` reflects any regulatory concessions won via domestic divestitures (barriers module; 0 when inactive).
+3. **Opening boundaries (`push > hold`).** Boundary openness rises by `speed × (push - hold)`. The sector boundary (`perm_sector`) opens first; once `perm_sector` reaches 1.0, excess push opens the national boundary (`perm_nation`).
+4. **Re-closing boundaries (`hold - push > close_margin`).** Boundary openness falls by `speed × (hold - push - close_margin)`. The outer boundary (`perm_nation`) closes first, followed by `perm_sector`.
+5. **Markup erosion from new rivals.** In any year where a boundary opens by `opened > 0`, wider competition trims concerted markups: each firm's `"rival cost"` markup component is multiplied by `1 - rival_cost × opened × concert`. Opening a boundary completely from 0 to 1 reduces the markup of a firm with `concert = 1.0` by 10 per cent (`rival_cost = 0.10`), scaled proportionally for partial openings and lower concert.
 
-**An example.** Firms acting in concert hold 60 per cent of what they can reach, so the need is 0.6. Weighted by concert, firms hold 30 per cent of the government's debt, so the sway is 1. The intensity of stagflation is 0.2, so the commitment is 0.8. The push is 0.6 × 1 × 0.8 = 0.48. Roadblocks stand at 0.2. The push is larger by 0.28, so the sector boundary's openness rises by 0.3 × 0.28 = 0.084, say from 0.30 to 0.384. Each top-100 firm loses 0.84 per cent of its markup: a markup of 0.200 becomes 0.198.
-
-Now stagflation reaches full intensity. The commitment is 0, so the push is 0. Roadblocks stand at 0.5. The hold is larger by 0.5, which is 0.2 more than the margin of 0.3. The boundary closes by 0.3 × 0.2 = 0.06 in that year.
-
-**How the module records the lost markup.** A firm's markup is kept as a product of named parts, each owned by one module. "How modules share a quantity" explains this. This module owns the part named "rival cost". A rival cost of 0.97 says that the firm still stands 3 per cent below where it would be, because of rivals let in by an opening.
+**Example.** Suppose firms acting in concert hold 60 per cent of reachable employment (`need = 0.6`), concert-weighted corporate holdings exceed 25 per cent of public debt (`sway = 1.0`), and `stagflation_intensity = 0.2` (`commitment = 0.8`). Then `push = 0.6 × 1.0 × 0.8 = 0.48`. With `roadblocks = 0.2` and no divestiture bargain, `hold = 0.2` and `net = 0.28`, so `perm_sector` rises by `0.3 × 0.28 = 0.084` (for instance from 0.300 to 0.384), and a firm with `concert = 1.0` loses `0.10 × 0.084 = 0.84%` of its markup. If full stagflation later sets `commitment = 0` while `roadblocks = 0.5`, `hold - push = 0.5` exceeds `close_margin = 0.3` by `0.2`, closing the boundary by `0.3 × 0.2 = 0.06` that year.
 
 ### Settings
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `full_sway` | 0.25 | The part of the government's debt, weighted by concert, that firms must hold for the sway to be complete | This model's own choice |
-| `hold` | 1.0 | How much push one unit of roadblocks holds back | This model's own choice |
-| `speed` | 0.3 | How far a boundary moves in a year for each unit of difference between push and hold | This model's own choice |
-| `close_margin` | 0.3 | How far the hold must exceed the push before a boundary closes | This model's own choice |
-| `rival_cost` | 0.10 | The part of the markup of a firm acting with its whole industry that is lost when a boundary opens fully | This model's own choice |
-| `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
+| `full_sway` | 0.25 | Concert-weighted share of public debt at which corporate sway over government reaches 1.0 | This model's own choice |
+| `hold` | 1.0 | Weight on `roadblocks` opposing boundary opening | This model's own choice |
+| `speed` | 0.3 | Annual movement in boundary openness per unit of net push or excess hold | This model's own choice |
+| `close_margin` | 0.3 | Margin by which `hold` must exceed `push` before an open boundary begins closing | This model's own choice |
+| `rival_cost` | 0.10 | Fraction of markup lost by a firm with `concert = 1.0` when a boundary opens from 0 to 1 | This model's own choice |
+| `top` | 100 | Kept so saved runs load; unused by any rule | Legacy parameter |
 
 ### What it reads from other modules and what it gives them
 
 It reads:
 
-- `pool_open`, from the mergers module: the part of their reach that the top 100 do not yet hold
-- `government_debt` and `government_debt_dominant`, from the debt module. If no debt is reported, the sway is worked out from `concentration`, the part of all employees who work for the top 100.
-- `stagflation_intensity`, from the module that chooses between buying firms and raising prices (module 15 by default, or module 7)
-- `roadblocks`, from the resistance module
-- `barrier_bargain`, from the barriers module, which lowers the hold. It is zero when that module is off.
+- `pool_open` (mergers or second-country module): share of reachable employment not yet held in concert, plus `in_concert` from the core as a fallback when `government_debt` is zero
+- `government_debt` and `government_debt_dominant` (debt module): total and concert-weighted corporate holdings of public debt
+- `stagflation_intensity` (regime module, module 15 by default or module 7)
+- `roadblocks` (resistance module)
+- `barrier_bargain` (barriers module; 0 when inactive)
 
-It sets the openness of the sector boundary and the national boundary, which the mergers module uses. It publishes `pressure`, which is the need of step 1 and has the same meaning as in module 9. It also publishes `boundary_push` and `boundary_hold`. The barriers module reads `boundary_push`.
+It updates `perm_sector` and `perm_nation` in `L.shared` (read by the merger modules) and publishes `pressure`, `boundary_push` (read by `barriers`), and `boundary_hold`.
 
 ### What it changes in the default run
 
-It cannot be left out, because the barriers module (module 25) reads its `pressure`. These are the changes when module 9 runs in its place (`--with envelope`):
+Because `barriers` reads `pressure`, this module cannot simply be omitted; replacing it with module 9 (`--with envelope`) over 30,000 firms and 60 years (seeds 0 to 5) produces these averages (`envelope` first, then `boundary_contest`):
 
 - unemployment over the last 20 years 5.0 per cent against 4.7 per cent
 - differential capitalization in the last year 196 against 162
@@ -2454,19 +2403,18 @@ It cannot be left out, because the barriers module (module 25) reads its `pressu
 - what firms keep of owners' income 24 per cent against 25 per cent
 - openness of the national boundary 0.00 against 0.25
 
-Its own figures, averaged over the last 20 years and the six seeds: pressure on boundaries 41.8 per cent; hold on boundaries 0.231.
+Its own figures, averaged over the last 20 years across the six seeds: pressure on merger boundaries 41.8 per cent; hold against opening 0.231.
 
-"What each module changes in the default run", near the start of this file, says how these figures were measured.
+See "What each module changes in the default run" near the start of this file for the measurement protocol.
 
 ### What is known to be wrong or untested
 
-- **Measuring sway by ownership of the government's debt is based on one reported argument.** It follows Hager's report of Adams. In the model the debt module sets the top 100's part of the debt equal to their part of all capitalization, so the sway measures size.
-- **The loss of markup is not based on Mancur Olson's argument.** The book borrows only his term. His own book is not among the sources of this model, so step 5 is based on the book's two sentences about new rivals and about margins.
-- **A closing only stops further buying.** The break-up of the Japanese holding groups and of the South African groups were forced sales. The model does not record which of a firm's employees were acquired across which boundary, so it cannot make a firm sell what a closed boundary forbids.
-- **Dominant capital is treated as one group.** The book describes two groups inside it with opposite interests in an opening.
-- **The rule cannot say what form an opening or a closing takes,** such as a law, a trust or a sale of state assets.
+- **Government sway relies on a single proxy** (concert-weighted holdings of public debt, following Hager's reading of Adams).
+- **Markup erosion follows Nitzan and Bichler's qualitative remarks on new rivals** rather than Mancur Olson's coalition-breaking mechanism, from which the book borrows only the phrase "jurisdictional integration".
+- **Closing a boundary halts new cross-boundary mergers without forcing divestitures,** because the ledger does not record which boundary past acquisitions crossed (sector-level forced spin-offs are handled separately by `barriers`).
+- **Concerted firms push or hold back as a single bloc,** whereas the book also describes competing coalitions with opposing stakes in deregulation.
 
-What should happen: early in a run the boundary stays shut, because the top 100 are small and have little sway. The sector boundary should begin to give way during the first wave of mergers. Each opening adds firms that the top 100 can buy. That raises the volume of mergers and so raises the roadblocks, which should slow the next opening. Stagflation removes the push and leaves the roadblocks standing. So a boundary should close during a period of stagflation, as the book describes for the Glass-Steagall Act. When the period ends, the push should return and mergers should resume.
+Expected behaviour: boundaries start closed while industry concentration and sway are low, open progressively during merger waves (raising `roadblocks` as merger volume swells), pause or partially re-close during stagflation bouts when `commitment` drops, and reopen once merger pressure resumes.
 
 ---
 
@@ -3963,7 +3911,7 @@ What should happen:
 
 Name in the model: `barriers`
 
-It can run together with module 14, the contest over a boundary.
+It runs alongside module 14 (`boundary_contest`, opening and closing merger boundaries).
 
 ### What it is about
 
@@ -4025,7 +3973,7 @@ These sources give no rule for which group a barrier falls on, how fast it rises
    Each sold holding becomes a new firm in the industry where it was bought. The new firm takes the seller's markup, other income, costs, price, hype and risk. So the sale changes who holds the employees and leaves total capitalization unchanged. Any top-100 firm that no barrier holds back can buy the new firm again.
 
    The new firm's owners pay the seller in the same year: the part of the seller's worth at the start of the year that goes with the employees sold, times 1.45 (`premium`, the premium paid in acquisitions), partly in cash out of the money owners have and partly in shares of the new firm (`stock`). The new firm takes the same part of the seller's debt, interest and working money, and the seller keeps the rest. If the seller closes in the same year, the core cancels its forced sale so that its employees, equipment and debt close once with the seller.
-5. **The top 100 wear barriers down.** Each year a barrier falls by 5 per cent of its own height, times how hard the top 100 press on their boundaries. Module 14 (the contest over a boundary) publishes that number. Without module 14 it is the part of the firms within their reach that the top 100 already hold, which module 9 (the boundaries between industries, sectors and countries) publishes. A barrier does not fade by itself.
+5. **Corporate pressure wears barriers down.** Each year a barrier falls by 5 per cent of its height times the pressure on merger boundaries (`pressure`), published by module 14 (`boundary_contest`) or, when module 9 (`envelope`) runs instead, by module 9. A barrier does not decay on its own.
 6. **Forced sales are traded for openings.** The module keeps a running level of forced sales, measured as a part of the top 100's employees. Each year it keeps four fifths of last year's level and adds this year's sales. It publishes the level as the bargain. Module 14 weakens, in that proportion, what keeps the next boundary shut.
 7. **It reports** the numbers listed below.
 
@@ -4058,7 +4006,7 @@ One number in the code is not a setting. A firm stops selling when the next sale
 It reads:
 
 - `roadblocks` and `resistance` from the resistance module (module 8)
-- `pressure` from module 9 (the boundaries between industries, sectors and countries), or from module 14 (the contest over a boundary) when that is on
+- `pressure` from module 9 (`envelope`), or from module 14 (`boundary_contest`) when that runs instead
 - `boundary_push` from module 14, in place of `pressure`
 - `firms_bought` from the merger module, the record of who bought whom. With no merger module nothing is bought, and no firm has outside holdings.
 
@@ -5624,7 +5572,7 @@ It also marks each firm of the five in the list of firms, as `second_country_gro
 
 ### What it changes in the default run
 
-It cannot be left out, because the contest over a boundary (module 14) reads its `pool_open`. With module 4 in its place (`--with mergers`), no figure moves by more than the difference between seeds. The border stays shut in every seed, so the two countries act as one.
+It cannot be left out, because module 14 (`boundary_contest`) reads its `pool_open`. With module 4 in its place (`--with mergers`), no figure moves by more than the difference between seeds. The border stays shut in every seed, so the two countries act as one.
 
 Its own figures, averaged over the last 20 years and the six seeds: opening of the border 0; second country's internal boundary 0.044; differential capitalization, second country 367.
 
@@ -6528,83 +6476,76 @@ What should happen: during the wave of mergers all four measures should rise tog
 
 ---
 
-## 43. Spending in a slump
+## 43. Counter-cyclical government spending
 
 Name in the model: `slump_spending`
 
 ### What it is about
 
-In a slump popular resistance presses government agencies to buy from firms, and a deficit presses them to stop. Without this module the government spends more in a slump only automatically: the taxes at rates in law bring in less, and pay to people out of work rises. Nobody decides to spend.
+Without this module, fiscal stabilization during downturns is purely automatic: statutory tax revenues decline with income while unemployment benefit outlays rise. This module adds discretionary counter-cyclical government spending: high unemployment paired with popular resistance presses the government to expand purchases from firms, while budget deficits create pressure to scale that stimulus back.
 
-For example, with unemployment at 12 per cent, the firms' output is about 7 per cent below what it would be at 5 per cent. With popular resistance at 0.5, government agencies add about 0.6 per cent of all income to what they buy that year.
+For example, when unemployment reaches 12 per cent (roughly a 7.4 per cent shortfall below 95 per cent employment) and popular resistance stands at 0.5, the government adds about 0.6 per cent of total income to its discretionary purchases that year.
 
 ### What the theory says
 
-- Chapter 17, the note on the political business cycle. Kalecki "argued that liberal governments know how to achieve full employment and defuse the business cycle — but are unable to do so politically. Torn between their need to maintain their popular legitimacy on the one hand and to protect the capitalist class on the other, their policies often end up contributing to the business cycle rather than alleviating it." Steps 2 and 3 below are the two sides of that sentence.
-- Bichler and Nitzan, "Can Capitalists Afford Recovery?" (2014), "Fiscal Policy". After 2008 "policymakers have let budget deficits skyrocket", in an intervention "based mostly on tax cuts and automatic stabilizers. And as we can see, it was hastily reversed." The reversal "came not because their economies were finally booming or because the economists had come up with some new theoretical insight, but because of the public debt."
-- Sandy Brian Hager, *Public Debt, Inequality, and Power* (2016), chapter 6, "Who Rules the Debt State?", after Kalecki: "government pursuit of full employment through debt financing encounters political opposition from big business, whose power to discipline government and society depends on its abilities to withdraw investment and to sack workers". Chapter 1: the interests of the largest holders of the debt "are best served by an austerity program of social spending cuts".
+- *Capital as Power* (2009), Chapter 17, note on the political business cycle (citing Kalecki): liberal governments "know how to achieve full employment and defuse the business cycle — but are unable to do so politically. Torn between their need to maintain their popular legitimacy on the one hand and to protect the capitalist class on the other, their policies often end up contributing to the business cycle rather than alleviating it." Steps 2 and 3 below represent those two opposing pressures.
+- Bichler and Nitzan, "Can Capitalists Afford Recovery?" (2014), "Fiscal Policy": post-2008 deficit spending was "based mostly on tax cuts and automatic stabilizers" and "hastily reversed ... not because their economies were finally booming or because the economists had come up with some new theoretical insight, but because of the public debt."
+- Sandy Brian Hager, *Public Debt, Inequality, and Power* (2016), Chapters 1 and 6: debt-financed full-employment policy faces opposition from big business and major bondholders, whose interests favour austerity and spending cuts.
 
-The book gives no rule and no figure. The figures come from US data.
+The book provides no formula or parameter values; the module's parameters are calibrated to US fiscal legislation:
 
-- **What Congress decided.** Auerbach and Yagan ("Robust Fiscal Stabilization", Brookings Papers on Economic Activity, 2024) measure the change in federal primary outlays that Congress passed in each half-year, as a part of potential output and averaged over the next five years. Over 1984 to 2024, for each unit of output gap the outlays passed rose by 0.082 of potential output in a half-year (standard error 0.050), and for each unit of projected surplus by 0.016 (0.034), so a deficit cut them a little (Appendix Table A-1, outlays). The two halves of the span differ. In 1984 to 2003 a deficit cut outlays as fast as a gap raised them: 0.086 for each unit of projected surplus and 0.081 for each unit of gap, each with a standard error of 0.021 (Table 2). In 2004 to 2024 neither figure differs from 0 by more than its error: -0.042 for the surplus and 0.063 for the gap.
-- **When policy pulled back.** From 1936 to 1938 the federal deficit fell from 5.1 to 0.1 per cent of output while unemployment went from 16.9 to 19.0 per cent, and the payroll tax on wage earners began. From 1979 to 1982 the federal funds rate less inflation rose from -0.1 to 6.1 points while unemployment rose from 5.9 to 9.7 per cent. From 2010 to 2015 the deficit fell from 8.6 to 2.4 per cent of output while unemployment fell from 9.6 to 5.3 per cent. (Office of Management and Budget, Federal Reserve and Bureau of Labor Statistics series.)
-- **Targets.** Neither law made the government spend. The Employment Act of 1946 calls for "maximum employment" by "all practicable means consistent with its needs and obligations and other essential considerations of national policy", and sets no number. The Full Employment and Balanced Growth Act of 1978 set unemployment of 4 per cent within five years. It was 9.6 per cent in 1983, and first fell to 4.0 per cent in 2000. So the rule has no level of unemployment that it spends towards.
+- **Legislated outlay response.** Auerbach and Yagan ("Robust Fiscal Stabilization", *Brookings Papers on Economic Activity*, 2024, Table 2 and Appendix Table A-1) regress Congress's half-yearly legislated changes in 5-year-average federal primary outlays (as a share of potential output, 1984–2024 excluding the first pandemic law) on the prior-quarter output gap and CBO projected surplus. Legislated outlays rose by 0.082 of potential output per half-year (SE 0.050) per unit of output gap (`respond = 0.16` per year) and by 0.016 per half-year (SE 0.034) per unit of projected surplus, so deficits trimmed outlays (`withdraw = 0.03` per year). Sub-periods differed sharply: in 1984–2003 deficits cut outlays as fast as gaps raised them (`0.086` and `0.081` per half-year, SE `0.021`), whereas in 2004–2024 neither response was statistically distinguishable from zero (`-0.042` and `0.063`).
+- **Premature fiscal tightening and non-binding targets.** US federal deficits shrank from 5.1 to 0.1 per cent of output in 1936–1938 as unemployment rose from 16.9 to 19.0 per cent, and from 8.6 to 2.4 per cent of output in 2010–2015 while unemployment remained between 9.6 and 5.3 per cent (OMB and BLS). Neither the Employment Act of 1946 nor the Humphrey-Hawkins Act of 1978 enforced a binding unemployment target, so this module spends in response to pressure rather than steering toward a fixed unemployment target.
 
 ### What the module does each year
 
-1. **It measures the gap.** The gap is how far the firms' employment last year fell short of the employment at 5 per cent unemployment, as a part of that employment. A firm's output in the model is its employees, so the gap is also how far output fell short. With unemployment at 12 per cent the gap is 7 ÷ 95, about 0.074. Below 5 per cent it is 0.
-2. **Popular resistance presses for spending.** The spending rises, as a part of all income, by `respond` times the gap times last year's popular resistance.
-3. **A deficit presses against it.** The spending falls by `withdraw` times last year's deficit of the government's one account, as a part of all income. The deficit is counted before the holders of the debt are repaid. A surplus raises nothing here: after a surplus the debt module has owners cut the rates in law.
-4. **Spending runs out.** Each year a fifth of the spending ends, as programmes passed for a few years end. Only the spending this module added can be withdrawn, so it cannot fall below nothing.
-5. **Owners lend the money.** Government agencies buy from firms with all they receive, in the same year. No tax is raised for it, so the spending is a gap in the government's one account and owners lend the government the money. The debt module counts it in the deficit and raises the rates in law after it, as after any deficit. It also adds the loan to the debt whose holders press for repayment in a recovery.
+1. **Employment gap (`gap`).** Measures how far last year's employment fell short of employment at `usual_unemployment` (5 per cent): `max(u - 0.05, 0) ÷ 0.95` (0 at or below 5 per cent unemployment; `7 ÷ 95 ≈ 0.074` at 12 per cent). Because firm output is proportional to employment, this also measures the output gap.
+2. **Stimulus added (`slump_spending_pressed`).** Counter-cyclical spending (as a share of total private income) increases by `respond × gap × resistance`.
+3. **Stimulus withdrawn (`slump_spending_withdrawn`).** Counter-cyclical spending is cut by `withdraw × deficit`, where `deficit` is last year's statutory budget shortfall (before debt principal repayments and privatisation proceeds) divided by total income. Budget surpluses add no stimulus here; instead, the debt module cuts statutory tax rates after surpluses.
+4. **Programme expiry.** Each year `1 ÷ lasts` (one fifth by default) of prior stimulus expires as multi-year spending bills sunset. Deficit pushback cannot exceed remaining stimulus, so `slump_spending` never turns negative.
+5. **Deficit financing and purchases.** Owners lend the full stimulus amount to the government (`lend_to_government`), adding to public debt and triggering the debt module's post-deficit statutory tax adjustments and recovery repayment pressure. Government stimulus agencies (`"government stimulus agencies"`) spend the entire transfer on firm output in the same year.
 
-**An example.** Last year unemployment was 12 per cent, popular resistance 0.5 and the deficit 5 per cent of all income. The spending stood at 1 per cent of all income. A fifth of it runs out, which leaves 0.8 per cent. Resistance adds 0.16 × 0.074 × 0.5 = 0.59 per cent, and the deficit takes away 0.03 × 0.05 = 0.15 per cent. The spending is now 1.24 per cent of all income.
+**Example.** Suppose prior stimulus stood at 1.00 per cent of total income, and last year had 12 per cent unemployment (`gap ≈ 0.074`), `resistance = 0.5`, and a 5 per cent budget deficit. Expiring one fifth leaves `0.80%`; popular resistance adds `0.16 × 0.074 × 0.5 ≈ 0.59%`; and deficit pushback trims `0.03 × 0.05 = 0.15%`, bringing active stimulus to `1.24%` of total income.
 
 ### Settings
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `respond` | 0.16 | The yearly rise of spending, as a part of all income, for each unit of gap at full resistance. 0 switches the module off. | Auerbach and Yagan (2024), Appendix Table A-1, panel (b), primary outlays, 1984 to 2024 without the second half of 2020: 0.082 of potential output a half-year for each unit of the output gap, so 0.16 a year. The halves of the span give 0.13 (2004 to 2024) to 0.16 (1984 to 2003) a year (Table 2). The source measures what Congress did on average; that it is the response at full resistance is this model's own reading. |
-| `withdraw` | 0.03 | The yearly fall of spending, as a part of all income, for each unit of last year's deficit as a part of all income | The same column: 0.016 a half-year for each unit of the surplus projected for the next five years. The halves of the span give -0.08 (2004 to 2024) to 0.17 (1984 to 2003) a year. The source measures the response to a projected surplus; the model uses last year's deficit. |
-| `lasts` | 5 | The years that one year's spending runs, on average | The five years over which the same measure is averaged |
-| `usual_unemployment` | 0.05 | Unemployment at which there is no gap | The usual level of the resistance module. It takes the place of the potential output of the source. |
+| `respond` | 0.16 | Yearly stimulus added (share of total income) per unit of employment gap at full resistance; `0` disables the module | Auerbach and Yagan (2024, Appendix Table A-1, 1984–2024 excluding H2 2020): `0.082` per half-year (`0.16` per year; sub-periods `0.13` to `0.16`). Scaling by `resistance` is this model's choice. |
+| `withdraw` | 0.03 | Yearly stimulus cut (share of total income) per unit of prior-year deficit share | Auerbach and Yagan (2024, same table): `0.016` per half-year (`0.03` per year; sub-periods `-0.08` to `0.17`), using realized prior-year shortfall in place of projected surplus. |
+| `lasts` | 5 | Average duration in years before stimulus programmes expire | Five-year legislative window of Auerbach and Yagan (2024) |
+| `usual_unemployment` | 0.05 | Baseline unemployment rate above which an employment gap opens | Matches the resistance module's baseline unemployment rate |
 
 ### What it reads from other modules and what it gives them
 
-It reads `unemployment` and `government` (the government's one account) from the core, and `resistance` from the resistance module (module 8).
+It reads `unemployment` and `government` from the core, and `resistance` from module 8.
 
-It names one party, "organs buying in a slump", for the government agencies that buy in a slump. The party spends all it receives on what firms sell. The module records one transfer, from the government to those agencies, and reports the same amount as a gap in the government's one account, which owners lend.
-
-It publishes three numbers. No module reads them.
+It registers one purchasing party (`"government stimulus agencies"`), records a government-to-agency transfer spent on firm output in the same year alongside matching owner lending to the government, and publishes three scalar figures (read by no other module):
 
 | Name in the code | What it is |
 |---|---|
-| `slump_spending` | The spending, as a part of all income |
-| `slump_spending_pressed` | The year's rise from popular resistance, as a part of all income |
-| `slump_spending_withdrawn` | The year's fall from last year's deficit, as a part of all income |
+| `slump_spending` | Active counter-cyclical government purchases as a share of total income |
+| `slump_spending_pressed` | Yearly stimulus added from unemployment and popular resistance, as a share of total income |
+| `slump_spending_withdrawn` | Yearly stimulus cut from last year's budget deficit, as a share of total income |
 
 ### What it changes in the default run
 
-Leaving it out moves no figure by more than the difference between seeds.
+Leaving the module out changes no headline figure by more than cross-seed variation; over the last 20 years across seeds 0 to 5, active stimulus (`slump_spending`) averages 0.03 per cent of income.
 
-Its own figures, averaged over the last 20 years and the six seeds: spending pressed in a slump 0.03 per cent.
-
-"What each module changes in the default run", near the start of this file, says how these figures were measured.
+See "What each module changes in the default run" near the start of this file for the measurement protocol.
 
 ### What is known to be wrong or untested
 
-- **Using resistance as the pressure is a rule made for this model.** US data give what Congress did, and not the pressure behind it. The module reads the response in the data as the response at full resistance, so it is weaker than in the data whenever resistance is below 1.
-- **The response is the same in every slump.** US data show that it changed: in 1984 to 2003 a deficit cut outlays as fast as a gap raised them, and after 2004 neither moved them. With `withdraw` at 0.17, as in 1984 to 2003, the spending never builds up in the runs below.
-- **Other choices in a slump are missing.** US data show rescues of banks and large firms, cuts in taxes on owners and military orders. The risk shaping module books a rescue as a fall in risk, and no money moves. The rule does not say for whom the government agencies buy, and it pays nothing to wage earners. The redistribution module (module 44) pays wage earners at all times, not only in a slump.
-- **Several readings of the data are this model's own choices.** A change averaged over five years is read as spending of which a fifth ends each year. Two half-years make a year. Last year's deficit takes the place of the surplus that was projected.
-- **The gap uses the unemployment that the core works out.** The core leaves public employees outside the working population. So public hiring lowers the gap only by taking people out of work into paid work, and it hides no one from the gap.
+- **Scaling by `resistance` dampens the empirical response.** Because `resistance` rarely approaches 1, effective stimulus is weaker than the average congressional response estimated in US data.
+- **Fixed parameters ignore historical regime shifts** between strong deficit pushback (`withdraw ≈ 0.17` in 1984–2003, under which automatic slump deficits wipe out new stimulus) and near-zero responsiveness after 2004.
+- **Only general goods purchases are modelled.** Cash bailouts, tax cuts on owners, military procurement, and household stimulus cheques are omitted here (cash transfers to wage earners live in module 44, `redistribution`).
+- **Geometric decay (`1 ÷ lasts`) and lagged realized deficits** approximate Auerbach and Yagan's 5-year legislated averages and CBO surplus projections.
+- **Interaction with public hiring.** When emergency public hiring in `privatisation` is active, unemployment stays near 5 per cent and `slump_spending` barely fires (across 50 random module subsets at 30,000 firms, median unemployment change is 0, with the largest drops — from ~30% to ~22% — occurring in subsets without `privatisation`). With public hiring disabled (`privatisation.build = 0`, seed 0), stimulus activates once unemployment passes 5 per cent, reaching 2.2 per cent of income by year 60 and trimming peak unemployment slightly, though total government borrowing per point of high unemployment (`0.46–0.58%` of income) remains below the post-1948 US federal figure (`1.6%` of output in years with `u ≥ 7%`, OMB).
 
-- **With public hiring on, the module does almost nothing.** Unemployment then stays near or below 5 per cent, so there is hardly any gap. With every module on, from 30,000 firms, unemployment over the last 20 years is 3.4 to 4.1 per cent over six seeds, against 3.5 to 4.1 without the module. From 300,000 firms it is 5.8 and 5.3 per cent (seeds 0 and 1), against 5.7 and 5.6. In 50 random mixes of modules (30,000 firms, seed 0), the median change is 0. Six mixes changed by more than 1 point, and the three largest changes are falls, from about 30 to about 22 per cent, in mixes without the privatisation module and so without public hiring. No mix stopped.
-- **With public hiring off, it acts late and stops when the slump ends.** This is `build` 0 in the privatisation module, from 30,000 firms, seed 0. Unemployment passes 5 per cent in year 46. The spending starts in year 47 and reaches 2.2 per cent of all income in year 60, when resistance is 0.52. Unemployment peaks at 16.3 per cent in year 58, against 17.3 per cent in year 59 without the module. Carried on to 100 years, the run recovers: unemployment is below 5 per cent in years 64 and 65, and the spending falls from 2.4 per cent of income in year 61 to 0.4 per cent in year 67. The next slump is deeper. Over years 73 to 92, unemployment averages 20.9 per cent, against 27.1 per cent without the module, and the spending reaches 8 per cent of income. Both runs stop in year 95: with the module the government's loan is not a finite number, and without it the war premium of the coalitions module is not. Over the last 20 of 60 years, seeds 0 and 1, unemployment is 9.2 and 10.6 per cent, against 9.0 and 11.1.
-- **A deficit hardly holds it back at the default.** With `withdraw` at 0.17, as in 1984 to 2003, the deficit that a slump brings by itself takes away all that resistance adds, and the spending never builds up (public hiring off, seeds 0 and 1).
-- **The government still borrows less for each point of unemployment than in US data after 1945.** In the federal accounts (Office of Management and Budget), the deficit was 0.26 per cent of output for each point of unemployment above 5 per cent in 1931 to 1936, and 1.6 in the years after 1948 with unemployment of 7 per cent or more. That is about six times as much, not fourteen. In the runs with public hiring off, in years with unemployment of 7 per cent or more, the government borrowed 0.46 and 0.58 per cent of income for each point (seeds 0 and 1), against 0.35 and 0.46 without the module. In the 50 mixes it was 0.57 against 0.38.
+Expected behaviour: when a downturn pushes unemployment above 5 per cent alongside rising popular resistance, deficit-financed government purchases expand, cushioning demand and widening the deficit, then sunset within a few years once employment recovers; when resistance is weak, downturns trigger little discretionary stimulus.
 
-What should happen: in a slump, popular resistance rises and government agencies buy more from firms with money that owners lend. This spending should lower unemployment, and the deficit should grow. When unemployment falls below 5 per cent, the spending should run out within a few years. When resistance is low, a slump should bring little spending.
+---
+
 ## 44. Redistribution
 
 Name in the model: `redistribution`
@@ -6709,47 +6650,65 @@ What should happen: when resistance is high for some years, the law should grow,
 
 ---
 
-## 45. People by age, retired people, and Social Security
+## 45. Demographics, retirement and Social Security
 
 Name in the model: `ages`
 
 ### What it is about
 
-Without this module everybody is of working age, and the working population grows at a rate typed in. This module counts people at each age from 20 to 100. People of 20 to 64 are of working age; they work or are out of work, earn wages and pay into pensions and Social Security. People of 65 and over are retired; they receive Social Security and pensions and spend all they receive.
+Without this module, everyone in the model is of working age and the labour force grows at a fixed exogenous rate. This module tracks single-year age cohorts from 20 to 100, distinguishing working-age adults (ages 20–64) — who supply the labour force, earn wages, and fund pensions and Social Security — from retirees (ages 65 and over), who receive Social Security benefits and private pension payouts and spend all receipts on consumption.
+
+### What the theory says
+
+*Capital as Power* (2009), Chapter 14 ("Differential accumulation and dominant capital"), distinguishes corporate control from wage earners' retirement claims: household "savings and pensions" are assets intended for consumption that "give their owners little or no control over other people". Social Security is modelled accordingly as a statutory pay-as-you-go claim by retirees on current wages rather than ownership of capital; funded occupational and private pensions that hold corporate shares are tracked separately in the owners module (module 18).
 
 ### What the module does each year
 
-1. **Everybody who survives is a year older.** At each age a part dies, at the death rate of that age. People who turn 65 retire.
-2. **People reach 20, and people come from abroad.** Each is a fixed part of the working population; those from abroad are spread over the ages 20 to 44.
-3. **The working population grows as the people of working age do.** The module publishes the growth. The proletarianization module adds the people it draws into wage work. Without that module, this module sets the growth itself.
-4. **Social Security is paid as you go.** Each retired person receives 0.307 of the wage. Wage earners pay for it in the same year, by a tax on wages that each year is what the benefits cost. The core records one payment, from wage earners to retired people. There is no trust fund. Pay to people out of work (the sales module) and pensions (module 18) are separate.
-5. **Unemployment is measured on the people of working age.**
-
-Retired people are a party that holds no money. The sales module counts what they receive with what wage earners have to spend.
+1. **Ageing, mortality, and retirement.** Survivors advance one year in age after age-specific mortality (`data/ages.csv`), with survivors aged 100 and over remaining in the 100+ bracket. Survivors turning 65 move from the working-age population into retirement.
+2. **Cohort entry and net migration.** New 20-year-olds enter each year as a fixed fraction (`come_of_age`) of the labour force, and net working-age immigration (`migration`) is added evenly across ages 20–44.
+3. **Demographic workforce growth.** Cohort entry, migration, mortality, and retirement determine `ages_natural_increase`, the annual demographic growth rate of the working-age population. When the proletarianization module (module 26) is active, it adds newly proletarianized workers on top of `ages_natural_increase`; otherwise, this module sets `workforce_growth` directly. At the start of each step, the 20–64 cohorts are rescaled to remain aligned with any workforce changes made by other modules.
+4. **Pay-as-you-go Social Security.** Each retiree receives `benefit × wage` per year, funded in the same year by a payroll tax on taxable wages (`Transfer` from `WAGE_EARNERS` to `RETIRED`). No trust fund is held, as the US Social Security trust fund holds non-marketable intragovernmental Treasury securities. Unemployment benefits (sales module) and funded pension payouts (owners module) are accounted separately.
+5. **Consumption and unemployment.** Retirees (`RETIRED`) hold no cash balances and spend all receipts on consumer goods (sales module). Unemployment continues to be measured over the working population.
 
 ### Settings
 
-The working population is the US civilian labour force (BLS), and people of each age are counted against it. The labour force is a fixed part of the people of 20 to 64, the part of 2000. Populations by age are the Census Bureau's resident estimates for 1 July: the intercensal estimates for 2000 to 2009 and Vintage 2019 for 2010 to 2020. The file `data/ages.csv` holds the start and the death rates.
+The model's working population corresponds to the US civilian labour force (`CLF16OV`, BLS), with labour-force participation among ages 20–64 held constant at its year-2000 ratio. Single-year population counts come from US Census Bureau 1 July resident estimates (2000–2009 intercensal estimates and Vintage 2019 for 2010–2020), stored alongside mortality rates in `data/ages.csv`.
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| people at each age at the start | `data/ages.csv` | People at each age from 20 to 100 against the labour force | Census, 2000. People of 85 and over, counted together, are spread over 85 to 100 by the shape of 2010 |
-| death rate at each age | `data/ages.csv` | The chance of dying within a year | Social Security Administration, period life table for 2019 (2022 Trustees Report), men and women weighted by the Census count of 2019 |
-| `come_of_age` | 0.0282 | People who reach 20 in a year, against the labour force | People aged 19 against the labour force, 2000 to 2019 |
-| `migration` | 0.0039 | People of working age from abroad, less those who leave, against the labour force | The change of people aged 20 to 64, less those who reached 20, plus those who turned 65 and those who died, 2000 to 2019 |
-| `benefit` | 0.307 | Social Security for each retired person, as a part of the wage | BEA Social Security benefits to persons against the Census count of people of 65 and over and BEA wages per full-time employee, 2010 to 2019. It includes disability benefits |
+| Initial age cohorts | `data/ages.csv` | Population at each single year of age from 20 to 100 per unit of labour force | US Census, 2000 (with the 85+ bracket disaggregated across ages 85–100 using the 2010 age profile) |
+| Mortality schedule | `data/ages.csv` | Annual probability of death at each age from 20 to 100 | SSA 2019 period life table (2022 Trustees Report), averaged across men and women using 2019 Census weights |
+| `come_of_age` | 0.0282 | Annual inflow of 20-year-olds relative to the labour force | 19-year-old population divided by civilian labour force, 2000–2019 mean |
+| `migration` | 0.0039 | Annual net working-age immigration (ages 20–44) relative to the labour force | Implied annual net migration among ages 20–64 relative to the labour force, 2000–2019 mean |
+| `benefit` | 0.307 | Annual Social Security benefit per retiree as a share of the average wage | BEA Social Security benefits to persons (`W823RC1`) per resident aged 65+, divided by BEA wages per full-time equivalent employee (Table 6.6), 2010–2019 mean (includes disability benefits) |
+
+### What it reads from other modules and what it gives them
+
+It reads `workforce` and `wage` from `L.shared` (and checks whether `proletarianization_rate` is present in `L.accounts`).
+
+During `register()`, it creates the `RETIRED` party and initializes `retired` and `retired_death` so the owners module (module 18) can size initial pension liabilities consistently. Each year it publishes seven numbers:
+
+| Name in the code | What it is | Who reads it |
+|---|---|---|
+| `retired` | Number of retirees (aged 65+) at the start of the year, in workforce units | Owners module (module 18) |
+| `retired_ratio` | Ratio of retirees (65+) to the working population | Nobody |
+| `retiring_part` | Share of the working-age population turning 65 this year | Owners module (module 18) |
+| `retired_death` | Average annual mortality rate among retirees | Owners module (module 18) |
+| `ages_natural_increase` | Annual demographic growth rate of the working-age population | Proletarianization module (module 26) |
+| `social_security_rate` | Payroll tax rate on taxable wages funding this year's Social Security benefits | Nobody |
+| `social_security_paid` | Total Social Security benefits paid as a share of the private wage bill | Nobody |
 
 ### What it changes in the default run
 
-People of 65 and over were 0.246 of the US labour force in 2000, 0.263 in 2010 and 0.331 in 2019. With the people of 2000 and these rates alone, a run passes through 0.263 in year 10 and 0.318 in year 19 and settles near 0.38. In the default run the working population also grows by the people the proletarianization module draws in, so the ratio is lower. Social Security by itself changes nothing else in a run: wage earners pay it and retired people spend it.
+In US data, residents aged 65 and over rose from 0.246 of the civilian labour force in 2000 to 0.263 in 2010 and 0.331 in 2019. Driven by demographic rates alone from the 2000 age profile, the simulated ratio passes through 0.263 in year 10 and 0.318 in year 19 before settling near 0.38; in the default run, ongoing inflows from `proletarianization` expand the working-age base and keep the ratio lower. Because wage earners and retirees both spend their disposable income within the year, the pay-as-you-go Social Security transfer is demand-neutral on its own.
 
 ### What is known to be wrong or untested
 
-- **The labour force is a fixed part of the people of working age.**
-- **People under 20 are not counted:** they join at 20 at a fixed rate, so a large generation does not have children in the model.
-- **Death rates are those of 2019 for the whole run.**
-- **Retired people do not work, borrow or save.**
-- **The benefit includes disability benefits,** so it is a rough figure.
+- **Fixed participation rate:** labour-force participation within ages 20–64 stays at its year-2000 ratio.
+- **Exogenous cohort entry:** ages under 20 are not modelled dynamically, so large generations do not produce echo cohorts twenty years later.
+- **Static mortality:** 2019 age-specific death rates are held constant across the entire run.
+- **Pure consumption by retirees:** retirees neither work, borrow, nor save.
+- **Disability benefits folded into `benefit`:** BEA `W823RC1` includes disability payments to working-age recipients alongside retirement benefits.
 
 ---
 

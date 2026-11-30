@@ -1,160 +1,140 @@
-"""Module 43: spending in a slump.
+"""Module 43: counter-cyclical government spending.
 
-THE RULE IN PLAIN WORDS
+HOW THE MODULE WORKS
 
-Without this module the government spends more in a slump only automatically: the taxes at rates in
-law bring in less, and pay to people out of work rises. Nobody decides to spend. This module adds
-the decision. Popular resistance presses government agencies to buy from firms when many people are
-out of work, and a deficit presses them to stop.
+Without this module, fiscal stabilization in a downturn is purely automatic: statutory tax
+revenues fall with income while unemployment benefits rise. This module adds discretionary
+counter-cyclical government purchases. High unemployment combined with popular resistance
+presses the government to spend more, while budget deficits create pressure to wind that
+spending back.
 
-  1. The gap. Each year the module reads last year's unemployment. The gap is how far the firms'
-     employment fell short of the employment at the usual level of unemployment, as a part of
-     that employment. In the model a firm's output is its employees, so this is also how far
-     output fell short. With unemployment at 12 per cent and the usual level at 5, the gap is
-     7 ÷ 95, about 0.074. Below the usual level the gap is 0.
-  2. The pressure for spending. Spending pressed in a slump rises, as a part of all income, by
-     `respond` times the gap times last year's popular resistance. With resistance at 0.5 and a
-     gap of 0.074, it rises by 0.16 × 0.074 × 0.5, about 0.6 per cent of all income.
-  3. The pressure against it. Spending falls, as a part of all income, by `withdraw` times last
-     year's deficit of the government's one account as a part of all income. The deficit is what
-     the taxes at rates in law left the government short, before it repaid the holders of the
-     debt. With a deficit of 5 per cent of income, spending falls by 0.03 × 0.05, 0.15 per cent of
-     income. A surplus raises nothing here: after a surplus the debt module has owners cut the
-     rates in law.
-  4. Spending runs out. Each year a fifth (one over `lasts`) of the spending ends, as programmes
-     passed for a few years end. A rise kept up for five years therefore adds about five times the
-     yearly rise. Only the spending this module added can be withdrawn, so it cannot fall below
-     zero. The pay of public employees, the pay to people out of work and the interest on the
-     debt are set by their own modules and are not withdrawn here.
-  5. Who pays and who receives. Government agencies buy what firms sell with all they receive, in
-     the same year. The government pays them. No tax is raised for it: the spending is a gap in
-     the government's one account, so owners lend the government the money (see "The record of
-     transfers" in modules.md). The debt module counts it in the deficit, moves the rates in law
-     after it as after any deficit, and adds it to the debt whose holders press for repayment in
-     a recovery.
-  6. Readouts. The module publishes the spending, the year's rise and the year's fall from the
-     deficit, each as a part of all income.
+Each year the module updates stimulus spending (tracked as a share of total private income,
+firm earnings plus the wage bill):
 
-Nothing in the rule comes from outside the model. Unemployment comes from the core (core.py, which keeps the list of
-firms and does the bookkeeping), resistance from the resistance module and the deficit from the government's account.
+  1. Employment gap (`gap`). Using last year's unemployment rate `u`, the shortfall below normal
+     employment (`1 - usual_unemployment`) is `max(u - usual_unemployment, 0) / (1 - usual_unemployment)`.
+     Because firm output in the model is proportional to employment, this also represents the
+     output gap. At 12% unemployment vs a 5% baseline, `gap = 7 / 95 ≈ 0.074`; at or below 5%,
+     `gap = 0`.
+  2. Pressure for stimulus (`pressed`). Discretionary spending rises by `respond * gap * resistance`
+     as a share of total income. At `resistance = 0.5` and `gap = 0.074`, stimulus rises by
+     `0.16 * 0.074 * 0.5 ≈ 0.6%` of total income.
+  3. Deficit pushback (`withdrawn`). Discretionary spending is cut by `withdraw * deficit`, where
+     `deficit` is last year's statutory budget shortfall before debt repayments, divided by total
+     income. Budget surpluses do not increase stimulus here; instead, the debt module uses
+     surpluses to lower statutory tax rates.
+  4. Programme expiry. Each year `1 / lasts` (one fifth by default) of prior stimulus expires as
+     multi-year spending bills sunset. Deficit pushback can only remove spending added by this
+     module, so stimulus spending never turns negative; regular public payrolls, unemployment
+     benefits, and debt interest are governed by their own modules.
+  5. Deficit financing and purchases. No dedicated tax is levied for this spending. Owners lend
+     the full amount to the government (`lend_to_government`), adding to public debt, and
+     government stimulus agencies (`AGENCIES`) spend the entire transfer on firm output in the
+     same year.
+  6. Readouts. Publishes active stimulus (`slump_spending`), the year's addition
+     (`slump_spending_pressed`), and the year's deficit-driven cut (`slump_spending_withdrawn`),
+     all as shares of total income.
 
-WHAT IT IS BASED ON
+THEORETICAL AND EMPIRICAL BASIS
 
-  - Capital as Power, chapter 17, the note on the political business cycle. Kalecki "argued that
-    liberal governments know how to achieve full employment and defuse the business cycle — but
+  - Capital as Power (2009), Chapter 17, note on the political business cycle (citing Kalecki):
+    liberal governments "know how to achieve full employment and defuse the business cycle — but
     are unable to do so politically. Torn between their need to maintain their popular legitimacy
     on the one hand and to protect the capitalist class on the other, their policies often end up
-    contributing to the business cycle rather than alleviating it." Parts 2 and 3 are the two
-    sides of that sentence.
-  - Bichler and Nitzan, "Can Capitalists Afford Recovery?" (2014), "Fiscal Policy". After 2008
-    "policymakers have let budget deficits skyrocket", in an intervention "based mostly on tax
-    cuts and automatic stabilizers. And as we can see, it was hastily reversed." The reversal
-    "came not because their economies were finally booming or because the economists had come up
-    with some new theoretical insight, but because of the public debt."
-  - Sandy Brian Hager, Public Debt, Inequality, and Power (2016), chapter 6, "Who Rules the Debt
-    State?", after Kalecki: "government pursuit of full employment through debt financing
-    encounters political opposition from big business, whose power to discipline government and
-    society depends on its abilities to withdraw investment and to sack workers". Chapter 1: "the
-    interests of wealthy households and large corporations are best served by an austerity program
-    of social spending cuts".
+    contributing to the business cycle rather than alleviating it." Steps 2 and 3 represent the
+    two sides of that tension.
+  - Bichler and Nitzan, "Can Capitalists Afford Recovery?" (2014), "Fiscal Policy": post-2008
+    deficit spending was "hastily reversed ... not because their economies were finally booming
+    or because the economists had come up with some new theoretical insight, but because of the
+    public debt".
+  - Sandy Brian Hager, Public Debt, Inequality, and Power (2016), Chapters 1 and 6: debt-financed
+    full-employment policy faces opposition from large business and major bondholders, whose
+    interests favour fiscal retrenchment.
   - Alan Auerbach and Danny Yagan, "Robust Fiscal Stabilization" (Brookings Papers on Economic
-    Activity, 2024), the column for primary outlays of Table 2 and of Appendix Table A-1. They
-    regress the change in United States federal primary outlays that Congress legislated in each
-    half-year, as a part of potential output and averaged over the next five years, on the output
-    gap of the quarter before and on the surplus that the Congressional Budget Office projected.
-    Over the whole span, 1984 to 2024 (without the half-year of the first pandemic law):
-      - for each unit of output gap, legislated outlays rose by 0.082 of potential output in a
-        half-year (standard error 0.050). Two half-years give `respond`, 0.16 a year;
-      - for each unit of projected surplus, legislated outlays rose by 0.016 in a half-year
-        (standard error 0.034), so a deficit cut them a little. Two half-years give `withdraw`,
-        0.03 a year.
-    The two halves of the span differ. In 1984 to 2003 the figures are 0.081 (0.021) and 0.086
-    (0.021): a deficit cut outlays as fast as a gap raised them. In 2004 to 2024 they are 0.063
-    (0.057) and -0.042 (0.061): "Congressional responses to both the budget and the economy have
-    statistically disappeared". So US data support `respond` from about 0.1 to 0.2 and
-    `withdraw` from about 0 to 0.17. The span measured, five years, gives `lasts`. The same table
-    gives the response of revenues, which this module leaves to the debt module.
+    Activity, 2024), Table 2 and Appendix Table A-1 (primary outlays, 1984–2024 excluding the
+    first pandemic half-year):
+      - Legislated 5-year-average federal primary outlays rose by 0.082 of potential output per
+        half-year (SE 0.050) per unit of prior-quarter output gap, giving `respond = 0.16` per
+        year across two half-years.
+      - Legislated outlays moved by +0.016 per half-year (SE 0.034) per unit of projected CBO
+        surplus (so deficits trimmed outlays), giving `withdraw = 0.03` per year. Across
+        sub-periods, `withdraw` ranged from ~0.17/year (1984–2003) to statistically zero
+        (2004–2024).
+      - The 5-year legislative horizon gives `lasts = 5.0`.
+  - Historical US recessions (1936–1938 and 2010–2015, OMB and BLS series) show fiscal tightening
+    while unemployment remained high, and neither the Employment Act of 1946 nor the Humphrey-
+    Hawkins Act of 1978 enforced a binding unemployment target. Accordingly, the module does not
+    target a fixed unemployment rate.
 
-  US data on slumps show withdrawal while unemployment was high. From
-  1936 to 1938 the federal deficit fell from 5.1 to 0.1 per cent of output while unemployment went
-  from 16.9 to 19.0 per cent, and the payroll tax on wage earners began. From 2010 to 2015 the
-  deficit fell from 8.6 to 2.4 per cent of output while unemployment fell from 9.6 to 5.3 per cent
-  (Office of Management and Budget and Bureau of Labor Statistics series). Neither the Employment
-  Act of 1946 nor the Full Employment and Balanced Growth Act of 1978 made the government spend:
-  the first sets no number, and the second set 4 per cent unemployment by 1983, when it was 9.6.
-  So the rule has no level of unemployment that it spends towards.
+MODELLING CHOICES AND LIMITATIONS
 
-RULES MADE FOR THIS MODEL
-
-These are this model's own choices:
-  - Multiplying the response to the gap by popular resistance. US data give the response of
-    Congress, and not the pressure behind it. Reading the response in the data as the response
-    at full resistance makes the rule weaker than the data whenever resistance is below 1.
-  - Reading a change averaged over five years as spending of which a fifth ends each year, and
-    counting two half-years as a year.
-  - Using last year's deficit of the whole account in place of the surplus that was projected.
-  - Letting a deficit withdraw only the spending this module added.
-  - Measuring the gap from the usual level of unemployment of the resistance module, 5 per cent,
-    in place of the potential output of the source.
-
-WHAT IS MISSING
-
-The government agencies buy from all firms through the sales account. US data show other choices in a slump
-that are not here: bailouts of banks and large firms paid in money (the risk shaping module
-books a bailout as a fall in risk, and no money moves), cuts in taxes on owners, military orders,
-and transfers to wage earners. The rule does not say for whom the government agencies buy.
+  - Scaling the empirical congressional response by `resistance` is a modelling choice; because
+    `resistance < 1` in most years, effective stimulus is smaller than the average historical
+    response unless resistance is maximal.
+  - Approximating 5-year legislated outlay averages via annual geometric decay (`1 / lasts`),
+    using last year's realized shortfall in place of projected surpluses, and measuring the gap
+    relative to `usual_unemployment` (5%) are simplifications made for this model.
+  - All purchases flow through the general government industry mix in the sales module rather
+    than targeted bailouts, tax cuts, or household transfers.
 """
 from core import Transfer, Publish, lend_to_government, GOVERNMENT
 from modules.debt import REPAID, PROCEEDS
 
-ORGANS = "organs buying in a slump"   # the government agencies that buy in a slump: a party that spends all it receives, in the same year, on what firms sell
-BOUGHT = "purchases pressed in a slump"
-LENT = "lent to the government for purchases in a slump"
+AGENCIES = "government stimulus agencies"   # purchasing party that spends all receipts in the same year on firm output
+BOUGHT = "counter-cyclical government purchases"
+LENT = "lent to the government for counter-cyclical purchases"
 
 
 class SlumpSpending:
     name = "slump_spending"
     reads = ("unemployment", "resistance", "government")
     supplies = ("slump_spending", "slump_spending_pressed", "slump_spending_withdrawn")
-    figures = {                   # what the workbench calls each published number: label, unit, note
-        "slump_spending": ("Spending pressed in a slump", "share", "What government agencies buy from firms because popular resistance pressed for it in a slump, as a part of all income."),
-        "slump_spending_pressed": ("Rise of spending in a slump", "share", "The year's rise of that spending, from popular resistance and unemployment, as a part of all income."),
-        "slump_spending_withdrawn": ("Spending withdrawn for the deficit", "share", "The year's fall of that spending, from last year's deficit, as a part of all income."),
+    figures = {
+        "slump_spending": ("Counter-cyclical spending", "share", "Discretionary government purchases from firms added during downturns, as a share of total income."),
+        "slump_spending_pressed": ("Stimulus added", "share", "Yearly increase in counter-cyclical spending driven by unemployment and popular resistance, as a share of total income."),
+        "slump_spending_withdrawn": ("Stimulus withdrawn", "share", "Yearly cut in counter-cyclical spending driven by last year's budget deficit, as a share of total income."),
     }
 
     def __init__(self, respond=0.16, withdraw=0.03, lasts=5.0, usual_unemployment=0.05):
-        self.respond = respond        # rise of spending, as a part of all income, a year, per unit of output gap at full resistance (Auerbach and Yagan 2024, Appendix Table A-1, outlays, 1984 to 2024: 0.082 a half-year); 0 switches the module off
-        self.withdraw = withdraw      # fall of spending, as a part of all income, a year, per unit of last year's deficit as a part of all income (the same column: 0.016 a half-year)
-        self.lasts = lasts            # years over which the spending of one year runs, on average (the five-year span of the same measure)
-        self.usual_unemployment = usual_unemployment   # unemployment at which there is no gap (the resistance module's usual level)
-        self.part = 0.0               # spending pressed in a slump, as a part of all income
+        self.respond = respond                         # yearly stimulus added (share of income) per unit of employment gap at full resistance (Auerbach and Yagan 2024); 0 disables
+        self.withdraw = withdraw                       # yearly stimulus cut (share of income) per unit of prior-year deficit share (Auerbach and Yagan 2024)
+        self.lasts = lasts                             # average duration in years before stimulus programmes expire
+        self.usual_unemployment = usual_unemployment   # baseline unemployment rate above which an employment gap opens
+        self.part = 0.0                                # current counter-cyclical spending as a share of total income
 
     def start(self, L):
-        L.add_party(ORGANS, buys=True)
+        L.add_party(AGENCIES, buys=True)
         return {key: 0.0 for key in self.supplies}
 
     def propose(self, L, rng):
-        A = L.accounts
-        wage = L.shared["wage"]
-        income = float(L.earnings().sum()) + L.wage_bill()
-        # part 1: last year's gap of output below the output at the usual level of unemployment
-        u = float(A.get("unemployment", 0.0))
-        gap = max(u - self.usual_unemployment, 0.0) / (1.0 - self.usual_unemployment)
-        # part 2: popular resistance presses for spending
-        pressed = self.respond * gap * float(A.get("resistance", 0.0))
-        # part 3: last year's deficit of the one account, before the holders of the debt were repaid
-        gaps = A.get("government", {}).get("gaps", {})
-        short = sum(gaps[k] for k in sorted(gaps) if k not in (REPAID, PROCEEDS))
-        deficit = max(short, 0.0) / income if income > 0 else 0.0
-        # part 4: a part of the spending runs out, and only what is left can be withdrawn
-        left = self.part * (1.0 - 1.0 / self.lasts) + pressed
-        withdrawn = min(self.withdraw * deficit, left)
-        self.part = left - withdrawn
-        spend = self.part * income
-        changes = [Publish("slump_spending", self.part, self.name),
-                   Publish("slump_spending_pressed", pressed, self.name),
-                   Publish("slump_spending_withdrawn", withdrawn, self.name)]
-        if spend > 0:                 # part 5: owners lend the government what the government agencies buy
+        accounts = L.accounts
+        total_income = float(L.earnings().sum()) + L.wage_bill()
+
+        # 1. Employment shortfall below baseline employment
+        unemployment = float(accounts.get("unemployment", 0.0))
+        employment_gap = max(unemployment - self.usual_unemployment, 0.0) / (1.0 - self.usual_unemployment)
+
+        # 2. Upward pressure from unemployment and popular resistance
+        pressed = self.respond * employment_gap * float(accounts.get("resistance", 0.0))
+
+        # 3. Downward pressure from last year's statutory budget shortfall (excluding debt principal repayments and privatisation proceeds)
+        gaps = accounts.get("government", {}).get("gaps", {})
+        shortfall = sum(gaps[k] for k in sorted(gaps) if k not in (REPAID, PROCEEDS))
+        deficit_share = max(shortfall, 0.0) / total_income if total_income > 0 else 0.0
+
+        # 4. Sunset 1/lasts of prior stimulus, add new stimulus, and cap deficit cuts at remaining stimulus
+        remaining = self.part * (1.0 - 1.0 / self.lasts) + pressed
+        withdrawn = min(self.withdraw * deficit_share, remaining)
+        self.part = remaining - withdrawn
+        spend = self.part * total_income
+
+        changes = [
+            Publish("slump_spending", self.part, self.name),
+            Publish("slump_spending_pressed", pressed, self.name),
+            Publish("slump_spending_withdrawn", withdrawn, self.name),
+        ]
+        if spend > 0:
+            # 5. Deficit-finance the stimulus via owner lending and spend it on firm output in the same year
             changes += lend_to_government(LENT, float(spend), L, GOVERNMENT, self.name)
-            changes.append(Transfer(BOUGHT, payer=GOVERNMENT, receiver=ORGANS, source=self.name, amount=float(spend)))
+            changes.append(Transfer(BOUGHT, payer=GOVERNMENT, receiver=AGENCIES, source=self.name, amount=float(spend)))
         return changes
