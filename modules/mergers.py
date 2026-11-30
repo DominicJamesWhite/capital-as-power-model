@@ -83,7 +83,15 @@ class Mergers:
         hyped = L.accounts.get("merger_hype", 1.0)     # takeover "thrives on investors' hype" (another module); 1 without it
 
         n_ind, n_sec = L.sector_of.size, int(L.sector_of.max()) + 1
-        appetite = np.broadcast_to(np.asarray(L.accounts.get("merger_appetite", 1.0), dtype=float), n_sec)
+        raw_app = np.asarray(L.accounts.get("merger_appetite", 1.0), dtype=float)
+        if raw_app.ndim == 0:
+            firm_appetite = float(raw_app)
+        elif raw_app.size == n_ind:
+            firm_appetite = raw_app[ind]
+            if "coalition" in L.extra:
+                firm_appetite = np.where(L.extra["coalition"] == 1, 1.0, firm_appetite)
+        else:
+            firm_appetite = np.broadcast_to(raw_app, n_sec)[sec]
         # The employees of firms that act alone are free; those of firms that act in concert are held, each firm in
         # proportion to its concert.
         free_w, held_w = n * (1.0 - c), n * c
@@ -102,7 +110,7 @@ class Mergers:
         # of its own (another module); 0 without it
         own = sought_by_buying(L)              # each buyer's own part, when each firm holds back for itself
         held_back = L.accounts.get("bought_not_built", 0.0) * (c > 0) if own is None else own
-        want = (self.base_rate * c + held_back) * n * part * (1 - slow) * appetite[sec] * hyped
+        want = (self.base_rate * c + held_back) * n * part * (1 - slow) * firm_appetite * hyped
         want = want * (1 - L.accounts.get("eruption_stops_buying", 0.0))   # an eruption suspends the buying of firms (another module); 0 without it
         weight = n * c
         pool_open = float((weight * part).sum() / weight.sum()) if weight.sum() > 0 else 0.0

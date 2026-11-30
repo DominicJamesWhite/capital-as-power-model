@@ -28,7 +28,7 @@ COLUMNS = [("firms", "firms", "{:>7.0f}"), ("unemployment", "unemp", "{:>6.1%}")
 COUNT = starts.COUNT
 
 
-def starting_ledger(seed=0, count=None, industries=400, sectors=20):
+def starting_ledger(seed=0, count=None, industries=400, sectors=None):
     """The firms of the stated start in starts.py, in a fixed 400 industries whatever their number, as the
     checks in checks.py are built on. A run of the model has starts.industries_for(count) industries."""
     return starts.starting_ledger(seed, count or COUNT, industries, sectors)

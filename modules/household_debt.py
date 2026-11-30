@@ -187,7 +187,7 @@ WHAT IS MISSING
 """
 import numpy as np
 from core import Transfer, Publish, SetAttribute, top_positions, concert_of, WAGE_EARNERS
-from modules.sales import finance_industries
+from industries import finance_industries
 
 INCOME = "household interest"   # interest from households, for each employee of the firm; the core (core.py, which keeps the list of firms and does the bookkeeping) sets it from the transfer below
 INTEREST = "interest on household debt"
@@ -250,7 +250,7 @@ class HouseholdDebt:
         out["household_debt_principal"] = self.principal
         if self.finance_holds:
             # The firms in finance industries lend to households. A bought firm's loans pass to its buyer.
-            self.finance = finance_industries(k)
+            self.finance = finance_industries(L)
             # The debt at the start is held by the lenders, each by its part of their capitalization.
             weight = self.lenders(L)
             held = self.principal * weight / weight.sum() if weight.sum() > 0 else np.zeros(len(L))

@@ -2052,16 +2052,17 @@ def check_tax_cut():
 def check_starts():
     """The three starts take their first year from the data in data/, and the stated start gives the firms of stage2.py,
     which keeps 400 industries. A run has as many industries as give each the firms of the median US industry, 1,189
-    (2022 Economic Census), rounded to a whole number in each of the 20 sectors and at least 2 in each."""
+    (2022 Economic Census), and at least 40, grouped into real NAICS sectors."""
     import starts
     from stage2 import starting_ledger
     from modules.labour import Labour
     a, b = starting_ledger(3, 2000), starts.starting_ledger(3, 2000, industries=400)
     assert np.array_equal(a.n, b.n) and np.array_equal(a.ind, b.ind) and a.shared == b.shared
     assert starts.firms_per_industry() == 1189
-    for count, k in (2000, 40), (30_000, 40), (100_000, 80), (300_000, 260):
+    for count, k in (2000, 40), (30_000, 40), (100_000, 84), (300_000, 252):
         L = starts.starting_ledger(3, count)
-        assert L.sector_of.size == starts.industries_for(count) == k and np.array_equal(L.sector_of, np.arange(k) % 20)
+        assert L.sector_of.size == starts.industries_for(count) == k and np.array_equal(L.sector_of, L.industries.sector_of)
+        assert int(L.sector_of.max()) + 1 == len(L.industries.sector_codes) and (np.bincount(L.sector_of) > 0).all()
         assert np.array_equal(L.n, starts.starting_ledger(3, count, industries=400).n)   # the industries change no size
     old = starts.conditions("stated")
     assert old["year"] == 0 and old["organised"] is None and old["unemployment"] == 0.05 and old["growth"] == 0.017
@@ -4039,7 +4040,7 @@ def check_sovereign_fund():
                 if mandate == "index":
                     limit_then = np.full(caught["ind"].size, fund.stake_cap)
                 else:
-                    limit_then = np.where(np.isin(caught["ind"], list(fund.strategic_industries)), fund.strategic_stake, 0.0)
+                    limit_then = np.where(fund.strategic_mask(L)[caught["ind"]], fund.strategic_stake, 0.0)
                 assert (caught["stake"][taken > 1e-12] <= limit_then[taken > 1e-12] + 1e-12).all()
                 if mandate == "index":
                     assert (L.extra[ATTRIBUTE] <= fund.stake_cap + 1e-12).all()
@@ -4461,11 +4462,86 @@ def check_inflation_catch_up():
     for _ in range(22):
         m3.step()
     assert 0.20 < m3.L.markup()[0] < 0.205 and np.isclose(m3.L.markup()[2], 0.10, atol=1e-5)
-    print(f"53. Inflation catch-up: at full intensity a firm in concert with its whole industry raises its price 10 "
+    print(f"54. Inflation catch-up: at full intensity a firm in concert with its whole industry raises its price 10 "
           f"per cent, wages rise 5 per cent and a firm alone keeps its markup of 0.100; after 5 years the concerted "
           f"firm reaches a markup of {peak[0]:.3f}, falls to {m_after[0]:.3f} in the first quiet year as wages catch "
           f"up, and returns to {m.L.markup()[0]:.3f} while wages reach {m.L.shared['wage']:.3f} ({1.10 ** 5:.3f}). "
           f"Firms that join or leave a body mid-period end at {m3.L.markup()[0]:.3f} and {m3.L.markup()[2]:.3f}.")
+
+
+def check_industries():
+    """The table of industries gives each industry its BEA code and name, groups industries into real NAICS sectors,
+    separates oil firms from arms firms, and lets modules ask for industries by code or name."""
+    import starts
+    import industries as ind_table
+    from industries import ARMS, OIL_CODES, TECH_CODES, RESOURCE_CODES, oil_firms, arms_firms
+    from modules.coalitions import Coalitions, CONFLICT, TAKEOVER, NONE
+    from modules.force import Force, ORDERED
+    from modules.nature import Nature
+    from modules.sovereign_funds import SovereignFunds
+
+    tab40 = ind_table.table(40)
+    tab400 = ind_table.table(400)
+    assert len(tab40) == 40 and len(tab400) == 400
+    assert np.allclose(tab400.buyer_mix.sum(axis=1), 1.0)
+    assert np.array_equal(tab400.finance, ind_table.finance_industries(400)) and int(tab400.finance.sum()) == 24
+    # Every present sector has at least one industry, and finance industries all sit in NAICS sector 52.
+    assert (np.bincount(tab400.sector_of) > 0).all()
+    fin_sec = tab400.sector_codes.index("52")
+    assert np.array_equal(tab400.sector_of == fin_sec, tab400.finance)
+    # Matching by code, prefix and name; 'oil' never matches 'Mining, except oil and gas' (212).
+    assert np.array_equal(tab400.matching("324"), tab400.matching("petroleum"))
+    assert not any(tab400.codes[i] == "212" for i in tab400.indices("oil"))
+    try:
+        tab400.matching("not_a_real_industry")
+        raise AssertionError("an unknown industry name was accepted")
+    except ValueError:
+        pass
+
+    # Oil firms and arms firms are disjoint groups, and arms firms come from 332, 334 and 3364OT at Census shares.
+    L = starts.starting_ledger(0, 30_000)
+    oil, arms = oil_firms(L), arms_firms(L)
+    assert oil.any() and arms.any() and not (oil & arms).any()
+    arms_codes = {L.industries.codes[i] for i in np.unique(L.ind[arms])}
+    assert arms_codes <= {"332", "334", "3364OT"}
+    oil_codes = {L.industries.codes[i] for i in np.unique(L.ind[oil])}
+    assert oil_codes <= set(OIL_CODES)
+
+    # Coalitions puts oil and arms together, civilian tech (excluding arms firms in 334) in takeover, and others in none.
+    class Stag:
+        name = "stag"
+        supplies = ("stagflation_intensity",)
+        def start(self, L): return {"stagflation_intensity": 1.0}
+        def propose(self, L, rng): return []
+
+    c = Coalitions()
+    f = Force()
+    n = Nature()
+    sf = SovereignFunds(mandate="strategic", strategic_industries=("petroleum",), strategic_stake=0.4)
+    m = Model(L, [Stag(), c, f, n, sf], seed=0)
+    lab = c.labels(m.L)
+    tech = m.L.industries.matching(*TECH_CODES)[m.L.ind] & ~oil & ~arms
+    assert np.array_equal(lab == CONFLICT, oil | arms)
+    assert np.array_equal(lab == TAKEOVER, tech)
+    assert np.array_equal(lab == NONE, ~(oil | arms | tech))
+    # Force orders weapons only from arms firms, never from oil firms.
+    m.step()
+    m.step()
+    ordered = m.L.extra[ORDERED]
+    assert ordered.sum() > 0 and ordered[oil_firms(m.L)].sum() == 0.0
+    assert (ordered[~arms_firms(m.L)] == 0.0).all()
+    # Strategic sovereign fund targets only the named industry, and Nature finds real resource industries at 30,000 firms.
+    lim = sf.limit(m.L)
+    pet = m.L.industries.matching("324")[m.L.ind]
+    assert np.allclose(lim[pet], 0.4) and np.allclose(lim[~pet], 0.0)
+    assert n.resource_industries(m.L).size > 0
+    assert set(m.L.industries.codes[i] for i in n.resource_industries(m.L)) <= set(RESOURCE_CODES)
+
+    print(f"55. Named industries and real sectors: 40 industries at 30,000 firms fall into {len(tab40.sector_codes)} "
+          f"NAICS sectors ({int(oil.sum())} oil firms and {int(arms.sum())} arms firms, with 0 in both); military "
+          f"orders go only to arms firms (0 to oil firms), the two coalitions hold {int((lab == CONFLICT).sum())} oil "
+          f"and arms firms and {int((lab == TAKEOVER).sum())} civilian technology firms, and a strategic fund naming "
+          f"'petroleum' targets {int(pet.sum())} firms.")
 
 
 if __name__ == "__main__":
@@ -4523,4 +4599,5 @@ if __name__ == "__main__":
     check_owners_saved()
     check_lenders()
     check_inflation_catch_up()
-    print("All fifty-four checks passed.")
+    check_industries()
+    print("All fifty-five checks passed.")

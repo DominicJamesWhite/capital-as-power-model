@@ -16,10 +16,12 @@ than by buying firms or hiring.
      gap each year, because arms contracts take about 3 years to become deliveries. While the
      demand is below the level, the level closes a smaller part of the gap each year (`fade`),
      because armed forces outlast the conflict that built them.
-  3. The arms contractors. Every firm of the arms sectors is a contractor as far as it acts in
-     concert: its weight is its concert (core.concert_of), the part of its industry with which it
-     acts, through a body of its industry or alone. Not by rank. If the coalitions module is on,
-     they are the firms that carry its oil and arms label.
+  3. The arms contractors. Every firm that makes arms (`industries.arms_firms`, chosen from the
+     12 six-digit Census ordnance, guided missile, defence electronics, aircraft, naval ship and
+     military vehicle industries inside BEA `332`, `334` and `3364OT`; see `industries.py`) is a
+     contractor as far as it acts in concert: its weight is its concert (core.concert_of), the part
+     of its industry with which it acts, through a body of its industry or alone. Not by rank, and
+     oil firms receive no military orders.
      Other firms that make arms receive the rest of the orders (part 9), but they hire nobody for
      them.
   4. Military orders. At full force, the government spends a fixed part of all income on the
@@ -61,9 +63,8 @@ than by buying firms or hiring.
      has the armed forces spend that money with those firms.
   9. The other firms that make arms. The contractors receive the part `top_part` of all military
      orders, each by its employees times its concert. The armed forces order the rest from the
-     firms that make arms as far as they act alone, by their employees times one less their concert.
-     These are the firms of the arms sectors or, with the coalitions module on, those that carry
-     its oil and arms label. Each such firm's part is in proportion to what it makes, in money.
+     firms that make arms (`industries.arms_firms`) as far as they act alone, by their employees
+     times one less their concert. Each such firm's part is in proportion to what it makes, in money.
      With `top_part` at 0.67, the other firms receive 0.33 ÷ 0.67 of what the contractors
      receive, about half. The same tax pays for it. These firms fill the orders from what they
      make and hire nobody for them. With `smaller_orders` off, the armed forces order only the
@@ -161,12 +162,13 @@ Every other number is this model's own choice. The book gives no rule for these:
     an average of 0.94, and range from 0.45 in the early 1950s to 1.47 in 2009. Setting the rate in
     law by the first year's orders has no source.
   - The speed at which force fades, the limit on yearly hiring and the rate of repression.
-  - The choice of arms sectors. It copies the sectors that the coalitions module gives to its
-    oil and arms firms.
+  - Which firms make arms (`industries.py`): the 12 six-digit Census ordnance, guided missile,
+    defence electronics, aircraft, naval ship and military vehicle industries inside BEA `332`,
+    `334` and `3364OT`, drawn by their Census receipt share in each BEA commodity.
   - In part 9, sharing the rest of the orders among the other firms that make arms by what each
     makes, and their filling the orders without hiring. In the source, the remaining 28 to 38
-    per cent went to every contractor outside the 100 largest, which may include firms that do
-    not make arms.
+    per cent went to every contractor outside the 100 largest, which may include firms outside
+    dedicated arms industries.
 
 WHAT IS MISSING
 
@@ -185,6 +187,8 @@ WHAT IS MISSING
 """
 import numpy as np
 from core import Scale, Publish, SetAttribute, Transfer, top_positions, concert_of, lend_to_government, WAGE_EARNERS, GOVERNMENT
+import industries as ind_table
+from industries import ARMS, arms_firms
 
 CONFLICT_LABEL, UNSET_LABEL = 1, -1     # the codes the coalitions module uses for its labels
 
@@ -213,7 +217,7 @@ class Force:
         "force_orders": ("Military orders", "share", "What the armed forces ordered in the year, from all firms, as a part of all income."),
     }
 
-    def __init__(self, arms_sectors=(0, 1), lag=3.0, fade=0.15, military_part=0.15, top_part=0.67,
+    def __init__(self, arms_industries=None, arms_sectors=None, lag=3.0, fade=0.15, military_part=0.15, top_part=0.67,
                  take=0.5, repress=0.15, hold=0.1, floor=0.005, top=100, smaller_orders=True, by_income=True, wage_tax=1.0):
         self.by_income = by_income          # the military jobs called for are what the contractors' part of the orders pays for at their prices, with the
                                             # orders `military_part` of all income at full force (True); False: they are that part of the working population
@@ -222,7 +226,8 @@ class Force:
                                             # with personal income tax shared by income; average 0.94, range 0.45 to 1.47)
         self.smaller_orders = smaller_orders  # the armed forces also order the rest beyond `top_part` from the firms that make arms
                                               # outside the top 100 (part 9). False: they order only the contractors' part
-        self.arms_sectors = arms_sectors    # sectors whose firms can be arms contractors (the oil and arms sectors of the coalitions module)
+        self.arms_industries = None if arms_industries is None else tuple(arms_industries)  # optional BEA codes or names; None uses industries.arms_firms
+        self.arms_sectors = arms_sectors    # optional sector numbers for comparisons with numbered sectors; None uses industries.arms_firms
         self.lag = lag                      # years from contract to delivery: the level of force closes 1 part in this many of a gap each year (chapter 17, footnote)
         self.fade = fade                    # part of the gap closed each year while the demand for force is below the level
         self.military_part = military_part  # military spending as a part of all income at full force. The value is this model's own choice. 15 per cent is the figure for the First World War and for Korea in one chart of US spending, in which the Second World War is 43 per cent. The literature does not give it as the level that full force brings
@@ -241,14 +246,20 @@ class Force:
         self.orders_part = 0.0              # the year's military orders, from all firms, as a part of all income
 
     def in_arms(self, L, positions):
-        """Which of these firms make arms: those of the arms sectors or, with the coalitions module on, those
-        that carry its oil and arms label."""
-        in_arms = np.isin(L.sector[positions], list(self.arms_sectors))
-        label = L.extra.get("coalition")            # the labels of the coalitions module, if it is on
-        if label is not None:
-            lab = label[positions]
-            in_arms = (lab == CONFLICT_LABEL) | ((lab == UNSET_LABEL) & in_arms)
-        return in_arms
+        """Which of these firms make arms: `industries.arms_firms` by default, or `arms_industries` / `arms_sectors`."""
+        if self.arms_sectors is not None:
+            in_arms = np.isin(L.sector[positions], list(self.arms_sectors))
+            label = L.extra.get("coalition")
+            if label is not None:
+                lab = label[positions]
+                in_arms = (lab == CONFLICT_LABEL) | ((lab == UNSET_LABEL) & in_arms)
+            return in_arms
+        if self.arms_industries is not None:
+            return ind_table.of(L).matching(*self.arms_industries)[L.ind[positions]]
+        if ARMS in L.extra or getattr(L, "industries", None) is not None:
+            return arms_firms(L)[positions]
+        # Hand-made test ledgers with no industry table and no ARMS attribute: sectors 0 and 1.
+        return np.isin(L.sector[positions], [0, 1])
 
     def contractors(self, L):
         """Positions of the firms that make arms, each firm's weight as a contractor, and the 100 largest firms for the

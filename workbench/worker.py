@@ -89,6 +89,8 @@ def kind_of(default):
         return "none"
     if isinstance(default, (tuple, list)) and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in default):
         return "list"
+    if isinstance(default, (tuple, list)) and default and all(isinstance(x, str) for x in default):
+        return "codes"
     return "other"
 
 
@@ -186,6 +188,11 @@ def convert(value, setting, module_label):
         if all(isinstance(x, int) for x in setting["default"]) and all(p == int(p) for p in parts):
             parts = [int(p) for p in parts]
         return tuple(parts)
+    if kind == "codes":
+        if isinstance(value, (list, tuple)):
+            return tuple(str(x).strip() for x in value if str(x).strip())
+        text = str(value).strip().strip("()[]")
+        return tuple(x.strip().strip("'\"") for x in text.split(",") if x.strip().strip("'\""))
     if kind == "text":
         return str(value)
     # 'none', 'other' and 'required': read it as a Python value, and as text if that fails

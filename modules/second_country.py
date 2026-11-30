@@ -87,7 +87,7 @@ class _View:
 
     def __init__(self, L, pos, K, shared, accounts):
         self.pos, self.n, self.ind, self._K = pos, L.n[pos], L.ind[pos], K[pos]
-        self.sector_of, self.shared, self.accounts = L.sector_of, shared, accounts
+        self.sector_of, self.industries, self.shared, self.accounts = L.sector_of, getattr(L, "industries", None), shared, accounts
         self.extra = {name: values[pos] for name, values in L.extra.items()}
 
     def __len__(self):

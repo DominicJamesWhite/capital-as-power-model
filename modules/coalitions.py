@@ -8,10 +8,17 @@ routes. A firm takes part in a coalition, and in dominant capital, as far as it 
 each firm counts with its concert as its weight (core.concert_of: the part of its industry with
 which it sets its price, from the bodies of the sabotage module). No firm takes part by its rank.
 
-  1. Labels. Every firm takes a label from its sector. The firms of some sectors are labelled as
-     oil and arms firms. The firms of some other sectors are labelled as technology and takeover
-     firms. All other firms have no label. In the rule below, a coalition is the firms that carry
-     its label, each weighted by its concert.
+  1. Labels. Every firm takes a label from its industry (or from the Census arms sub-industries).
+     Oil firms (`oil_industries`: BEA `211` Oil and gas extraction, `213` Support activities for
+     mining, and `324` Petroleum and coal products) and arms firms (`include_arms`: firms drawn in
+     the 12 six-digit Census ordnance, guided missile, defence electronics, aircraft, naval ship
+     and military vehicle industries inside BEA `332`, `334` and `3364OT`; see `industries.py`)
+     are labelled as oil and arms firms. Civilian technology firms (`takeover_industries`: BEA
+     `334` Computer and electronic products excluding arms firms, `511` Publishing and software,
+     `513` Broadcasting and telecommunications, `514` Data processing and internet publishing, and
+     `5415` Computer systems design) are labelled as technology and takeover firms. All other firms
+     have no label. In the rule below, a coalition is the firms that carry its label, each weighted
+     by its concert.
   2. The danger zone. Each year the module compares the earnings per employee of the oil and arms
      firms with the earnings per employee of all firms, each weighted by its concert. While the oil and arms firms
      earn less than that average, they are in the danger zone, and a level of conflict rises. It
@@ -35,7 +42,7 @@ which it sets its price, from the bodies of the sabotage module). No firm takes 
   6. What quiet does for the technology and takeover firms. In a year without violence they try
      to buy more firms than other buyers do. The advantage shrinks in proportion to the violence
      and is gone at full violence. The module passes this to the merger module as a number for
-     each sector.
+     each industry.
   7. Readouts. The module publishes:
        - each label's part of all capitalization, the measure of Figure 17.3
        - each coalition's part of the capitalization of the top 100, the measure of Figure 5.9 in
@@ -114,9 +121,18 @@ RULES MADE FOR THIS MODEL
 The literature gives the hypothesis of the danger zone and the direction of every effect. It gives
 no rates. Every number below is this model's own choice. The book gives no rule for these:
 
-  - Which sectors hold which coalition. The literature names oil, arms and civilian technology,
-    but the list of firms has numbered sectors with no names. The 2 coalitions start with the
-    same number of sectors, so neither starts ahead.
+  - Which industries hold which coalition. Figure 17.3 of *Capital as Power* uses Datastream's
+    integrated oil (`OILINWD`) and aerospace and defence (`AERSPWD`) indices for the
+    Weapondollar-Petrodollar Coalition and its technology index (`TECNOWD`) for the
+    Technodollar-Mergerdollar Alliance; *The Global Political Economy of Israel* (2002) uses S&P
+    aerospace/defence and integrated oil (`SPAEROMV`, `SPOILDMV`, `SPOILIMV`) against S&P
+    high-technology (`SPHTECHMV`, Figure 5.9), and defines the US Information Technology sector
+    from hardware, software and services, communication equipment, and communication services
+    (chapter 6, note 20, citing Margherio et al. 1998). Here oil and arms holds BEA `211`, `213`
+    and `324` (`OIL_CODES`) together with the Census arms firms in `332`, `334` and `3364OT`
+    (`industries.py`), and technology and takeover holds BEA `334` (civilian firms), `511`, `513`,
+    `514` and `5415` (`TECH_CODES`). Mapping those indices onto BEA and Census codes is this
+    model's own choice.
   - Comparing earnings per employee. The papers compare rates of return on equity. The list of
     firms has no equity on the books, so the rule uses earnings per employee, which is the book's
     measure of depth.
@@ -143,11 +159,13 @@ WHAT IS MISSING
 """
 import numpy as np
 from core import Scale, MoveMarkup, Publish, top_positions, concert_of
+import industries as ind_table
+from industries import OIL_CODES, TECH_CODES, ARMS, arms_firms
 
 PREMIUM = "war premium"    # this module's part of the markup. It multiplies the other parts
 
 NONE, CONFLICT, TAKEOVER = 0, 1, 2
-UNSET = -1          # a firm founded after the start; it takes the label of its sector
+UNSET = -1          # a firm founded after the start; it takes the label of its industry and arms mark
 
 
 class Coalitions:
@@ -166,11 +184,15 @@ class Coalitions:
         'coalition_takeover_top': ("Technology and takeover coalition's share of the top 100", 'share', "Its part of the top 100's capitalization."),
     }
 
-    def __init__(self, conflict_sectors=(0, 1), takeover_sectors=(2, 3), rise=0.5, fall=0.15,
+    def __init__(self, oil_industries=OIL_CODES, include_arms=True, takeover_industries=TECH_CODES,
+                 conflict_sectors=None, takeover_sectors=None, rise=0.5, fall=0.15,
                  price_rise=0.06, fade=0.2, volume_cost=0.5, spark=0.5, concert=4.0, takeover_edge=0.5, top=100):
         # top: for the readouts of each coalition's part of the 100 largest firms only; no rule uses it
-        self.conflict_sectors = conflict_sectors    # sectors whose firms are labelled as oil and arms firms
-        self.takeover_sectors = takeover_sectors    # sectors whose firms are labelled as technology and takeover firms
+        self.oil_industries = tuple(oil_industries)          # BEA codes or names of the oil industries in the oil and arms coalition
+        self.include_arms = include_arms                     # True: firms marked as arms makers (industries.ARMS) also belong to the oil and arms coalition
+        self.takeover_industries = tuple(takeover_industries)  # BEA codes or names of the civilian technology industries in the technology and takeover coalition
+        self.conflict_sectors = conflict_sectors             # optional sector numbers for comparisons with numbered sectors; None uses oil_industries and include_arms
+        self.takeover_sectors = takeover_sectors             # optional sector numbers for comparisons with numbered sectors; None uses takeover_industries
         self.rise = rise                # yearly rise in the level of conflict in the danger zone, when the oil and arms firms are the only coalition
         self.fall = fall                # yearly fall in the level of conflict outside the danger zone
         self.price_rise = price_rise    # extra yearly price rise of the oil and arms firms at full violence
@@ -182,20 +204,50 @@ class Coalitions:
         self.top = top
         self.conflict = 0.0             # the level of conflict, from 0 to 1
 
+    def _by_sectors(self, L):
+        return (self.conflict_sectors is not None or self.takeover_sectors is not None
+                or (getattr(L, "industries", None) is None and ARMS not in L.extra
+                    and self.oil_industries == OIL_CODES and self.takeover_industries == TECH_CODES))
+
     def sector_labels(self, L):
-        lab = np.full(int(L.sector_of.max()) + 1, NONE)
-        lab[list(self.conflict_sectors)] = CONFLICT
-        lab[list(self.takeover_sectors)] = TAKEOVER
+        n_sec = int(L.sector_of.max()) + 1
+        lab = np.full(n_sec, NONE)
+        cs = (0, 1) if self.conflict_sectors is None else self.conflict_sectors
+        ts = (2, 3) if self.takeover_sectors is None else self.takeover_sectors
+        lab[[s for s in cs if s < n_sec]] = CONFLICT
+        lab[[s for s in ts if s < n_sec]] = TAKEOVER
         return lab
+
+    def firm_labels(self, L):
+        """Opening or newly-founded coalition label of each firm, from its industry and arms mark."""
+        if self._by_sectors(L):
+            return self.sector_labels(L)[L.sector]
+        tab = ind_table.of(L)
+        in_oil = tab.matching(*self.oil_industries)[L.ind] if self.oil_industries else np.zeros(len(L), dtype=bool)
+        in_arms = arms_firms(L) if self.include_arms else np.zeros(len(L), dtype=bool)
+        in_tech = tab.matching(*self.takeover_industries)[L.ind] if self.takeover_industries else np.zeros(len(L), dtype=bool)
+        conflict = in_oil | in_arms
+        return np.where(conflict, CONFLICT, np.where(in_tech, TAKEOVER, NONE))
 
     def labels(self, L):
         """The coalition label of every firm."""
         lab = L.extra["coalition"]
-        return np.where(lab == UNSET, self.sector_labels(L)[L.sector], lab)
+        if not np.any(lab == UNSET):
+            return lab
+        return np.where(lab == UNSET, self.firm_labels(L), lab)
 
     def appetite(self, L, violence):
-        a = np.ones(int(L.sector_of.max()) + 1)
-        a[list(self.takeover_sectors)] = 1.0 + self.takeover_edge * (1.0 - violence)
+        edge = 1.0 + self.takeover_edge * (1.0 - violence)
+        if self._by_sectors(L):
+            n_sec = int(L.sector_of.max()) + 1
+            a = np.ones(n_sec)
+            ts = (2, 3) if self.takeover_sectors is None else self.takeover_sectors
+            a[[s for s in ts if s < n_sec]] = edge
+            return a
+        tab = ind_table.of(L)
+        a = np.ones(L.sector_of.size)
+        if self.takeover_industries:
+            a[tab.matching(*self.takeover_industries)] = edge
         return a
 
     def measure(self, L):
@@ -217,7 +269,7 @@ class Coalitions:
         return out
 
     def start(self, L):
-        L.add_attribute("coalition", self.sector_labels(L)[L.sector], UNSET)
+        L.add_attribute("coalition", self.firm_labels(L), UNSET)
         L.add_component(PREMIUM, self.name)      # the war premium: this module's part of the markup. It multiplies the other parts
         m = self.measure(L)
         return {"conflict": 0.0, "conflict_spark": 0.0, "danger_zone": 0.0,

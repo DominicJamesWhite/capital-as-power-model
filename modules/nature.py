@@ -128,8 +128,9 @@ RULES MADE FOR THIS MODEL
 
 The literature gives the direction of every part and one figure, the price multiple. It gives
 no rule. These things are this model's own choices:
-  - The choice of industries. The list of firms has industries with numbers and no names. The three
-    named by default lie in sector 0, which the coalitions module gives to oil and arms.
+  - The choice of industries: BEA `211` (Oil and gas extraction), `212` (Mining, except oil and
+    gas), `213` (Support activities for mining) and `324` (Petroleum and coal products), from the
+    run's industry table (`industries.RESOURCE_CODES`).
   - Measuring tight ownership by the part of an industry's employees that its seven largest
     firms hold. Seven is the number of the Seven Sisters. The measure itself is this model's own.
   - The form of part 4, in which crisis supplies the cohesion that tight ownership lacks. The
@@ -156,18 +157,23 @@ is not told of it either. Things that have no owner, which the book says "cannot
 """
 import numpy as np
 from core import Scale, ScaleComponent, Publish, top_positions
+import industries as ind_table
+from industries import RESOURCE_CODES
 
 PREMIUM = "resource premium"    # this module's part of the markup; it multiplies with the other parts
 
 
 def resource_industries(L, named=None, part=3 / 400):
-    """The numbers of the industries that represent resource industries: the `named` ones that the list of firms has,
-    or else the first industries of sector 0 that make up `part` of all industries, rounded to whole industries: 3 of
-    400, 2 of 260, 1 of 80 and none of 40. A part, not a count, so that a run of any number of firms has the same part
-    of its industries in resources, as far as whole industries allow."""
+    """The numbers of the industries that represent resource industries: the `named` ones (codes, names or indices)
+    matched in the industry table, or when `named` is None, `RESOURCE_CODES` (`211`, `212`, `213`, `324`) when the
+    list of firms has an industry table, and otherwise the first industries of sector 0 making up `part` of all."""
     k = L.sector_of.size
     if named is not None:
-        return np.array([r for r in named if r < k], dtype=int)
+        if len(named) == 0:
+            return np.zeros(0, dtype=int)
+        return ind_table.of(L).indices(*named)
+    if getattr(L, "industries", None) is not None:
+        return L.industries.indices(*RESOURCE_CODES)
     first = np.flatnonzero(L.sector_of == 0)
     return first[:int(round(part * k))]
 
@@ -192,8 +198,8 @@ class Nature:
     def __init__(self, industries=None, part=3 / 400, core_owners=7, free_flow_markup=0.10,
                  price_multiple=3.5, speed=0.25, alarm=1.0, diffusion=0.3, volume_cost=0.5,
                  keep=0.5, top=100):
-        self.industries = None if industries is None else tuple(industries)   # the industries that represent resource industries, by number; None: the first industries of sector 0 that make up `part` of all industries
-        self.part = part                           # the part of all industries that are resource industries when `industries` is None; this model's own choice (3 of 400 industries, all in sector 0, the oil and arms sector of the coalitions module). A part, not a count, so that a run of any number of firms has the same part of its firms in resource industries, as far as whole industries allow
+        self.industries = None if industries is None else tuple(industries)   # BEA codes, names or indices of the resource industries; None: industries.RESOURCE_CODES (211, 212, 213, 324)
+        self.part = part                           # fallback part of all industries on hand-made test ledgers with no industry table
         self.core_owners = core_owners             # the number of largest firms whose part of the industry measures tight ownership; 7 for the "Seven Sisters" (1995 paper); the measure is this model's own, and so is the number: seven is the count of one historical group of oil companies, and the paper does not give it as a measure of tight ownership
         self.free_flow_markup = free_flow_markup   # markup of a resource industry whose owners have no cohesion; the normal markup of the sabotage module; this model's own choice
         self.price_multiple = price_multiple       # price at full cohesion as a multiple of the free-flow price. The value is this model's own choice: "three to four times higher" (1995 paper, section 5) compares the real price of crude oil in the late 1980s and early 1990s with the 1960s, which is one observation, and the paper does not give it as the price that full cohesion brings

@@ -36,7 +36,9 @@ THE RULE IN PLAIN WORDS
      revealed for all firms together. The forecasters correct only part of the error, and a
      year late.
   3. Each firm. The module also corrects a single firm's multiple, more slowly, for the
-     amount by which its own revealed error differs from the common one.
+     amount by which its own revealed error differs from the common one. A firm that paid out
+     all its earnings in the year before keeps only the core's rounding allowance (core.ROUNDING),
+     not earnings; it has no revealed ratio of its own and sets no figure for the year after.
   4. Mergers. Firms receive an upward push in proportion to the employees bought in the year
      before, measured against the employees of all firms weighted by concert, times their own
      concert (core.concert_of), because firms buy as far as they act in concert. The push ends
@@ -255,7 +257,7 @@ WHAT THE RULE LEAVES OUT ON PURPOSE
     and systemic fear measures that.
 """
 import numpy as np
-from core import Scale, SetAttribute, Publish, Transfer, top_positions, concert_of, acts_in_concert, OWNERS
+from core import Scale, SetAttribute, Publish, Transfer, top_positions, concert_of, acts_in_concert, OWNERS, ROUNDING
 
 SEEN = "hype_epe_seen"        # earnings per employee of each firm a year ago; negative means "none yet"
 BOOK = "hype_insider_book"    # one plus the part of a firm that insiders hold beyond their usual part (below one: sold, or sold short)
@@ -332,10 +334,13 @@ class Hype:
         conc = concert_of(L)                 # how far each firm acts in concert
         dominant = acts_in_concert(L)        # the firms whose shares insiders trade: members of a body of their industry
 
-        # part 1: what was expected a year ago over what arrived
-        known = seen > 0
-        revealed = np.where(known, h * np.where(known, seen, 1.0) / e, 1.0)
-        herd_revealed = float((E * revealed).sum() / E.sum())
+        # part 1: what was expected a year ago over what arrived (a firm on the core's zero-earnings rounding allowance had no earnings)
+        settled = sum((L.components[k] for k, c in L.info.items() if c.settled), np.zeros(len(L)))
+        earning = e > 10.0 * ROUNDING * np.maximum(e - settled, L.p)
+        known = (seen > 0) & earning
+        revealed = np.where(known, h * np.where(known, seen, 1.0) / np.where(known, e, 1.0), 1.0)
+        expected = E * revealed if earning.all() else np.where(seen > 0, n * h * np.where(seen > 0, seen, 1.0), E)
+        herd_revealed = float(expected.sum() / E.sum())
         err, herd_err = np.log(revealed), np.log(herd_revealed)
 
         # part 2: forecasters remove part of the common error; part 3: and, more slowly, part of each firm's own
@@ -385,7 +390,7 @@ class Hype:
         hype_dominant = float((E * h * conc).sum() / (E * conc).sum()) if (E * conc).sum() > 0 else 1.0
         hype_average = float((E * h).sum() / E.sum())
         changes = [Scale("hype", factor, self.name),
-                   Scale(SEEN, e / seen, self.name),                 # remember this year's earnings per employee
+                   Scale(SEEN, np.where(earning, e, -1.0) / seen, self.name),   # remember this year's earnings per employee
                    Scale(BOOK, (1.0 + position) / (1.0 + held), self.name)]
 
         # part 9: with the owners module on, that module moves the shares and books the money, the next year

@@ -74,8 +74,8 @@ const signed = (v, d = 2) => v == null ? "–" : (v > 0 ? "+" : v < 0 ? "−" : 
 // ================================================ modules
 const HUB = "ledger";
 const SHORT = { sabotage: "Sabotage", debt: "Debt", greenfield: "Green-field growth", mergers: "Mergers", "cost cutting": "Cost cutting",
-  stagflation: "Stagflation", regime: "Mergers or prices", resistance: "Resistance", envelope: "Boundaries", turnover: "Changes in the top 100",
-  regime_targets: "Mergers or prices: firms left", regime_ahead: "Mergers or prices: lead", regime_consensus: "Mergers or prices: consensus",
+  stagflation: "Stagflation", regime: "Merger slump", resistance: "Resistance", envelope: "Boundaries", turnover: "Changes in the top 100",
+  regime_targets: "Targets left", regime_ahead: "Merger pace", regime_consensus: "Price consensus",
   boundary_contest: "Boundary contest", second_country: "Second country", public_debt: "Public debt", household_debt: "Household debt",
   risk_shaping: "Risk shaping", policy_rate: "Policy rate", sovereign_funds: "Sovereign funds", cross_border: "Cross-border",
   concentration_measures: "Concentration", proletarianization: "Proletarianization", labour: "Organised labour", force: "Armed forces",
@@ -89,15 +89,15 @@ const LINE = {
   mergers: "Large firms buy other firms they can reach.",
   "cost cutting": "Firms lower their costs. Rivals copy them, so the gain does not last.",
   stagflation: "Firms that act together push prices ahead of wages while a bout lasts.",
-  regime: "Decides whether large firms lean towards mergers or price rises.",
+  regime: "Turns to price rises when recent mergers fall below the last 20 years.",
   resistance: "People push back against price rises, unemployment and mergers.",
   envelope: "Opens the boundaries between industries, sectors and countries.",
   sales: "Works out how much of what firms offer can be sold.",
   leaders: "Splits each industry into price leaders and followers.",
   boundary_contest: "Sets each boundary by a contest between pressure to open it and the hold that keeps it shut.",
   regime_targets: "Turns to price rises when firms to buy run out.",
-  regime_ahead: "Turns to price rises when large firms lead in size.",
-  regime_consensus: "Turns to price rises when most large firms agree.",
+  regime_ahead: "Turns to price rises when buying firms falls behind the growth of jobs.",
+  regime_consensus: "Turns to price rises when firms to buy run out and people are too weak to resist.",
   coalitions: "Groups large firms into coalitions that cooperate or fight.",
   force: "Sets the strength of the armed forces, which rises with stagflation.",
   owners: "Records who owns each firm, directly or through funds.",
@@ -127,7 +127,9 @@ const LINE = {
   concentration_measures: "Measures concentration in 18 other ways.",
 };
 const SETTING_LABEL = { new_claim_share: "Share to new firms", new_claim_size: "New firm size", base_rate: "Base rate", max_rise: "Maximum price rise",
-  short: "Short window, years", long: "Long window, years", government_part: "Government share", from_mergers: "From mergers", from_inflation: "From inflation" };
+  government_part: "Government share", from_mergers: "From mergers", from_inflation: "From inflation",
+  limit_per_cohesion: "Limit per unit of cohesion", reach_held_to_turn: "Reach held before turning", rise_if_resisted: "Rise while people resist",
+  cannot_resist_gap: "Unemployment gap that stops resistance", price_war_fall: "Fall from a price war", resistance_fall: "Fall from resistance" };
 const firmify = t => String(t || "").replace(/\bdominant capital\b/gi, "the top 100").replace(/\bclaims\b/g, "firms").replace(/\bclaim\b/g, "firm").replace(/\bClaims\b/g, "Firms").replace(/\bClaim\b/g, "Firm");
 const human = n => { const t = n.replace(/_/g, " ").replace(/\bclaim\b/g, "firm"); return t.charAt(0).toUpperCase() + t.slice(1); };
 const setLabel = n => SETTING_LABEL[n] || human(n);
@@ -1325,6 +1327,7 @@ function moduleCard(m) {
         const t = box.value.trim();
         let v = t;
         if (st.kind === "list") { const parts = t.split(",").map(x => Number(x.trim())); if (t && parts.every(isFinite)) v = parts; }
+        else if (st.kind === "codes") { v = t ? t.split(",").map(x => x.trim()).filter(Boolean) : []; }
         else if (st.kind === "none" && t === "") v = null;
         else if (t !== "" && isFinite(Number(t))) v = Number(t);
         setDraft(mid, name, v); mark();

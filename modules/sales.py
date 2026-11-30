@@ -390,42 +390,11 @@ off the books (another module) that falls on later years is an entry in a firm's
 and not money, so owners cannot spend it. The services of public employees are not sold, so
 they are not among the goods offered; their pay is counted with what wage earners have.
 """
-import csv
-from pathlib import Path
 import numpy as np
 from core import (ScaleComponent, SetComponent, SetAttribute, Publish, Transfer, top_positions, concert_of, lend_to_government,
                   WAGE_EARNERS, GOVERNMENT, OWNERS, RETIRED, ROUNDING, PAID_AS_PRICE, PAID_FOR_FIRMS)
+from industries import buyer_mix, finance_industries
 from modules.capacity import plant_held, cuts_held, cuts_ordered
-
-# What consumers, buyers of equipment and the government bought of each private commodity, in the United States,
-# 1997 to 2019 (Bureau of Economic Analysis, input-output use tables). See "WHO BUYS FROM WHOM".
-FINAL_USES = Path(__file__).resolve().parent.parent / "data" / "final_uses_by_industry.csv"
-
-
-def buyer_mix(industries):
-    """Each industry's part of what consumers, buyers of equipment and the government buy, as three numbers for each
-    industry that add up to 1. The model's industries are given the commodities of the use tables in proportion
-    to what was bought of each: a commodity that took a tenth of all these purchases is the commodity of a tenth
-    of the industries. The order of industries is the order of the file, so the mix is the same in every run."""
-    with open(FINAL_USES, newline="", encoding="utf-8") as f:
-        rows = [(float(r["consumption"]), float(r["plant"]), float(r["government"])) for r in csv.DictReader(f)]
-    mix = np.array(rows)
-    size = mix.sum(axis=1)
-    ends = np.cumsum(size) / size.sum()
-    which = np.minimum(np.searchsorted(ends, (np.arange(industries) + 0.5) / industries), len(rows) - 1)
-    return mix[which] / size[which, None]
-
-
-def finance_industries(industries):
-    """True for each industry whose commodity in the use tables is finance or insurance (codes that begin with 52:
-    banks and other lenders, dealers in securities, insurance carriers, and funds and trusts). The industries are
-    given their commodities as `buyer_mix` gives them, so with 400 industries 24 are finance industries, and with 80, 5."""
-    with open(FINAL_USES, newline="", encoding="utf-8") as f:
-        rows = list(csv.DictReader(f))
-    size = np.array([float(r["consumption"]) + float(r["plant"]) + float(r["government"]) for r in rows])
-    ends = np.cumsum(size) / size.sum()
-    which = np.minimum(np.searchsorted(ends, (np.arange(industries) + 0.5) / industries), len(rows) - 1)
-    return np.array([rows[w]["code"].startswith("52") for w in which], dtype=bool)
 
 # The part of a firm's markup given up by cutting its price for want of sales, as far as no later
 # rise has restored it. A later rise of the firm's markup, from any rule, restores this component
@@ -577,7 +546,7 @@ class Sales:
         if self.held_by_firm:
             for name in (HOLD, HOLD_OF, SEEK):
                 L.add_attribute(name, 0.0, 0.0, adds=True, owner=self.name)
-        self.mix = buyer_mix(L.sector_of.size)
+        self.mix = buyer_mix(L)
         if self.by_firm:
             # A buyer pays out what both firms paid, owes both loans and has both orders. A new firm pays nothing
             # until its payout has grown toward the paid-out part of its income.
@@ -791,7 +760,7 @@ class Sales:
         So all firms' sales add up to what buyers spent."""
         wage, n, k, ind = L.shared["wage"], L.n, L.sector_of.size, L.ind
         if self.mix is None or len(self.mix) != k:
-            self.mix = buyer_mix(k)
+            self.mix = buyer_mix(L)
         offered = n * wage * (L.own_pay() + asked + L.outlays_on_firms())
         priced = n * wage * asked
         # Each firm's price against its industry's, as a change over the year. The industry's change is the mean of

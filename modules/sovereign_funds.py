@@ -19,8 +19,8 @@ dominant capital. The module changes no price and no employment directly.
          valued at the firm's capitalization. The rest of the surplus repays debt as any surplus
          does. In a year with no surplus the fund gets nothing new.
        - "none". No new money comes in. The fund lives on what its shares pay.
-     A third source, an oil take on the earnings of oil firms, waits on issue #117. The model
-     cannot yet tell oil firms from arms firms, because its industries have no names.
+     A third source, an oil take on the earnings of oil firms (`industries.oil_firms`), is not yet
+     built.
      With either source, the fund starts with the part `start_stake` of every firm, 0 by
      default. It pays nothing for that opening stake.
   2. What the shares pay. The fund owns part of each firm. It receives that part of each firm's
@@ -135,9 +135,10 @@ RULES MADE FOR THIS MODEL
     never hold money to pay.
   - Limiting the surplus to what the fund can invest, and paying the government what finds no
     room.
-  - `strategic_stake`, 0.5, and `strategic_industries`, the three resource industries of the
-    nature module (0, 20 and 40, all in the oil and arms sector). Both are this model's own
-    choice. The stakes reported above run from 20 to 77 per cent.
+  - `strategic_stake`, 0.5, and `strategic_industries`, the resource industries of the nature
+    module (`211`, `212`, `213` and `324`: mining, oil and gas, and petroleum refining; any BEA
+    codes, names or indices may be given). Both are this model's own choice. The stakes reported
+    above run from 20 to 77 per cent.
   - Paying owners the capitalization of the part bought. The fund's buying does not raise the
     price of shares.
   - Every number of parts 7 and 8: five years, a shortfall of 5 per cent a year as complete, and
@@ -157,6 +158,8 @@ payout.
 """
 import numpy as np
 from core import Publish, SetAttribute, Transfer, GovernmentGap, SurplusLimit, GOVERNMENT, OWNERS, top_positions
+import industries as ind_table
+from industries import RESOURCE_CODES
 from modules.debt import REPAID, PROCEEDS
 
 FUND = "sovereign wealth fund"            # the party: a government agency that holds its own money
@@ -194,15 +197,15 @@ class SovereignFunds:
     }
 
     def __init__(self, funded_by="surplus", surplus_part=0.0, start_stake=0.0, mandate="index",
-                 stake_cap=0.10, strategic_stake=0.5, strategic_industries=(0, 20, 40), pays_government=0.03,
+                 stake_cap=0.10, strategic_stake=0.5, strategic_industries=RESOURCE_CODES, pays_government=0.03,
                  judged_over=5, full_shortfall=0.05, relief=0.3):
-        self.funded_by = funded_by            # where the money comes from: "surplus" or "none" (an oil take waits on issue #117)
+        self.funded_by = funded_by            # where the money comes from: "surplus" or "none"
         self.surplus_part = surplus_part      # part of the government's surplus paid into the fund, up to what it can invest: 0 as in the United States, which has no national fund; 1 as in Chile and Singapore
         self.start_stake = start_stake        # part of every firm the fund holds at the start, paid for by nobody
         self.mandate = mandate                # what the fund buys: "index" or "strategic"
         self.stake_cap = stake_cap            # the largest part of any one firm the index fund holds: Norway's limit of 10 per cent of the voting shares (Norges Bank, Investment Mandate, section 3.2)
         self.strategic_stake = strategic_stake          # the stake the strategic fund buys towards; this model's own choice
-        self.strategic_industries = tuple(strategic_industries)   # the industries the strategic fund buys; this model's own choice
+        self.strategic_industries = tuple(strategic_industries)   # BEA codes, names or indices of the industries the strategic fund buys; this model's own choice
         self.pays_government = pays_government          # part of its value the fund pays the government each year: Norway's 3 per cent (fiscal rule since 2017)
         self.judged_over = judged_over        # years over which the verdict is averaged ("a long-term view")
         self.full_shortfall = full_shortfall  # a fund that trails the average by this much a year counts as trailing completely
@@ -211,18 +214,23 @@ class SovereignFunds:
         self.mean_after = 1.0                 # average capitalization of a firm at that time
         self.verdicts = []                    # the yearly verdicts so far
 
+    def strategic_mask(self, L):
+        """Boolean mask of industries targeted under the strategic mandate."""
+        if not self.strategic_industries:
+            return np.zeros(L.sector_of.size, dtype=bool)
+        return ind_table.of(L).matching(*self.strategic_industries)
+
     def limit(self, L):
         """The largest stake the fund may hold in each firm under its mandate."""
         if self.mandate == "index":
             return np.full(len(L), float(self.stake_cap))
         if self.mandate == "strategic":
-            return np.where(np.isin(L.ind, list(self.strategic_industries)), float(self.strategic_stake), 0.0)
+            return np.where(self.strategic_mask(L)[L.ind], float(self.strategic_stake), 0.0)
         raise ValueError(f"the sovereign fund's mandate must be 'index' or 'strategic', not '{self.mandate}'")
 
     def start(self, L):
         if self.funded_by not in ("surplus", "none"):
-            raise ValueError(f"the sovereign fund's money must come from 'surplus' or 'none', not '{self.funded_by}'. "
-                             f"An oil take waits on issue #117.")
+            raise ValueError(f"the sovereign fund's money must come from 'surplus' or 'none', not '{self.funded_by}'.")
         self.limit(L)                              # stops the run at once if the mandate is not known
         if self.mandate == "index" and self.start_stake > self.stake_cap:
             raise ValueError("the sovereign fund's opening stake is above its limit")

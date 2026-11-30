@@ -682,13 +682,18 @@ def group_value(values, part, discounts_overlap=False):
 # ---------------------------------------------------------------- the list of firms
 
 class Ledger:
-    def __init__(self, employees, epe, industry, sector_of_industry,
-                 hype=1.0, risk=1.0, shared=None):
+    def __init__(self, employees, epe, industry, sector_of_industry=None,
+                 hype=1.0, risk=1.0, shared=None, industries=None, arms=None):
         self.n = np.array(employees, dtype=float)
         size = self.n.size
         self.h = np.broadcast_to(np.asarray(hype, dtype=float), size).copy()
         self.d = np.broadcast_to(np.asarray(risk, dtype=float), size).copy()
         self.ind = np.array(industry, dtype=int)
+        self.industries = industries
+        if sector_of_industry is None:
+            if industries is None:
+                raise ValueError("Ledger requires sector_of_industry or an industries table.")
+            sector_of_industry = industries.sector_of
         self.sector_of = np.array(sector_of_industry, dtype=int)
         self.shared = {"nrr": 0.05, "wage": 1.0, "workforce": float(self.n.sum()),
                        "workforce_growth": 0.0}
@@ -725,6 +730,9 @@ class Ledger:
                                          # comparisons; empty unless a run asks for it: every discount then counts in full)
         self.e = None            # earnings per employee: stored, and always equal to wage * markup + other income
         self.p = None            # price of one employee's output: stored, and always equal to wage * (1 + markup + costs)
+        if arms is not None:
+            from industries import ARMS
+            self.add_attribute(ARMS, np.asarray(arms, dtype=float), -1.0, owner="core")
         self.refresh()
 
     # ---- added attributes
@@ -1306,9 +1314,11 @@ class Model:
         self.privileges = privileges
         self.modules = list(modules)
         self.top = top
+        self.seed = seed
         self.netting = netting      # False keeps every module's moves without cancelling them; for comparisons only
         self.streams = {m.name: np.random.default_rng([seed, zlib.crc32(m.name.encode())])
                         for m in self.modules}
+        self._arms_streams = {}
         self.history = []
         self.settlement = {"transfers": [], "parties": {}}     # the list of last year's transfers
         self.exchanges = []                                     # last year's exchanges of ownership
@@ -2867,6 +2877,18 @@ class Model:
             add = np.full(k, L.extra_default[name]) if g is None else np.asarray(g)
             L.extra[name] = np.concatenate([L.extra[name], add])
         fresh = np.arange(old_size, old_size + k)
+        from industries import ARMS
+        if ARMS in L.extra:
+            unset = fresh[L.extra[ARMS][fresh] < 0]
+            if unset.size:
+                if L.industries is not None:
+                    rng_a = self._arms_streams.get(c.source)
+                    if rng_a is None:
+                        rng_a = np.random.default_rng([self.seed, zlib.crc32((c.source + ":arms").encode())])
+                        self._arms_streams[c.source] = rng_a
+                    L.extra[ARMS][unset] = (rng_a.random(unset.size) < L.industries.arms_share[L.ind[unset]]).astype(float)
+                else:
+                    L.extra[ARMS][unset] = 0.0
         if parent is not None and c.split:
             # the new firm takes its part of each named attribute of the firm it was part of
             alive = parent >= 0

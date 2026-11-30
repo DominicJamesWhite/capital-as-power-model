@@ -49,7 +49,7 @@ A firm with 1,000 employees that earns 2 for each of them, with hype of 1, risk 
 
 **Creorder.** The book's word for a society seen as an order that is always being made and remade: "a creation of order, or creorder" (chapter 1).
 
-**Industry, sector and boundary.** Each firm is in one industry, and each industry is in one of 20 sectors. A run has as many industries as give each about the 1,189 firms of the median US industry, with at least 2 in each sector (see "The stated start"). A top-100 firm can always buy firms in its own industry. Two boundaries limit what else it can buy: one around its sector and one around the rest of the economy, which this file calls the national boundary. Each boundary has an openness between 0 (closed) and 1 (fully open). At an openness of 0.3, a buyer can reach three tenths of the firms beyond that boundary. The book's word for a boundary around an industry, a sector or a country is "envelope" (chapter 15, "Breaking the envelope").
+**Industry, sector and boundary.** Each firm is in one industry, and each industry belongs to a sector (`industries.py`). A run has as many industries as give each about the 1,189 firms of the median US industry, and at least 40 (see "The stated start"). Each industry takes the code and name of one of the 66 private commodities in the US input-output use tables (`data/final_uses_by_industry.csv`), in proportion to final uses, and its code places it in its two-digit NAICS sector, such as `21` for mining, oil and gas or `52` for finance and insurance (15 sectors at 40 industries, 18 at 400). A buyer can always buy firms in its own industry. Two boundaries limit what else it can buy: one around its sector and one around the rest of the economy, which this file calls the national boundary. Each boundary has an openness between 0 (closed) and 1 (fully open). At an openness of 0.3, a buyer can reach three tenths of the firms beyond that boundary. The book's word for a boundary around an industry, a sector or a country is "envelope" (chapter 15, "Breaking the envelope").
 
 **Setting.** A number that a module uses, with a name in the code and a default value. You can change any setting when you run the model.
 
@@ -149,7 +149,7 @@ With `--draws`, each seed takes the unemployment, the growth of the working popu
 |---|---|
 | Number of firms | 300,000, about the number of corporations in the United States in the 1910s: the IRS counted 341,253 in 1916 (`data/corporations.csv`). |
 | Employees of each firm | Drawn with the spread of sizes of US employer firms in 1978 (`firm_sizes.csv`, Census; see "How a start draws firm sizes"). 89.9 per cent of firms have fewer than 20 employees, and the average firm has 21.6, against 19.6 in the data. |
-| Industries and sectors | 20 sectors, each with the same number of industries, at least 2: as many as give each industry the firms of the median US industry, 1,189 firms (899 six-digit industries, 2022 Economic Census, `data/concentration_industries_2022.csv`). So 30,000 firms have 40 industries, 100,000 have 80 and 300,000 have 260. Each firm is placed in an industry at random. |
+| Industries and sectors | As many industries as give each the firms of the median US industry, 1,189 firms (899 six-digit industries, 2022 Economic Census, `data/concentration_industries_2022.csv`), and at least 40: 40 industries from 30,000 firms, 84 from 100,000 and 252 from 300,000. `industries.py` gives each industry a BEA commodity code and name in proportion to final uses (`data/final_uses_by_industry.csv`), groups them into their two-digit NAICS sectors (15 sectors at 40 industries, 16 at 84, 18 at 252), and marks arms firms inside BEA `332`, `334` and `3364OT` at their 2022 Economic Census receipt shares. Each firm is placed in an industry at random. |
 | Markup | 0.10 for every firm |
 | Hype | 1 for every firm |
 | Risk | 2 for every firm |
@@ -309,7 +309,7 @@ So a lead still arises, as large as before by the measures over all firms, and n
 
 ### How results depend on the number of firms
 
-A firm gains power from its share of its industry (its concert), so the number of firms in an industry must not depend on how many firms a run has. A run has 20 sectors, each with the same number of industries, at least 2. The number of industries gives each about the 1,189 firms of the median US industry: 899 six-digit industries in the 2022 Economic Census (`data/concentration_industries_2022.csv`, 10th and 90th percentiles 108 and 16,927 firms). So 30,000 firms have 40 industries of 750 firms, 100,000 have 80 of 1,250 and 300,000 have 260 of 1,154 (`starts.industries_for`). A sector holds at least 2 industries so that the boundary around a sector encloses more than one industry, and a sector is not one commodity of the use tables.
+A firm gains power from its share of its industry (its concert), so the number of firms in an industry must not depend on how many firms a run has. The number of industries gives each about the 1,189 firms of the median US industry, and at least 40: 899 six-digit industries in the 2022 Economic Census (`data/concentration_industries_2022.csv`, 10th and 90th percentiles 108 and 16,927 firms). So 30,000 firms have 40 industries of 750 firms, 100,000 have 84 of 1,190 and 300,000 have 252 of 1,190 (`starts.industries_for`). `industries.py` groups those industries into their real two-digit NAICS sectors rather than dealing them into numbered sectors in turn, and keeps at least 40 industries so that the main sectors hold more than one industry.
 
 The evidence for industries of US size:
 
@@ -998,11 +998,11 @@ What should happen: while inflation starts or speeds up, firms that act together
 
 ---
 
-## 7. Choosing between buying firms and raising prices
+## 7. Merger slump
 
 Name in the model: `regime`
 
-This module runs in the basic set. In a full run the version that waits for a consensus among the largest firms (module 15) takes its place. To run this module in its place, add `--with regime` to the command.
+This module runs in the basic set. In a full run Price consensus (module 15) takes its place. To run this module in its place, add `--with regime` to the command.
 
 ### What it is about
 
@@ -1041,14 +1041,13 @@ For the first 20 years of a run the module has too little past to compare, and t
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `short` | 5 | The years over which recent mergers are judged | No source |
-| `long` | 20 | The years that set what dominant capital has become used to | No source |
-| `rise` | 0.15 | The yearly rise in intensity when recent mergers fall short | No source |
-| `fall` | 0.10 | The yearly fall in intensity when they do not | No source |
-| `slack` | 20.0 | The rise in cohesion for each unit of unemployment above usual | No source |
+| `recent_years` | 5 | The years over which recent mergers are measured | No source |
+| `past_years` | 20 | The years that set the level of mergers the top 100 are used to | No source |
+| `rise_per_year` | 0.15 | How much the intensity rises in a year when recent mergers fall short | No source |
+| `fall_per_year` | 0.10 | How much the intensity falls in a year when they do not | No source |
+| `limit_per_cohesion` | 4.0 | The intensity cannot be more than this many times cohesion (step 4) | No source |
+| `cohesion_from_unemployment` | 20.0 | The rise in cohesion for each unit of unemployment above usual | No source |
 | `usual_unemployment` | 0.05 | The usual level of unemployment | No source |
-
-The 4 in step 4 is written into the code without a name. It has no source.
 
 ### What it reads from other modules and what it gives them
 
@@ -1987,7 +1986,7 @@ Each of the model's industries sells to consumers, buyers of equipment and the g
 - **Defence purchases are left out.** The armed forces buy through military orders (force module), so the government's mix does not count them a second time. They were 23 per cent of what general government bought from firms. Without them, other transportation equipment, such as aircraft and ships, sells 8 per cent of its output to the government, not 48 per cent. Professional and technical services sell 24 per cent, not 35.
 - Exports, imports, inventories, government enterprises and the government's own rows are left out.
 
-Of these purchases, consumers made 0.77, buyers of equipment 0.15 and the government 0.08. The model's industries are given the commodities in proportion to what was bought of each, in the order of the file, so the mix is the same in every run. 10 per cent of the industries sell mostly equipment, such as machinery and computer services. 30 per cent, such as housing, hospitals and food, sell only or almost only to consumers.
+Of these purchases, consumers made 0.77, buyers of equipment 0.15 and the government 0.08. `industries.py` builds this table once at the start of a run: the model's industries are given the commodities in proportion to what was bought of each, in the order of the file, with their BEA codes, names, NAICS sectors, buyer mixes (`buyer_mix`) and finance flag (`finance`), so the mix is the same in every run and any module can ask for industries by code or name. 10 per cent of the industries sell mostly equipment, such as machinery and computer services. 30 per cent, such as housing, hospitals and food, sell only or almost only to consumers.
 
 Firms' other outlays, such as advertising, are spread over industries by what each offers. The equipment that firms replace is bought as equipment. Wage earners and owners buy by the same mix (see "What is known to be wrong or untested").
 
@@ -2454,11 +2453,11 @@ What should happen: early in a run the boundary stays shut, because the top 100 
 
 ---
 
-## 15. Three other ways to choose between buying firms and raising prices
+## 15. Price consensus
 
 Name in the model: `regime_consensus`, `regime_targets` and `regime_ahead`, all in `modules/regimes.py`
 
-The file `modules/regimes.py` holds three versions of one module. Each decides when the largest firms turn from buying firms to raising prices. The version that waits for a consensus, `regime_consensus`, runs by default. The other two can run in its place: add `--with regime_targets` or `--with regime_ahead` to the command. So can module 7, which makes the same choice by another rule, with `--with regime`. Only one of these modules runs at a time. "Which modules run", near the top of this file, says why this one is the default.
+The file `modules/regimes.py` holds three versions of one module. Each decides when the largest firms turn from buying firms to raising prices. Price consensus, `regime_consensus`, runs by default. The other two can run in its place: add `--with regime_targets` or `--with regime_ahead` to the command. So can module 7, which makes the same choice by another rule, with `--with regime`. Only one of these modules runs at a time. "Which modules run", near the top of this file, says why this one is the default.
 
 ### What it is about
 
@@ -2466,9 +2465,9 @@ Each version decides when the top-100 firms turn from buying other firms to rais
 
 Module 7 decides by comparing the mergers of the last 5 years with those of the last 20. A rule with a 20-year memory can produce a rhythm of about 20 years by itself. The three versions here use no such memory, so that the two kinds of rule can be compared. They differ in what makes the large firms turn:
 
-- **`regime_targets`** looks at how many firms are left to buy. It turns when the top 100 already hold more than half of what they can reach.
-- **`regime_ahead`** compares this year's buying with the growth of employment. It turns in any year in which the employees bought, as a part of all employees, do not exceed the growth of employment as a whole.
-- **`regime_consensus`** waits for a consensus. It has the same motive as `regime_targets`. But the large owners hesitate, and prices rise fast only when people are too weak to resist.
+- **Targets left** (`regime_targets`) looks at how many firms are left to buy. It turns when the top 100 already hold more than half of what they can reach.
+- **Merger pace** (`regime_ahead`) compares this year's buying with the growth of employment. It turns in any year in which the employees bought, as a part of all employees, do not exceed the growth of employment as a whole.
+- **Price consensus** (`regime_consensus`) waits for a consensus. It has the same motive as `regime_targets`. But the large owners hesitate, and prices rise fast only when people are too weak to resist.
 
 ### What the theory says
 
@@ -2512,14 +2511,14 @@ All three versions share two steps.
 
 Between those two steps, each version moves the intensity in its own way.
 
-**The version that looks at how many firms are left to buy** (`regime_targets`)
+**Targets left** (`regime_targets`)
 
 1. It reads the part of their reach that the top 100 already hold.
 2. If that part is above one half, the intensity rises by 0.15. If not, it falls by 0.10.
 
 For example, the top 100 hold 62 per cent of what they can reach. The intensity rises from 0.30 to 0.45. If a boundary opens next year and they hold only 40 per cent of the wider field, it falls to 0.35.
 
-**The version that compares this year's buying with the growth of employment** (`regime_ahead`)
+**Merger pace** (`regime_ahead`)
 
 1. It takes the employees bought last year as a part of all employees (`merger_volume`).
 2. It works out how fast total employment grew over the same year.
@@ -2527,7 +2526,7 @@ For example, the top 100 hold 62 per cent of what they can reach. The intensity 
 
 For example, firms bought firms with 2.5 per cent of all employees. Total employment grew 1.7 per cent. Buying is ahead, so the intensity falls.
 
-**The version that waits for a consensus** (`regime_consensus`)
+**Price consensus** (`regime_consensus`)
 
 1. It checks the motive: do the top 100 hold more than half of what they can reach?
 2. It works out how unable people are to resist. This is a number between 0 and 1. It is unemployment above 5 per cent, counted as complete at 5 points above, times one minus popular resistance.
@@ -2545,26 +2544,26 @@ Settings of all three versions:
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `rise` | 0.15 | The yearly rise in intensity. Module 7 uses the same figure. | This model's own choice |
-| `fall` | 0.10 | The yearly fall in intensity. Module 7 uses the same figure. | This model's own choice |
-| `concert` | 4.0 | The intensity cannot be more than this many times cohesion. Module 7 uses the same figure. | This model's own choice |
-| `slack` | 20.0 | The rise in cohesion for each unit of unemployment above usual, as in module 7 | This model's own choice |
+| `rise_per_year` | 0.15 | How much the intensity rises in a year when the rule says turn. Module 7 uses the same figure. | This model's own choice |
+| `fall_per_year` | 0.10 | How much the intensity falls in a year when the rule says do not turn. Module 7 uses the same figure. | This model's own choice |
+| `limit_per_cohesion` | 4.0 | The intensity cannot be more than this many times cohesion. Module 7 uses the same figure. | This model's own choice |
+| `cohesion_from_unemployment` | 20.0 | The rise in cohesion for each unit of unemployment above usual, as in module 7 | This model's own choice |
 | `usual_unemployment` | 0.05 | The usual level of unemployment | This model's own choice |
 
 Further settings of `regime_targets` and `regime_consensus`:
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `dry` | 0.5 | The part of their reach that the top 100 must hold before buying counts as dried up. Module 9 uses the same figure for the point at which a boundary starts to give. | This model's own choice |
+| `reach_held_to_turn` | 0.5 | The part of their reach that the top 100 must hold before buying counts as dried up. Module 9 uses the same figure for the point at which a boundary starts to give. | This model's own choice |
 
 Further settings of `regime_consensus`:
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `hesitant` | 0.02 | The yearly rise in intensity when there is a motive and people can resist fully | This model's own choice |
-| `full_slack` | 0.05 | How far unemployment must stand above usual for people to be counted as wholly unable to resist | This model's own choice |
-| `price_war` | 5.0 | The fall in intensity for each unit by which the growth of employment exceeds the growth of the working population | This model's own choice |
-| `bicker` | 0.2 | The yearly fall in intensity at full popular resistance | This model's own choice |
+| `rise_if_resisted` | 0.02 | The yearly rise in intensity when there is a motive and people can resist fully | This model's own choice |
+| `cannot_resist_gap` | 0.05 | How far unemployment must stand above usual for people to be counted as wholly unable to resist | This model's own choice |
+| `price_war_fall` | 5.0 | The fall in intensity for each unit by which the growth of employment exceeds the growth of the working population | This model's own choice |
+| `resistance_fall` | 0.2 | The yearly fall in intensity at full popular resistance | This model's own choice |
 
 ### What it reads from other modules and what it gives them
 
@@ -2674,7 +2673,7 @@ These sources give a hypothesis and the direction of each effect. They give no r
 
 ### What the module does each year
 
-At the start of a run every firm is given a label. Firms in sectors 0 and 1 are labelled as oil and arms firms. These two sectors represent oil and arms. Firms in sectors 2 and 3 are labelled as technology and takeover firms. These represent civilian technology and takeovers. Firms in the other 16 sectors have no label. A firm keeps its label for good, a new firm takes the label of its sector, and a merged firm has the label of the buyer. In the steps below, each group means only the top-100 firms that carry its label.
+At the start of a run every firm is given a label from its industry (`industries.py`). Oil firms (`oil_industries`: BEA `211` Oil and gas extraction, `213` Support activities for mining, which is 96 per cent oil and gas drilling and support in the 2022 Economic Census, and `324` Petroleum and coal products, which is 96 per cent refineries and lubricants) and arms firms (`include_arms`: firms drawn inside BEA `332`, `334` and `3364OT` at the receipt shares of the 12 six-digit Census ordnance, guided missile, defence electronics, aircraft, naval ship and military vehicle industries, 4.4, 15.2 and 85.0 per cent) are labelled as oil and arms firms. Oil firms and arms firms remain separate groups (`industries.oil_firms` and `industries.arms_firms`). Civilian technology firms (`takeover_industries`: BEA `334` Computer and electronic products excluding arms firms, `511` Publishing and software, `513` Broadcasting and telecommunications, `514` Data processing and internet publishing, and `5415` Computer systems design) are labelled as technology and takeover firms. All other firms have no label. A firm keeps its label for good, a new firm takes the label of its industry and arms draw, and a merged firm has the label of the buyer. In the steps below, each group means the firms that carry its label, weighted by concert.
 
 1. **It checks whether the oil and arms firms are in the danger zone.** It compares their earnings for each employee with those of all firms, each firm weighted by its concert: the part of its industry with which it sets its price (sabotage module, step 7). So a firm takes part in a coalition, and in dominant capital, as far as it acts in concert, and never by its rank. If they earn less, they are in the danger zone.
 2. **It moves the level of conflict,** a number between 0 and 1. In the danger zone the level rises. The rise is 0.5 times the weight of the oil and arms firms: their capitalization divided by the capitalization of both groups together. Outside the danger zone the level falls by 0.15.
@@ -2682,7 +2681,7 @@ At the start of a run every firm is given a label. Firms in sectors 0 and 1 are 
 4. **Violence raises the prices of the oil and arms firms.** At full violence its firms raise their prices by an extra 6 per cent in the year, while wages stay as they are. At lower violence the rise is in proportion. They give up half a per cent of their employees for each per cent of this rise. No other firm gets the rise.
 5. **Quiet wears the gain away.** The module looks at how far each oil and arms firm's markup stands above the average markup of the other firms, weighted by concert. Steps 4 and 5 move each oil and arms firm's markup, and its employees, times its concert. In a year with no violence the firm loses 20 per cent of that excess. With some violence it loses less, in proportion.
 6. **It passes a spark to the stagflation module.** The spark is half the level of conflict. It is smaller while the employees' average concert (`in_concert`) is below a quarter. The stagflation module acts as if the intensity of stagflation were at least as high as the spark.
-7. **Quiet lets the technology and takeover firms buy more.** In a year with no violence, buyers in the takeover sectors seek to buy half as much again as other buyers. The advantage shrinks in proportion to the violence and is gone at full violence.
+7. **Quiet lets the technology and takeover firms buy more.** In a year with no violence, buyers in the takeover industries seek to buy half as much again as other buyers. The advantage shrinks in proportion to the violence and is gone at full violence.
 8. **It reports the size of each group:**
    - the part of all capitalization held by firms with each label, which is the measure of Figure 17.3
    - the part of the top 100's capitalization held by each group, as a readout only
@@ -2695,7 +2694,7 @@ The module never moves earnings from one group to the other. One gains on the ot
 - Its price then rises by 6 × 0.30 = 1.8 per cent. Its price for each unit of wage goes from 1.1972 to 1.2187, so its new markup is 0.2187.
 - It gives up 0.9 per cent of its employees.
 - The employees' average concert is 0.20. The spark is 0.5 × 0.30 × (4 × 0.20) = 0.12.
-- Top-100 firms in the takeover sectors seek 1 + 0.5 × (1 − 0.30) = 1.35 times the usual amount of buying.
+- Buyers in the takeover industries seek 1 + 0.5 × (1 − 0.30) = 1.35 times the usual amount of buying.
 
 **How the module records its changes.** A firm's markup is kept as a product of named parts, each owned by one module. "How modules share a quantity" explains this. This module owns the part named "war premium". A war premium of 1.2 says that the firm's markup still stands a fifth higher because of what it gained from violence. The module proposes each year's change as an amount of markup. The core adds it to the amounts that other modules propose for the same firm (see "How markup components combine").
 
@@ -2703,8 +2702,10 @@ The module never moves earnings from one group to the other. One gains on the ot
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `conflict_sectors` | 0 and 1 | The sectors whose firms are labelled as oil and arms firms | This model's own choice |
-| `takeover_sectors` | 2 and 3 | The sectors whose firms are labelled as technology and takeover firms | This model's own choice |
+| `oil_industries` | `("211", "213", "324")` | BEA codes or names of the oil industries in the oil and arms coalition | Figure 17.3 (`OILINWD`) and the 2002 book, Figure 5.9 (`SPOILDMV`, `SPOILIMV`). Mapping onto BEA `211`, `213` and `324` is this model's own choice. |
+| `include_arms` | on | Firms drawn as arms makers (`industries.ARMS`) also belong to the oil and arms coalition | The 1995 paper, section 2 (16 Arma-Core contractors) and Figure 17.3 (`AERSPWD`). Choosing arms firms by the 2022 Economic Census receipt shares of the 12 six-digit ordnance, missile, defence electronics, aircraft, naval ship and tank industries inside BEA `332`, `334` and `3364OT` is this model's own choice. |
+| `takeover_industries` | `("334", "511", "513", "514", "5415")` | BEA codes or names of the civilian technology industries in the technology and takeover coalition (excluding arms firms in `334`) | Figure 17.3 (`TECNOWD`) and the 2002 book, chapter 6, note 20 (US Department of Commerce definition of information technology: hardware, software and services, communications equipment and services). Mapping onto BEA codes is this model's own choice. |
+| `conflict_sectors`, `takeover_sectors` | none | Optional sector numbers for comparisons with numbered sectors; when none, the named industries above are used | For comparison runs only |
 | `rise` | 0.5 | The yearly rise in the level of conflict in the danger zone, when no technology and takeover firm acts in concert | This model's own choice |
 | `fall` | 0.15 | The yearly fall in the level of conflict outside the danger zone | This model's own choice |
 | `price_rise` | 0.06 | The extra yearly price rise of the oil and arms firms at full violence | This model's own choice |
@@ -2725,12 +2726,10 @@ It reads:
 It publishes:
 
 - `conflict_spark`, which the stagflation module reads. It counts as zero when this module is off.
-- `merger_appetite`, one number for each sector, which the mergers module reads. It counts as 1 when this module is off.
+- `merger_appetite`, one number for each industry, which the mergers module reads. It counts as 1 when this module is off.
 - `conflict`, the level of conflict, which module 17 (war and the armed forces) and the ownership of nature module read
 - `danger_zone`, the amount by which the oil and arms firms fall short of all firms weighted by concert, for reporting
 - `coalition_conflict_share`, `coalition_takeover_share`, `coalition_conflict_top` and `coalition_takeover_top`, the four sizes of step 8
-
-Module 17 (war and the armed forces) also reads the labels.
 
 ### What it changes in the default run
 
@@ -2753,7 +2752,7 @@ Its own figures, averaged over the last 20 years and the six seeds: level of con
 
 ### What is known to be wrong or untested
 
-- **The sectors are numbers, not industries.** The sources name oil, arms and civilian technology. The model's sectors have no names, so the choice of two sectors for each group is this model's own. Each group starts with the same number of sectors so that neither starts ahead.
+- **Mapping the coalitions onto BEA and Census industries is this model's own choice.** Figure 17.3 measures global listed oil, aerospace/defence and technology indices (`OILINWD`, `AERSPWD`, `TECNOWD`). In the BEA final-use table, crude oil extraction (`211`) has almost no final uses of its own because crude oil is sold as an input to refineries (`324`), so at 40 to 400 industries the oil firms sit in `324` (petroleum and coal products) and `213` (drilling and support). Arms firms are drawn at random inside `332`, `334` and `3364OT` by the 2022 Economic Census receipt shares of 12 six-digit ordnance, missile, defence electronics, aircraft, naval ship and military vehicle industries, which include civilian aircraft alongside military ones.
 - **The comparison is of earnings for each employee.** The papers compare rates of return on owners' equity. The model does not record equity.
 - **Any advantage of a conflict firm counts as a gain from violence that fades.** Step 5 does not ask where the advantage came from.
 - **The measure of each group's weight is this model's own choice.** So is making the spark smaller while firms act little in concert.
@@ -2830,7 +2829,7 @@ These sources give no rule for when force is used or how much, and no rate for a
 
 ### What the module does each year
 
-Every firm in sectors 0 and 1, which represent arms and oil, is an arms contractor as far as it acts in concert: its weight is its concert, the part of its industry with which it acts, through a body or alone (sabotage module, step 7). If the coalitions module is on, these are the firms that it labels as oil and arms firms. The 1995 paper defines the "Weapondollar" core as firms "large and sufficiently dependent on defence contracts", a group that "included the ten top DoD contractors every year"; a body is how firms press the state for orders. No firm is a contractor because of its rank. The other firms that make arms receive the rest of the orders (step 8), but they hire no military jobs for them.
+Every arms firm (`industries.arms_firms`, drawn inside BEA `332`, `334` and `3364OT` at the 2022 Economic Census receipt shares of the 12 six-digit ordnance, missile, defence electronics, aircraft, naval ship and military vehicle industries; or `arms_industries` if named) is an arms contractor as far as it acts in concert: its weight is its concert, the part of its industry with which it acts, through a body or alone (sabotage module, step 7). Oil firms receive no military orders. The 1995 paper defines the "Weapondollar" core as firms "large and sufficiently dependent on defence contracts", a group that "included the ten top DoD contractors every year"; a body is how firms press the state for orders. No firm is a contractor because of its rank. The other firms that make arms receive the rest of the orders (step 8), but they hire no military jobs for them.
 
 1. **The contractors carry out last year's plan.** They hire or dismiss the number of people that the module planned a year ago, each in proportion to its size times its concert. In a year of dismissals a contractor keeps at least 10 per cent of its employees. The military jobs are jobs of the contractors, so there are never more of them than the contractors employ. When other modules cut the contractors, or a contractor leaves the top 100, the jobs beyond what the contractors employ are gone. Otherwise the module would dismiss nine in ten of a contractor's employees every year, for jobs that no longer exist, until the contractor employed almost nobody.
 2. **The module works out the call for military force.** This is the intensity of stagflation. If the coalitions module is on, it is the intensity of stagflation or that module's level of conflict, whichever is higher.
@@ -2839,7 +2838,7 @@ Every firm in sectors 0 and 1, which represent arms and oil, is an arms contract
 5. **Other modules make room.** The green-field module sets the planned military hiring aside before it lets other firms hire, so employment cannot pass the working population. The contractors keep their markup while they grow.
 6. **The module publishes a rate of repression.** It is 15 per cent at full force, and less in proportion. The resistance module removes that part of the level of popular resistance each year.
 7. **A tax and loans pay for the year's orders.** The orders are what the military jobs make, at the contractors' prices. The government pays the armed forces for them, and they spend all of it on the orders. The module charges a rate on every firm's earnings, contractors included, and a rate on wages, which starts equal to it (`wage_tax`). The rate on wages is charged on the wage bill of firms and on the pay of public employees. The rates are set in law in the first year with orders, to cover them. After that it moves with the government's whole account (the debt module, step 8). Owners have the rates cut after a surplus. The rates rise after a deficit. The rate on earnings wears down each year. With orders at 4 per cent of all income, the rate is about 4 per cent. When the orders later cost more than the tax brings in, owners lend the government the difference. When they cost less, the tax repays owners. A firm cannot pay more than it earns. The module records what it ordered from each firm in money, and the sales module has the armed forces spend with those firms.
-8. **The other firms that make arms receive the rest of the orders.** The contractors receive 67 per cent of all military orders (`top_part`). Each contractor's part is in proportion to what it makes times its concert. The armed forces order the other 33 per cent from the firms that make arms, in proportion to what they make times one less their concert: those in the arms sectors, or those that the coalitions module labels as oil and arms firms when it is on. Each firm's part is what it makes in money. So these firms receive 0.33 ÷ 0.67, about half of what the contractors receive. The same tax pays for it. They fill the orders from what they make and hire nobody for them. With `smaller_orders` off, the contractors' part is all that the armed forces order.
+8. **The other firms that make arms receive the rest of the orders.** The contractors receive 67 per cent of all military orders (`top_part`). Each contractor's part is in proportion to what it makes times its concert. The armed forces order the other 33 per cent from the arms firms (`industries.arms_firms`), in proportion to what they make times one less their concert. Each firm's part is what it makes in money. So these firms receive 0.33 ÷ 0.67, about half of what the contractors receive. The same tax pays for it. They fill the orders from what they make and hire nobody for them. With `smaller_orders` off, the contractors' part is all that the armed forces order.
 
 The module raises no price. The contractors gain in the book's differential sense: their part of the total rises, and every firm pays for the orders that only they receive.
 
@@ -2849,7 +2848,7 @@ The module raises no price. The contractors gain in the book's differential sens
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `arms_sectors` | 0 and 1 | The sectors whose firms are arms contractors. They are the sectors whose firms the coalitions module labels as oil and arms firms. | This model's own choice |
+| `arms_industries` | none | Optional BEA codes or names of arms industries; when none, `industries.arms_firms` picks out the arms firms drawn from the 12 six-digit Census ordnance, missile, defence electronics, aircraft, naval ship and military vehicle industries inside BEA `332`, `334` and `3364OT` (`arms_sectors` is kept only for numbered-sector comparisons) | The 1995 paper, section 2, and the 2022 Economic Census (`data/concentration_industries_2022.csv`). Mapping onto those codes is this model's own choice. |
 | `lag` | 3.0 | The years from a military contract to its delivery. The level of military force closes one part in this many of the gap each year. | The book, chapter 17, footnote. The way the rule uses it is this model's own choice. |
 | `fade` | 0.15 | The part of the gap closed each year while the call is below the level | This model's own choice |
 | `military_part` | 0.15 | Military spending as a part of all income at full force | This model's own choice. 15 per cent is the reading for the First World War and for the Korean war in the 2004 paper's chart, where the Second World War reads 43 per cent. The paper does not give it as the level that full force brings. |
@@ -2865,7 +2864,7 @@ The module raises no price. The contractors gain in the book's differential sens
 
 ### What it reads from other modules and what it gives them
 
-It reads `stagflation_intensity` from the module that chooses between buying firms and raising prices (module 15 by default, or module 7). When the coalitions module is on, it also reads `conflict` and the coalition labels.
+It reads `stagflation_intensity` from the module that chooses between buying firms and raising prices (module 15 by default, or module 7), and `industries.arms_firms` from the list of firms. When the coalitions module is on, it also reads `conflict`.
 
 It publishes:
 
@@ -3955,7 +3954,7 @@ This module lets resistance put up barriers that keep the largest firms of one s
 
 For example, a law bars banks from owning factories. While the law stands, banks cannot buy outside banking. If the law is strict enough, they must also sell the factories they already own. Years later the banks press to have the law relaxed, and in time it is.
 
-The module keeps one barrier for each of the 20 sectors, as a number between 0 and 1. It applies to every firm whose own industry is in that sector and that holds parts outside its own line, through the firms it bought, and is worth something. A law that bars holdings outside a line binds whoever holds them, so no firm is bound, or spared, because of its rank.
+The module keeps one barrier for each sector, as a number between 0 and 1. It applies to every firm whose own industry is in that sector and that holds parts outside its own line, through the firms it bought, and is worth something. A law that bars holdings outside a line binds whoever holds them, so no firm is bound, or spared, because of its rank.
 
 ### What the theory says
 
@@ -5384,7 +5383,7 @@ These sources give directions and one figure that can be used, the "three to fou
 
 ### What the module does each year
 
-1. **A setting names the resource industries.** By default they are the first industries of sector 0 that make up 3 in 400 of all industries, rounded to whole industries: 3 of 400, 2 of 260, 1 of 80 and none of 40. So a run of 30,000 firms has no resource industry, and the module changes nothing in it. Every firm in a named industry is an owner of the resource, and so is every firm that is later founded there.
+1. **A setting names the resource industries.** By default they are the oil, gas, mining and petroleum-refining industries (`industries.RESOURCE_CODES`: BEA `211`, `212`, `213` and `324`), so a run of 30,000 firms (40 industries) holds `324` Petroleum and coal products and larger runs hold mining and support industries alongside it. Every firm in a named industry is an owner of the resource, and so is every firm that is later founded there.
 2. **It measures how tightly each resource industry is owned.** The tightness is the part of the industry's employees who work for its seven largest firms. It rises when firms of the industry are bought up, and it falls when new firms enter.
 3. **It reads the violence of the year.** Three other modules each publish a number between 0 and 1 for a kind of violence that the largest firms produce. The stagflation module (module 6) publishes how strongly prices are being raised together. The coalitions module publishes a level of conflict. Module 17 (war and the armed forces) publishes a level of force. The module takes the highest of the three.
 4. **A rise in violence creates an atmosphere of crisis.** The atmosphere is a number between 0 and 1. When the violence rises from one year to the next, the atmosphere rises by the same amount. Every year the atmosphere loses 30 per cent of itself, whether the violence has ended or goes on. A crisis that continues without getting worse therefore stops frightening buyers and stops uniting sellers.
@@ -5408,8 +5407,8 @@ These sources give directions and one figure that can be used, the "three to fou
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `industries` | none | The industries that represent resource industries, by number. With none, the first industries of sector 0 that make up `part` of all industries | This model's own choice. They lie in the sector that the coalitions module gives to oil and arms. |
-| `part` | 3 / 400 | The part of all industries that are resource industries when `industries` names none | This model's own choice: 3 in every 400 industries. A part, so that the resource industries are the same part of a run of any size, as far as whole industries allow |
+| `industries` | none | BEA codes, names or indices of the resource industries. When none, `industries.RESOURCE_CODES` (`211`, `212`, `213` and `324`: oil and gas extraction, mining, mining support and petroleum refining) | This model's own choice, matching the extractive and petroleum industries of the BEA input-output table |
+| `part` | 3 / 400 | Fallback part of all industries used only on hand-made test lists of firms that carry no industry table | This model's own choice |
 | `core_owners` | 7 | The number of largest firms whose part of the industry measures tight ownership | A plain setting. Seven is the number of large oil companies that the 1995 paper names, the "Seven Sisters". That is the count of one historical group, and the paper does not give it as a measure. |
 | `free_flow_markup` | 0.10 | The markup of a resource industry whose owners have no cohesion | This model's own choice. It is the normal markup of the sabotage module. |
 | `price_multiple` | 3.5 | The price at full cohesion as a multiple of the price at the normal markup | A plain setting. The 1995 paper's "three to four times" compares the real price of crude oil in the late 1980s and early 1990s with the 1960s. That is one observation, and the paper does not give it as the price that full cohesion brings. The paper also reports an "eighteen-fold rise" of the money price from 1972 to 1982, so 3.5 is a low reading. |
@@ -5908,7 +5907,7 @@ Name in the model: `sovereign_funds`
 
 Some governments own parts of companies through an investment fund of their own, called a sovereign wealth fund. The module adds one such fund. It asks what a government does differently once it owns part of the largest firms.
 
-Norway's fund receives the state's income from oil and gas and holds a small part of thousands of companies. Singapore's and China's funds are built from government surpluses. Temasek, the Public Investment Fund of Saudi Arabia and Mubadala of Abu Dhabi hold large or controlling stakes in a few companies. The module can run the last two kinds. A fund fed by oil waits on issue #117, which will give industries real names.
+Norway's fund receives the state's income from oil and gas and holds a small part of thousands of companies. Singapore's and China's funds are built from government surpluses. Temasek, the Public Investment Fund of Saudi Arabia and Mubadala of Abu Dhabi hold large or controlling stakes in a few companies. The module can run the last two kinds. A fund fed by oil is not yet modelled.
 
 The fund is a government agency with money of its own. Every payment to and from it has a payer and a receiver.
 
@@ -5950,14 +5949,14 @@ A firm that closes takes the fund's stake with it. When a firm the fund holds pa
 
 - **"surplus"**, the default. When the government has money to spare in a year, it pays the fund the part `surplus_part` of it before it repays any debt. The money to spare is what the government holds from earlier years, plus the year's taxes and other receipts less its spending. Taxes that the debt module collects to repay the holders of the debt are left out. The government pays the fund only out of what it has left after its other payments, so it never pays more than it holds. It pays the fund no more than the fund can still invest: the room left under each firm's limit after the year's buying, valued at the firm's capitalization. The rest of the surplus repays debt as any surplus does. In a year with no surplus the fund gets nothing new.
 - **"none"**. No new money comes in. The fund lives on what its shares pay.
-- **An oil take** waits on issue #117. The coalitions module (module 16) labels oil and arms firms together, so the model cannot yet tell oil firms apart.
+- **An oil take** is not yet modelled, though oil firms (`industries.oil_firms`) are now separate from arms firms.
 
 With any source, the fund can start with a part of every firm (`start_stake`, 0 by default).
 
 **What it buys** (`mandate`):
 
 - **"index"**, the default. The fund buys the same additional part of every firm, new firms included, so it spends on each in proportion to its capitalization. No stake passes 10 per cent (`stake_cap`). Money that finds no room is spent on the firms that still have room.
-- **"strategic"**. The fund buys towards half of every firm (`strategic_stake`) in three industries (`strategic_industries`), the same additional part of each, and buys nothing else.
+- **"strategic"**. The fund buys towards half of every firm (`strategic_stake`) in the named industries (`strategic_industries`, by code, name or index), the same additional part of each, and buys nothing else.
 
 Money that finds no room because every firm the fund may buy is at its limit, the fund pays to the government in the same year. The government spends it or repays its debt, as it does with any money it receives. The fund keeps nothing idle: at a year end it holds only what it received in that year. The one exception is the price of a stake in a firm that closes in the year, which nobody receives. The fund keeps that money until the next year.
 
@@ -5982,7 +5981,7 @@ Money that finds no room because every firm the fund may buy is at its limit, th
 | `mandate` | "index" | What the fund buys: "index" or "strategic" | This model's own choice |
 | `stake_cap` | 0.10 | The largest part of any firm the index fund holds | Norway's limit of 10 per cent of the voting shares in one company (Norges Bank, Investment Mandate, section 3.2) |
 | `strategic_stake` | 0.5 | The stake the strategic fund buys towards | This model's own choice. The stakes reported above run from 20 to 77 per cent. |
-| `strategic_industries` | 0, 20 and 40 | The industries the strategic fund buys, as far as a run has them | This model's own choice: the resource industries of the nature module at 400 industries, in the oil and arms sector |
+| `strategic_industries` | `("211", "212", "213", "324")` | BEA codes, names or indices of the industries the strategic fund buys | This model's own choice: `industries.RESOURCE_CODES`, the mining, oil and gas, and petroleum-refining industries |
 | `pays_government` | 0.03 | The part of its value the fund pays the government each year | Norway's fiscal rule since 2017: spending follows the expected real return of 3 per cent |
 | `judged_over` | 5 | The number of years over which the verdict is averaged | This model's own choice. It represents "taking a long-term view". |
 | `full_shortfall` | 0.05 | A fund that trails the average by this much a year counts as trailing completely | This model's own choice |
@@ -6025,7 +6024,7 @@ With `surplus_part` at 1 (seed 0), the fund holds 9.1 per cent of all capitaliza
 - **Money the fund cannot invest may not return to spending.** The fund pays it to the government the next year. In a year with a surplus the government repays debt with it, and owners do not spend repayments.
 - **A merger does not count the premium in the fund's stake.** The core gives the fund shares worth its part of the price, premium included. The stake in the merged firm counts the two firms at their capitalization.
 - **The fund buys from the owners of firms as a class.** It pays them in full for the parts it takes. A firm that closes in the same year takes the part with it.
-- **There is no oil take yet.** It waits on issue #117.
+- **There is no oil take yet.** Oil firms (`industries.oil_firms`) are separate from arms firms, so a future version can fund the agency from oil receipts.
 - **The fund's buying does not raise the price of shares.**
 - **There is one government agency.** The funds of different governments cannot be judged against each other.
 - **The fund does not cross a border** when the second country module is on.

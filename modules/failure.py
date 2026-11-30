@@ -374,7 +374,8 @@ is concentrated in the largest lenders, because a firm draws its lender by capit
 import numpy as np
 from core import (Dissolve, Scale, Publish, SetAttribute, SetComponent, WriteOff, Transfer, HOLDERS, LedgerError,
                   top_positions, paired_transfer, WAGE_EARNERS, ROUNDING as CORE_ROUNDING)
-from modules.sales import UNCOVERED, PLANT_LENT, PRICE_LENT, finance_industries
+from industries import finance_industries
+from modules.sales import UNCOVERED, PLANT_LENT, PRICE_LENT
 
 DEBT = "debt"            # each firm's debt, in money
 INTEREST = "interest"    # the interest a firm owes on it in a year, in money, at the rates at which it was lent
@@ -905,7 +906,7 @@ class Failure:
             return [Publish("interest_owed", float(L.accounts["interest_share"]), self.name)]
         k, n, count = L.sector_of.size, L.n, len(L)
         if self.finance is None:
-            self.finance = finance_industries(k)
+            self.finance = finance_industries(L)
         first = self.terms is None
         cancelled = 0.0
         owed_last = self.flows["interest_owed"] - self.flows["interest_written_off"]
