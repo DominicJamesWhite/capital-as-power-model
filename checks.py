@@ -4692,6 +4692,151 @@ def check_money_stocks():
           f"no deposits; and the core stops unbacked changes to money.")
 
 
+def check_bought_and_closed():
+    """57. A firm that closes in a year is neither bought in a merger, spun off under a barrier, nor bought or sold
+    across the border in that year, and foreign holdings that close are not counted as absorbed by local buyers."""
+    import registry
+    from stage2 import starting_ledger
+    from core import Dissolve, sale_of_firms, PAID_FOR_FIRMS, PAID_IN_SHARES, CONCERT
+    from modules.mergers import bought_record
+    from modules.barriers import Barriers, ID
+    from modules.capacity import Capacity, PLANT
+    from modules.failure import Failure, DEBT
+    from modules.cross_border import CrossBorder, ATTRIBUTE as CB_ATTR, ABROAD
+
+    # 1. Cross-border Merge and `sale_of_firms` when a buyer or a target closes in the same year.
+    L1 = Ledger(employees=[200.0, 200.0, 100.0, 100.0], epe=0.2, industry=[0, 0, 1, 1], sector_of_industry=[0, 1])
+    L1.add_attribute("country", np.array([1.0, 1.0, 2.0, 2.0]), 1.0)
+    K1 = L1.cap().copy()
+
+    def cross_merges(L):
+        b, t = np.array([0, 1]), np.array([2, 3])
+        return [Merge(b, t, "mergers"), bought_record([(b, t)], "second_country"),
+                Publish("merger_volume", float(L.n[t].sum() / L.n.sum()), "second_country"),
+                Publish("second_money_inward", float(K1[t].sum()) * 1.45, "second_country")]
+
+    L1.add_party("buyer_party", holds=True)
+    L1.holds["buyer_party"] = 1e6
+    m1 = Model(L1, [Fixed("second_country", cross_merges),
+                    Fixed("closer", lambda L: [Dissolve(np.array([1, 2]), "closer")]),
+                    Fixed("seller", lambda L: sale_of_firms(L, "whole sale", "seller",
+                                                            np.array([0.0, 0.0, 50.0, 80.0]), "buyer_party"))], top=1)
+    r1 = m1.step()
+    assert len(L1) == 2 and np.allclose(L1.n, [200.0, 100.0])  # firm 0 and firm 3 stay; firm 1 and firm 2 closed
+    assert r1["published"]["firms_bought"].size == 0
+    assert r1["published"]["merger_volume"] == 0.0 and r1["published"]["second_money_inward"] == 0.0
+    (whole_sale,) = [t for t in r1["transfers"] if t["label"] == "whole sale"]
+    assert np.isclose(whole_sale["paid"], 80.0)  # firm 2 closed, so only firm 3's 80 is paid
+
+    # 2. Forced spin-offs (`barriers`): two conglomerates hold outside divisions; `failure` closes one in the year of forced sale.
+    L2 = make_ledger(200, seed=7)
+    cap_mod, bar_mod = Capacity(), Barriers(sell_above=-1.0)
+    fail_mod = Failure(owners_give_up=True, owners_span=1, margin_in_sales=False)
+    a_pos, b_pos = 0, 1
+    L2.n[a_pos], L2.n[b_pos] = 500.0, 400.0
+    L2.ind[a_pos], L2.ind[b_pos] = 0, 0
+    t_a = [int(p) for p in range(10, 100) if L2.ind[p] != 0][:2]
+    t_b = [int(p) for p in range(10, 100) if L2.ind[p] != 0 and p not in t_a][:2]
+    L2.n[t_a] = 120.0
+    L2.n[t_b] = 100.0
+    L2.refresh()
+
+    class PlanStep:
+        name = "plan_step"
+        supplies = ("pressure", "roadblocks", "resistance", "interest_share")
+
+        def __init__(self):
+            self.yr = 0
+
+        def start(self, L):
+            return {"pressure": 0.0, "roadblocks": 1.0, "resistance": 0.0, "interest_share": 0.2}
+
+        def propose(self, L, rng):
+            self.yr += 1
+            if self.yr == 1:
+                bs = np.array([a_pos, a_pos, b_pos, b_pos])
+                ts = np.array(t_a + t_b)
+                return [Merge(bs, ts, self.name), bought_record([(bs, ts)], self.name)]
+            return [bought_record([], self.name)]
+
+    planner = PlanStep()
+    m2 = Model(L2, [planner, cap_mod, bar_mod, fail_mod], seed=7)
+    m2.step()
+    id_a = float(m2.L.extra[ID][m2.L.accounts["moved_to"][a_pos]])
+    id_b = float(m2.L.extra[ID][m2.L.accounts["moved_to"][b_pos]])
+    pos_a2 = int(np.flatnonzero(m2.L.extra[ID] == id_a)[0])
+    pos_b2 = int(np.flatnonzero(m2.L.extra[ID] == id_b)[0])
+    # Cut `a`'s base markup so its return to owners falls short and `failure` shuts only `a` down in year 2 while `barriers` spins off `b`.
+    m2.L.components[BASE][pos_a2] *= 0.2
+    m2.L.refresh()
+    n_total_before = float(m2.L.n.sum())
+    n_a_before, n_b_before = float(m2.L.n[pos_a2]), float(m2.L.n[pos_b2])
+    plant_before = float(m2.L.extra[PLANT].sum())
+    plant_a_before = float(m2.L.extra[PLANT][pos_a2])
+    K2_before = m2.L.cap().copy()
+    r2 = m2.step()
+    new_firms = np.flatnonzero(m2.L.extra[ID] < 0)
+    pos_b_after = int(np.flatnonzero(m2.L.extra[ID] == id_b)[0])
+    assert r2["published"]["failures"] == 1 and not (m2.L.extra[ID] == id_a).any(), "only conglomerate `a` closes"
+    assert new_firms.size > 0
+    # Total employees and equipment after the step equal the start less ONLY the closed conglomerate `a` (zero duplication).
+    assert np.isclose(float(m2.L.n.sum()), n_total_before - n_a_before, rtol=1e-12)
+    assert np.isclose(float(m2.L.extra[PLANT].sum()), plant_before - plant_a_before, rtol=1e-12)
+    sold_b = n_b_before - float(m2.L.n[pos_b_after])
+    assert np.isclose(float(m2.L.n[new_firms].sum()), sold_b, rtol=1e-12)
+    assert np.isclose(r2["published"]["barrier_sales"], sold_b / n_total_before, rtol=1e-12)
+    # `b` receives ONLY its own divestment price (cash + shares), never `a`'s.
+    expected_b_price = (sold_b / n_b_before) * K2_before[pos_b2] * (1.0 + bar_mod.premium)
+    got_b = -float(m2.L.extra[PAID_FOR_FIRMS][pos_b_after]) - float(m2.L.extra[PAID_IN_SHARES][pos_b_after])
+    assert np.isclose(got_b, expected_b_price, rtol=1e-9)
+
+    # 3. Cross-border whole-firm purchases, sell-backs and closed foreign holdings (`cross_border`).
+    from modules.sabotage import MEMBER
+    L3 = Ledger(employees=[300.0, 80.0, 80.0, 300.0, 90.0, 90.0], epe=0.25,
+                industry=[0, 0, 0, 3, 3, 3], sector_of_industry=[0, 0, 0, 3, 3, 3])
+    L3.add_attribute(CONCERT, np.array([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]), 0.0)
+    L3.add_attribute(MEMBER, np.array([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]), 0.0)
+    cb = CrossBorder(sectors=1, top_home=1, top_second=1, rate=5.0, retreat=1.0, open_alone=1.0)
+    close_step = {"which": np.array([1, 4])}
+    m3 = Model(L3, [cb, Fixed("closer", lambda L: [Dissolve(close_step["which"], "closer")] if len(close_step["which"]) else [])],
+               top=1, seed=3)
+    K3 = L3.cap().copy()
+    r3 = m3.step()
+    # Firms 1 and 4 closed in year 1; only surviving targets 2 (in home, bought by second) and 5 (in second, bought by home) cross.
+    assert len(L3) == 4 and np.allclose(L3.extra[CB_ATTR], [1.0, ABROAD, 1.0, ABROAD])
+    paid_cb = sum(t["paid"] for t in r3["transfers"] if t["label"] == "firms bought across the border")
+    shares_cb = sum(e["value"] for e in r3["exchanges"] if e["label"] == "firms bought across the border")
+    assert np.isclose(paid_cb + shares_cb, (K3[2] + K3[5]) * 1.45, rtol=1e-9)
+    assert np.isclose(r3["published"]["cb_money_into_second"], K3[5] * 1.45, rtol=1e-9)
+    assert np.isclose(r3["published"]["cb_money_into_home"], K3[2] * 1.45, rtol=1e-9)
+    # Year 2: close foreign-owned firm at position 1 (was firm 2) with `retreat=0, rate=0`, and verify year 3 counts 0 local absorption.
+    cb.rate, cb.retreat = 0.0, 0.0
+    close_step["which"] = np.array([1])
+    m3.step()
+    close_step["which"] = np.zeros(0, dtype=int)
+    r3_3 = m3.step()
+    assert r3_3["published"]["cb_flow_from_second"] == 0.0 and r3_3["published"]["cb_flow_from_home"] == 0.0
+
+    # 4. 15 years with every module on, border open and barriers binding: `Model._check_books` guards hold every year.
+    mods4 = registry.make(registry.plan())
+    by4 = {x.name: x for x in mods4}
+    by4["second_country"].permeability = 1.0
+    by4["barriers"].sell_above = -1.0
+    m4 = Model(starting_ledger(2, 3000), mods4, seed=2)
+    closed_all = spinoffs_all = 0
+    for _ in range(15):
+        r4 = m4.step()
+        closed_all += int(r4["published"].get("failures", 0))
+        spinoffs_all += sum(len(new_idx) for new_idx, p_now, _, _ in m4.L.accounts["split_from"] if (p_now >= 0).all())
+    assert closed_all > 0 and spinoffs_all > 0
+
+    print(f"57. Bought and closed in one year: closing buyers and targets are dropped from mergers, whole-firm sales, "
+          f"forced barrier spin-offs ({sold_b:.0f} surviving jobs spun off, 0 from the closed conglomerate) and "
+          f"cross-border purchases ({paid_cb + shares_cb:,.0f} paid for surviving targets only); closed foreign firms "
+          f"add 0 to local absorptions; and 15 full-model years with {closed_all:,} closures and {spinoffs_all:,} "
+          f"spin-offs pass every book check.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -4749,4 +4894,5 @@ if __name__ == "__main__":
     check_inflation_catch_up()
     check_industries()
     check_money_stocks()
-    print("All fifty-six checks passed.")
+    check_bought_and_closed()
+    print("All fifty-seven checks passed.")

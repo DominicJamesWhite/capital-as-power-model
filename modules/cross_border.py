@@ -187,6 +187,8 @@ class CrossBorder:
         self.counterforce = counterforce  # how strongly roadblocks slow buying across the border, as in the merger module
         self.open_alone = open_alone      # openness of the border when no second_country module supplies it
         self.expected = None              # foreign-owned firms each group should hold at the next start of year, if none is absorbed
+        self.last_owned = None            # start-of-year positions of each group's foreign holdings after its deals
+        self._step_plan = None
 
     def industries(self, L):
         """True for each industry that lies in the second country."""
@@ -231,21 +233,24 @@ class CrossBorder:
             wts[c] = (n * conc)[buyers[c]]
             owned[c] = np.flatnonzero(sits[3 - c] & abroad)
 
-        factor = np.ones(len(L))
-        flow, bought_n = {}, {}
-        expected = {}
         x = float(A.get("currency_second", 1.0))       # the second currency in units of the first (the currencies module)
-        pays, money = [], {}
         # what each firm can pay in cash without borrowing (the sales module); a fund keeps its part of a firm bought
-        avail = np.full(len(L), np.inf) if L.cash_rule is None else np.maximum(np.asarray(L.cash_rule(L), dtype=float), 0.0)
+        avail0 = np.full(len(L), np.inf) if L.cash_rule is None else np.maximum(np.asarray(L.cash_rule(L), dtype=float), 0.0)
         held = sum((parts for _, parts in stakes(L)), np.zeros(len(L)))
         direct = np.clip(1.0 - held, 0.0, 1.0)
+        moved_to = A.get("moved_to")
+        buy_map, sell_map, lost_map = {}, {}, {}
         for c in (1, 2):
             other = 3 - c
-            # firms this group held abroad last year that are no longer there: absorbed by local buyers
+            # firms this group held abroad last year that are no longer there: absorbed by local buyers (excluding closures)
             lost = 0.0
             if self.expected is not None and owned[c].size:
-                lost = max(0, self.expected[c] - owned[c].size) * float(n[owned[c]].mean())
+                closed_abroad = 0
+                if self.last_owned is not None and moved_to is not None:
+                    prev_pos = self.last_owned[c]
+                    closed_abroad = int((np.asarray(moved_to, dtype=int)[prev_pos] < 0).sum())
+                lost = max(0, self.expected[c] - closed_abroad - owned[c].size) * float(n[owned[c]].mean())
+            lost_map[c] = lost
             # part 1: purchases across the border
             pool = np.flatnonzero(sits[other] & ~abroad & ~dominant)
             n_other = n[sits[other]].sum()
@@ -258,11 +263,33 @@ class CrossBorder:
                 left = want - (run[k - 1] if k else 0.0)
                 if rng.random() < left / n[pool[k]]:
                     k += 1
-            buy = pool[:k]
-            factor[buy] = ABROAD / LOCAL
+            buy_map[c] = pool[:k]
             # part 3: sales back to local owners
             # owners liquidate where earnings growth falls short of the world average (the currencies module); 0 without it
-            sell = owned[c][rng.random(owned[c].size) < self.retreat * (1.0 - openness) + A.get("currency_flight_%d" % c, 0.0)]
+            sell_map[c] = owned[c][rng.random(owned[c].size) < self.retreat * (1.0 - openness) + A.get("currency_flight_%d" % c, 0.0)]
+
+        self._step_plan = {
+            "K": K, "E": E, "n": n, "A": A, "sits": sits, "abroad": abroad, "tops": tops, "owned": owned,
+            "buyers": buyers, "wts": wts, "buy_map": buy_map, "sell_map": sell_map, "lost_map": lost_map,
+            "openness": openness, "x": x, "avail0": avail0, "direct": direct,
+        }
+        return self._emit(L, self._step_plan)
+
+    def _emit(self, L, plan):
+        K, E, n, A = plan["K"], plan["E"], plan["n"], plan["A"]
+        sits, abroad, tops, owned = plan["sits"], plan["abroad"], plan["tops"], plan["owned"]
+        buyers, wts = plan["buyers"], plan["wts"]
+        buy_map, sell_map, lost_map = plan["buy_map"], plan["sell_map"], plan["lost_map"]
+        openness, x, direct = plan["openness"], plan["x"], plan["direct"]
+        avail = plan["avail0"].copy()
+        total = n.sum()
+        factor = np.ones(len(L))
+        flow, bought_n, expected, last_owned, money = {}, {}, {}, {}, {}
+        pays = []
+        for c in (1, 2):
+            buy = buy_map[c] if buyers[c].size else np.zeros(0, dtype=int)
+            sell = sell_map[c] if buyers[c].size else np.zeros(0, dtype=int)
+            factor[buy] = ABROAD / LOCAL
             factor[sell] = LOCAL / ABROAD
             # part 5a: the price of what was bought and sold back, in the buyer's currency: a firm's worth is in the
             # currency of the country where it sits
@@ -282,20 +309,28 @@ class CrossBorder:
                 given = given - cash
                 label = "firms bought across the border"
                 if cash.sum() > 0:
-                    pays.append(Transfer(label, payer=cash, receiver=OWNERS, source=self.name, sale=True))
+                    pays.append(Transfer(label, payer=cash, receiver=OWNERS, source=self.name, sale=True, of_firms=prices))
                 if given.sum() > 0:
-                    pays.append(Exchange(label, payer=given, receiver=OWNERS, source=self.name))
-            back = float(K[sell].sum()) * (1.0 + self.premium)      # paid by local owners in their own currency
+                    pays.append(Exchange(label, payer=given, receiver=OWNERS, source=self.name, of_firms=prices))
+            sell_prices = np.zeros(len(L))
+            sell_prices[sell] = K[sell] * (1.0 + self.premium)
+            back = float(sell_prices.sum())             # paid by local owners in their own currency
             if back > 0 and buyers[c].size:
                 to_group = np.zeros(len(L))
                 to_group[buyers[c]] = weights
                 pays.append(Transfer("firms sold back across the border", payer=OWNERS, receiver=to_group,
-                                     source=self.name, amount=back, sale=True))
+                                     source=self.name, amount=back, sale=True, of_firms=sell_prices))
             money[c] = float(prices.sum()) - back * into_other if buyers[c].size else 0.0    # cash and shares alike cross the border
             bought_n[c] = float(n[buy].sum())
-            flow[c] = bought_n[c] - float(n[sell].sum()) - lost
-            expected[c] = owned[c].size + buy.size - sell.size
+            flow[c] = bought_n[c] - float(n[sell].sum()) - lost_map[c]
+            after_mask = np.zeros(len(L), dtype=bool)
+            after_mask[owned[c]] = True
+            after_mask[sell] = False
+            after_mask[buy] = True
+            last_owned[c] = np.flatnonzero(after_mask)
+            expected[c] = int(last_owned[c].size)
         self.expected = expected
+        self.last_owned = last_owned
 
         # part 6: flows, in employees
         gross = abs(flow[1]) + abs(flow[2])
@@ -336,3 +371,19 @@ class CrossBorder:
         if (factor != 1.0).any():
             changes.append(Scale(ATTRIBUTE, factor, self.name))
         return changes + pays
+
+    def drop_closing(self, L, changes, closing):
+        """A firm that closes in the year is neither bought across the border, sold back, nor counted among the buyers."""
+        plan, self._step_plan = self._step_plan, None
+        if plan is None:
+            return changes
+        touched = any(closing[plan[k][c]].any() for k in ("buy_map", "sell_map", "buyers") for c in (1, 2) if plan[k][c].size)
+        if not touched:
+            return changes
+        updated = dict(plan,
+                       buyers={c: plan["buyers"][c][~closing[plan["buyers"][c]]] for c in (1, 2)},
+                       wts={c: plan["wts"][c][~closing[plan["buyers"][c]]] for c in (1, 2)},
+                       buy_map={c: plan["buy_map"][c][~closing[plan["buy_map"][c]]] for c in (1, 2)},
+                       sell_map={c: plan["sell_map"][c][~closing[plan["sell_map"][c]]] for c in (1, 2)})
+        rebuilt = self._emit(L, updated)
+        return [c for c in changes if c.source != self.name] + rebuilt

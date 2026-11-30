@@ -318,10 +318,10 @@ class Barriers:
             # They pay a part in cash and the rest in shares of the new firms, as US buyers pay for subsidiaries (core.py)
             label = "parts of firms sold under a barrier"
             changes.append(Transfer(label, payer=OWNERS, receiver=price, source=self.name,
-                                    amount=float(price.sum()) * (1.0 - self.stock), sale=True))
+                                    amount=float(price.sum()) * (1.0 - self.stock), sale=True, of_firms=price))
             if self.stock > 0:
                 changes.append(Exchange(label, payer=OWNERS, receiver=price, source=self.name,
-                                        value=float(price.sum()) * self.stock))
+                                        value=float(price.sum()) * self.stock, of_firms=price))
 
         # Part 2: the counter-force and each sector's exposure raise its barrier.
         counter = min(1.0, A["roadblocks"] + self.popular_part * A["resistance"])
@@ -334,11 +334,15 @@ class Barriers:
                                - self.wear_rate * push * self.barrier, 0.0, 1.0)
 
         # Part 6: the bargain.
-        self.sold_level = self.bargain_keep * self.sold_level + (sales / held if held > 0 else 0.0)
+        sold_before = self.sold_level
+        self.sold_level = self.bargain_keep * sold_before + (sales / held if held > 0 else 0.0)
         bargain = float(min(1.0, self.bargain_rate * self.sold_level))
 
         # Remember this year's firms for next year's record: their numbers, industries, and employees after forced sales.
         self.prev = {"numbers": numbers.astype(np.int64), "n": L.n * factor, "ind": L.ind.copy()}
+        self._step_plan = ({"src": np.array(new_from, dtype=int), "new_n": np.array(new_n, dtype=float),
+                            "held": held, "sold_before": sold_before, "factor": factor.copy()}
+                           if new_n else None)
 
         # Part 7: readouts.
         out = {"line_barrier": self.barrier.copy(),
@@ -350,3 +354,19 @@ class Barriers:
                "barrier_outside_part": float((n_top * out_part).sum() / held) if held > 0 else 0.0,
                "barrier_sales": sales / L.n.sum()}
         return changes + [Publish(k, v, self.name) for k, v in out.items()]
+
+    def drop_closing(self, L, changes, closing):
+        """When a parent firm closes in the same year, its forced spin-offs are dropped by the core; keep `sold_level`,
+        `barrier_bargain` and `prev` aligned with the spin-offs actually made."""
+        plan, self._step_plan = self._step_plan, None
+        if plan is None or not closing[plan["src"]].any():
+            return changes
+        keep = ~closing[plan["src"]]
+        sales = float(plan["new_n"][keep].sum())
+        held = plan["held"]
+        self.sold_level = self.bargain_keep * plan["sold_before"] + (sales / held if held > 0 else 0.0)
+        bargain = float(min(1.0, self.bargain_rate * self.sold_level))
+        self.prev["n"] = L.n * np.where(closing, 1.0, plan["factor"])
+        return [Publish("barrier_bargain", bargain, self.name)
+                if isinstance(c, Publish) and c.source == self.name and c.key == "barrier_bargain" else c
+                for c in changes]

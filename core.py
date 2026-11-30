@@ -428,6 +428,7 @@ class Exchange:
     receiver: object
     source: str
     value: float = None
+    of_firms: object = None    # optional per-firm worth of the firms or parts being sold, so closing targets are left out
 
 
 @dataclass
@@ -437,7 +438,8 @@ class Found:
     With `epe` left out, a new firm takes the average base markup of its industry and the
     default of every other component. A new firm made of part of another firm (`parent`, `part`)
     takes that part of each attribute named in `split`, and the other firm keeps the rest; if the
-    other firm closes in the year, the new firm takes nothing of them. With `epe` given, the base markup is set so that the new
+    other firm closes in the year, the core leaves that new firm out (`Model._drop_closing_purchases`),
+    so a closing firm is not both closed and sold off in parts. With `epe` given, the base markup is set so that the new
     firm has exactly those earnings per employee. `components` may give values for named
     components; the others take their default. The price of a new firm is not given: the core
     works it out from the wage and the new firm's components, as for every firm."""
@@ -532,6 +534,7 @@ class Transfer:
     pairs: tuple = None
     on_paid: object = None
     first: bool = False
+    of_firms: object = None    # optional per-firm price of the firms or parts being sold, so closing targets are left out
 
     def __post_init__(self):
         if self.sale:
@@ -575,9 +578,11 @@ def sale_of_firms(L, label, source, prices, payer):
         if total <= 0:
             continue
         if isinstance(payer, str):
-            out.append(Transfer(label, payer=payer, receiver=party, source=source, amount=total, sale=True))
+            out.append(Transfer(label, payer=payer, receiver=party, source=source, amount=total, sale=True,
+                                of_firms=amounts))
         else:
-            out.append(Transfer(label, payer=payer(amounts), receiver=party, source=source, sale=True))
+            out.append(Transfer(label, payer=payer(amounts), receiver=party, source=source, sale=True,
+                                of_firms=amounts))
     return out
 
 
@@ -1703,12 +1708,26 @@ class Model:
                              f"buyers in full.", merging)
             self._money_ended = float(values[remove & ~bought].sum())
 
-    def _check_books(self, opening, structural):
+    def _check_books(self, opening, structural, closing=None, bought=None, split_from=None, published=None):
         """At the end of the year: what each firm and wage earners paid, every party's money and every debt that firms
         hold match the flows of the year. A declared debt is checked against the numbers its module publishes. Returns the record of the debts: for each, what was lent, repaid and
         written off in the year, what firms hold at the end, and what ended with firms that closed; for a declared
         debt also the debt owed that its module publishes."""
         L = self.L
+        if closing is not None and bought is not None and (bought & closing).any():
+            raise LedgerError(f"The books do not balance at the end of year {len(self.history) + 1}. "
+                              f"{int((bought & closing).sum())} firms were both bought in a merger and closed.")
+        if closing is not None and published is not None and "firms_bought" in published:
+            rec = np.asarray(published["firms_bought"], dtype=np.int64).reshape(2, -1)
+            if rec.size and (closing[rec[0]].any() or closing[rec[1]].any()):
+                raise LedgerError(f"The books do not balance at the end of year {len(self.history) + 1}. "
+                                  f"`firms_bought` names a firm that closed in the same year.")
+        if closing is not None:
+            for c in structural:
+                if isinstance(c, Found) and c.parent is not None and len(c.employees):
+                    if closing[np.asarray(c.parent, dtype=int)].any():
+                        raise LedgerError(f"The books do not balance at the end of year {len(self.history) + 1}. "
+                                          f"Part of a firm that closed in the year was also sold off as a new firm.")
         st = self.settlement.get("check")
         received, paid_out = (st["received"], st["paid_out"]) if st else ({}, {})
         if st:
@@ -1917,14 +1936,19 @@ class Model:
         for c in changes:
             if isinstance(c, Dissolve):
                 closing[np.asarray(c.positions, dtype=int)] = True
-        changes = self._drop_closing_purchases(changes, closing, L.n)
+        ln0 = self._lndk()
+        K0 = L.cap()
+        changes = self._drop_closing_purchases(changes, closing, L.n, K0)
+        if closing.any():
+            for m in sorted(self.modules, key=lambda x: x.name):
+                if hasattr(m, "drop_closing"):
+                    changes = m.drop_closing(L, changes, closing)
+            changes.sort(key=lambda c: c.source)
         attribution = {}
 
         def credit(source, amount):
             attribution[source] = attribution.get(source, 0.0) + float(amount)
 
-        ln0 = self._lndk()
-        K0 = L.cap()
         count = len(L)
         group = top_positions(K0, np.arange(count), self.top)
         touched = {}                    # for the guard: which firms each source changed in this step
@@ -2199,7 +2223,8 @@ class Model:
             government["firms_had"] = government["could_lend"] = 0.0
         self.government = {k: government[k] for k in ("gaps", "held", "lent", "taxed_earnings", "taxed_wages",
                                                       "rate_earnings", "rate_wages")}
-        books = self._check_books(opening, structural)
+        books = self._check_books(opening, structural, closing, bought if structural else np.zeros(count, dtype=bool),
+                                  split_from, published)
         books.update(loan_books)
         self._core_accounts()
 
@@ -2772,40 +2797,109 @@ class Model:
                                   f"Module '{c.source}' named {fault}.")
             bought[t] = True
 
-    @staticmethod
-    def _drop_closing_purchases(changes, closing, n):
-        """A firm that closes in the year neither buys nor is bought in it. The core leaves out of each Merge
-        every purchase whose buyer or target closes. It leaves the purchase out of the published record of
-        purchases, `firms_bought`, as well. It also takes the employees of the targets left out off the merger
-        volume, `merger_volume`, which counts employees bought as a part of all employees at the start of the
-        year. So the next year every module reads the purchases the core made, and no buyer pays for a purchase
-        that was not made.
+    def _drop_closing_purchases(self, changes, closing, n, K=None):
+        """A firm that closes in the year neither buys, is bought, nor sells off a division in it.
+        - Leaves out of each Merge every purchase whose buyer or target closes, and updates `firms_bought`,
+          `merger_volume`, `second_money_inward` and `second_money_outward`.
+        - Leaves out of each Found with `parent` every spin-off whose parent closes, restores the closing parent's
+          employees and equipment scalings to 1, and takes the dropped employees off `barrier_sales`.
+        - Scales down or drops any sale Transfer or Exchange carrying `of_firms` when any sold firm closes.
 
-        A target whose buyer closes then stays in the list with its own debt and its own employees. A target
-        that closes ends with its own debt, which the module that closes it writes off, and its employees count
-        among those of the firms that closed. So no debt is both kept by a buyer and written off, and no debt
-        leaves the list without a record."""
+        A target whose buyer closes stays in the list with its own debt and its own employees. A firm that closes
+        ends whole with its own debt, which the module that closes it writes off, and its employees count once
+        among those of the firms that closed."""
         if not closing.any():
             return changes
-        out, left_out = [], 0.0
+        L = self.L
+        count = len(n)
+        country = L.extra.get("country")
+        out, left_out, in_lost, out_lost = [], 0.0, 0.0, 0.0
+        spinoff_lost, spinoff_sources = 0.0, set()
         for c in changes:
             if isinstance(c, Merge):
                 b, t = np.asarray(c.buyers, dtype=int), np.asarray(c.targets, dtype=int)
                 keep = ~(closing[b] | closing[t])
                 if not keep.all():
-                    left_out += float(n[t[~keep]].sum())
-                    c = Merge(b[keep], t[keep], c.source, c.risk_factor, c.premium)
+                    bd, td = b[~keep], t[~keep]
+                    left_out += float(n[td].sum())
+                    if K is not None and country is not None:
+                        price_d = K[td] * (1.0 + c.premium)
+                        in_lost += float(price_d[(country[bd] < 1.5) & (country[td] > 1.5)].sum())
+                        out_lost += float(price_d[(country[bd] > 1.5) & (country[td] < 1.5)].sum())
+                    c = Merge(b[keep], t[keep], c.source, c.risk_factor, c.premium, c.stock)
+            elif isinstance(c, Found) and c.parent is not None:
+                src = np.asarray(c.parent, dtype=int)
+                keep = ~closing[src]
+                if not keep.all():
+                    emp = np.asarray(c.employees, dtype=float)
+                    spinoff_lost += float(emp[~keep].sum())
+                    spinoff_sources.add(c.source)
+                    if not keep.any():
+                        continue
+                    k_tot = emp.size
+                    s_epe = None if c.epe is None else (np.asarray(c.epe)[keep] if np.ndim(c.epe) else c.epe)
+                    s_h = np.broadcast_to(np.asarray(c.hype, dtype=float), k_tot)[keep]
+                    s_d = np.broadcast_to(np.asarray(c.risk, dtype=float), k_tot)[keep]
+                    s_ind = np.asarray(c.industry, dtype=int)[keep]
+                    s_extra = ({k: (np.asarray(v)[keep] if np.ndim(v) and np.asarray(v).shape[0] == k_tot else v)
+                                for k, v in c.extra.items()} if c.extra is not None else None)
+                    s_comp = ({k: (np.asarray(v)[keep] if np.ndim(v) and np.asarray(v).shape[0] == k_tot else v)
+                               for k, v in c.components.items()} if c.components is not None else None)
+                    s_part = np.asarray(c.part, dtype=float)[keep] if c.part is not None else None
+                    c = Found(emp[keep], s_epe, s_h, s_d, s_ind, c.source, extra=s_extra, components=s_comp,
+                              parent=src[keep], part=s_part, split=c.split)
+            elif isinstance(c, Transfer) and c.of_firms is not None:
+                of_arr = np.broadcast_to(np.asarray(c.of_firms, dtype=float), count)
+                if (of_arr[closing] > 0).any():
+                    kept_arr = np.where(closing, 0.0, of_arr)
+                    raw_sum, kept_sum = float(of_arr.sum()), float(kept_arr.sum())
+                    if kept_sum <= 0 or raw_sum <= 0:
+                        continue
+                    ratio = kept_sum / raw_sum
+                    payer = c.payer if isinstance(c.payer, str) else np.broadcast_to(np.asarray(c.payer, dtype=float), count) * ratio
+                    receiver = c.receiver if isinstance(c.receiver, str) else np.where(closing, 0.0, np.broadcast_to(np.asarray(c.receiver, dtype=float), count))
+                    amt = None if c.amount is None else float(c.amount) * ratio
+                    c = Transfer(c.label, payer=payer, receiver=receiver, source=c.source, amount=amt,
+                                 loan=c.loan, price=c.price, sale=c.sale, if_short=c.if_short,
+                                 to_owner=c.to_owner, out_of_surplus=c.out_of_surplus, pairs=c.pairs,
+                                 on_paid=c.on_paid, first=c.first, of_firms=kept_arr)
+            elif isinstance(c, Exchange) and c.of_firms is not None:
+                of_arr = np.broadcast_to(np.asarray(c.of_firms, dtype=float), count)
+                if (of_arr[closing] > 0).any():
+                    kept_arr = np.where(closing, 0.0, of_arr)
+                    raw_sum, kept_sum = float(of_arr.sum()), float(kept_arr.sum())
+                    if kept_sum <= 0 or raw_sum <= 0:
+                        continue
+                    ratio = kept_sum / raw_sum
+                    payer = c.payer if isinstance(c.payer, str) else np.broadcast_to(np.asarray(c.payer, dtype=float), count) * ratio
+                    receiver = c.receiver if isinstance(c.receiver, str) else np.where(closing, 0.0, np.broadcast_to(np.asarray(c.receiver, dtype=float), count))
+                    val = None if c.value is None else float(c.value) * ratio
+                    c = Exchange(c.label, payer=payer, receiver=receiver, source=c.source, value=val, of_firms=kept_arr)
             elif isinstance(c, Publish) and c.key == "firms_bought":
                 record = np.asarray(c.value, dtype=np.int64)
                 if record.size:
                     keep = ~(closing[record[0]] | closing[record[1]])
                     c = Publish(c.key, record[:, keep], c.source)
             out.append(c)
-        if left_out > 0:
-            volume = [c for c in out if isinstance(c, Publish) and c.key == "merger_volume"]
-            if volume:
-                after = float(volume[-1].value) - left_out / float(n.sum())
-                out = [Publish(c.key, after, c.source) if c is volume[-1] else c for c in out]
+        if spinoff_sources:
+            fixed = []
+            for c in out:
+                if isinstance(c, Scale) and c.source in spinoff_sources and np.ndim(c.factor):
+                    f = np.broadcast_to(np.asarray(c.factor, dtype=float), count)
+                    if ((f[closing] > 0.0) & (f[closing] < 1.0)).any():
+                        c = Scale(c.term, np.where(closing, 1.0, f), c.source)
+                fixed.append(c)
+            out = fixed
+        total_n = float(n.sum())
+        for key, delta in (("merger_volume", left_out / total_n if left_out > 0 and total_n > 0 else 0.0),
+                           ("second_money_inward", in_lost),
+                           ("second_money_outward", out_lost),
+                           ("barrier_sales", spinoff_lost / total_n if spinoff_lost > 0 and total_n > 0 else 0.0)):
+            if delta > 0:
+                pubs = [c for c in out if isinstance(c, Publish) and c.key == key]
+                if pubs:
+                    after = max(0.0, float(pubs[-1].value) - delta)
+                    out = [Publish(c.key, after, c.source) if c is pubs[-1] else c for c in out]
         return out
 
     def _merger_sales(self, changes, K):
