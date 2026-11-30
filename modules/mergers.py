@@ -89,7 +89,8 @@ class Mergers:
         o_nat = open_nation * (1.0 - barred[sec])
         free = free_i[ind] + o_sec * (free_s[sec] - free_i[ind]) + o_nat * (free_n - free_s[sec])
         held = held_i[ind] + o_sec * (held_s[sec] - held_i[ind]) + o_nat * (held_n - held_s[sec])
-        part = np.where(free + held > 0, free / np.maximum(free + held, 1e-300), 0.0)
+        # a free part no larger than rounding of the sums is none, so that rounding never makes a firm a buyer
+        part = np.where(free > 1e-12 * (free + held), free / np.maximum(free + held, 1e-300), 0.0)
         # employees that a buyer seeks by purchase in place of jobs it held back for want of sales, as a fraction
         # of its own (another module); 0 without it
         own = sought_by_buying(L)              # each buyer's own part, when each firm holds back for itself

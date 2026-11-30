@@ -707,8 +707,12 @@ class Sales:
             paid = np.where(pays, 1.0, self.growing_pays) * usual * wage
             # The price of firms and shares does not cut the payout (see SALES OF FIRMS AND SHARES).
             price = L.extra[PAID_AS_PRICE] if PAID_AS_PRICE in L.extra else np.zeros(len(L))
+            gross = np.abs(price)
             if PAID_FOR_FIRMS in L.extra:
                 price = price - L.extra[PAID_FOR_FIRMS]
+            # A firm that paid only for firms and shares paid no other price. The subtraction can leave a few parts in
+            # 10^16 of what it paid or earned, which is rounding and no price: it would cut the firm's payout to its earnings.
+            price = np.where(price > ROUNDING * np.maximum(gross, earned), price, 0.0)
             paid = np.where(price > 0, np.minimum(paid, np.maximum(earned - price, 0.0)), paid)
             outlay = float(paid.sum()) + max(self.payout_holders, 0.0) * wage
             self.firm = {"jobs": jobs, "cut_jobs": cut_jobs, "order": order, "usual": usual, "paid": paid, "pays": pays,
