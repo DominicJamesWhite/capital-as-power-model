@@ -182,7 +182,18 @@ US military spending also pays soldiers. In US data the rise comes in the same
 year as the spending; here it comes in the year after module 17 publishes it. In terms of power: in a
 war, owners let the government tax them to pay for the war that their own contractors supply.
 
-With no source in the book: the interest part of the first year, the first year's debt as the
+The first year's corporate interest share (`start`, 0.36) comes from the Integrated Macroeconomic
+Accounts of the United States (Federal Reserve Z.1 Table S.5.a, nonfinancial corporate business,
+1950 to 2019): gross interest paid (`FU106130001.A`) divided by pre-interest net operating surplus
+(`FU106402101.A`) averaged 0.360 (median 0.333; 0.406 over 1960 to 2019, 0.319 in 2019). The book's
+Figures 12.2 and 12.4 measure aggregate net interest (`INTNETAMISC`), which subtracts interest
+received by corporations and averaged 0.192 of nonfinancial corporate profit plus net interest over
+1950 to 2019 (`B471RC1A027NBEA` over `A463RC1A027NBEA + B471RC1A027NBEA`), whereas the failure
+module sets gross interest owed on corporate debt while public-debt interest received and financial
+lending margins are booked separately.
+
+With no source in the book: the first year's corporate interest share (taken from the Integrated
+Macroeconomic Accounts as above), the first year's public debt as the
 government's interest in that year priced at the normal rate of return, the tax pressed by the
 holders of the added debt and its single rate on all income, the number of years of falling
 unemployment before they press, the first year's holdings in proportion to capitalization, and the form of the rise as a part of what is kept.
@@ -213,7 +224,7 @@ class Debt:
         "government_debt_pressing": ("Public debt pressing for repayment", "number", "What firms hold of the public debt above what each held in the first year, in money. Its holders press for repayment in a lasting recovery."),
     }
 
-    def __init__(self, government_part=0.02, start=0.20, holders_press=0.05, cut_surplus=True, owners_pace=2.3,
+    def __init__(self, government_part=0.02, start=0.36, holders_press=0.05, cut_surplus=True, owners_pace=2.3,
                  cut_part=0.24, rise_part=0.045, rise_pace=5.2, owners_resist=0.039, recovery_years=2,
                  rise_kept=True, kept_earnings=0.155, kept_wages=0.054, war_earnings=1.80, war_wages=0.25,
                  holdings=True, war_by_orders=True, press_by_holdings=True):

@@ -423,9 +423,9 @@ class Failure:
                 "debt_owed", "debt_lost", "short_of_cover", "interest_cover", "zombie_share", "zombie_stay", "new_firms",
                 "five_year_survivors", "owners_return", "short_of_normal", "given_up", "given_up_employees",
                 "lenders_finance_part", "lenders_outside_part", "lenders_top_part", "rate_small", "rate_middle",
-                "rate_large", "interest_lent", "lenders_cut", "lenders_margin", "finance_in_top",
-                "finance_earnings_part", "margin_beyond_sales", "opening_deposits", "corp_bank_lent",
-                "corp_bank_repaid", "corp_nb_lent", "corp_nb_repaid", "corp_wage_repaid")
+                "rate_large", "burden_small", "burden_middle", "burden_large", "interest_lent", "lenders_cut",
+                "lenders_margin", "finance_in_top", "finance_earnings_part", "margin_beyond_sales", "opening_deposits",
+                "corp_bank_lent", "corp_bank_repaid", "corp_nb_lent", "corp_nb_repaid", "corp_wage_repaid")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "failures": ("Firms that failed", "number", "Firms that closed in the year: firms outside the top 100 that lenders refused, and firms that owners gave up."),
         "failed_employees": ("Employees of failed firms", "share", "Employees of the firms that closed in the year, as a part of all employees."),
@@ -449,6 +449,9 @@ class Failure:
         "rate_small": ("Rate paid by small firms", "rate", "Interest owed divided by debt, for the smaller half of firms by sales. Baines and Hager give 7.8 per cent for US listed firms in 2019."),
         "rate_middle": ("Rate paid by firms in between", "rate", "The same for the firms between the smaller half and the largest tenth by sales. Baines and Hager: 5.1 per cent."),
         "rate_large": ("Rate paid by large firms", "rate", "The same for the largest tenth of firms by sales. Baines and Hager: 3.9 per cent."),
+        "burden_small": ("Interest in sales of small firms", "share", "Interest owed at the start of the year divided by sales, for the smaller half of firms by sales. Baines and Hager give 5.92 per cent for US listed firms in 2019."),
+        "burden_middle": ("Interest in sales of firms in between", "share", "The same for the firms between the smaller half and the largest tenth by sales. Baines and Hager: 3.48 per cent."),
+        "burden_large": ("Interest in sales of large firms", "share", "The same for the largest tenth of firms by sales. Baines and Hager: 1.90 per cent."),
         "interest_lent": ("Interest lent to borrowers", "share", "The part of last year's interest on firms' debt that borrowers could not pay out of their earnings, which the holder of each loan lent them."),
         "lenders_cut": ("Lending cut after losses", "share", "The part of lenders' holdings held by lenders that cut their lending this year because of last year's losses, weighted by the cut."),
         "lenders_margin": ("Lenders' margin", "share", "The interest that lenders are owed this year less the interest they owe on their funding, as a part of the interest they are owed. US banks in 2019: 0.78 (FDIC)."),
@@ -1204,6 +1207,8 @@ class Failure:
         now = np.where(size >= cuts[1], 2, np.where(size < cuts[0], 0, 1))
         group_rate = [float(interest_start[now == g].sum() / debt_start[now == g].sum()) if debt_start[now == g].sum() > 0
                       else 0.0 for g in range(3)]
+        group_burden = [float(interest_start[now == g].sum() / size[now == g].sum()) if size[now == g].sum() > 0
+                        else 0.0 for g in range(3)]
         total = float(self.p.sum())
         held_in = self.h >= 0
         finance_part = float(self.p[held_in & self.finance[L.ind[np.maximum(self.h, 0)]]].sum() / total) if total > 0 else 0.0
@@ -1261,6 +1266,8 @@ class Failure:
                     Publish("lenders_top_part", top_part, self.name),
                     Publish("rate_small", group_rate[0], self.name), Publish("rate_middle", group_rate[1], self.name),
                     Publish("rate_large", group_rate[2], self.name),
+                    Publish("burden_small", group_burden[0], self.name), Publish("burden_middle", group_burden[1], self.name),
+                    Publish("burden_large", group_burden[2], self.name),
                     Publish("interest_lent", self.last_lent_part, self.name),
                     Publish("lenders_cut", cut_now, self.name),
                     Publish("lenders_margin", margin, self.name),

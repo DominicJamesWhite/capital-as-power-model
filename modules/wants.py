@@ -154,7 +154,7 @@ with the firm that built it. Fear and the news, which the book names as the seco
 beside the promise of pleasure, are not in the rule.
 """
 import numpy as np
-from core import Scale, SetComponent, Publish, top_positions, HOLD_ON_BUYERS
+from core import Scale, SetComponent, Publish, top_positions, HOLD_ON_BUYERS, ROUNDING
 
 PREMIUM = "wants premium"   # this module's markup component; one of the three parts of the markup that hold the same buyers (no source)
 OUTLAY = "outlay on wants"  # this module's cost component: the industry's outlay for each employee, counted in wages
@@ -201,14 +201,29 @@ class Wants:
 
     # ------------------------------------------------------------------ helpers
 
-    def persuasion(self, L, part):
-        """Each firm's part of this year's persuasion in its industry (part 2)."""
+    def persuasion(self, L, part, earning=None):
+        """Each firm's part of this year's persuasion in its industry (part 2). Firms sitting on the core's
+        zero-earnings rounding allowance (`ROUNDING`) spent nothing on persuasion."""
         k, ind = L.sector_of.size, L.ind
-        logw = self.reach * np.log(np.maximum(part * L.earnings(), 1e-300))
+        if earning is None:
+            settled = sum((L.components[nm] for nm, c in L.info.items() if c.settled), np.zeros(len(L)))
+            earning = L.e > 10.0 * ROUNDING * np.maximum(L.e - settled, L.p)
+        logw = np.where(earning, self.reach * np.log(np.maximum(part * L.earnings(), 1e-300)), -np.inf)
         high = np.full(k, -np.inf)
         np.maximum.at(high, ind, logw)
-        w = np.exp(logw - high[ind])                 # weights against the largest campaign of the industry
-        return w / np.bincount(ind, w, k)[ind]
+        has_any = np.isfinite(high)[ind]
+        w = np.where(has_any & np.isfinite(logw), np.exp(logw - np.where(has_any, high[ind], 0.0)), 0.0)
+        tot = np.bincount(ind, w, k)[ind]
+        if has_any.all():
+            return w / tot
+        # Industry where every firm earned nothing this year: leave relative holds unchanged (or uniform if none yet).
+        hold = L.extra.get(HOLD)
+        if hold is not None:
+            htot = np.bincount(ind, hold, k)[ind]
+            fallback = np.where(htot > 0, hold / np.maximum(htot, 1e-300), 1.0 / np.maximum(np.bincount(ind, minlength=k)[ind], 1))
+        else:
+            fallback = 1.0 / np.maximum(np.bincount(ind, minlength=k)[ind], 1)
+        return np.where(has_any, w / np.maximum(tot, 1e-300), fallback)
 
     def register(self, L):
         # The outlay is in the price from the first year: every firm spends the usual part.
@@ -250,7 +265,9 @@ class Wants:
         new_part = np.clip(self.customary + (raised - self.customary) * (1 - self.ease), self.customary, self.ceiling)
 
         # parts 2 and 3: the hold moves toward the firm's part of this year's persuasion
-        new_hold = (1 - self.build) * hold + self.build * self.persuasion(L, part)
+        settled = sum((L.components[nm] for nm, c in L.info.items() if c.settled), np.zeros(len(L)))
+        earning = L.e > 10.0 * ROUNDING * np.maximum(L.e - settled, L.p)
+        new_hold = (1 - self.build) * hold + self.build * self.persuasion(L, part, earning)
 
         # part 4: the lead is the part of the industry's holds over the part of its employees, minus one
         H = np.maximum(np.bincount(ind, hold, k), 1e-300)
@@ -258,8 +275,10 @@ class Wants:
         lead = np.clip(r - 1, -1.0, self.most_lead)
 
         # part 5: the difference in markup that the lead and the outlay call for
-        E_j = np.maximum(np.bincount(ind, E, k), 1e-300)
-        avg_part = np.where(n_j > 0, np.bincount(ind, E * part, k) / E_j, self.customary)   # the industry's average outlay part
+        E_earn = np.where(earning, E, 0.0)
+        E_j = np.bincount(ind, E_earn, k)
+        avg_part = np.where(E_j > 0, np.bincount(ind, E_earn * part, k) / np.maximum(E_j, 1e-300),
+                            np.where(n_j > 0, np.bincount(ind, n * part, k) / safe, self.customary))
         x = self.tilt * lead - (part - avg_part[ind])
         x = x - (np.bincount(ind, n * x, k) / safe)[ind]              # what one firm gains the others lose
         if self.fade < 1:                                             # for comparisons: the difference fades over years

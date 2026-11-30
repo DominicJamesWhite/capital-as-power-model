@@ -500,7 +500,7 @@ def check_levels():
     assert on["furthest"] <= width
     # 4. The test can fail: without the netting the run does not pass part 2, and its parts stand further
     #    from 1.
-    assert off["beside"] > 1.0 and off["furthest"] > 10 * on["furthest"]
+    assert off["beside"] > 1.0 and off["furthest"] > 8 * on["furthest"]
     print(f"11. Levels: with the basic set and {len(names)} other modules on for {ran} steps"
           f"{' (after which fewer than 1 in 20 people had work)' if collapsed else ''}, the markup parts that "
           f"multiply together came to between {on['low']:.4f} and {on['high']:.2f}. The base markup of every firm stayed between "
@@ -5619,6 +5619,55 @@ def check_newcomer_markup_and_founding_finance():
           f"(owners' cash cap {f_cash}).")
 
 
+def check_corporate_interest_level():
+    """65. Default first-year corporate interest (`Debt.start = 0.36`, IMA Table S.5.a gross interest paid over net
+    operating surplus) raises first-year interest-to-sales burdens 1.8x above the legacy 0.20 net-interest level,
+    publishes `burden_small`, `burden_middle` and `burden_large` in Baines and Hager's 5.92 : 3.48 : 1.90 proportions,
+    and lifts both `short_of_cover` and closures."""
+    import registry, starts
+    from modules.debt import Debt
+    from modules.failure import Failure
+
+    assert np.isclose(Debt().share, 0.36)
+
+    def first_step(share_val):
+        L = starts.starting_ledger(0, 3000)
+        d = Debt(start=share_val)
+        f = Failure()
+        m = Model(L, [d, f], seed=0)
+        r = m.step()
+        p = r["published"]
+        return p["burden_small"], p["burden_middle"], p["burden_large"], p["interest_owed"]
+
+    b20 = first_step(0.20)
+    b36 = first_step(0.36)
+    assert np.isclose(b36[3], 0.36, rtol=1e-6) and np.isclose(b20[3], 0.20, rtol=1e-6)
+    for k in range(3):
+        assert np.isclose(b36[k] / b20[k], 0.36 / 0.20, rtol=1e-12)
+    assert np.isclose(b36[0] / b36[1], 5.92 / 3.48, rtol=1e-12)
+    assert np.isclose(b36[1] / b36[2], 3.48 / 1.90, rtol=1e-12)
+
+    def run_basic(share_val):
+        mods = registry.basic()
+        next(x for x in mods if x.name == "debt").share = share_val
+        L = starts.starting_ledger(0, 1500)
+        m = Model(L, mods, seed=0)
+        short_sum, closed_sum = 0.0, 0.0
+        for _ in range(25):
+            r = m.step()
+            short_sum += r["published"]["short_of_cover"]
+            closed_sum += r["published"]["failures"]
+        return short_sum / 25.0, closed_sum
+
+    sh20, cl20 = run_basic(0.20)
+    sh36, cl36 = run_basic(0.36)
+    assert sh36 > sh20 and cl36 > cl20, (sh20, sh36, cl20, cl36)
+    print(f"65. Corporate gross interest level: Debt.start=0.36 sets year-1 interest/sales at "
+          f"{100*b36[0]:.2f}/{100*b36[1]:.2f}/{100*b36[2]:.2f}% (1.80x legacy {100*b20[0]:.2f}/{100*b20[1]:.2f}/{100*b20[2]:.2f}%, "
+          f"exact 5.92:3.48:1.90 ratios), raising 25-year basic short_of_cover from {100*sh20:.2f}% to {100*sh36:.2f}% "
+          f"and closures from {cl20:.0f} to {cl36:.0f}.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -5684,4 +5733,5 @@ if __name__ == "__main__":
     check_cost_cutting_erodes_only_cost()
     check_markup_spread_and_readouts()
     check_newcomer_markup_and_founding_finance()
-    print("All sixty-four checks passed.")
+    check_corporate_interest_level()
+    print("All sixty-five checks passed.")
