@@ -3150,7 +3150,7 @@ Every firm in the model has a number called risk. It is 1 when owners are sure o
 
 Think of a large bank in a crash. The government guarantees the bank, so its owners stop fearing for their earnings. A small firm in the same crash gets no guarantee. The government borrows to pay for the guarantee, and people resent it.
 
-The module changes only the risk of the 100 largest firms, which the book calls dominant capital. It moves no earnings and no employees.
+The module changes only the risk of firms, each by its own tie to government. It moves no earnings and no employees. No firm is protected because of its rank.
 
 ### What the theory says
 
@@ -3189,34 +3189,34 @@ These sources give no rule and no rate. The 2016 paper found "no discernable dec
 
 ### What the module does each year
 
-1. **It measures the tie between the top 100 firms and government.** The tie is the part of all capitalization that the top 100 hold. It is 0 when they hold nothing and 1 when they hold everything.
+1. **It measures each firm's tie to government:** how much others would lose if it failed. The tie is the larger of two parts, each between 0 and 1. The first is the firm's share of its own industry's employees: the product and the jobs that would go. The second, for a lender, is its part of all the lending of the firms in the list: what its creditors and borrowers would lose. These are the grounds on which the US government chose whom to rescue: "to assure continuation of a product or service", "to maintain existing levels of employment", "to protect those with an economic stake in the recipient from disastrous losses" and "to prevent a broader financial collapse" (GAO, "Guidelines for Rescuing Large Failing Firms and Municipalities", GGD-84-34, 1984; Lockheed, Chrysler and New York City). Continental Illinois was rescued for "systemic risk": "almost 2,300" banks had funds in it, 66 of them more than all their own capital (FDIC, History of the Eighties, chapter 7). The firm's worth does not enter its tie.
 2. **It measures how deep the crisis is.** The level of crisis is the largest of three numbers, each between 0 and 1. The first is unemployment above its usual 5 per cent, where 10 per cent or more counts as 1. The second is the intensity of stagflation: how hard the top 100 are raising prices together. The module that chooses between buying firms and raising prices publishes it. The third is the level of systemic fear, which the eruptions module publishes.
 3. **It allows for popular resistance.** Popular resistance is the resistance module's number, between 0 and 1, for how strongly the population pushes back. Every protection in steps 4 and 5 is multiplied by one minus that number. At a resistance of 1 the government can protect nobody.
-4. **Routine protection.** Every top-100 firm loses a part of the amount by which its risk stands above 1. The part is 5 per cent, times the tie, times the number of step 3. It represents the regulation and policy that large firms and government set together.
-5. **Bailouts.** In a crisis every top-100 firm loses a further part of the amount by which its risk stands above 1. The part is 50 per cent, times the level of crisis, times the tie, times the number of step 3. No other firm receives this. The two protections together cannot remove more than the whole amount above 1.
+4. **Routine protection.** Every firm loses a part of the amount by which its risk stands above 1. The part is 5 per cent, times its own tie, times the number of step 3. It represents the regulation and policy that large firms and government set together.
+5. **Bailouts.** In a crisis every firm loses a further part of the amount by which its risk stands above 1. The part is 50 per cent, times the level of crisis, times its own tie, times the number of step 3. A firm with a small share of its industry and no lending receives almost nothing. The two protections together cannot remove more than the whole amount above 1.
 6. **A guarantee is worth what the taxes behind it are worth.** The bailout of step 5 is also multiplied by the part of last year's interest on its debt that the government was able to pay. The public debt module publishes that part. It is 1 when every taxpayer could pay, and it is taken as 1 when that module is off.
-7. **The bailout is booked once.** A bailout is a guarantee by government agencies, and step 5 books it as the fall in the top 100's risk. Their capitalization rises with it. No money moves, so nobody pays, nobody receives and the government does not borrow. The module works out what the bailout is worth, the amount by which it raises the capitalization of the top 100 in the year, and publishes it as a readout. No module reads it.
-8. **The bailout is resented.** The module works out how far the bailouts alone lowered the risk of the top 100. It publishes that fall, and the resistance module adds it to next year's rise in popular resistance. Higher resistance then weakens the next protection through step 3. The resistance module also raises the risk of the top 100 whenever resistance rises.
+7. **The bailout is booked once.** A bailout is a guarantee by government agencies, and step 5 books it as the fall in the risk of the firms tied to government. Their capitalization rises with it. No money moves, so nobody pays, nobody receives and the government does not borrow. The module works out what the bailout is worth, the amount by which it raises the capitalization of the top 100 in the year, and publishes it as a readout. No module reads it.
+8. **The bailout is resented.** The module works out how far the bailouts alone lowered the risk of all firms, weighted as the core weights risk. It publishes that fall, and the resistance module adds it to next year's rise in popular resistance. Higher resistance then weakens the next protection through step 3. The resistance module also raises the risk of the top 100 whenever resistance rises.
 9. **It reports** the numbers listed below.
 
-**An example.** The top 100 hold 30 per cent of all capitalization, so the tie is 0.3. Unemployment is 8 per cent, which is three fifths of the way from 5 to 10, and neither of the other two measures is higher, so the level of crisis is 0.6. Popular resistance is 0.2, so the number of step 3 is 0.8.
+**An example.** A firm employs 30 per cent of its industry and lends nothing, so its tie is 0.3. Unemployment is 8 per cent, which is three fifths of the way from 5 to 10, and neither of the other two measures is higher, so the level of crisis is 0.6. Popular resistance is 0.2, so the number of step 3 is 0.8.
 
 - Routine protection removes 0.05 × 0.3 × 0.8 = 1.2 per cent of the risk above 1.
 - The bailout removes 0.5 × 0.6 × 0.3 × 0.8 = 7.2 per cent of it.
-- A top-100 firm with a risk of 2 therefore ends the year with a risk of 1 + 1 × (1 − 0.084) = 1.916, and its capitalization rises by about 4.4 per cent.
+- The firm, with a risk of 2, therefore ends the year with a risk of 1 + 1 × (1 − 0.084) = 1.916, and its capitalization rises by about 4.4 per cent.
 - If that firm was worth 10,000, the bailout alone added about 380 to it. The module reports 380 as the worth of the bailout. The government's debt does not change.
-- The bailout alone lowered the firm's risk from 2 to 1.928, a fall of about 3.7 per cent. If every top-100 firm had the same risk, popular resistance would rise by a further 0.037 next year.
+- The bailout alone lowered the firm's risk from 2 to 1.928, a fall of about 3.7 per cent. If every firm had the same risk and tie, popular resistance would rise by a further 0.037 next year.
 
 ### Settings
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `routine` | 0.05 | The part of a top-100 firm's risk above 1 that routine protection removes in a year, when the tie is 1 and there is no resistance | This model's own choice |
+| `routine` | 0.05 | The part of a firm's risk above 1 that routine protection removes in a year, when its tie is 1 and there is no resistance | This model's own choice |
 | `bailout` | 0.5 | The further part removed in a complete crisis, when the tie is 1 and there is no resistance | This model's own choice |
-| `anger` | 1.0 | The rise in popular resistance for each unit fall in the logarithm of the top 100's risk that bailouts bring. A fall of 5 per cent is a fall of about 0.05 in the logarithm. | This model's own choice |
+| `anger` | 1.0 | The rise in popular resistance for each unit fall in the logarithm of all firms' risk that bailouts bring. A fall of 5 per cent is a fall of about 0.05 in the logarithm. | This model's own choice |
 | `usual_unemployment` | 0.05 | The unemployment that counts as no crisis | This model's own choice, the same figure as in the resistance module |
 | `crisis_span` | 0.05 | The points of unemployment above the usual level that count as a complete crisis | This model's own choice |
-| `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
+| `top` | 100 | For the readout `risk_differential` only | The book, chapter 14 |
 
 ### What it reads from other modules and what it gives them
 
@@ -3232,11 +3232,11 @@ It publishes seven numbers.
 
 | Name in the code | What it is | Who reads it |
 |---|---|---|
-| `protection_anger` | The fall in the top 100's risk from bailouts, times the `anger` setting | The resistance module adds it to the yearly rise in popular resistance |
-| `bailout_worth` | What the year's bailout adds to the top 100's capitalization, in money | Nobody |
+| `protection_anger` | The fall in all firms' risk from bailouts, times the `anger` setting | The resistance module adds it to the yearly rise in popular resistance |
+| `bailout_worth` | What the year's bailout adds to all firms' capitalization, in money | Nobody |
 | `government_tie` | The tie of step 1 | Nobody |
 | `crisis_level` | The level of crisis of step 2 | Nobody |
-| `risk_relief_routine` | How far routine protection alone lowered the top 100's risk in the year | Nobody |
+| `risk_relief_routine` | How far routine protection alone lowered all firms' risk in the year | Nobody |
 | `risk_relief_bailout` | How far the bailouts alone lowered it | Nobody |
 | `risk_differential` | The risk of the top 100 divided by the risk of all firms | Nobody |
 
