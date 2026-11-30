@@ -100,15 +100,15 @@ THE RULE IN PLAIN WORDS
      book of funding is checked by the core as the book of loans is.
 
  12. What finance sells (`margin_in_sales`). A lender's margin is part of what its finance industry
-     sells, not an addition to it. Each year, in each finance industry, the markups of all its
-     firms fall in one part, so that what the industry earns from its sales and the margins of its
-     firms together come to what it would earn from its sales alone. A firm's margin is the interest
+     sells, not an addition to it. Each year each finance firm's own margin takes the place of
+     part of its own sales: its markup falls so that its sales and its margin together come to what
+     its sales alone would earn. A finance firm with no margin keeps its markup. A firm's margin is the interest
      it is owed this year on the loans it holds, less the interest on its funding, and the interest
      households paid it last year (household debt module). The part is a level that this module
      sets each year: it is in the firms' markups but not in their prices, so buyers pay the same
-     price and the firms receive less from sales. When the margins are more than the industry's
-     sales could hold, the markups fall to almost nothing and the rest of the margin stays an
-     addition (`margin_beyond_sales`). Interest on firms' debt is paid before the year's other
+     price and the firm receives less from sales. When a firm's margin is more than its sales
+     could hold, its markup falls to almost nothing and the rest of its margin stays an addition
+     (`margin_beyond_sales`). Interest on firms' debt is paid before the year's other
      transfers, so a lender pays its taxes and its funding out of the interest it receives (core.py,
      Transfer `first`).
 
@@ -124,8 +124,8 @@ commercial banks in the NIPAs: changes in concepts and methods", Survey of Curre
 September 2003). So a lender's margin is the value of what it sells. The model's finance industries
 get their place among buyers' purchases from the BEA input-output use tables, 1997 to 2019
 (data/final_uses_by_industry.csv, commodities beginning 52), which already count those services:
-finance and insurance are 0.060 of the final purchases in the file. Part 12 keeps the finance
-industries' whole earnings at what those sales give. Two limits. The BEA counts the services that
+finance and insurance are 0.060 of the final purchases in the file. Part 12 keeps each lender's
+whole earnings at what its sales give, as far as its sales can hold its margin. Two limits. The BEA counts the services that
 borrowing firms buy as their intermediate purchases, which the final-use mix of the model does not
 include. The rule takes the margin on firms' loans out of the industry's sales as well, which is
 this model's own choice and takes out more than the BEA's final uses hold. And the BEA
@@ -357,9 +357,9 @@ stocks of money.
 
 The finance industries' margins are more than their sales could hold. In the default run from
 30,000 firms (six seeds, last 20 years) their markups fall to almost nothing, and the margin beyond
-their sales is about 0.10 of all firms' earnings. Their part of firms' earnings is 0.10 to 0.13,
+their sales is about 0.10 of all firms' earnings. Their part of firms' earnings is 0.10 to 0.13 (0.16 from 100,000 firms),
 against 0.28 for financial corporations in US data for 2019 (0.11 to 0.38 from 1998 to 2025), and
-finance firms are 0.29 to 0.40 of the top 100, against 23 of the world's 100 largest companies by
+finance firms are 0.29 to 0.37 of the top 100 (0.45 from 100,000 firms), against 23 of the world's 100 largest companies by
 market value on 31 March 2018 (PwC, Global Top 100 companies by market capitalisation, 2018). Lending
 is concentrated in the largest lenders, because a firm draws its lender by capitalization.
 """
@@ -1000,21 +1000,24 @@ class Failure:
         asked_in = asked_in - np.bincount(fb0[~closes[fb0]], fi0[~closes[fb0]], count)
         margin = (float(pi[to_firm].sum()) - float(fi0[~closes[fb0]].sum())) / float(pi[to_firm].sum()) if to_firm.any() else 0.0
         # The margin is part of what finance sells. Each firm's margin is the interest it is owed this year on the loans
-        # it holds less the interest on its funding, and the interest households paid it last year. In each finance
-        # industry the firms' markups fall in the same part, so that what the industry earns from its sales and its
-        # margins together is what it would earn from its sales alone (see WHAT FINANCE SELLS).
+        # it holds less the interest on its funding, and the interest households paid it last year. Each finance
+        # firm's markup falls so that what it earns from its sales and its margin together is what it would earn from
+        # its sales alone (see WHAT FINANCE SELLS).
         firm_margin = np.bincount(ph[to_firm], pi[to_firm], count) - np.bincount(fb0[~closes[fb0]], fi0[~closes[fb0]], count)
         if HOUSEHOLD_INTEREST in L.components:
             firm_margin = firm_margin + L.n * L.components[HOUSEHOLD_INTEREST]
         fin = self.finance[L.ind] & ~closes
         registered = MARGIN_IN_SALES in L.info
         sales_part = n * L.shared["wage"] * (L.markup_without(MARGIN_IN_SALES) if registered else L.markup())
-        M = np.bincount(L.ind[fin], firm_margin[fin], k)
-        P = np.bincount(L.ind[fin], sales_part[fin], k)
+        # Firm by firm: a finance firm's own margin takes the place of part of its own sales. A finance firm with no
+        # margin keeps its markup.
+        lends = fin & (firm_margin > 0) & (sales_part > 0) & self.margin_in_sales
         with np.errstate(divide="ignore", invalid="ignore"):
-            part = np.where(P > 0, np.clip(1.0 - M / np.where(P > 0, P, 1.0), CORE_ROUNDING, 1.0), 1.0)
-        in_sales = np.where(self.finance[L.ind] & self.margin_in_sales, part[L.ind], 1.0)
-        self.margin_over = float(np.maximum(M - P, 0.0).sum()) if self.margin_in_sales else float(M.sum())
+            part = np.clip(1.0 - firm_margin / np.where(sales_part > 0, sales_part, 1.0), CORE_ROUNDING, 1.0)
+        in_sales = np.where(lends, part, 1.0)
+        own = np.where(fin, np.maximum(firm_margin, 0.0), 0.0)
+        self.margin_over = (float(np.maximum(own - np.where(lends, sales_part, 0.0), 0.0).sum()) if self.margin_in_sales
+                            else float(own.sum()))
         # Each lender's funding comes to the part 1 - `equity_part` of the loans it holds at the end of the year: its
         # funders lend it more or are repaid. New funding is lent at this year's rate. No money moves.
         debt = np.bincount(self.b, self.p, count)

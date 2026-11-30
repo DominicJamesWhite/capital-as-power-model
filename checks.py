@@ -4146,9 +4146,10 @@ def check_lenders():
     assert np.isclose(taxed, 0.05 * 100.0)
 
     # 6. The lending margin is part of what finance sells (BEA: financial services furnished without payment). Half
-    #    of the 40 largest firms are in the finance industry, so its sales can hold the margin. Each year the markups
-    #    of its firms fall in one part, so that what the industry earns from its sales and its margins together is
-    #    what it would earn from its sales alone; in a list where they cannot hold it, they fall to almost nothing.
+    #    of the 40 largest firms are in the finance industry. Each year each lender's markup falls so that its own sales
+    #    and its own margin together come to what its sales alone would earn; a lender whose margin is more than its
+    #    sales keeps almost no markup, and the rest of its margin is published. A finance firm that lends nothing, and
+    #    every firm outside finance, keeps its markup.
     def big_finance():
         L = ledger()
         L.ind[360:400:2] = 10
@@ -4156,7 +4157,7 @@ def check_lenders():
         return L
 
     from modules.failure import MARGIN_IN_SALES
-    for make, holds in ((big_finance, True), (ledger, False)):
+    for make, over in ((big_finance, False), (ledger, True)):
         m = Model(make(), [Lenders(), Failure(top=10)], seed=0)
         fm = m.modules[1]
         m.step()
@@ -4168,16 +4169,12 @@ def check_lenders():
         assert m.history[-1]["published"]["failures"] == 0
         sales = L.n * L.shared["wage"] * L.markup_without(MARGIN_IN_SALES)
         earned = L.n * L.shared["wage"] * L.markup()
-        if holds:
-            assert margin[fin].sum() < sales[fin].sum()
-            assert np.isclose(earned[fin].sum() + margin[fin].sum(), sales[fin].sum(), rtol=1e-9)
-            assert np.allclose(L.components[MARGIN_IN_SALES][~fin], 1.0)
-            share = 1.0 - margin[fin].sum() / sales[fin].sum()
-            assert np.allclose(L.components[MARGIN_IN_SALES][fin], share, rtol=1e-12)
-        else:
-            assert margin[fin].sum() > sales[fin].sum()
-            assert np.allclose(L.components[MARGIN_IN_SALES][fin], 1e-12, rtol=1e-9)
-            assert m.history[-1]["published"]["margin_beyond_sales"] > 0
+        part = L.components[MARGIN_IN_SALES]
+        lends, held = fin & (margin > 0), fin & (margin > 0) & (margin < sales)
+        assert held.any() and (fin & ~lends).any() and (lends & ~held).any() == over
+        assert np.allclose((earned + margin)[held], sales[held], rtol=1e-9)
+        assert np.allclose(part[lends & ~held], 1e-12, rtol=1e-9) and np.allclose(part[~lends], 1.0)
+        assert (m.history[-1]["published"]["margin_beyond_sales"] > 0) == over
     print(f"52. Lenders: every loan to a firm is held by a finance firm or by the holders outside the list of firms "
           f"({fm.outside_part:.3f} of each), and the loans come to what each firm owes. Each lender receives what its own "
           f"borrowers paid on its loans, as far as their earnings reached, and lends them the rest, so interest paid and lent "
