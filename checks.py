@@ -3058,7 +3058,9 @@ def check_barriers_record():
     got = barriers.outside[numbers["x"]] * (n0[x] + n0[bought].sum())
     assert np.allclose(got, expected, rtol=1e-12, atol=1e-9), (got, expected)
     held_x = float(got.sum())
-    assert np.all(barriers.barrier == 0.0)       # x is not among the 100 largest, so its holdings raise no barrier
+    # x is not among the 100 largest, and its holdings outside its line raise the barrier of its own sector all the same:
+    # a barrier binds whoever holds parts outside its line, not a rank
+    assert list(np.flatnonzero(barriers.barrier > 0)) == [int(L.sector_of[ix])], barriers.barrier
     at = lambda k: int(np.flatnonzero(barriers.prev["numbers"] == numbers[k])[0])   # positions at the start of year 2
     x_parts, x_n = barriers.outside[numbers["x"]].copy(), float(barriers.prev["n"][at("x")])
     c_n, c_ind = float(barriers.prev["n"][at("c")]), int(barriers.prev["ind"][at("c")])
@@ -3070,7 +3072,7 @@ def check_barriers_record():
     got = barriers.outside[numbers["c"]] * (c_n + x_n)
     assert np.allclose(got, expected, rtol=1e-12, atol=1e-9), (got, expected)
     raised = np.flatnonzero(barriers.barrier > 0)
-    assert list(raised) == [int(L.sector_of[c_ind])], raised
+    assert list(raised) == sorted({int(L.sector_of[c_ind]), int(L.sector_of[ix])}), raised
 
     # 2. Only closures, 400 firms a year for five years, with the boundaries around sectors and the nation half open:
     #    no outside holdings and no barrier.

@@ -134,7 +134,7 @@ WHAT IS MISSING
     the money: the new firm borrows nothing for its price.
 """
 import numpy as np
-from core import Scale, Found, Publish, Transfer, Exchange, dominant_positions, OWNERS, ACQUISITION_PREMIUM, SUBSIDIARY_STOCK_PART
+from core import Scale, Found, Publish, Transfer, Exchange, OWNERS, ACQUISITION_PREMIUM, SUBSIDIARY_STOCK_PART
 from modules.failure import DEBT, INTEREST, WORTH_BEFORE
 from modules.sales import UNCOVERED, PLANT_LENT, PRICE_LENT
 from modules.capacity import PLANT, SPLIT
@@ -247,7 +247,12 @@ class Barriers:
 
         self.update_record(L, numbers)                                          # part 1
 
-        top = dominant_positions(L, self.top)
+        # The firms a barrier binds: every firm that holds parts outside its own line, through the firms it bought, and
+        # is worth something to sell from. A law that bars holdings outside a line binds whoever holds them; no firm is
+        # bound because of its rank.
+        K = L.cap()
+        holds_outside = np.isin(numbers, np.fromiter(self.outside.keys(), dtype=float, count=len(self.outside)))
+        top = np.flatnonzero(holds_outside & (K > 0))
         dominant = np.zeros(count, dtype=bool)
         dominant[top] = True
         sec_top, n_top = L.sector[top], L.n[top]
@@ -258,7 +263,7 @@ class Barriers:
         in_force = self.barrier
         factor = np.ones(count)
         new_n, new_ind, new_from = [], [], []
-        smallest = L.n[~dominant].mean() if (~dominant).any() else 0.0          # a sold holding below the size of an average small firm stays where it is
+        smallest = L.n.mean() if count else 0.0                                  # a sold holding below the size of an average firm stays where it is
         for pos, number, s in zip(top, numbers[top], sec_top):
             if in_force[s] <= self.sell_above or number not in self.outside:
                 continue
@@ -303,7 +308,7 @@ class Barriers:
                                  components=L.components_of(src), parent=src, part=part, split=split))
             # The new firm's owners pay the seller its part of the seller's worth, with the premium.
             price = np.zeros(count)
-            np.add.at(price, src, part * L.cap()[src] * (1.0 + self.premium))
+            np.add.at(price, src, part * K[src] * (1.0 + self.premium))
             # They pay a part in cash and the rest in shares of the new firms, as US buyers pay for subsidiaries (core.py)
             label = "parts of firms sold under a barrier"
             changes.append(Transfer(label, payer=OWNERS, receiver=price, source=self.name,

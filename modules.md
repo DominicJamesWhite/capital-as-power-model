@@ -3914,7 +3914,7 @@ This module lets resistance put up barriers that keep the largest firms of one s
 
 For example, a law bars banks from owning factories. While the law stands, banks cannot buy outside banking. If the law is strict enough, they must also sell the factories they already own. Years later the banks press to have the law relaxed, and in time it is.
 
-The module keeps one barrier for each of the 20 sectors, as a number between 0 and 1. It applies to the top 100 firms whose own industry is in that sector. The book calls the top 100 and their allies in government dominant capital.
+The module keeps one barrier for each of the 20 sectors, as a number between 0 and 1. It applies to every firm whose own industry is in that sector and that holds parts outside its own line, through the firms it bought, and is worth something. A law that bars holdings outside a line binds whoever holds them, so no firm is bound, or spared, because of its rank.
 
 ### What the theory says
 
@@ -3956,11 +3956,11 @@ These sources give no rule for which group a barrier falls on, how fast it rises
    - The module numbers every firm, so that it can find a buyer again a year later. A firm that was bought or closed leaves the record.
 2. **It works out what raises each barrier.** Two numbers do:
    - The counter-force is the level of roadblocks plus half the level of popular resistance, and never more than 1. Both come from the resistance module (module 8). Roadblocks rise with the volume of mergers. Popular resistance says how strongly the population pushes back.
-   - The exposure of a sector is the outside holdings of its top-100 firms as a part of all employees in the economy, divided by 1 per cent, and never more than 1.
+   - The exposure of a sector is the outside holdings of its firms as a part of all employees in the economy, divided by 1 per cent, and never more than 1.
 
    Each year the barrier of a sector rises by 0.3, times the counter-force, times the exposure.
 3. **A barrier limits buying.** A top-100 firm can always buy in its own industry. What it can buy beyond depends on how open two boundaries are: one around its sector and one around the rest of the economy. The merger module multiplies both by one minus the barrier of the buyer's sector.
-4. **A high barrier forces sales.** While the barrier of a sector is above 0.5, each top-100 firm in that sector sells a quarter of each of its outside holdings every year.
+4. **A high barrier forces sales.** While the barrier of a sector is above 0.5, each firm in that sector that holds parts outside its line sells a quarter of each of its outside holdings every year. A sold holding below the size of the average firm stays where it is.
    - If a quarter would be smaller than the average small firm, the firm sells the whole holding.
    - A firm does not sell a holding that is itself smaller than the average small firm.
    - A firm never sells more than nine tenths of itself.
@@ -3972,7 +3972,7 @@ These sources give no rule for which group a barrier falls on, how fast it rises
 6. **Forced sales are traded for openings.** The module keeps a running level of forced sales, measured as a part of the top 100's employees. Each year it keeps four fifths of last year's level and adds this year's sales. It publishes the level as the bargain. Module 14 weakens, in that proportion, what keeps the next boundary shut.
 7. **It reports** the numbers listed below.
 
-**An example.** Roadblocks are 0.4 and popular resistance is 0.2, so the counter-force is 0.4 + 0.5 × 0.2 = 0.5. The top-100 firms of one sector hold employees outside their own industries equal to 0.5 per cent of all employees, so the exposure of that sector is 0.5.
+**An example.** Roadblocks are 0.4 and popular resistance is 0.2, so the counter-force is 0.4 + 0.5 × 0.2 = 0.5. The firms of one sector hold employees outside their own industries equal to 0.5 per cent of all employees, so the exposure of that sector is 0.5.
 
 - The barrier of the sector rises by 0.3 × 0.5 × 0.5 = 0.075 in the year.
 - Suppose the barrier has reached 0.6 and the top 100 press on their boundaries at 0.4. The top 100 wear it down by 0.05 × 0.6 × 0.4 = 0.012 a year.
