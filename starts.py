@@ -33,6 +33,7 @@ NAMES = ("stated", "1950", "present")
 PRESENT = range(2021, 2026)   # the last five years of data
 SIZES_YEAR = 2023             # the last year of the Census table of firm sizes
 TAXES_PRESENT = range(2013, 2018)   # the last five years of the federal tax on corporate income in data/federal_tax_rates.csv
+SECTORS = 20                  # sectors in a run, whatever its number of firms; each holds a twentieth of the industries
 
 
 def series(name, column):
@@ -92,6 +93,29 @@ def census_sizes(rng, count, year=SIZES_YEAR):
     return sizes
 
 
+def firms_per_industry():
+    """The median number of firms in a six-digit US industry: 1,189 of the 899 industries of the 2022 Economic
+    Census (data/concentration_industries_2022.csv). Half of the industries have fewer firms and half more; the
+    10th and 90th percentiles are 108 and 16,927."""
+    with open(DATA / "concentration_industries_2022.csv", newline="", encoding="utf-8") as f:
+        return float(np.median([float(r["firms"]) for r in csv.DictReader(f)]))
+
+
+def industries_for(count, sectors=SECTORS):
+    """How many industries a run of `count` firms has: as many as give each industry the firms of the median US
+    industry (firms_per_industry), rounded to a whole number in each sector, and at least 2 in each sector.
+
+    A firm's share of its industry gives it power (core.concert_of), so the number of firms in an industry must not
+    depend on how many firms a run has. With a fixed number of industries a larger run has more firms in each, each
+    firm holds less of its industry, and the run's results change. In US data concentration falls as an industry has
+    more firms: the 4 largest firms hold 0.70 of sales in industries of under 100 firms and 0.15 in industries of
+    10,000 or more (2022 Economic Census). Each sector holds at least 2 industries, so that the boundary around a
+    sector encloses more than one industry (the book's envelopes run from the industry to the sector to the nation),
+    and so that a sector is not one commodity of the use tables. From fewer than 2.5 x 20 x 1,189 = 59,450 firms a run
+    has 40 industries, so fewer firms in each than the median: 750 from 30,000 firms."""
+    return sectors * max(2, int(round(count / (firms_per_industry() * sectors))))
+
+
 def taxed_excess(years):
     """How much more of corporate profits the federal government took in tax than of the compensation of
     employees, as a part of 1: the mean of the given years."""
@@ -124,9 +148,11 @@ def conditions(name="stated", seed=0, draws=False):
             "sizes": SIZES_YEAR, "drawn_from": None}
 
 
-def starting_ledger(seed=0, count=None, industries=400, sectors=20, start=None):
-    """The list of firms and the figures they share in the first year. `start` is a dict from `conditions`."""
+def starting_ledger(seed=0, count=None, industries=None, sectors=SECTORS, start=None):
+    """The list of firms and the figures they share in the first year. `start` is a dict from `conditions`.
+    `industries` is industries_for(count) unless given."""
     count = count or COUNT
+    industries = industries or industries_for(count, sectors)
     start = start or conditions()
     rng = np.random.default_rng(seed)
     if start["sizes"] == "stated":
@@ -134,11 +160,13 @@ def starting_ledger(seed=0, count=None, industries=400, sectors=20, start=None):
     else:
         employees = census_sizes(rng, count, start["sizes"])
     sab = Sabotage()
+    shared = {"workforce": employees.sum() / (1 - start["unemployment"]),
+              "workforce_growth": start["growth"], "perm_sector": 0.0, "perm_nation": 0.0}
+    if start["sizes"] != "stated":
+        shared["us_employee"] = 1.0       # the sizes are counts of Census employees (greenfield.us_employee)
     return Ledger(employees=employees, epe=sab.normal_markup, risk=2.0,
                   industry=rng.integers(0, industries, count),
-                  sector_of_industry=np.arange(industries) % sectors,
-                  shared={"workforce": employees.sum() / (1 - start["unemployment"]),
-                          "workforce_growth": start["growth"], "perm_sector": 0.0, "perm_nation": 0.0})
+                  sector_of_industry=np.arange(industries) % sectors, shared=shared)
 
 
 def law_strength(excess, full_rate):

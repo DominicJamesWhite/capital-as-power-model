@@ -473,7 +473,6 @@ class Failure:
         self.patience = patience                      # years in a row that lenders carry a firm that owes more than it is worth
         self.restructuring_risk = restructuring_risk  # rise in the risk of a firm of dominant capital when its lenders restructure it
         self.reorganising = reorganising              # what a restructuring costs, in years of a US employee's pay (Bris, Welch and Zhu 2006: mean Chapter 11 fees)
-        self.census_per_firm = None                   # employees of the average US firm (Census), read when first needed
         self.top = top                                # for the readout of finance firms among the 100 largest only
         self.zombie_years = zombie_years              # for the measure only: years in a row of earning less than interest
         self.zombie_age = zombie_age                  # for the measure only: the years a firm must have been in the list
@@ -569,10 +568,8 @@ class Failure:
 
     def staff(self, L):
         """Model employees for one US employee, as the green-field module measures new firms."""
-        if self.census_per_firm is None:
-            from modules.greenfield import census_new_firms
-            self.census_per_firm = census_new_firms()[2]
-        return L.shared["workforce"] / max(len(L), 1) / self.census_per_firm
+        from modules.greenfield import us_employee
+        return us_employee(L)
 
     def worth(self, L, K=None):
         """What each firm is worth: the price owners put on all its expected earnings, before the interest it pays on

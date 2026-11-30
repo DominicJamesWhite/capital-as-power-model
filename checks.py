@@ -1990,12 +1990,19 @@ def check_tax_cut():
 
 
 def check_starts():
-    """The three starts take their first year from the data in data/, and the stated start gives the firms of stage2.py."""
+    """The three starts take their first year from the data in data/, and the stated start gives the firms of stage2.py,
+    which keeps 400 industries. A run has as many industries as give each the firms of the median US industry, 1,189
+    (2022 Economic Census), rounded to a whole number in each of the 20 sectors and at least 2 in each."""
     import starts
     from stage2 import starting_ledger
     from modules.labour import Labour
-    a, b = starting_ledger(3, 2000), starts.starting_ledger(3, 2000)
+    a, b = starting_ledger(3, 2000), starts.starting_ledger(3, 2000, industries=400)
     assert np.array_equal(a.n, b.n) and np.array_equal(a.ind, b.ind) and a.shared == b.shared
+    assert starts.firms_per_industry() == 1189
+    for count, k in (2000, 40), (30_000, 40), (100_000, 80), (300_000, 260):
+        L = starts.starting_ledger(3, count)
+        assert L.sector_of.size == starts.industries_for(count) == k and np.array_equal(L.sector_of, np.arange(k) % 20)
+        assert np.array_equal(L.n, starts.starting_ledger(3, count, industries=400).n)   # the industries change no size
     old = starts.conditions("stated")
     assert old["year"] == 0 and old["organised"] is None and old["unemployment"] == 0.05 and old["growth"] == 0.017
     c = starts.conditions("1950")
@@ -2036,7 +2043,9 @@ def check_starts():
         raise AssertionError("a start that does not exist was accepted")
     except ValueError:
         pass
-    print(f"26. Starts: the stated start gives the same firms as stage2.py; the 1950 start takes unemployment of 5.2%, "
+    print(f"26. Starts: the stated start gives the same firms as stage2.py; a run has 40 industries from 2,000 and from 30,000 "
+          f"firms, 80 from 100,000 and 260 from 300,000, at least 2 in each sector and close to the 1,189 firms of the median "
+          f"US industry in each; the 1950 start takes unemployment of 5.2%, "
           f"growth of {c['growth']:.2%} and organised employees of 30.4%; the present start takes the means of 2021 "
           f"to 2025 and firm sizes of 2023, with {(n < 5).mean():.1%} of firms under 5 employees against "
           f"{small:.1%} in the data and {n.mean():.1f} employees for each firm against {mean:.1f}; the law of "

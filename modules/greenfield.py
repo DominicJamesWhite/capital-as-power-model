@@ -20,8 +20,8 @@ new firm falls in a size class of the Census table of firms aged 0 (data/new_fir
 part of new firms that the class holds, summed over 1978 to 2023, and takes the class's average
 employees. In that table 75 per cent of new firms have 1 to 4 employees, 0.4 per cent have 100 or
 more, and the average new firm has 5.5 employees, 0.25 of the 22.2 of the average firm
-(data/firm_sizes.csv, over the same years). The model keeps that ratio: a Census employee counts as
-the model's working population for each firm divided by 22.2. The book says only that "newborn firms,
+(data/firm_sizes.csv, over the same years). A Census employee counts as a fixed number of the model's
+employees for the whole run (us_employee): 1 in a start from the Census table. The book says only that "newborn firms,
 by their very nature, tend to be smaller than the average" (chapter 15, "Running with the pack").
 With the setting off, every new firm has the same size, new_firm_size.
 
@@ -30,6 +30,7 @@ a new firm starts, and the part of a closed firm's buyers that the others serve.
 firm has no source when census_sizes is off.
 """
 import csv
+from functools import lru_cache
 from pathlib import Path
 import numpy as np
 from core import Scale, Found, Set, Publish, acts_in_concert
@@ -38,6 +39,7 @@ from modules.sales import held_back
 DATA = Path(__file__).resolve().parent.parent / "data"
 
 
+@lru_cache(maxsize=None)
 def census_new_firms():
     """The Census size classes of new firms, summed over every year of the table: the part of new firms in
     each class, the average employees of a new firm in each class, and the average employees of all firms
@@ -59,6 +61,20 @@ def census_new_firms():
     return count / count.sum(), np.array([employees[b] / firms[b] for b in bands]), all_employees / all_firms
 
 
+def us_employee(L):
+    """The model's employees for one employee of the Census tables (L.shared["us_employee"]).
+
+    It is a unit, so it stays the same for the whole run. A start that draws its firms from the Census table
+    sets it to 1 (starts.py). For any other list of firms it is measured once, at the first reading, as the
+    working population for each firm against the employees of the average US firm, 1978 to 2023, and kept.
+    It is not measured again as firms close or are bought: in the Census tables the average firm grew from
+    19.6 employees in 1978 to 24.5 in 2023 while the average new firm went from 5.2 to 4.8, so new firms do not
+    grow with the average firm."""
+    if "us_employee" not in L.shared:
+        L.shared["us_employee"] = L.shared["workforce"] / max(len(L), 1) / census_new_firms()[2]
+    return L.shared["us_employee"]
+
+
 class Greenfield:
     name = "greenfield"
     reads = ("hire_small", "hire_dominant", "entry_open")   # it also reads failed_by_industry when the failure module is on
@@ -72,11 +88,11 @@ class Greenfield:
                  census_sizes=True):
         self.census_sizes = census_sizes       # True: each new firm's size is drawn from the Census table of new firms; False: every new firm has new_firm_size
         if census_sizes:
-            self.class_part, self.class_size, self.census_per_firm = census_new_firms()
+            self.class_part, self.class_size = census_new_firms()[:2]
         self.new_firm_share = new_firm_share   # part of small firms' new employment that goes to new firms
         self.taken_on = taken_on               # part of the buyers of firms that closed whom the firms left in the industry serve, and hire for, the year after
         self.taken_by_top = taken_by_top       # True: the firms that act together take on their part too, in proportion to size; False: only the other firms do
-        self.new_firm_size = new_firm_size     # size of a new firm with census_sizes off, as a fraction of the working population for each firm (the average firm if everybody had work)
+        self.new_firm_size = new_firm_size     # size of a new firm with census_sizes off, as a fraction of the working population for each firm in the first year (the average firm if everybody had work)
         self.floor = floor                       # unemployment cannot fall below this
         self.founded = 0      # new firms founded so far in this run
         self.withheld = 0     # new firms that the rounding asked for and the year's hiring could not staff
@@ -147,11 +163,11 @@ class Greenfield:
         hiring = np.bincount(ind, np.where(up & ~dominant, jobs, 0.0), k)
         given = np.bincount(ind, to_new, k)
         if self.census_sizes:
-            sizes, where = self.draw_sizes(given, hiring, workforce / len(L) / self.census_per_firm, rng)
+            sizes, where = self.draw_sizes(given, hiring, us_employee(L), rng)
             count = np.bincount(where, minlength=k)
             founded = np.bincount(where, sizes, k)
         else:
-            size = self.new_firm_size * workforce / len(L)
+            size = self.new_firm_size * us_employee(L) * census_new_firms()[2]   # a part of the average firm, in the fixed unit
             wanted = given / size
             count = np.floor(wanted + rng.random(k)).astype(int)
             staffed = np.floor(hiring / size).astype(int)

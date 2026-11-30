@@ -12,11 +12,14 @@ comes from inside the model. Other rules produce the tie, the crisis and the res
   1. The tie. Each firm has its own tie to government agencies, from 0 to 1: how much others
      would lose if it failed. It is the larger of two parts. The first is its share of its own
      industry's employees: the product and the jobs that would go. The second is, for a lender,
-     its part of all the lending of the firms in the list: what its creditors and borrowers would
-     lose. These are the grounds on which the US government chose whom to rescue: "to assure
-     continuation of a product or service", "to maintain existing levels of employment", "to
-     protect those with an economic stake in the recipient from disastrous losses" and "to
-     prevent a broader financial collapse" (GAO, "Guidelines for Rescuing Large Failing Firms and
+     its part of the lending of the lenders of its own industry: what its creditors and borrowers
+     would lose. Both are parts of the firm's industry, so they do not shrink as a run has more
+     firms: a run has more industries, each with as many firms (starts.industries_for), and a
+     lender's part of all lending would fall with the number of industries. These are the
+     grounds on which the US government chose whom to rescue: "to assure continuation of a
+     product or service", "to maintain existing levels of employment", "to protect those with
+     an economic stake in the recipient from disastrous losses" and "to prevent a broader
+     financial collapse" (GAO, "Guidelines for Rescuing Large Failing Firms and
      Municipalities", GGD-84-34, 1984). For Continental Illinois the reason was "systemic risk":
      "almost 2,300" banks had funds in it, 66 of them more than all their own capital (FDIC,
      History of the Eighties, chapter 7). No firm is tied to government by its rank.
@@ -150,7 +153,7 @@ The literature says four things. Large owners shape their risk. They do it throu
 through fusion with government. Bailouts go to dominant capital. Power meets resistance. It
 gives no rule and no rate. So the whole form of the rule, and every number in it, is this
 model's own choice. In particular:
-  - Measuring the tie by the larger of a firm's share of its industry and its part of all lending, and
+  - Measuring the tie by the larger of a firm's share of its industry and its part of its industry's lending, and
     weighting the two alike, is this model's own choice; the GAO and FDIC give the grounds and no weights.
   - Working out crisis from unemployment, the intensity of stagflation and systemic fear is
     this model's own choice.
@@ -224,11 +227,15 @@ class RiskShaping:
         everyone = np.arange(count)
         EH = L.earnings() * L.h
 
-        # part 1: each firm's tie, the larger of its share of its industry's employees and its part of all lending
+        # part 1: each firm's tie, the larger of its share of its industry's employees and its part of its industry's lending
         k = L.sector_of.size
         share = L.n / np.maximum(np.bincount(L.ind, L.n, k), 1e-300)[L.ind]
         funding = L.extra.get(FUNDING)                            # what each lender owes its funders (the failure module)
-        lending = funding / funding.sum() if funding is not None and funding.sum() > 0 else np.zeros(count)
+        if funding is not None and funding.sum() > 0:
+            by_industry = np.bincount(L.ind, funding, k)[L.ind]
+            lending = np.where(by_industry > 0, funding / np.where(by_industry > 0, by_industry, 1.0), 0.0)
+        else:
+            lending = np.zeros(count)
         tie_firm = np.maximum(share, lending)
         Kpos = np.maximum(K, 0.0)
         tie = float((Kpos * tie_firm).sum() / Kpos.sum()) if Kpos.sum() > 0 else 0.0

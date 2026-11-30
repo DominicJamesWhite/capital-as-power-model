@@ -312,7 +312,7 @@ replaced), the government, and firms for their other outlays, such as advertisin
      other than for defence: the armed forces buy through military orders (force module), so defence
      is not counted twice. Exports, imports, inventories and the government's own output are left out.
      Of these purchases, consumers made 0.77, buyers of equipment 0.15 and the government 0.08. The model's
-     400 industries are given the 66 commodities in proportion to what was bought of each. So 10 per
+     industries are given the 66 commodities in proportion to what was bought of each. So 10 per
      cent of the industries sell mostly equipment, such as machinery and computer services, and 30 per cent, such as
      housing, hospitals and food, sell only or almost only to consumers.
   2. Each buyer spends on each industry in proportion to what the industry offers, weighted by the
@@ -419,7 +419,7 @@ def buyer_mix(industries):
 def finance_industries(industries):
     """True for each industry whose commodity in the use tables is finance or insurance (codes that begin with 52:
     banks and other lenders, dealers in securities, insurance carriers, and funds and trusts). The industries are
-    given their commodities as `buyer_mix` gives them, so with 400 industries 24 are finance industries."""
+    given their commodities as `buyer_mix` gives them, so with 400 industries 24 are finance industries, and with 80, 5."""
     with open(FINAL_USES, newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     size = np.array([float(r["consumption"]) + float(r["plant"]) + float(r["government"]) for r in rows])

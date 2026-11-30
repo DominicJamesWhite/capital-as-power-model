@@ -160,6 +160,18 @@ from core import Scale, ScaleComponent, Publish, top_positions
 PREMIUM = "resource premium"    # this module's part of the markup; it multiplies with the other parts
 
 
+def resource_industries(L, named=None, part=3 / 400):
+    """The numbers of the industries that represent resource industries: the `named` ones that the list of firms has,
+    or else the first industries of sector 0 that make up `part` of all industries, rounded to whole industries: 3 of
+    400, 2 of 260, 1 of 80 and none of 40. A part, not a count, so that a run of any number of firms has the same part
+    of its industries in resources, as far as whole industries allow."""
+    k = L.sector_of.size
+    if named is not None:
+        return np.array([r for r in named if r < k], dtype=int)
+    first = np.flatnonzero(L.sector_of == 0)
+    return first[:int(round(part * k))]
+
+
 class Nature:
     name = "nature"
     reads = ("stagflation_intensity",)
@@ -177,10 +189,11 @@ class Nature:
         'nature_top': ("Resources' share of the top 100", 'share', "Part of the top 100's capitalization."),
     }
 
-    def __init__(self, industries=(0, 20, 40), core_owners=7, free_flow_markup=0.10,
+    def __init__(self, industries=None, part=3 / 400, core_owners=7, free_flow_markup=0.10,
                  price_multiple=3.5, speed=0.25, alarm=1.0, diffusion=0.3, volume_cost=0.5,
                  keep=0.5, top=100):
-        self.industries = tuple(industries)        # the industries that represent resource industries; this model's own choice (three industries of sector 0, the oil and arms sector of the coalitions module)
+        self.industries = None if industries is None else tuple(industries)   # the industries that represent resource industries, by number; None: the first industries of sector 0 that make up `part` of all industries
+        self.part = part                           # the part of all industries that are resource industries when `industries` is None; this model's own choice (3 of 400 industries, all in sector 0, the oil and arms sector of the coalitions module). A part, not a count, so that a run of any number of firms has the same part of its firms in resource industries, as far as whole industries allow
         self.core_owners = core_owners             # the number of largest firms whose part of the industry measures tight ownership; 7 for the "Seven Sisters" (1995 paper); the measure is this model's own, and so is the number: seven is the count of one historical group of oil companies, and the paper does not give it as a measure of tight ownership
         self.free_flow_markup = free_flow_markup   # markup of a resource industry whose owners have no cohesion; the normal markup of the sabotage module; this model's own choice
         self.price_multiple = price_multiple       # price at full cohesion as a multiple of the free-flow price. The value is this model's own choice: "three to four times higher" (1995 paper, section 5) compares the real price of crude oil in the late 1980s and early 1990s with the 1960s, which is one observation, and the paper does not give it as the price that full cohesion brings
@@ -194,6 +207,10 @@ class Nature:
         self.last_violence = 0.0                   # the violence of the year before
 
     # ------------------------------------------------------------------ pieces of the rule
+
+    def resource_industries(self, L):
+        """Part 1: the numbers of the resource industries (resource_industries)."""
+        return resource_industries(L, self.industries, self.part)
 
     def limited_flow_markup(self):
         """Part 5: the markup at which the price is the set multiple of the free-flow price."""
@@ -209,7 +226,7 @@ class Nature:
         """The state of each resource industry and the readouts, from the list of firms as it stands."""
         A = L.accounts
         k = L.sector_of.size
-        res = np.array([r for r in self.industries if r < k], dtype=int)
+        res = self.resource_industries(L)
         wage = L.shared["wage"]
         n = np.bincount(L.ind, L.n, k)
         earnings = np.bincount(L.ind, L.n * (wage * L.priced_markup()), k)   # earnings from the markup as priced, as in the sabotage module

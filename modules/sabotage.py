@@ -100,7 +100,6 @@ class Sabotage:
         self.dues = dues                      # yearly cost of belonging to a body, in years of a US employee's pay (DUES_YEARS)
         self.press_by_margin = press_by_margin  # True: with own_markups, when wage earners press (part 5), each firm's margin falls in
                                               # proportion to its own markup against its industry's. False: every firm by the same amount.
-        self.census_per_firm = None           # employees of the average US firm (Census), read when first needed
         self.bodies = []                      # this year's changes to the bodies, returned with the year's other changes
         self.own_markups = own_markups        # True: each firm moves its own markup from its own position (part 6).
                                               # False: every firm of an industry follows the industry's markup.
@@ -147,12 +146,10 @@ class Sabotage:
         return small, dominant
 
     def staff(self, L):
-        """Model employees for one US employee: the working population for each firm of the model against the
-        employees of the average US firm (Census), as the green-field module measures new firms."""
-        if self.census_per_firm is None:
-            from modules.greenfield import census_new_firms
-            self.census_per_firm = census_new_firms()[2]
-        return L.shared["workforce"] / max(len(L), 1) / self.census_per_firm
+        """Model employees for one US employee, the unit the green-field module measures new firms in
+        (greenfield.us_employee), fixed for the run."""
+        from modules.greenfield import us_employee
+        return us_employee(L)
 
     def join(self, L, member, grip):
         """Part 7: who belongs to the body of each industry this year.

@@ -203,7 +203,7 @@ WHAT IS MISSING
 """
 import numpy as np
 from core import Scale, SetAttribute, Publish, Transfer, top_positions, WAGE_EARNERS, OWNERS, RETIRED, HELD, PAID_IN_SHARES
-from modules.greenfield import census_new_firms
+from modules.greenfield import us_employee
 
 ATTRIBUTE = "held_directly"     # the part of a firm that its own large owners hold directly
 LISTED = "listed"               # 1 for a firm whose shares are traded, so that funds can buy them; 0 otherwise
@@ -251,7 +251,6 @@ class Owners:
                  of_out=0.261, start_db=0.0172, start_dc=0.0328, start_of=0.2238, db_bonds=0.0162, dc_bonds=0.0102,
                  db_access=(0.06, 0.13, 0.36), rich_direct=0.513, rich_wage_funds=0.153, rich_profit_funds=0.47, top=100):
         self.db_access = db_access           # part of private workers with a defined benefit plan in establishments of under 100, 100 to 499 and 500 or more workers (BLS, March 2025)
-        self.census_per_firm = census_new_firms()[2]   # employees of the average US firm, 1978 to 2023 (Census), as the green-field module uses it
         self.sell_rate = sell_rate           # part of their holding above the controlling block that direct owners of a listed firm offer each year
         self.control_block = control_block   # the block that direct owners never sell; 10 per cent is the upper figure Baines and Hager report from Zeitlin
         self.db_in = db_in                   # what defined benefit funds take in, as a part of the wage bill (private plans, Form 5500, 2014 to 2023)
@@ -344,7 +343,7 @@ class Owners:
         by_firm = L.n * wage * (L.own_pay() if L.pays_own() else 1.0)    # each firm's wage bill
         # the firms that sponsor defined benefit plans: each firm's wage bill times the part of US workers with such a
         # plan in establishments of its size, its employees counted as the green-field module counts Census employees
-        census = L.n / (L.shared["workforce"] / max(len(L), 1) / self.census_per_firm)
+        census = L.n / us_employee(L)
         sponsors = by_firm * np.where(census >= 500, self.db_access[2], np.where(census >= 100, self.db_access[1], self.db_access[0]))
         out = self.measure(L)
         income = float(E.sum() + bill)
