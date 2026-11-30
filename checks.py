@@ -2763,13 +2763,13 @@ def check_household_debt_holders():
     a, b = int(np.flatnonzero(fin)[0]), int(np.flatnonzero(~fin)[0])
 
     class Fixed:              # stands in for the modules that publish unemployment and concentration
-        name, supplies = "fixed", ("unemployment", "concentration")
+        name, supplies = "fixed", ("unemployment", "in_concert")
 
         def start(self, L):
-            return {"unemployment": 0.05, "concentration": 0.0}
+            return {"unemployment": 0.05, "in_concert": 0.0}
 
         def propose(self, L, rng):
-            return [Publish("unemployment", 0.05, self.name), Publish("concentration", 0.0, self.name)]
+            return [Publish("unemployment", 0.05, self.name), Publish("in_concert", 0.0, self.name)]
 
     def run(on):
         # Two finance firms, of 300 and 100 employees, and one firm of 600 outside finance, all with the same markup.
@@ -3561,11 +3561,12 @@ def check_war_premium_near_nothing():
     """The coalitions module moves the markup of an oil and arms firm by an amount it works out directly, so a markup
     far below the computer's rounding of 1 plus the markup is neither lost nor cut. Firm 0, of the oil and arms
     sector 0, has a markup of 1e-19. Firm 1, of the same sector, has a markup of 5. Firm 2, with no label, has a
-    markup of 1. All three are the top 3."""
+    markup of 1. All three set their prices with their whole industries (concert 1)."""
     from modules.coalitions import Coalitions, PREMIUM
 
     def year(intensity):
         L = Ledger(employees=[100.0, 1000.0, 1000.0], epe=0.10, industry=[0, 0, 4], sector_of_industry=[0, 1, 2, 3, 4])
+        L.add_attribute(CONCERT, 1.0, 0.0)
         L.components[BASE][:] = [1e-19, 5.0, 1.0]
         L.refresh()
         c = Coalitions(top=3)
@@ -3582,6 +3583,7 @@ def check_war_premium_near_nothing():
     assert np.isclose(move[1], -0.2 * (5.0 - 1.0), rtol=1e-12)           # firm 1 loses a fifth of its premium of 4
     # A full run of the quiet year keeps firm 0's markup and its war premium exactly.
     L = Ledger(employees=[100.0, 1000.0, 1000.0], epe=0.10, industry=[0, 0, 4], sector_of_industry=[0, 1, 2, 3, 4])
+    L.add_attribute(CONCERT, 1.0, 0.0)
     L.components[BASE][:] = [1e-19, 5.0, 1.0]
     L.refresh()
     Model(L, [Coalitions(top=3)], top=3).step()

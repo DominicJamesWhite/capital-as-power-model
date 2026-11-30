@@ -976,14 +976,14 @@ The book describes this conduct and gives no rule. The whole rule below is this 
 
 ### What the module does each year
 
-1. **It works out cohesion,** a number between 0 and 1 that says how far the top-100 firms can act together. It starts from the part of all employees who work for the top 100. Unemployment changes it by 20 per cent of itself for each point away from 5 per cent: it rises above 5 per cent and falls below, to 0 when nobody is out of work. Popular resistance lowers it in proportion: at full resistance cohesion is 0.
+1. **It works out cohesion,** a number between 0 and 1 that says how far firms can act together. It starts from the employees' average concert, which the sabotage module publishes (`in_concert`): for each industry, the Herfindahl-Hirschman index with each body that firms join and pay for counted as one seller, averaged over industries by employees. It rises as bodies form and firms merge, and falls as they break up. No count of firms enters it. Unemployment changes it by 20 per cent of itself for each point away from 5 per cent: it rises above 5 per cent and falls below, to 0 when nobody is out of work. Popular resistance lowers it in proportion: at full resistance cohesion is 0.
 2. **It compares recent mergers with the longer past.** It takes the average merger volume of the last 5 years and of the last 20 years.
 3. **It moves the intensity of stagflation.** If the 5-year average is below the 20-year average, the intensity rises by 0.15. Otherwise it falls by 0.10.
 4. **Cohesion caps the intensity.** The intensity cannot be above 4 times cohesion, or above 1, or below 0. Without the ability to act together there are no price rises in concert.
 
 For the first 20 years of a run the module has too little past to compare, and the intensity stays at 0.
 
-**An example.** The top 100 employ 20 per cent of all employees. Unemployment is 7 per cent and popular resistance is 0.3. Cohesion is 0.20 × (1 + 20 × 0.02) × (1 − 0.3) = 0.196. Over the last 5 years mergers took 0.4 per cent of employees a year, against 0.9 per cent over the last 20. So the intensity rises from 0.30 to 0.45. The cap is 4 × 0.196 = 0.78, so it does not bind.
+**An example.** The employees' average concert is 0.20. Unemployment is 7 per cent and popular resistance is 0.3. Cohesion is 0.20 × (1 + 20 × 0.02) × (1 − 0.3) = 0.196. Over the last 5 years mergers took 0.4 per cent of employees a year, against 0.9 per cent over the last 20. So the intensity rises from 0.30 to 0.45. The cap is 4 × 0.196 = 0.78, so it does not bind.
 
 ### Settings
 
@@ -995,7 +995,6 @@ For the first 20 years of a run the module has too little past to compare, and t
 | `fall` | 0.10 | The yearly fall in intensity when they do not | No source |
 | `slack` | 20.0 | The rise in cohesion for each unit of unemployment above usual | No source |
 | `usual_unemployment` | 0.05 | The usual level of unemployment | No source |
-| `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
 
 The 4 in step 4 is written into the code without a name. It has no source.
 
@@ -1004,7 +1003,7 @@ The 4 in step 4 is written into the code without a name. It has no source.
 It reads:
 
 - `merger_volume`, from the mergers module
-- `concentration` and `unemployment`, from the core
+- `unemployment`, from the core, and `in_concert`, from the sabotage module
 - `resistance`, from the resistance module
 
 It publishes:
@@ -1048,7 +1047,7 @@ It does not run by default. These are the changes when it runs in place of `regi
 - **The rule looks back over fixed numbers of years.** A fixed window gives an echo when an old value drops out of it. Periods of stagflation come about every 22 years in runs. A test with a version that has no fixed memory still gave them every 22 to 24 years, so that rhythm does not come from the window.
 - **One intensity for all of dominant capital** leaves out the rival groups inside it. The coalitions module adds them.
 - **The form of the cohesion rule has no source.** The book gives the direction of each effect: consolidation makes collusion easier, slack lets a consensus form, and resistance sets the rulers bickering. How large each effect is, and that they multiply, is this model's own. So is the 4 in step 4, a limit on the intensity that no source gives.
-- **Cohesion starts from the count of 100.** It is the top 100's part of all employees, a figure the book uses to measure dominant capital after the fact. The book also says consolidation only makes collusion easier, and does not make it happen. A measure over all firms, or the bodies firms form to act together, would not depend on the count.
+- **Cohesion is one number for all firms.** It comes from the bodies firms join and pay for, and not from the count of 100. But every body then shares one cohesion, and how far it raises prices together is one intensity for the whole economy. The book says consolidation only makes collusion easier, and does not make it happen; the bodies are one process that makes it happen, and #93 asks for more.
 - **Every quotation in this section matches the book.** No rule here goes against the book. The comparison of the last 5 years of mergers with the last 20 is this model's own reading of "temporary declines in mergers and acquisitions".
 
 What should happen: mergers first, then a stall, then stagflation, then mergers again when a boundary opens. The pattern should be loose while the top 100 are small and tighter as they grow. If resistance takes cohesion low enough, the module cannot raise the intensity, and dominant capital has no route left. The model must be able to show that outcome, and it does not correct it.
@@ -2425,7 +2424,7 @@ Each version decides when the top-100 firms turn from buying other firms to rais
 Module 7 decides by comparing the mergers of the last 5 years with those of the last 20. A rule with a 20-year memory can produce a rhythm of about 20 years by itself. The three versions here use no such memory, so that the two kinds of rule can be compared. They differ in what makes the large firms turn:
 
 - **`regime_targets`** looks at how many firms are left to buy. It turns when the top 100 already hold more than half of what they can reach.
-- **`regime_ahead`** compares this year's buying with the growth of employment. It turns in any year in which buying does not make the top 100 grow faster than employment as a whole.
+- **`regime_ahead`** compares this year's buying with the growth of employment. It turns in any year in which the employees bought, as a part of all employees, do not exceed the growth of employment as a whole.
 - **`regime_consensus`** waits for a consensus. It has the same motive as `regime_targets`. But the large owners hesitate, and prices rise fast only when people are too weak to resist.
 
 ### What the theory says
@@ -2465,7 +2464,7 @@ The book and the paper give no rule, no threshold and no rate for any of this. N
 
 All three versions share two steps.
 
-- **Cohesion.** Each works out cohesion exactly as module 7 does. Cohesion is a number between 0 and 1 that says how far the top 100 can act together. It starts from the part of all employees who work for the top 100. Unemployment above 5 per cent raises it, unemployment below 5 per cent lowers it, and popular resistance lowers it.
+- **Cohesion.** Each works out cohesion exactly as module 7 does. Cohesion is a number between 0 and 1 that says how far firms can act together. It starts from the employees' average concert (the sabotage module's `in_concert`). Unemployment above 5 per cent raises it, unemployment below 5 per cent lowers it, and popular resistance lowers it.
 - **The limit.** The intensity of stagflation cannot be above 4 times cohesion, or above 1, or below 0.
 
 Between those two steps, each version moves the intensity in its own way.
@@ -2479,11 +2478,11 @@ For example, the top 100 hold 62 per cent of what they can reach. The intensity 
 
 **The version that compares this year's buying with the growth of employment** (`regime_ahead`)
 
-1. It divides the employees that the top 100 acquired last year by the employees they already had.
+1. It takes the employees bought last year as a part of all employees (`merger_volume`).
 2. It works out how fast total employment grew over the same year.
 3. If the first rate is higher, buying is running ahead and the intensity falls by 0.10. If not, the intensity rises by 0.15. In the first year of a run there is nothing to compare, and the intensity stays at 0.
 
-For example, the top 100 employ 20 per cent of all employees and bought firms with 0.5 per cent of all employees. Buying enlarged them by 2.5 per cent. Total employment grew 1.7 per cent. Buying is ahead, so the intensity falls.
+For example, firms bought firms with 2.5 per cent of all employees. Total employment grew 1.7 per cent. Buying is ahead, so the intensity falls.
 
 **The version that waits for a consensus** (`regime_consensus`)
 
@@ -2526,7 +2525,7 @@ Further settings of `regime_consensus`:
 
 ### What it reads from other modules and what it gives them
 
-All three read `concentration` and `unemployment` from the core (the part of the code in `core.py` that keeps the list of firms and does the bookkeeping), and `resistance` from the resistance module. `regime_targets` and `regime_consensus` read `pool_open` from the mergers module. `regime_ahead` reads `merger_volume` from the mergers module.
+All three read `unemployment` from the core (the part of the code in `core.py` that keeps the list of firms and does the bookkeeping), `in_concert` from the sabotage module and `resistance` from the resistance module. `regime_targets` and `regime_consensus` read `pool_open` from the mergers module. `regime_ahead` reads `merger_volume` from the mergers module.
 
 Each publishes `stagflation_intensity` and `cohesion`, as module 7 does. Each also publishes one number for reporting, which no module reads:
 
@@ -2634,25 +2633,25 @@ These sources give a hypothesis and the direction of each effect. They give no r
 
 At the start of a run every firm is given a label. Firms in sectors 0 and 1 are labelled as oil and arms firms. These two sectors represent oil and arms. Firms in sectors 2 and 3 are labelled as technology and takeover firms. These represent civilian technology and takeovers. Firms in the other 16 sectors have no label. A firm keeps its label for good, a new firm takes the label of its sector, and a merged firm has the label of the buyer. In the steps below, each group means only the top-100 firms that carry its label.
 
-1. **It checks whether the oil and arms firms are in the danger zone.** It compares their earnings for each employee with those of the top 100 as a whole. If they earn less, they are in the danger zone.
+1. **It checks whether the oil and arms firms are in the danger zone.** It compares their earnings for each employee with those of all firms, each firm weighted by its concert: the part of its industry with which it sets its price (sabotage module, step 7). So a firm takes part in a coalition, and in dominant capital, as far as it acts in concert, and never by its rank. If they earn less, they are in the danger zone.
 2. **It moves the level of conflict,** a number between 0 and 1. In the danger zone the level rises. The rise is 0.5 times the weight of the oil and arms firms: their capitalization divided by the capitalization of both groups together. Outside the danger zone the level falls by 0.15.
 3. **It works out the year's violence.** This is the level of conflict or the intensity of stagflation, whichever is higher.
 4. **Violence raises the prices of the oil and arms firms.** At full violence its firms raise their prices by an extra 6 per cent in the year, while wages stay as they are. At lower violence the rise is in proportion. They give up half a per cent of their employees for each per cent of this rise. No other firm gets the rise.
-5. **Quiet wears the gain away.** The module looks at how far each oil and arms firm's markup stands above the average markup of the other top-100 firms. In a year with no violence the firm loses 20 per cent of that excess. With some violence it loses less, in proportion.
-6. **It passes a spark to the stagflation module.** The spark is half the level of conflict. It is smaller while the top 100 employ less than a quarter of all employees. The stagflation module acts as if the intensity of stagflation were at least as high as the spark.
-7. **Quiet lets the technology and takeover firms buy more.** In a year with no violence, top-100 firms in the takeover sectors seek to buy half as much again as other buyers. The advantage shrinks in proportion to the violence and is gone at full violence.
+5. **Quiet wears the gain away.** The module looks at how far each oil and arms firm's markup stands above the average markup of the other firms, weighted by concert. Steps 4 and 5 move each oil and arms firm's markup, and its employees, times its concert. In a year with no violence the firm loses 20 per cent of that excess. With some violence it loses less, in proportion.
+6. **It passes a spark to the stagflation module.** The spark is half the level of conflict. It is smaller while the employees' average concert (`in_concert`) is below a quarter. The stagflation module acts as if the intensity of stagflation were at least as high as the spark.
+7. **Quiet lets the technology and takeover firms buy more.** In a year with no violence, buyers in the takeover sectors seek to buy half as much again as other buyers. The advantage shrinks in proportion to the violence and is gone at full violence.
 8. **It reports the size of each group:**
    - the part of all capitalization held by firms with each label, which is the measure of Figure 17.3
-   - the part of the top 100's capitalization held by each group
+   - the part of the top 100's capitalization held by each group, as a readout only
 
 The module never moves earnings from one group to the other. One gains on the other in the book's differential sense: its part of the total rises and the other's part falls.
 
-**An example.** The oil and arms firms hold 15 per cent of the top 100's capitalization and the technology and takeover firms 10 per cent. The weight of the oil and arms firms is 15 ÷ 25 = 0.6. They earn less for each employee than the top 100 as a whole, so the level of conflict rises from 0 to 0.5 × 0.6 = 0.30. The intensity of stagflation is 0.1, so the year's violence is 0.30.
+**An example.** Weighted by concert, the oil and arms firms hold 15 per cent of all capitalization and the technology and takeover firms 10 per cent. The weight of the oil and arms firms is 15 ÷ 25 = 0.6. They earn less for each employee than all firms weighted by concert, so the level of conflict rises from 0 to 0.5 × 0.6 = 0.30. The intensity of stagflation is 0.1, so the year's violence is 0.30.
 
-- An oil and arms firm has a markup of 0.20. The other top-100 firms average 0.18. Its excess is 0.02, and it loses 0.2 × (1 − 0.30) × 0.02 = 0.0028 of it.
+- An oil and arms firm that acts with its whole industry has a markup of 0.20. The other firms, weighted by concert, average 0.18. Its excess is 0.02, and it loses 0.2 × (1 − 0.30) × 0.02 = 0.0028 of it.
 - Its price then rises by 6 × 0.30 = 1.8 per cent. Its price for each unit of wage goes from 1.1972 to 1.2187, so its new markup is 0.2187.
 - It gives up 0.9 per cent of its employees.
-- The top 100 employ 20 per cent of all employees. The spark is 0.5 × 0.30 × (4 × 0.20) = 0.12.
+- The employees' average concert is 0.20. The spark is 0.5 × 0.30 × (4 × 0.20) = 0.12.
 - Top-100 firms in the takeover sectors seek 1 + 0.5 × (1 − 0.30) = 1.35 times the usual amount of buying.
 
 **How the module records its changes.** A firm's markup is kept as a product of named parts, each owned by one module. "How modules share a quantity" explains this. This module owns the part named "war premium". A war premium of 1.2 says that the firm's markup still stands a fifth higher because of what it gained from violence. The module proposes each year's change as an amount of markup. The core adds it to the amounts that other modules propose for the same firm (see "How markup components combine").
@@ -2663,21 +2662,21 @@ The module never moves earnings from one group to the other. One gains on the ot
 |---|---|---|---|
 | `conflict_sectors` | 0 and 1 | The sectors whose firms are labelled as oil and arms firms | This model's own choice |
 | `takeover_sectors` | 2 and 3 | The sectors whose firms are labelled as technology and takeover firms | This model's own choice |
-| `rise` | 0.5 | The yearly rise in the level of conflict in the danger zone, when the top 100 include no technology and takeover firms | This model's own choice |
+| `rise` | 0.5 | The yearly rise in the level of conflict in the danger zone, when no technology and takeover firm acts in concert | This model's own choice |
 | `fall` | 0.15 | The yearly fall in the level of conflict outside the danger zone | This model's own choice |
 | `price_rise` | 0.06 | The extra yearly price rise of the oil and arms firms at full violence | This model's own choice |
 | `volume_cost` | 0.5 | The employees given up for each unit of that price rise. The sabotage module uses the same figure. | This model's own choice |
 | `fade` | 0.2 | The part of a firm's excess markup that is lost in a year with no violence | This model's own choice |
 | `spark` | 0.5 | The part of the level of conflict that reaches the stagflation module | This model's own choice |
-| `concert` | 4.0 | The spark is complete when the top 100 employ one part in this many of all employees. Module 7 uses the same figure. | This model's own choice |
+| `concert` | 4.0 | The spark is complete when the employees' average concert is one part in this many. Module 7 uses the same figure. | This model's own choice |
 | `takeover_edge` | 0.5 | The extra buying that the technology and takeover firms seek in a year with no violence. 0.5 means half as much again. | This model's own choice |
-| `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
+| `top` | 100 | For the readouts of each group's part of the 100 largest firms only | The book, chapter 14 |
 
 ### What it reads from other modules and what it gives them
 
 It reads:
 
-- `concentration` from the core (the part of the code in `core.py` that keeps the list of firms and does the bookkeeping): the part of all employees who work for the top 100
+- `in_concert` from the sabotage module: the employees' average concert
 - `stagflation_intensity` from the module that chooses between buying firms and raising prices (module 15 by default, or module 7)
 
 It publishes:
@@ -2685,7 +2684,7 @@ It publishes:
 - `conflict_spark`, which the stagflation module reads. It counts as zero when this module is off.
 - `merger_appetite`, one number for each sector, which the mergers module reads. It counts as 1 when this module is off.
 - `conflict`, the level of conflict, which module 17 (war and the armed forces) and the ownership of nature module read
-- `danger_zone`, the amount by which the oil and arms firms fall short of the top 100, for reporting
+- `danger_zone`, the amount by which the oil and arms firms fall short of all firms weighted by concert, for reporting
 - `coalition_conflict_share`, `coalition_takeover_share`, `coalition_conflict_top` and `coalition_takeover_top`, the four sizes of step 8
 
 Module 17 (war and the armed forces) also reads the labels.
@@ -2714,7 +2713,7 @@ Its own figures, averaged over the last 20 years and the six seeds: level of con
 - **The sectors are numbers, not industries.** The sources name oil, arms and civilian technology. The model's sectors have no names, so the choice of two sectors for each group is this model's own. Each group starts with the same number of sectors so that neither starts ahead.
 - **The comparison is of earnings for each employee.** The papers compare rates of return on owners' equity. The model does not record equity.
 - **Any advantage of a conflict firm counts as a gain from violence that fades.** Step 5 does not ask where the advantage came from.
-- **The measure of each group's weight is this model's own choice.** So is making the spark smaller while the top 100 are small.
+- **The measure of each group's weight is this model's own choice.** So is making the spark smaller while firms act little in concert.
 - **The form of the extra buying by the technology and takeover firms is this model's own choice.** The sources say only that this group was "based on" takeovers.
 - **Much of what the sources describe is missing.** OPEC, the governments that imported arms and the governments that backed each coalition are not in the model. The cycle in which oil income pays for arms imports is not modelled. The technology and takeover firms do not press for the opening of boundaries, although the 2002 book names the lifting of capital controls as the first of its three poles.
 - **Hype plays no part.** The book says that high technology was "firing up both investor's hype and the stock market". Unless the hype module is on, hype stays at 1, so the technology and takeover firms gain only by buying.
@@ -3752,7 +3751,7 @@ These sources give no rule and no rate for how fast public services are taken ov
 
 1. **It keeps a count of public employees.** Public employees work for the government and for no firm. They are not in the model's list of firms, and they are not counted in the working population that firms hire from. At the start they are 5 per cent of that working population. Each year their number grows at the rate at which the working population grows.
 2. **It works out how far the largest firms can take over public services.** This number is cohesion, times one minus the defence:
-   - Cohesion is a number between 0 and 1 for how far the top 100 firms are able to act together. Module 7, which chooses between buying firms and raising prices, publishes it.
+   - Cohesion is a number between 0 and 1 for how far firms are able to act together, from the bodies they join and pay for. Module 7, which chooses between buying firms and raising prices, publishes it.
    - The defence is twice the level of popular resistance, and never more than 1. Popular resistance is a number between 0 and 1 for how strongly the population pushes back. The resistance module publishes it.
 
    No takeover can happen when cohesion is 0, or when popular resistance is one half or more.
@@ -4454,7 +4453,7 @@ These sources give no rule for how fast households borrow, what they pay, or how
 
 The wage bill is the wage times the number of people employed. The module measures most of its amounts against it.
 
-1. **Lenders reach more wage earners.** The module keeps the part of wage earners to whom lenders offer credit. It is 10 per cent at the start. Each year the part not yet reached shrinks by 0.2 times the part of all employees who work for the 100 largest firms.
+1. **Lenders reach more wage earners.** The module keeps the part of wage earners to whom lenders offer credit. It is 10 per cent at the start. Each year the part not yet reached shrinks by 0.2 times the employees' average concert (sabotage module, `in_concert`).
 2. **It measures how far the wage has fallen behind.** The wage that households keep is the wage, less the part that went to interest last year, divided by the average price. The module compares this year's figure with the best figure of the last 10 years. The shortfall is the part by which this year is below that best.
 3. **Households borrow.** The new borrowing of the year is one half, times the part of wage earners that lenders reach, times the shortfall, times the wage bill.
 4. **Households repay.** They repay one tenth of the money owed at the start of the year.
@@ -4476,7 +4475,7 @@ The wage bill is the wage times the number of people employed. The module measur
 
 The wage itself does not change. Because the module names wage earners as the payer, the model counts the interest once when it works out the capitalist share of income.
 
-**An example.** The wage bill is 1,000. Lenders reach 30 per cent of wage earners, and the 100 largest firms employ 20 per cent of all employees. Households owe 100. The wage that households keep was 0.90 at its best in the last 10 years and is 0.81 this year. Unemployment is 6 per cent.
+**An example.** The wage bill is 1,000. Lenders reach 30 per cent of wage earners, and the employees' average concert is 0.20. Households owe 100. The wage that households keep was 0.90 at its best in the last 10 years and is 0.81 this year. Unemployment is 6 per cent.
 
 - The part reached grows by 0.2 × 0.20 × 0.70 = 0.028, to 32.8 per cent.
 - The shortfall is 1 − 0.81 ÷ 0.90 = 10 per cent.
@@ -4492,7 +4491,7 @@ The wage itself does not change. Because the module names wage earners as the pa
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
 | `start_reach` | 0.10 | The part of wage earners to whom lenders offer credit at the start | This model's own choice. The book says only "a minority". |
-| `extend` | 0.20 | How fast the part not yet reached shrinks, for each unit of the top 100's part of all employees | This model's own choice |
+| `extend` | 0.20 | How fast the part not yet reached shrinks, for each unit of the employees' average concert | This model's own choice |
 | `memory` | 10 | The years over which the best level of the wage that households keep is remembered | This model's own choice |
 | `cover` | 0.5 | The part of the shortfall that households with credit make up by borrowing | This model's own choice |
 | `repay` | 0.10 | The part of the money owed that is repaid each year | This model's own choice |
@@ -4509,7 +4508,7 @@ The wage itself does not change. Because the module names wage earners as the pa
 
 It reads:
 
-- `unemployment` and `concentration`, which the core publishes. `concentration` is the part of all employees who work for the 100 largest firms.
+- `unemployment`, which the core publishes, and `in_concert`, the employees' average concert, which the sabotage module publishes.
 - the wage, the normal rate of return, and each firm's employees, industry, earnings, price and capitalization
 
 It keeps, for each firm, the money that households owe it, under the name "household debt held". No other module reads it.
@@ -6571,7 +6570,7 @@ The book gives no rule and no figure. The figures come from US data.
 ### What the module does each year
 
 1. **Resistance wins.** Last year's popular resistance wins `win` times its own level of what is not yet law.
-2. **Owners take away.** Owners take away `erode` times last year's cohesion of the top 100 times the part of resistance that is gone (one minus resistance) of what is law. When resistance falls to nothing, the law loses only what owners take away.
+2. **Owners take away.** Owners take away `erode` times last year's cohesion (module 7 or 15, from how far firms act in concert) times the part of resistance that is gone (one minus resistance) of what is law. When resistance falls to nothing, the law loses only what owners take away.
 3. **The tax.** Firms pay `full_rate` times the strength of the law of their earnings. Wages pay nothing to this tax. A firm with no earnings pays nothing.
 4. **Wage earners are paid.** The government pays wage earners all that the tax asks, in the same year. So the law leaves the government's one account as it was. What a firm that closes in the year does not pay, the core has owners lend, as for every tax.
 

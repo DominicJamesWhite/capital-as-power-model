@@ -196,7 +196,7 @@ HOLDS = "household debt held"   # an added attribute: the money that households 
 
 class HouseholdDebt:
     name = "household_debt"
-    reads = ("unemployment", "concentration")
+    reads = ("unemployment", "in_concert")
     supplies = ("household_debt", "household_debt_principal", "household_debt_pledged",
                 "household_debt_reach", "household_debt_shortfall", "household_debt_borrowing",
                 "household_debt_written_off", "household_debt_dominant", "household_debt_capital_share",
@@ -223,7 +223,7 @@ class HouseholdDebt:
                  layoff_risk=1.0, start_principal=0.0, top=100, finance_holds=True):
         self.finance_holds = finance_holds    # firms in finance industries lend to households and hold the debt; interest goes to each by what it holds (Federal Reserve, Financial Accounts, tables L.218 and L.222)
         self.start_reach = start_reach        # part of wage earners to whom credit is extended at the start; the book says "a minority" (no source for the number)
-        self.extend = extend                  # yearly shrinking of the part not yet reached, per unit of the top 100's part of all employees (no source)
+        self.extend = extend                  # yearly shrinking of the part not yet reached, per unit of the employees' average concert (no source)
         self.memory = memory                  # years over which the best level of the wage that households keep is remembered (no source)
         self.cover = cover                    # part of the shortfall that households with access to credit make up by borrowing (no source)
         self.repay = repay                    # part of the outstanding principal that is repaid each year (no source)
@@ -287,8 +287,8 @@ class HouseholdDebt:
         price = (L.p * L.n).sum() / employed
         rate = L.shared["nrr"] * self.rate_multiple                                   # part 5
 
-        # part 1: lenders extend credit as dominant capital grows
-        self.reach = float(np.clip(self.reach + self.extend * A["concentration"] * (1 - self.reach), 0.0, 1.0))
+        # part 1: lenders extend credit as firms come to act together (the employees' average concert, sabotage module)
+        self.reach = float(np.clip(self.reach + self.extend * A["in_concert"] * (1 - self.reach), 0.0, 1.0))
 
         # part 2: the wage that households keep, against prices
         self.kept = (self.kept + [wage * (1 - self.pledged) / price])[-self.memory:]

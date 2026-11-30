@@ -23,11 +23,11 @@ from core import Publish
 class Regime:
     name = "regime"
     replaces = ("regime by targets", "regime by lead", "regime by consensus")   # only one module that makes this choice runs
-    reads = ("concentration", "merger_volume", "unemployment")
+    reads = ("in_concert", "merger_volume", "unemployment")
     supplies = ("cohesion", "stagflation_intensity")
     figures = {                   # what the workbench calls each published number: label, unit, note
-        "cohesion": ("Cohesion of the top 100", "index", "How far the top 100 can act in concert, from 0 to 1."),
-        "stagflation_intensity": ("Intensity of stagflation", "index", "How hard the top 100 push prices up, from 0 to 1."),
+        "cohesion": ("Cohesion", "index", "How far the firms that act together can act in concert, from 0 to 1."),
+        "stagflation_intensity": ("Intensity of stagflation", "index", "How hard the firms that act together push prices up, from 0 to 1."),
     }
 
     def __init__(self, short=5, long=20, rise=0.15, fall=0.10, slack=20.0, usual_unemployment=0.05, top=100):
@@ -48,12 +48,15 @@ class Regime:
         # capital" (chapter 16, "The stagflation norm"), and growth undermines "the ability to coordinate"
         # (chapter 16, "The imperative of crisis"), so cohesion rises with slack and falls without it.
         # Under resistance "the ruling class itself starts to bicker" over whether to stop (chapter 16,
-        # "The politics of inflation"), so resistance lowers cohesion. Measuring consolidation by the top
-        # 100's part of all employees, and each effect as a proportion, are this model's own choices.
+        # "The politics of inflation"), so resistance lowers cohesion. Consolidation is measured by the employees'
+        # average concert (the sabotage module's in_concert): for each industry, the Herfindahl-Hirschman index with
+        # each body that firms join and pay for counted as one seller. So cohesion follows how far firms have come
+        # to act together, and no count of firms. Measuring it so, and each effect as a proportion, are this model's
+        # own choices.
         A = L.accounts
         slack = 1 + self.slack * (A["unemployment"] - self.usual_unemployment)
         loosened = A.get("breadth_cohesion", 1.0)   # proletarianization loosens cohesion while it lasts (another module); 1 without it
-        return float(np.clip(A["concentration"] * max(slack, 0.0), 0, 1) * (1 - min(1.0, A.get("resistance", 0.0))) * loosened)
+        return float(np.clip(A["in_concert"] * max(slack, 0.0), 0, 1) * (1 - min(1.0, A.get("resistance", 0.0))) * loosened)
 
     def start(self, L):
         return {"cohesion": self.cohesion(L), "stagflation_intensity": 0.0}

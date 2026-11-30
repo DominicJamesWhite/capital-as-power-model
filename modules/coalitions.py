@@ -2,15 +2,18 @@
 
 THE RULE IN PLAIN WORDS
 
-Without this module dominant capital, the 100 largest firms, acts as one group. This module gives
-every firm a coalition label and lets 2 coalitions inside dominant capital follow different routes.
+Without this module dominant capital, the firms that act together, acts as one group. This module
+gives every firm a coalition label and lets 2 coalitions inside dominant capital follow different
+routes. A firm takes part in a coalition, and in dominant capital, as far as it acts in concert:
+each firm counts with its concert as its weight (core.concert_of: the part of its industry with
+which it sets its price, from the bodies of the sabotage module). No firm takes part by its rank.
 
   1. Labels. Every firm takes a label from its sector. The firms of some sectors are labelled as
      oil and arms firms. The firms of some other sectors are labelled as technology and takeover
-     firms. All other firms have no label. In the rule below, a coalition is the firms of the top
-     100 that carry its label.
+     firms. All other firms have no label. In the rule below, a coalition is the firms that carry
+     its label, each weighted by its concert.
   2. The danger zone. Each year the module compares the earnings per employee of the oil and arms
-     firms with the earnings per employee of the top 100 as a whole. While the oil and arms firms
+     firms with the earnings per employee of all firms, each weighted by its concert. While the oil and arms firms
      earn less than that average, they are in the danger zone, and a level of conflict rises. It
      rises faster when the oil and arms firms are the larger coalition, and more slowly when the
      technology and takeover firms are. While the oil and arms firms earn the average or more, the
@@ -20,13 +23,13 @@ every firm a coalition label and lets 2 coalitions inside dominant capital follo
      and high unemployment. The book says that every period of stagflation was "accompanied by
      heightened conflict and violence".
   4. What violence does for the oil and arms firms. They raise their prices by an extra amount in
-     proportion to the violence. They give up some employees for each price rise. No other firm
-     gets this rise. The war premium of an oil and arms firm is how much more it earns per
-     employee than the other firms of the top 100. In a year without violence the firm loses a
+     proportion to the violence, times their concert. They give up some employees for each price
+     rise. No other firm gets this rise. The war premium of an oil and arms firm is how much more
+     it earns per employee than the other firms, weighted by concert. In a year without violence the firm loses a
      fixed part of that premium. So the oil and arms firms drift back toward the average in quiet
      years, and they can fall into the danger zone again.
   5. The spark. The module passes the level of conflict to the stagflation module, scaled down
-     while the top 100 hold little of the economy. The stagflation module then acts as if the
+     while firms act little in concert (the employees' average concert). The stagflation module then acts as if the
      intensity of stagflation were at least that high. So the oil and arms firms can start a
      period of stagflation that dominant capital as a whole did not start.
   6. What quiet does for the technology and takeover firms. In a year without violence they try
@@ -117,10 +120,11 @@ no rates. Every number below is this model's own choice. The book gives no rule 
   - Comparing earnings per employee. The papers compare rates of return on equity. The list of
     firms has no equity on the books, so the rule uses earnings per employee, which is the book's
     measure of depth.
-  - Measuring which coalition leads by its part of the top 100's capitalization.
-  - Working out the war premium against the other firms of the top 100. This treats any
+  - Measuring which coalition leads by its part of all capitalization, each firm weighted by its
+    concert. The 2002 book measured the coalitions within the largest firms, after the fact.
+  - Working out the war premium against the other firms, weighted by concert. This treats any
     advantage of an oil and arms firm over those firms as a premium that fades.
-  - Scaling the spark by the top 100's part of all employees. This copies module 7, which limits
+  - Scaling the spark by the employees' average concert. This copies module 7, which limits
     the intensity of stagflation in the same way.
   - The form of the extra appetite of the technology and takeover firms for buying firms. The
     literature says that this coalition was "based on" takeovers and gives no measure.
@@ -138,7 +142,7 @@ WHAT IS MISSING
     that a module for boundaries or for the armed forces would need to read the coalitions.
 """
 import numpy as np
-from core import Scale, MoveMarkup, Publish, dominant_positions
+from core import Scale, MoveMarkup, Publish, top_positions, concert_of
 
 PREMIUM = "war premium"    # this module's part of the markup. It multiplies the other parts
 
@@ -148,14 +152,14 @@ UNSET = -1          # a firm founded after the start; it takes the label of its 
 
 class Coalitions:
     name = "coalitions"
-    reads = ("concentration",)
+    reads = ()                    # it reads in_concert from the sabotage module when that module runs; 0 without it
     supplies = ("conflict", "conflict_spark", "merger_appetite", "danger_zone",
                 "coalition_conflict_share", "coalition_takeover_share",
                 "coalition_conflict_top", "coalition_takeover_top")
     figures = {                   # what the workbench calls each published number: label, unit, note
-        "conflict": ("Level of conflict", "index", "Rises while the oil and arms firms earn less per employee than the top 100."),
+        "conflict": ("Level of conflict", "index", "Rises while the oil and arms firms earn less per employee than dominant capital, both weighted by concert."),
         "conflict_spark": ("Spark from conflict", "index", "The level of conflict passed to the stagflation module."),
-        'danger_zone': ('Danger zone', 'share', "How far the earnings per employee of the oil and arms firms fall below the top 100's."),
+        'danger_zone': ('Danger zone', 'share', "How far the earnings per employee of the oil and arms firms fall below dominant capital's, both weighted by concert."),
         'coalition_conflict_share': ("Oil and arms coalition's share of capitalization", 'share', 'Its part of all capitalization.'),
         'coalition_takeover_share': ("Technology and takeover coalition's share of capitalization", 'share', 'Its part of all capitalization.'),
         'coalition_conflict_top': ("Oil and arms coalition's share of the top 100", 'share', "Its part of the top 100's capitalization."),
@@ -164,6 +168,7 @@ class Coalitions:
 
     def __init__(self, conflict_sectors=(0, 1), takeover_sectors=(2, 3), rise=0.5, fall=0.15,
                  price_rise=0.06, fade=0.2, volume_cost=0.5, spark=0.5, concert=4.0, takeover_edge=0.5, top=100):
+        # top: for the readouts of each coalition's part of the 100 largest firms only; no rule uses it
         self.conflict_sectors = conflict_sectors    # sectors whose firms are labelled as oil and arms firms
         self.takeover_sectors = takeover_sectors    # sectors whose firms are labelled as technology and takeover firms
         self.rise = rise                # yearly rise in the level of conflict in the danger zone, when the oil and arms firms are the only coalition
@@ -171,8 +176,8 @@ class Coalitions:
         self.price_rise = price_rise    # extra yearly price rise of the oil and arms firms at full violence
         self.fade = fade                # part of a firm's war premium that is lost in a year without violence
         self.volume_cost = volume_cost  # employees given up per unit of that price rise (the same figure as in the sabotage module)
-        self.spark = spark              # part of the level of conflict that reaches the stagflation module when the top 100 hold much of the economy
-        self.concert = concert          # the spark is complete when the top 100 hold 1 part in this many of all employees (as in module 7)
+        self.spark = spark              # part of the level of conflict that reaches the stagflation module when firms act much in concert
+        self.concert = concert          # the spark is complete when the employees' average concert (sabotage module) is 1 part in this many (as in module 7)
         self.takeover_edge = takeover_edge   # extra buying sought by the technology and takeover firms in a year without violence (0.5 means half as much again)
         self.top = top
         self.conflict = 0.0             # the level of conflict, from 0 to 1
@@ -196,15 +201,19 @@ class Coalitions:
     def measure(self, L):
         K, E, n = L.cap(), L.earnings(), L.n
         lab = self.labels(L)
-        top = dominant_positions(L, self.top)
-        out = {"lab": lab, "top": top}
+        w = concert_of(L)                                  # how far each firm acts in concert, its weight in a coalition
+        top = top_positions(K, np.arange(len(L)), self.top)   # readouts only
+        out = {"lab": lab, "weight": w}
         for key, code in ("conflict", CONFLICT), ("takeover", TAKEOVER):
             out[key + "_share"] = float(K[lab == code].sum() / K.sum())
-            out[key + "_top"] = float(K[top][lab[top] == code].sum() / K[top].sum())
-        mine = top[lab[top] == CONFLICT]
+            out[key + "_top"] = float(K[top][lab[top] == code].sum() / K[top].sum())      # a readout
+            out[key + "_weight"] = float((K * w)[lab == code].sum() / (K * w).sum()) if (K * w).sum() > 0 else 0.0
+        mine = lab == CONFLICT
         out["members"] = mine
-        # earnings per employee of the oil and arms firms against that of the top 100 as a whole
-        out["ratio"] = float((E[mine].sum() / n[mine].sum()) / (E[top].sum() / n[top].sum())) if mine.size else 1.0
+        # earnings per employee of the oil and arms firms against that of all firms, each weighted by its concert
+        nw = (n * w)[mine].sum()
+        out["ratio"] = float(((E * w)[mine].sum() / nw) / ((E * w).sum() / (n * w).sum())) if nw > 0 else 1.0
+        out["active"] = bool(nw > 0)
         return out
 
     def start(self, L):
@@ -219,15 +228,15 @@ class Coalitions:
     def propose(self, L, rng):
         A = L.accounts
         m = self.measure(L)
-        both = m["conflict_top"] + m["takeover_top"]
-        primacy = m["conflict_top"] / both if both > 0 else 0.0      # 1 when the oil and arms firms are the only coalition
-        danger = m["members"].size > 0 and m["ratio"] < 1.0 - 1e-9   # earning less than dominant capital as a whole
+        both = m["conflict_weight"] + m["takeover_weight"]
+        primacy = m["conflict_weight"] / both if both > 0 else 0.0   # 1 when the oil and arms firms are the only coalition
+        danger = m["active"] and m["ratio"] < 1.0 - 1e-9            # earning less than dominant capital as a whole
         if danger:
             self.conflict = min(1.0, self.conflict + self.rise * primacy)
         else:
             self.conflict = max(0.0, self.conflict - self.fall)
         violence = float(np.clip(max(self.conflict, A.get("stagflation_intensity", 0.0)), 0.0, 1.0))
-        spark = self.spark * self.conflict * min(1.0, self.concert * A["concentration"])
+        spark = self.spark * self.conflict * min(1.0, self.concert * A.get("in_concert", 0.0))
 
         changes = [Publish("conflict", self.conflict, self.name),
                    Publish("conflict_spark", spark, self.name),
@@ -238,23 +247,22 @@ class Coalitions:
                    Publish("coalition_conflict_top", m["conflict_top"], self.name),
                    Publish("coalition_takeover_top", m["takeover_top"], self.name)]
         r = self.price_rise * violence
-        if m["members"].size:
-            mine = np.zeros(len(L), dtype=bool)
-            mine[m["members"]] = True
+        if m["active"]:
+            mine, w = m["members"], m["weight"]
             markup = L.priced_markup()        # the markup in each firm's price. The module works out the price rise on it
-            # The war premium: how far an oil and arms firm's markup is above the markup of the
-            # other firms of the top 100. It fades in a year without violence.
-            rest = m["top"][~mine[m["top"]]]
-            usual = (L.n[rest] * markup[rest]).sum() / L.n[rest].sum() if rest.size else np.inf
+            # The war premium: how far an oil and arms firm's markup is above the markup of the other
+            # firms, weighted by concert. It fades in a year without violence.
+            rest_w = (L.n * w)[~mine].sum()
+            usual = (L.n * w * markup)[~mine].sum() / rest_w if rest_w > 0 else np.inf
             premium = np.where(mine, np.maximum(markup - usual, 0.0), 0.0)
             # The price, 1 plus the markup, loses the faded part of the premium and then rises by r. The wage does
             # not rise. The change of the markup is worked out directly. Taking 1 plus the markup and subtracting 1
             # again would lose a markup below about 1e-16 to rounding: a firm with a markup of 1e-20 would get a new
             # markup of 0.
             move = r * (1 + markup) - self.fade * (1 - violence) * premium * (1 + r)
-            move = np.where(mine, move, 0.0)
+            move = np.where(mine, w * move, 0.0)       # each firm as far as it acts in concert
             # The module moves its own part of the markup by the amount of the change, and the price follows. The
             # core adds the amount to what other modules propose for the same firm in the year.
             changes += [MoveMarkup(PREMIUM, move, self.name),
-                        Scale("employees", np.where(mine, 1 - self.volume_cost * r, 1.0), self.name)]
+                        Scale("employees", np.where(mine, 1 - self.volume_cost * r * w, 1.0), self.name)]
         return changes

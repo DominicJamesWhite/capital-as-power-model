@@ -4,7 +4,7 @@ The third rule runs by default. The other two, and module 7 (regime.py), can run
 
 WHY
 
-Module 7 chooses when dominant capital, the 100 largest firms, turns from mergers to raising
+Module 7 chooses when dominant capital, the firms that act together, turns from mergers to raising
 prices. Its rule compares the volume of mergers over the last 5 years with the volume over the
 last 20. A rule with a 20-year memory can produce a cycle of about 20 years by itself, whatever
 else happens in the model. The 3 rules below use no window of years. Each remembers only the
@@ -12,7 +12,8 @@ present intensity of stagflation and, for 2 of them, last year's total employmen
 the book's name for inflation that comes with slow growth and high unemployment.
 
 All 3 use the cohesion of module 7 without change, so a comparison between rules shows the
-effect of the trigger alone. Cohesion is how far the top 100 can act together. All 3 limit the
+effect of the trigger alone. Cohesion is how far firms can act together, from the bodies they join and
+pay for (the sabotage module's in_concert). All 3 limit the
 intensity by cohesion.
 
 THE THREE RULES IN PLAIN WORDS
@@ -26,7 +27,7 @@ THE THREE RULES IN PLAIN WORDS
 
 2. AheadRegime (regime_ahead in registry.py). The turn depends on this year's figures only.
    The rule compares 2 rates over the same year:
-     - how fast dominant capital grew by buying: employees acquired, as a part of its own employees
+     - how fast firms grew by buying: employees acquired, as a part of all employees
      - how fast total employment grew
    While buying grows faster, the intensity falls. Otherwise it rises.
 
@@ -145,11 +146,11 @@ class TargetsRegime(_Replacement):
     """Rule 1: the turn comes when dominant capital already holds most of the firms within its reach."""
     name = "regime by targets"
     replaces = ("regime", "regime by lead", "regime by consensus")
-    reads = ("concentration", "unemployment", "pool_open")
+    reads = ("in_concert", "unemployment", "pool_open")
     supplies = ("cohesion", "stagflation_intensity", "breadth_dried")
     figures = {                   # what the workbench calls each published number: label, unit, note
-        "cohesion": ("Cohesion of the top 100", "index", "How far the top 100 can act in concert, from 0 to 1."),
-        "stagflation_intensity": ("Intensity of stagflation", "index", "How hard the top 100 push prices up, from 0 to 1."),
+        "cohesion": ("Cohesion", "index", "How far the firms that act together can act in concert, from 0 to 1."),
+        "stagflation_intensity": ("Intensity of stagflation", "index", "How hard the firms that act together push prices up, from 0 to 1."),
         "breadth_dried": ("Reach already held", "share", "Part of its reach that the top 100 already hold."),
     }
 
@@ -169,11 +170,11 @@ class AheadRegime(_Replacement):
     """Rule 2: the turn comes in any year in which buying does not run ahead of overall growth."""
     name = "regime by lead"
     replaces = ("regime", "regime by targets", "regime by consensus")
-    reads = ("concentration", "unemployment", "merger_volume")
+    reads = ("in_concert", "unemployment", "merger_volume")
     supplies = ("cohesion", "stagflation_intensity", "breadth_lead")
     figures = {                   # what the workbench calls each published number: label, unit, note
-        "cohesion": ("Cohesion of the top 100", "index", "How far the top 100 can act in concert, from 0 to 1."),
-        "stagflation_intensity": ("Intensity of stagflation", "index", "How hard the top 100 push prices up, from 0 to 1."),
+        "cohesion": ("Cohesion", "index", "How far the firms that act together can act in concert, from 0 to 1."),
+        "stagflation_intensity": ("Intensity of stagflation", "index", "How hard the firms that act together push prices up, from 0 to 1."),
         "breadth_lead": ("Lead of buying over growth", "rate", ""),
     }
 
@@ -181,8 +182,8 @@ class AheadRegime(_Replacement):
         A = L.accounts
         first_year = self.employment is None          # nothing has been bought or hired yet, so there is nothing to compare
         growth = self.growth(L)
-        # employees acquired last year, as a fraction of dominant capital's own employees
-        bought = A["merger_volume"] / max(A["concentration"], 1e-12)
+        # employees acquired last year, as a part of all employees: buying against overall growth, with no group of firms
+        bought = A["merger_volume"]
         lead = bought - growth
         if not first_year:
             self.intensity += -self.fall if lead > 0 else self.rise
@@ -193,11 +194,11 @@ class ConsensusRegime(_Replacement):
     """Rule 3: a motive, and a consensus that crisis lets form and that growth and resistance dissolve."""
     name = "regime by consensus"
     replaces = ("regime", "regime by targets", "regime by lead")
-    reads = ("concentration", "unemployment", "pool_open")
+    reads = ("in_concert", "unemployment", "pool_open")
     supplies = ("cohesion", "stagflation_intensity", "impunity")
     figures = {                   # what the workbench calls each published number: label, unit, note
-        "cohesion": ("Cohesion of the top 100", "index", "How far the top 100 can act in concert, from 0 to 1."),
-        "stagflation_intensity": ("Intensity of stagflation", "index", "How hard the top 100 push prices up, from 0 to 1."),
+        "cohesion": ("Cohesion", "index", "How far the firms that act together can act in concert, from 0 to 1."),
+        "stagflation_intensity": ("Intensity of stagflation", "index", "How hard the firms that act together push prices up, from 0 to 1."),
         "impunity": ("Impunity", "index", "Slack in the labour market times one minus popular resistance."),
     }
 
