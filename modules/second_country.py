@@ -74,7 +74,7 @@ their hundred largest firms from both countries together. Employees of a firm bo
 the border are counted in the buyer's industry afterwards, because a firm has one industry.
 """
 import numpy as np
-from core import Merge, Scale, Publish, SetAttribute, readouts, in_group, ACQUISITION_PREMIUM
+from core import Merge, Scale, Publish, SetAttribute, readouts, concert_of, MEMBER, ACQUISITION_PREMIUM
 from modules.mergers import Mergers, bought_record
 from modules.sales import sought_by_buying
 
@@ -134,7 +134,7 @@ class SecondCountry:
         self.labour_shift = labour_shift    # added to the unemployment level at which wages keep pace with prices, in the second country only
         self.home = home or Mergers()       # the first country's merger settings
         # the second country's own merger settings: employees a buyer seeks each year, fall in risk after a merger, effect of roadblocks
-        self.local = Mergers(base_rate=base_rate, risk_cut=risk_cut, counterforce=counterforce, top=top, premium=premium)
+        self.local = Mergers(base_rate=base_rate, risk_cut=risk_cut, counterforce=counterforce, premium=premium)
         self.conglomerate = 0.0             # openness of the boundary between industries inside the second country
         self.roadblocks = 0.0               # the second country's own roadblocks to mergers
         self.bought_in = self.bought_out = 0.0   # employees acquired across the border so far, inward and outward
@@ -209,9 +209,12 @@ class SecondCountry:
             changes.append(Scale("country", np.where(wrong, SECOND / HOME, 1.0), self.name))
 
         p, c = self.permeability, self.conglomerate
-        top1 = in_group(L, self.home.top, home_pos)   # None except in a test of which firms the rules treat as dominant (core.py)
-        top1 = home_pos[np.argsort(K[home_pos])[::-1][:self.home.top]] if top1 is None else top1
-        top2 = sec_pos[np.argsort(K[sec_pos])[::-1][:self.top]]
+        # Each country's dominant group is its firms that belong to a body of their industry (the sabotage module), and
+        # each firm buys across the border as far as it acts in concert. No firm is in a group by its rank.
+        conc = concert_of(L)
+        member = (L.extra[MEMBER] > 0.5) if MEMBER in L.extra else np.zeros(len(L), dtype=bool)
+        top1 = home_pos[member[home_pos]]
+        top2 = sec_pos[member[sec_pos]]
 
         # part 5, first half: "a takeover of the latter by the former"
         cross_b, cross_t, absorbed_n = [], [], 0.0
@@ -250,7 +253,7 @@ class SecondCountry:
         # part 5, second half: small firms change owners across the border
         n_home, n_second = n[home_pos].sum(), n[sec_pos].sum()
         inward = outward = 0.0
-        ot = []                                          # the firms of the first country that the five buy
+        ot = []                                          # the firms of the first country that firms of the second buy
         # the cross-border ownership module takes over these purchases and moves no employees; 0 without it
         if p > 0 and sec_pos.size and not A.get("cross_border_on", 0.0):
             # a firm bought this year is not bought again or made a buyer, and a firm that bought this year
@@ -268,12 +271,14 @@ class SecondCountry:
             # the first country's hundred largest also seek abroad the firms they buy in place of jobs held back
             # for want of sales (the sales module; 0 without it), as the merger rule has them do at home
             own = sought_by_buying(L)          # each buyer's own part, when each firm holds back for itself
-            seek = self.home.base_rate + (A.get("bought_not_built", 0.0) if own is None else own[top1])
-            want1 = seek * n[top1] * p * n[free2].sum() / n_second * mood
-            b, t, inward = self._buy(top1, want1, free2, n, rng, self.home.max_targets)
+            seek = self.home.base_rate * conc[home_pos] + (A.get("bought_not_built", 0.0) if own is None else own[home_pos])
+            want1 = seek * n[home_pos] * p * n[free2].sum() / n_second * mood
+            able1 = ~bought[home_pos]
+            b, t, inward = self._buy(home_pos[able1], want1[able1], free2, n, rng, self.home.max_targets)
             cross_b += [int(x) for x in b]; cross_t += [int(x) for x in t]
-            buyers2 = top2[~bought[top2]]
-            want2 = self.local.base_rate * n[buyers2] * p * n[free1].sum() / n_home * mood
+            buyers2 = sec_pos[~bought[sec_pos] & ~np.isin(sec_pos, t)]
+            want2 = self.local.base_rate * conc[buyers2] * n[buyers2] * p * n[free1].sum() / n_home * mood
+            free1 = free1[~np.isin(free1, b)]               # a firm that bought across the border is not bought
             ob, ot, outward = self._buy(buyers2, want2, free1, n, rng, self.local.max_targets)
             if ot:
                 changes.append(Merge(np.array(ob), np.array(ot), "mergers", self.local.risk_cut, self.local.premium))
@@ -322,10 +327,10 @@ class SecondCountry:
         dominant2[top2] = True
         n_ind = np.maximum(np.bincount(L.ind, n, k), 1e-12)
         held = np.where(ind_second, np.bincount(L.ind[dominant2], n[dominant2], k) / n_ind, 0.0)
-        r1 = readouts(L, self.home.top, mask=~second)
+        r1 = readouts(L, 100, mask=~second)              # readouts only: the 100 largest firms of the first country
         empty = {"dk": 0.0, "top_share_employees": 0.0, "depth": 0.0, "firms": 0}
         r2 = readouts(L, self.top, mask=second) if sec_pos.size else empty
-        both = readouts(L, self.home.top)
+        both = readouts(L, 100)
         for key, value in (
                 ("merger_volume", volume),
                 ("second_money_inward", money_in),                    # paid by the first country's buyers for firms of the second

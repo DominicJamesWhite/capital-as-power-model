@@ -9,11 +9,11 @@ in the country where it sits (1) or by the dominant capital of the other country
 purchase across the border changes that number from 1 to 2. The firm keeps its employees, its
 industry, its price and its earnings per employee. No firm is merged and no employee moves.
 
-  1. Each year the dominant group of each country (the hundred largest firms of the first
-     country, the five largest of the second) seeks firms across the border. The employees
-     it seeks are a set fraction of its own employees, times the openness of the border, times
-     the part of the other country that is still locally owned and outside that country's own
-     dominant group. Targets are drawn at random from those firms.
+  1. Each year the firms of each country seek firms across the border as far as they act in
+     concert. The employees they seek are a set fraction of their employees times their concert
+     (core.concert_of: the part of its industry with which each firm sets its price), times the
+     openness of the border, times the part of the other country that is still locally owned
+     and outside the bodies of that country's industries. No firm buys by its rank. Targets are drawn at random from those firms.
   2. The openness of the border is the number `border_open` when the second_country module
      supplies it. Without that module nothing in the model raises capital controls, and the
      border is taken to be open. In both cases buying is slowed by the roadblocks of both
@@ -130,7 +130,7 @@ Without the second_country module the border has no controls behind it and no se
 settings, and the module then shows only what a change of owners does by itself.
 """
 import numpy as np
-from core import Scale, Publish, Transfer, Exchange, in_group, stakes, OWNERS, ACQUISITION_PREMIUM, STOCK_PART
+from core import Scale, Publish, Transfer, Exchange, concert_of, acts_in_concert, stakes, OWNERS, ACQUISITION_PREMIUM, STOCK_PART
 
 ATTRIBUTE = "owned_abroad"      # 1 when a firm is owned in the country where it sits, 2 when the other country's dominant capital owns it
 LOCAL, ABROAD = 1.0, 2.0
@@ -180,8 +180,8 @@ class CrossBorder:
         self.stock = stock                # the part of the price paid in the buyers' own shares (core.py, STOCK_PART)
         self.premium = premium            # what a buyer pays above the worth of a firm it buys, as a part of it (core.py)
         self.sectors = sectors            # how many sectors (the last ones) lie in the second country; must match the second_country module
-        self.top_home = top_home          # the first country's dominant capital: its hundred largest firms, as in the book
-        self.top_second = top_second      # the second country's dominant capital: its five largest firms, as in the second_country module
+        self.top_home = top_home          # for the readouts only: the first country's hundred largest firms, as in the book
+        self.top_second = top_second      # for the readouts only: the second country's five largest firms, as in the second_country module
         self.rate = rate                  # employees a dominant group seeks across the border each year, as a fraction of its own, at an open border with everything still to buy
         self.retreat = retreat            # yearly chance that a foreign-owned firm is sold back to local owners when the border is fully shut
         self.counterforce = counterforce  # how strongly roadblocks slow buying across the border, as in the merger module
@@ -218,15 +218,18 @@ class CrossBorder:
 
         # the two countries: where their firms sit, their dominant groups, and what each group owns abroad
         sits = {1: ~in_second, 2: in_second}
-        tops, owned = {}, {}
+        # Each country's firms buy across the border as far as they act in concert: each firm's weight is its employees
+        # times its concert (core.concert_of). The members of the bodies are held, and are not bought. The largest
+        # firms of each country (`tops`) are kept for the readouts only.
+        conc = concert_of(L)
+        dominant = acts_in_concert(L) & ~abroad
+        tops, owned, buyers, wts = {}, {}, {}, {}
         for c, most in (1, self.top_home), (2, self.top_second):
             cand = np.flatnonzero(sits[c] & ~abroad)
-            group = in_group(L, most, cand) if c == 1 else None   # None except in a test of which firms the rules treat as dominant (core.py)
-            tops[c] = cand[np.argsort(K[cand])[::-1][:most]] if group is None else group
+            tops[c] = cand[np.argsort(K[cand])[::-1][:most]]        # readouts only
+            buyers[c] = cand[(n * conc)[cand] > 0]
+            wts[c] = (n * conc)[buyers[c]]
             owned[c] = np.flatnonzero(sits[3 - c] & abroad)
-        dominant = np.zeros(len(L), dtype=bool)
-        dominant[tops[1]] = True
-        dominant[tops[2]] = True
 
         factor = np.ones(len(L))
         flow, bought_n = {}, {}
@@ -246,7 +249,7 @@ class CrossBorder:
             # part 1: purchases across the border
             pool = np.flatnonzero(sits[other] & ~abroad & ~dominant)
             n_other = n[sits[other]].sum()
-            want = self.rate * n[tops[c]].sum() * openness * (n[pool].sum() / n_other if n_other > 0 else 0.0)
+            want = self.rate * float(wts[c].sum()) * openness * (n[pool].sum() / n_other if n_other > 0 else 0.0)
             want = want * A.get("currency_buying_%d" % c, 1.0)     # a cheap currency raises buying, flight lowers it (the currencies module); 1 without it
             pool = rng.permutation(pool)
             run = np.cumsum(n[pool])
@@ -264,18 +267,18 @@ class CrossBorder:
             # part 5a: the price of what was bought and sold back, in the buyer's currency: a firm's worth is in the
             # currency of the country where it sits
             into_other = x if c == 1 else 1.0 / x       # one unit of the other country's currency, in this group's
-            weights = n[tops[c]] / max(float(n[tops[c]].sum()), 1e-300)
+            weights = wts[c] / max(float(wts[c].sum()), 1e-300)
             prices = np.zeros(len(L))
             prices[buy] = K[buy] * direct[buy] * (1.0 + self.premium) * into_other
-            if buy.size and tops[c].size and prices.sum() > 0:
-                # the group's firms pay the cash part by their employees, as far as each can without borrowing, and the
-                # rest in their own shares
+            if buy.size and buyers[c].size and prices.sum() > 0:
+                # the buyers pay the cash part by their employees times concert, as far as each can without borrowing, and
+                # the rest in their own shares
                 wanted = np.zeros(len(L))
-                wanted[tops[c]] = weights * float(prices.sum()) * (1.0 - self.stock)
+                wanted[buyers[c]] = weights * float(prices.sum()) * (1.0 - self.stock)
                 cash = np.minimum(wanted, avail)
                 avail = avail - cash
                 given = np.zeros(len(L))
-                given[tops[c]] = weights * float(prices.sum())
+                given[buyers[c]] = weights * float(prices.sum())
                 given = given - cash
                 label = "firms bought across the border"
                 if cash.sum() > 0:
@@ -283,12 +286,12 @@ class CrossBorder:
                 if given.sum() > 0:
                     pays.append(Exchange(label, payer=given, receiver=OWNERS, source=self.name))
             back = float(K[sell].sum()) * (1.0 + self.premium)      # paid by local owners in their own currency
-            if back > 0 and tops[c].size:
+            if back > 0 and buyers[c].size:
                 to_group = np.zeros(len(L))
-                to_group[tops[c]] = weights
+                to_group[buyers[c]] = weights
                 pays.append(Transfer("firms sold back across the border", payer=OWNERS, receiver=to_group,
                                      source=self.name, amount=back, sale=True))
-            money[c] = float(prices.sum()) - back * into_other if tops[c].size else 0.0    # cash and shares alike cross the border
+            money[c] = float(prices.sum()) - back * into_other if buyers[c].size else 0.0    # cash and shares alike cross the border
             bought_n[c] = float(n[buy].sum())
             flow[c] = bought_n[c] - float(n[sell].sum()) - lost
             expected[c] = owned[c].size + buy.size - sell.size

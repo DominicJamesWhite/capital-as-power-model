@@ -3,10 +3,23 @@
 It can run in place of module 35 (second_country.py), which applies this rule to each of two
 countries and runs by default.
 
-Firms in dominant capital acquire firms they can reach. A firm can reach targets in its own
-industry, and targets in its sector and in the rest of the nation to the extent that those
-boundaries are open. The volume acquired falls as dominant capital comes to hold most of what
-it can reach, so a merger wave inside closed boundaries runs out by itself.
+Firms buy firms as far as they act in concert. Each firm seeks to buy each year a part of its
+own employees, times its concert (core.concert_of: the part of its industry with which it sets
+its price, from the bodies of the sabotage module). The book: "Mergers and acquisitions alleviate
+the problem whereas greenfield aggravates it" (chapter 14, Proposition 3), and too much new
+production "would undermine tacit agreements and open cooperation" (chapter 12). A firm that sets
+its price with much of its industry grows by buying, so as not to break that hold by building; a
+small firm alone has no hold to keep, and builds. Small firms buy too: small listed acquirers made
+46 per cent of the acquisitions of Moeller, Schlingemann and Stulz (2004, Table 2). No firm buys
+because of its rank.
+
+A firm can reach targets in its own industry, and targets in its sector and in the rest of the
+nation to the extent that those boundaries are open. A target is worth less than its buyer: the
+target's size follows the buyer's (Moeller, Schlingemann and Stulz 2004: buyers of private firms
+held assets of $964 million on average, buyers of listed firms $6,758 million). Firms that act in
+concert are held and harder to take: a drawn firm is taken with the chance that it acts alone.
+The volume acquired falls as firms that act in concert come to hold most of what they can reach,
+so a merger wave inside closed boundaries runs out by itself.
 
 A merger adds employees and earnings and leaves total capitalization unchanged, then lowers
 the buyer's risk a little. The module publishes which firms were bought and by whom
@@ -24,10 +37,12 @@ The module does not know which firms close in the year. The core makes no purcha
 buyer or the target closes, and takes such purchases off `firms_bought` and `merger_volume` before
 other modules read them. Nobody pays for a purchase that was not made.
 
-With no source in the book: the base rate, the fall in risk, and the choice of targets at random.
+With no source in the book: the base rate, the fall in risk, the choice of targets at random, and
+the rule that a buyer seeking less than an average firm of its industry buys one firm with the
+chance of what it seeks against that average.
 """
 import numpy as np
-from core import Merge, Publish, in_group, ACQUISITION_PREMIUM
+from core import Merge, Publish, concert_of, ACQUISITION_PREMIUM
 from modules.sales import sought_by_buying
 
 
@@ -37,16 +52,15 @@ class Mergers:
     reads = ()
     supplies = ("merger_volume", "pool_open", "firms_bought")
     figures = {                   # what the workbench calls each published number: label, unit, note
-        "merger_volume": ("Merger volume", "rate", "Employees bought by the top 100 in the year, as a part of all employees."),
-        'pool_open': ('Reach not yet held', 'share', "Part of the top 100's reach that it does not yet hold."),
+        "merger_volume": ("Merger volume", "rate", "Employees bought in the year, as a part of all employees."),
+        'pool_open': ('Reach not yet held', 'share', "Part of the reach of firms acting in concert that firms acting in concert do not yet hold, weighted by concert."),
     }
 
-    def __init__(self, base_rate=0.15, risk_cut=0.99, premium=ACQUISITION_PREMIUM, counterforce=1.0, top=100):
-        self.base_rate = base_rate    # employees a buyer seeks each year, as a fraction of its own, when targets are plentiful
+    def __init__(self, base_rate=0.15, risk_cut=0.99, premium=ACQUISITION_PREMIUM, counterforce=1.0):
+        self.base_rate = base_rate    # employees a firm acting with its whole industry seeks each year, as a fraction of its own, when targets are plentiful
         self.risk_cut = risk_cut      # the buyer's risk is multiplied by this after a merger
         self.premium = premium        # what a buyer pays above the target's worth, as a part of it (core.py, ACQUISITION_PREMIUM)
         self.counterforce = counterforce   # how strongly resistance slows mergers
-        self.top = top
         self.max_targets = 200        # the most firms one buyer can absorb in a year
 
     def start(self, L):
@@ -55,10 +69,7 @@ class Mergers:
     def propose(self, L, rng):
         K, n, ind, sec = L.cap(), L.n, L.ind, L.sector
         count = len(L)
-        top = in_group(L, self.top)          # None except in a test of which firms the rules treat as dominant (core.py)
-        top = np.argsort(K)[::-1][:self.top] if top is None else top
-        dominant = np.zeros(count, dtype=bool)
-        dominant[top] = True
+        c = concert_of(L)                    # the part of its industry with which each firm sets its price
         open_sector = L.shared.get("perm_sector", 0.0)
         open_nation = L.shared.get("perm_nation", 0.0)
         slow = min(1.0, self.counterforce * L.accounts.get("roadblocks", 0.0))
@@ -66,60 +77,95 @@ class Mergers:
 
         n_ind, n_sec = L.sector_of.size, int(L.sector_of.max()) + 1
         appetite = np.broadcast_to(np.asarray(L.accounts.get("merger_appetite", 1.0), dtype=float), n_sec)
-        free_i = np.bincount(ind[~dominant], n[~dominant], n_ind)
-        held_i = np.bincount(ind[dominant], n[dominant], n_ind)
-        free_s = np.bincount(sec[~dominant], n[~dominant], n_sec)
-        held_s = np.bincount(sec[dominant], n[dominant], n_sec)
-        free_n, held_n = n[~dominant].sum(), n[dominant].sum()
-
-        # Free firms of each industry, in random order, so that a target can be drawn quickly.
-        free_pos = rng.permutation(np.flatnonzero(~dominant))
-        free_pos = free_pos[np.argsort(ind[free_pos], kind="stable")]
-        left = np.bincount(ind[free_pos], minlength=n_ind).astype(float)   # free firms left per industry
-        nxt = np.concatenate([[0], np.cumsum(left)[:-1]]).astype(int)      # next free firm per industry
-
-        buyers, targets, acquired = [], [], 0.0
-        open_sum = weight_sum = 0.0
+        # The employees of firms that act alone are free; those of firms that act in concert are held, each firm in
+        # proportion to its concert.
+        free_w, held_w = n * (1.0 - c), n * c
+        free_i, held_i = np.bincount(ind, free_w, n_ind), np.bincount(ind, held_w, n_ind)
+        free_s, held_s = np.bincount(sec, free_w, n_sec), np.bincount(sec, held_w, n_sec)
+        free_n, held_n = free_w.sum(), held_w.sum()
         # a barrier that holds the dominant firms of a sector inside their own industry (another module); 0 without it
         barred = np.broadcast_to(np.asarray(L.accounts.get("line_barrier", 0.0), dtype=float), n_sec)
-        # employees that a buyer seeks by purchase in place of jobs it held back for want of sales, as a
-        # fraction of its own (another module); 0 without it
+        o_sec = open_sector * (1.0 - barred[sec])
+        o_nat = open_nation * (1.0 - barred[sec])
+        free = free_i[ind] + o_sec * (free_s[sec] - free_i[ind]) + o_nat * (free_n - free_s[sec])
+        held = held_i[ind] + o_sec * (held_s[sec] - held_i[ind]) + o_nat * (held_n - held_s[sec])
+        part = np.where(free + held > 0, free / np.maximum(free + held, 1e-300), 0.0)
+        # employees that a buyer seeks by purchase in place of jobs it held back for want of sales, as a fraction
+        # of its own (another module); 0 without it
         own = sought_by_buying(L)              # each buyer's own part, when each firm holds back for itself
-        seek = self.base_rate + (L.accounts.get("bought_not_built", 0.0) if own is None else own)
-        open_sector_all, open_nation_all = open_sector, open_nation
-        for a in rng.permutation(top):
-            i, s = ind[a], sec[a]
-            open_sector, open_nation = open_sector_all * (1.0 - barred[s]), open_nation_all * (1.0 - barred[s])
-            free = free_i[i] + open_sector * (free_s[s] - free_i[i]) + open_nation * (free_n - free_s[s])
-            held = held_i[i] + open_sector * (held_s[s] - held_i[i]) + open_nation * (held_n - held_s[s])
-            if free <= 0:
-                weight_sum += n[a]
-                continue
-            open_sum += n[a] * free / (free + held); weight_sum += n[a]
-            want = (seek if np.ndim(seek) == 0 else seek[a]) * n[a] * free / (free + held) * (1 - slow)
-            want = want * appetite[s]      # a coalition's appetite for buying (another module); 1 without it
-            want = want * hyped
-            want = want * (1 - L.accounts.get("eruption_stops_buying", 0.0))   # an eruption suspends the buying of firms (another module); 0 without it
-            reach = np.where(L.sector_of == s, open_sector, open_nation)   # openness toward each industry
-            reach[i] = 1.0
-            got = 0.0
-            for _ in range(self.max_targets):
-                w = left * reach
+        held_back = L.accounts.get("bought_not_built", 0.0) * (c > 0) if own is None else own
+        want = (self.base_rate * c + held_back) * n * part * (1 - slow) * appetite[sec] * hyped
+        want = want * (1 - L.accounts.get("eruption_stops_buying", 0.0))   # an eruption suspends the buying of firms (another module); 0 without it
+        weight = n * c
+        pool_open = float((weight * part).sum() / weight.sum()) if weight.sum() > 0 else 0.0
+
+        # Every firm may be bought. Each industry keeps its firms in a list from which a purchase removes the target.
+        lists = [list(x) for x in np.split(np.argsort(ind, kind="stable"), np.cumsum(np.bincount(ind, minlength=n_ind))[:-1])]
+        sizes = np.array([len(x) for x in lists], dtype=float)
+        mean_n = np.where(sizes > 0, np.bincount(ind, n, n_ind) / np.maximum(sizes, 1.0), 0.0)
+        taken = np.zeros(count, dtype=bool)        # bought this year
+        bought = np.zeros(count, dtype=bool)       # bought a firm this year, so it is not bought itself
+
+        def draw(a, i, s):
+            """One firm drawn for buyer a, or -1: from its industry, its sector or the economy as far as each is open,
+            with each firm equally likely. The firm must be worth less than the buyer, not yet bought, not a buyer this
+            year, and it is taken with the chance that it acts alone (1 less its concert)."""
+            if o_sec[a] == 0.0 and o_nat[a] == 0.0:
+                j = i
+                if not lists[j]:
+                    return -1
+            else:
+                reach = np.where(L.sector_of == s, o_sec[a], o_nat[a])
+                reach[i] = 1.0
+                w = sizes * reach
                 total = w.sum()
-                if got >= want or total <= 0:
-                    break
+                if total <= 0:
+                    return -1
                 j = int(np.searchsorted(np.cumsum(w), rng.random() * total, side="right"))
-                t = free_pos[nxt[j]]
-                if got + n[t] > want and rng.random() > (want - got) / n[t]:
-                    break
-                nxt[j] += 1; left[j] -= 1
-                buyers.append(a); targets.append(t)
-                got += n[t]
+                j = min(j, n_ind - 1)
+                if not lists[j]:
+                    return -1
+            r = int(rng.integers(len(lists[j])))
+            t = lists[j][r]
+            if t == a or taken[t] or bought[t] or K[t] >= K[a] or rng.random() >= 1.0 - c[t]:
+                return -1
+            lists[j][r] = lists[j][-1]
+            lists[j].pop()
+            sizes[j] -= 1
+            return t
+
+        buyers, targets, acquired = [], [], 0.0
+        for a in rng.permutation(np.flatnonzero(want > 0)):
+            if taken[a]:
+                continue
+            i, s = ind[a], sec[a]
+            got = 0.0
+            if want[a] < mean_n[i]:
+                # A buyer that seeks less than an average firm of its industry buys one firm with the chance of what it
+                # seeks against that average, so that what it buys is what it seeks on average.
+                if rng.random() < want[a] / mean_n[i]:
+                    t = draw(a, i, s)
+                    if t >= 0:
+                        taken[t] = True; bought[a] = True
+                        buyers.append(a); targets.append(t); got = n[t]
+            else:
+                for _ in range(self.max_targets):
+                    if got >= want[a]:
+                        break
+                    t = draw(a, i, s)
+                    if t < 0:
+                        continue
+                    if got + n[t] > want[a] and rng.random() > (want[a] - got) / n[t]:
+                        lists[ind[t]].append(t); sizes[ind[t]] += 1       # put back the firm it did not take
+                        break
+                    taken[t] = True; bought[a] = True
+                    buyers.append(a); targets.append(t)
+                    got += n[t]
             acquired += got
         volume = acquired / n.sum()
         changes = [Publish("merger_volume", volume, self.name),
-                   # the part of dominant capital's reach that it does not yet hold
-                   Publish("pool_open", open_sum / weight_sum if weight_sum else 0.0, self.name)]
+                   # the part of the reach of the firms that act in concert that is still free, weighted by their concert
+                   Publish("pool_open", pool_open, self.name)]
         changes.append(bought_record([(buyers, targets)], self.name))
         if targets:
             changes.append(Merge(np.array(buyers), np.array(targets), self.name, self.risk_cut, self.premium))
