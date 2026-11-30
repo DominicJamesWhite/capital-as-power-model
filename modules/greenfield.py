@@ -3,8 +3,18 @@
 Firms hire at the rates that the sabotage module supplies for their industry: one rate for
 the firms that set their price together (members of their industry's body, core.acts_in_concert)
 and one for the rest. Part of the hiring by small firms goes to newly founded
-firms, each much smaller than the average, and less of it where entry to the industry is
-barred. The average size of a firm therefore falls as the economy grows.
+firms, each much smaller than the average, and less of it where a protection or an owner of
+nature bars entry to the industry. The average size of a firm therefore falls as the economy grows.
+
+Firms that act together through a body do not bar the founding of new firms (setting
+entry_by_bodies, off). The book: capitalism is subject to "the inability of business enterprise to
+control the overall number of independent capitalists on the scene" (chapter 15, "Running with the
+pack"), and the many firms outside the core "cannot help but undermine the collusive underpinnings
+of business 'sabotage'" (chapter 14, "Dominant capital"). Dominant capital keeps them "out of the
+loop": the sabotage module holds their markups and their growth down. Of 79 international cartels
+with a known end, 7 ended because firms outside them grew (Levenstein and Suslow 2011, Table 2). US
+employer firms are founded at 8 to 14 per cent of firms a year. With the setting on, the body's part
+of an industry bars that part of the founding of new firms there.
 
 A new firm is staffed out of the year's new employment of the small firms of its industry and
 takes nobody from an existing firm. It starts with the part of its industry's markup that any firm
@@ -85,7 +95,8 @@ class Greenfield:
     }
 
     def __init__(self, new_firm_share=0.35, new_firm_size=0.15, taken_on=1.0, taken_by_top=True, floor=0.005,
-                 census_sizes=True):
+                 census_sizes=True, entry_by_bodies=False):
+        self.entry_by_bodies = entry_by_bodies   # True: the part of an industry that a body holds bars that part of the founding of new firms; False: bodies bar none of it
         self.census_sizes = census_sizes       # True: each new firm's size is drawn from the Census table of new firms; False: every new firm has new_firm_size
         if census_sizes:
             self.class_part, self.class_size = census_new_firms()[:2]
@@ -146,8 +157,9 @@ class Greenfield:
         if jobs[up].sum() > room:                                # hiring cannot exceed the working population
             jobs[up] *= max(room, 0.0) / jobs[up].sum()
 
-        # part of small firms' hiring founds new firms, less where entry is barred
-        entry = A["entry_open"] * A.get("protection_open", 1.0)   # protections bar entry too (another module); 1 without it
+        # part of small firms' hiring founds new firms, less where entry is barred: by bodies only with entry_by_bodies on
+        entry = A["entry_open"] if self.entry_by_bodies else np.ones(k)
+        entry = entry * A.get("protection_open", 1.0)             # protections bar entry (another module); 1 without it
         entry = entry * A.get("nature_open", 1.0)                 # owners of nature bar entry too (another module); 1 without it
         to_new = np.where(up & ~dominant, jobs * self.new_firm_share * entry[ind], 0.0)
         # A new firm is measured against the working population for each firm, not against the people whom

@@ -14,10 +14,16 @@ small firm alone has no hold to keep, and builds. Small firms buy too: small lis
 because of its rank.
 
 A firm can reach targets in its own industry, and targets in its sector and in the rest of the
-nation to the extent that those boundaries are open. A target is worth less than its buyer: the
-target's size follows the buyer's (Moeller, Schlingemann and Stulz 2004: buyers of private firms
-held assets of $964 million on average, buyers of listed firms $6,758 million). Firms that act in
-concert are held and harder to take: a drawn firm is taken with the chance that it acts alone.
+nation to the extent that those boundaries are open. A target is worth less than its buyer, and
+its size follows the buyer's (Moeller, Schlingemann and Stulz 2004: buyers of private firms held
+assets of $964 million on average, buyers of listed firms $6,758 million; the price paid was a
+median 0.085 and a mean 0.236 of the buyer's assets, Table 2). So a firm is drawn with a chance in
+proportion to its employees (setting by_size, on), and a large buyer takes a few large firms and
+not hundreds of the smallest. With US firm sizes, where 9 firms in 10 have fewer than 20
+employees, a draw of each firm with the same chance made a buyer of 50,000 employees take up to
+200 firms of a few employees each in a year, and firms bought 8 per cent of all firms a year.
+Firms that act in concert are held and harder to take: a drawn firm is taken with the chance that
+it acts alone.
 The volume acquired falls as firms that act in concert come to hold most of what they can reach,
 so a merger wave inside closed boundaries runs out by itself.
 
@@ -38,8 +44,8 @@ buyer or the target closes, and takes such purchases off `firms_bought` and `mer
 other modules read them. Nobody pays for a purchase that was not made.
 
 With no source in the book: the base rate, the fall in risk, the choice of targets at random, and
-the rule that a buyer seeking less than an average firm of its industry buys one firm with the
-chance of what it seeks against that average.
+the rule that a buyer seeking less than the firm it can expect to draw in its industry buys one firm
+with the chance of what it seeks against that firm's size.
 """
 import numpy as np
 from core import Merge, Publish, concert_of, ACQUISITION_PREMIUM
@@ -56,7 +62,8 @@ class Mergers:
         'pool_open': ('Reach not yet held', 'share', "Part of the reach of firms acting in concert that firms acting in concert do not yet hold, weighted by concert."),
     }
 
-    def __init__(self, base_rate=0.15, risk_cut=0.99, premium=ACQUISITION_PREMIUM, counterforce=1.0):
+    def __init__(self, base_rate=0.15, risk_cut=0.99, premium=ACQUISITION_PREMIUM, counterforce=1.0, by_size=True):
+        self.by_size = by_size        # True: a firm is drawn as a target with a chance in proportion to its employees; False: each firm with the same chance
         self.base_rate = base_rate    # employees a firm acting with its whole industry seeks each year, as a fraction of its own, when targets are plentiful
         self.risk_cut = risk_cut      # the buyer's risk is multiplied by this after a merger
         self.premium = premium        # what a buyer pays above the target's worth, as a part of it (core.py, ACQUISITION_PREMIUM)
@@ -103,14 +110,22 @@ class Mergers:
         # Every firm may be bought. Each industry keeps its firms in a list from which a purchase removes the target.
         lists = [list(x) for x in np.split(np.argsort(ind, kind="stable"), np.cumsum(np.bincount(ind, minlength=n_ind))[:-1])]
         sizes = np.array([len(x) for x in lists], dtype=float)
-        mean_n = np.where(sizes > 0, np.bincount(ind, n, n_ind) / np.maximum(sizes, 1.0), 0.0)
+        # what each list offers to a draw: its employees when a firm is drawn by its employees, its firms otherwise
+        offer = np.bincount(ind, n, n_ind).astype(float) if self.by_size else sizes.copy()
+        weight_of = (lambda t: n[t]) if self.by_size else (lambda t: 1.0)
+        # the size of the firm a buyer can expect to draw in its industry: employees per firm, or with draws by
+        # employees, the sum of squared employees over employees
+        drawn_n = (np.bincount(ind, n * n, n_ind) if self.by_size else np.bincount(ind, n, n_ind)) / np.maximum(
+            np.bincount(ind, n, n_ind) if self.by_size else sizes, 1e-300)
+        mean_n = np.where(sizes > 0, drawn_n, 0.0)
         taken = np.zeros(count, dtype=bool)        # bought this year
         bought = np.zeros(count, dtype=bool)       # bought a firm this year, so it is not bought itself
 
         def draw(a, i, s):
             """One firm drawn for buyer a, or -1: from its industry, its sector or the economy as far as each is open,
-            with each firm equally likely. The firm must be worth less than the buyer, not yet bought, not a buyer this
-            year, and it is taken with the chance that it acts alone (1 less its concert)."""
+            each firm with a chance in proportion to its employees (by_size) or with the same chance. The firm must be
+            worth less than the buyer, not yet bought, not a buyer this year, and it is taken with the chance that it
+            acts alone (1 less its concert)."""
             if o_sec[a] == 0.0 and o_nat[a] == 0.0:
                 j = i
                 if not lists[j]:
@@ -118,7 +133,7 @@ class Mergers:
             else:
                 reach = np.where(L.sector_of == s, o_sec[a], o_nat[a])
                 reach[i] = 1.0
-                w = sizes * reach
+                w = offer * reach
                 total = w.sum()
                 if total <= 0:
                     return -1
@@ -126,7 +141,11 @@ class Mergers:
                 j = min(j, n_ind - 1)
                 if not lists[j]:
                     return -1
-            r = int(rng.integers(len(lists[j])))
+            if self.by_size:
+                here = n[lists[j]]
+                r = min(int(np.searchsorted(np.cumsum(here), rng.random() * here.sum(), side="right")), len(lists[j]) - 1)
+            else:
+                r = int(rng.integers(len(lists[j])))
             t = lists[j][r]
             # worth less than the buyer by more than rounding, so that firms of equal worth never buy each other
             if t == a or taken[t] or bought[t] or K[t] >= K[a] * (1.0 - 1e-9) or rng.random() >= 1.0 - c[t]:
@@ -134,6 +153,7 @@ class Mergers:
             lists[j][r] = lists[j][-1]
             lists[j].pop()
             sizes[j] -= 1
+            offer[j] -= weight_of(t)
             return t
 
         buyers, targets, acquired = [], [], 0.0
@@ -158,7 +178,7 @@ class Mergers:
                     if t < 0:
                         continue
                     if got + n[t] > want[a] and rng.random() > (want[a] - got) / n[t]:
-                        lists[ind[t]].append(t); sizes[ind[t]] += 1       # put back the firm it did not take
+                        lists[ind[t]].append(t); sizes[ind[t]] += 1; offer[ind[t]] += weight_of(t)       # put back the firm it did not take
                         break
                     taken[t] = True; bought[a] = True
                     buyers.append(a); targets.append(t)

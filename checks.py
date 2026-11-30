@@ -1418,7 +1418,16 @@ def check_second_country_purchases():
     from stage2 import starting_ledger
     from modules.second_country import SecondCountry
     sc = SecondCountry(start_permeability=1.0, takeover=0.5)
-    m = Model(starting_ledger(0, 3000), [sc], seed=0)
+
+    def even():
+        """Firms of similar size, so that the first country does not buy up the second in one year. With the Census
+        spread of sizes its largest firms buy 273 to 282 of the 282 firms of the second country in the first year."""
+        L = starting_ledger(0, 3000)
+        L.n[:] = np.random.default_rng(0).lognormal(np.log(100), 0.8, len(L))
+        L.shared["workforce"] = L.n.sum() / 0.95
+        return L
+
+    m = Model(even(), [sc], seed=0)
     L = m.L
     sec = np.flatnonzero(sc.industries(L)[L.ind])
     K = L.cap().copy()
@@ -1444,13 +1453,8 @@ def check_second_country_purchases():
     from core import Dissolve
     sc = SecondCountry(start_permeability=1.0, takeover=0.5)
     closer = Fixed("closer", lambda L: [Dissolve(np.flatnonzero(np.random.default_rng(len(L)).random(len(L)) < 0.1), "closer")])
-    # Firms of similar size, so that the first country does not buy up the second in the first years and the counts
-    # are compared in all 15. With the Census spread of sizes its largest firms buy 273 of the 282 firms of the second
-    # country in the first year.
-    even = starting_ledger(0, 3000)
-    even.n[:] = np.random.default_rng(0).lognormal(np.log(100), 0.8, len(even))
-    even.shared["workforce"] = even.n.sum() / 0.95
-    m = Model(even, [sc, closer], seed=0)
+    # Firms of similar size, so that the counts are compared in all 15 years.
+    m = Model(even(), [sc, closer], seed=0)
     made = np.zeros(3)                  # employees bought inside the second country, inward and outward
     planned_out = 0.0
     r_expected = 0.0
@@ -2412,7 +2416,7 @@ def check_bodies():
     assert len(dues) == 1 and dues[0]["receiver"] == WAGE_EARNERS
     assert np.isclose(dues[0]["asked"], 2 * cost, rtol=1e-12) and np.isclose(dues[0]["paid"], 2 * cost, rtol=1e-12)
     assert np.array_equal(m.L.extra[MEMBER], [1.0, 1.0, 0.0, 0.0])
-    # The second firm shrinks. Each large firm decides on last year's members, who now hold 700 of 850.
+    # The second firm shrinks. With all four in, the small firms leave, and the two large firms then hold 700 of 850.
     m.L.n[1] = 100.0
     m.L.refresh()
     assert gain(100.0, 700 / 850, 100 / 850) < cost and gain(600.0, 700 / 850, 600 / 850) < cost

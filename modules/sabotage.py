@@ -13,8 +13,9 @@ The rule has six parts, each tied to a passage of the book (see modules.md):
      counted is the hiring that firms set out to do, so the markup also wears down when
      firms seek more people than there are and bid against each other for them.
   3. Small firms expand while the markup is above the normal level and cut back below it.
-  4. Where firms that act together hold an industry, entry is barred and the markup is held toward
-     a target. Raising the markup costs those firms some volume.
+  4. Where firms that act together hold an industry, the other firms' extra hiring is barred and the
+     markup is held toward a target. Raising the markup costs those firms some volume. The founding of
+     new firms is not barred by bodies (the green-field module's entry_by_bodies).
   5. Unemployment weakens wages against prices. Each level of unemployment has a level of the
      capitalist share of income that goes with it, and markups move toward that level over
      some years. The authors measure a delay for the United States ("Can Capitalists Afford
@@ -51,9 +52,11 @@ The rule has six parts, each tied to a passage of the book (see modules.md):
      at least what belonging costs it. The cost is a fixed sum: lobbying, one thing such a body does,
      has "up-front costs" and is "strongly associated with firm size" (Kerr, Lincoln and Mishra 2011);
      cartels mostly include "all major firms" of their industry (Levenstein and Suslow 2011). The sum
-     is DUES_YEARS. A member pays it each year to the body, which pays its staff (wage earners). So a
-     body grows as its members grow, and loses members when its industry fragments, when resistance
-     weakens its grip, or when a member shrinks. No firm acts with others because of its rank.
+     is DUES_YEARS. A member pays it each year to the body, which pays its staff (wage earners). Each year
+     the body is the largest one in which every member gains, so a body that broke up forms again once its
+     members would gain from it. A body grows as its members grow, and loses members when its industry
+     fragments, when resistance weakens its grip, or when a member shrinks. No firm acts with others
+     because of its rank.
 
 Every other rate below is this model's own choice, with no source.
 """
@@ -159,8 +162,8 @@ class Sabotage:
         less `normal_markup`, times the grip that resistance leaves), on its own employees, for the part of its
         industry that the members hold beyond its own share, with itself among them. What it costs is `dues` years
         of a US employee's pay, counted in model employees (staff). A firm whose earnings at the start of the year
-        do not cover that cost cannot pay it, and does not belong. Each firm decides on last year's members, so a
-        body grows and shrinks from year to year. Returns who belongs."""
+        do not cover that cost cannot pay it, and does not belong. `member` is the body the firm weighs belonging to
+        (bodies_formed). Returns who belongs."""
         k = L.sector_of.size
         n_j = np.maximum(np.bincount(L.ind, L.n, k), 1e-300)
         share = L.n / n_j[L.ind]
@@ -169,6 +172,25 @@ class Sabotage:
         gain = L.shared["wage"] * L.n * (self.target_markup - self.normal_markup) * grip * (with_it - share)
         dues = self.dues * self.staff(L) * L.shared["wage"]
         return (gain >= dues) & (L.earnings() >= dues)
+
+    def bodies_formed(self, L, grip):
+        """Part 7: the members of each industry's body this year, as firms form and re-form bodies.
+
+        Every firm is first counted as a member, and firms leave until each that stays gains at least what
+        belonging costs it (join). This is the largest body in which every member gains. So a body that broke up,
+        for example when an eruption suspended the hold, forms again once its members would gain from it: exclusion
+        "requires relentless formation and reformation of 'distributional coalitions'" (chapter 14, "Differential
+        accumulation and dominant capital"). Where cartels were legal, in Finnish manufacturing from 1951 to 1990,
+        "once born, cartels are persistent; by the end of the period, almost all industries were cartelized"
+        (Hyytinen, Steen and Toivanen 2018, "Cartels uncovered"). Deciding only against last year's members, a body
+        that had no members could never form again, because a firm alone gains nothing from it."""
+        member = np.ones(len(L), dtype=bool)
+        for _ in range(len(L) + 1):
+            stays = self.join(L, member, grip)
+            if np.array_equal(stays, member):
+                break
+            member = stays
+        return member
 
     def acting_with(self, L, n, held, member):
         """The part of its industry with which each firm sets its price (CONCERT): for a firm that acts in concert
@@ -195,16 +217,10 @@ class Sabotage:
         # This module owns the base markup. The base is a level: the markup a firm would have if no
         # gain or loss made by another rule stood on top of it. It multiplies with the other components.
         L.add_component(BASE, self.name)
-        # Part 7: the bodies. Before the first year every firm is taken to belong, and firms leave until each that
-        # stays gains at least what belonging costs it. In a merger the buyer keeps its own place; a new firm belongs
-        # to nothing until it decides to join.
+        # Part 7: the bodies, formed as in every later year (bodies_formed). In a merger the buyer keeps its own place
+        # until the next year's decision; a new firm belongs to nothing until it decides to join.
         L.add_component(DUES, self.name, kind="income", transfers=True)
-        member = np.ones(len(L), dtype=bool)
-        for _ in range(len(L) + 1):
-            stays = self.join(L, member, 1.0)
-            if np.array_equal(stays, member):
-                break
-            member = stays
+        member = self.bodies_formed(L, 1.0)
         L.add_attribute(MEMBER, member.astype(float), 0.0, owner=self.name)
         n, held, markup = self.industry_state(L, member)
         acts_with = self.acting_with(L, n, held, member)
@@ -219,7 +235,7 @@ class Sabotage:
         grip = grip * (1 - L.accounts.get("eruption_frees_markups", 0.0))         # an eruption suspends the hold (another module); 0 without it
         # Part 7: each firm decides whether to belong to its industry's body this year, and each member pays its dues
         # to the body, which pays them to its staff.
-        member = self.join(L, L.extra[MEMBER] > 0.5, grip)
+        member = self.bodies_formed(L, grip)
         dues = np.where(member, self.dues * self.staff(L) * L.shared["wage"], 0.0)
         n, held, markup = self.industry_state(L, member)
         acts_with = self.acting_with(L, n, held, member)
