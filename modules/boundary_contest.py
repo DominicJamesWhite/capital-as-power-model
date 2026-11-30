@@ -2,8 +2,8 @@
 
 THE RULE IN PLAIN WORDS
 
-Dominant capital, the 100 largest firms, tries to open the boundaries that limit which firms it
-can buy. Other forces try to keep them shut. The module moves 2 boundaries: first the one around
+Dominant capital, the firms that act together, tries to open the boundaries that limit which
+firms it can buy. Other forces try to keep them shut. The module moves 2 boundaries: first the one around
 each sector, then the one around the country.
 
 The push to open a boundary is the product of 3 numbers, each between 0 and 1. Dominant capital
@@ -11,8 +11,9 @@ pushes together with the government agencies it is tied to.
 
   1. The need: the part of the firms within its reach that dominant capital already holds. Module 9
      calls the same number pressure. The merger module supplies it.
-  2. The sway: how far the top 100 and the government act as one. The module measures it by
-     the part of the government's debt that dominant capital holds, from the debt module. The sway is
+  2. The sway: how far firms acting in concert and the government act as one. The module measures
+     it by the part of the government's debt that firms hold, each by its concert (core.concert_of),
+     from the debt module. No firm sways the government because of its rank. The sway is
      complete when that part reaches `full_sway`.
   3. The commitment: 1 minus the intensity of stagflation. Stagflation is the book's name for
      inflation that comes with slow growth and high unemployment. While dominant capital gains
@@ -88,7 +89,7 @@ boundary. So this module cannot make dominant capital sell what a closed boundar
 closing only stops further buying across the boundary.
 """
 import numpy as np
-from core import ScaleComponent, Set, Publish, dominant_positions
+from core import ScaleComponent, Set, Publish, concert_of
 
 COST = "rival cost"    # this module's part of the markup: the markup lost to new rivals when a boundary opens. It multiplies the other parts
 
@@ -96,10 +97,10 @@ COST = "rival cost"    # this module's part of the markup: the markup lost to ne
 class BoundaryContest:
     name = "boundary contest"
     replaces = ("envelope",)      # both move the boundaries around sectors and the country, so only one of them runs
-    reads = ("pool_open", "concentration")
+    reads = ("pool_open", "in_concert")
     supplies = ("pressure", "boundary_push", "boundary_hold")
     figures = {                   # what the workbench calls each published number: label, unit, note
-        "pressure": ("Pressure on boundaries", "share", "Part of its reach that the top 100 already hold."),
+        "pressure": ("Pressure on boundaries", "share", "Part of the reach of firms acting in concert that they already hold."),
         "boundary_push": ("Push on boundaries", "index", ""),
         "boundary_hold": ("Hold on boundaries", "index", ""),
     }
@@ -122,8 +123,8 @@ class BoundaryContest:
         debt = A.get("government_debt", 0.0)
         if debt > 0:                                       # dominant capital's part of the government's debt (debt module)
             tie = A.get("government_debt_dominant", 0.0) / debt
-        else:                                              # without the debt module: its part of all employees
-            tie = A["concentration"]
+        else:                                              # without the debt module: the employees' average concert
+            tie = A["in_concert"]
         return float(min(1.0, tie / self.full_sway))
 
     def propose(self, L, rng):
@@ -155,8 +156,7 @@ class BoundaryContest:
             elif sector > 0.0:
                 changes.append(Set("perm_sector", max(0.0, sector - back), self.name))
         if opened > 0 and self.rival_cost > 0:             # the wider field brings new rivals to dominant capital's margins
-            dominant = np.zeros(len(L), dtype=bool)
-            dominant[dominant_positions(L, self.top)] = True
-            f = np.where(dominant, 1.0 - self.rival_cost * opened, 1.0)
+            # each firm loses markup to new rivals as far as it held its price with others (its concert)
+            f = 1.0 - self.rival_cost * opened * concert_of(L)
             changes.append(ScaleComponent(COST, f, self.name))   # the price falls with the markup. The core (core.py, which keeps the list of firms) works it out
         return changes

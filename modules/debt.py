@@ -188,7 +188,7 @@ holders of the added debt and its single rate on all income, the number of years
 unemployment before they press, the first year's holdings in proportion to capitalization, and the form of the rise as a part of what is kept.
 """
 import numpy as np
-from core import Publish, Transfer, SetAttribute, lend_to_government, in_group, WAGE_EARNERS, GOVERNMENT, HELD
+from core import Publish, Transfer, SetAttribute, lend_to_government, concert_of, WAGE_EARNERS, GOVERNMENT, HELD
 
 PRESSED = "tax pressed by the holders of the public debt"   # this module's income component; the core sets it
 PRESSED_EARNINGS = "tax on earnings pressed by the holders of the public debt"
@@ -250,15 +250,16 @@ class Debt:
         income = capitalist + L.wage_bill()
         nrr = L.shared["nrr"]
         K = L.cap()
-        top = np.sort(K)[-100:].sum() / K.sum()       # dominant capital's part of all capitalization
         held = L.extra.get(HELD)
         if held is not None:              # the record: the debt is what firms and other holders lent and were not repaid
             government = float(held.sum()) + sum(L.public_debt_of_parties.values())
-            group = in_group(L, 100)        # None except in a test of which firms the rules treat as dominant (core.py)
-            dominant = float(held[np.argsort(K)[-100:] if group is None else group].sum())
+            # the public debt held by firms as far as they act in concert (core.concert_of), and not by rank: the sway over
+            # government agencies that the boundary contest reads
+            dominant = float((held * concert_of(L)).sum())
         else:                             # without the record: the government's interest capitalized, and what was borrowed since
             government = self.government_part * income / nrr + self.added
-            dominant = top * government
+            weight = np.maximum(K, 0.0)
+            dominant = float((weight * concert_of(L)).sum() / weight.sum()) * government if weight.sum() > 0 else 0.0
             if government < 0:            # repayments exceed the whole debt: there is no debt, and the rest waits in self.added
                 government = dominant = 0.0
         return {"government_debt_dominant": dominant,
