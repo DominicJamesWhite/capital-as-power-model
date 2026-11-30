@@ -252,6 +252,7 @@ A module is one Python file in `modules/` that holds one class. Look at `modules
 5. Optionally, name the numbers it publishes in `figures`. For each number in `supplies`, give a label, a unit and one sentence that says what it measures. The unit is one of `share`, `rate`, `times`, `index` or `number`. The workbench uses these to name and scale charts, and lists them under "Add a chart" before anyone has run the module. Look at `modules/labour.py` for an example.
 6. Add the module to `registry.py`: to `MODULES` if it does a job no other module does, so that it runs by default, or to `REPLACEMENTS` if it does the job of a module already there.
 7. Describe the module in `modules.md`.
+8. Make the module's light and dark images for the workbench with `python workbench/make_images.py` (needs `Pillow`), which saves `<name>.png` and `<name>-dark.png` in `workbench/static/module_images/`.
 
 ### Replace a module with your own
 
