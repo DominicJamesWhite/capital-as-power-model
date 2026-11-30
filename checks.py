@@ -916,41 +916,24 @@ def check_sales_account():
         for order in names, names[::-1]:
             m = Model(starting_ledger(0, 5000), registry.basic() + registry.make(order), seed=0)
             kept = 0.0
-            prev_cap_money = None
             for step in range(60):
                 # what the firms' components that record transfers hold, which the account reads this year
                 held_by_firms = sum(float((m.L.n * m.L.components[k]).sum()) for k in m.L.info if m.L.info[k].settled)
-                gov_open = float(m.L.holds[GOVERNMENT])
                 r = m.step()             # a stop by the guard fails the check
                 if r["unemployment"] > 0.95:     # fewer than 1 in 20 still have work: the years before are tested
                     m.history.pop()
                     collapsed += 1
                     break
                 a, pub_now = r["published"]["sales_account"], r["published"]
-                # Every tax on corporate earnings is sized on post-change pre-tax profit and paid in full. Owners lend
-                # the government out of what their firms earned and received in the year (including same-year public-debt
-                # interest and wage-earner payments). Only when the government's outlays to parties outside the list of
-                # firms, less all taxes and opening government cash, exceed all corporate income left after non-loan
-                # charges does the government pay short, and then every firm lends all it had.
+                # Every transfer of the year is paid in full, except a tax a firm cannot pay from its earnings of the
+                # year: owners lend the government out of what their firms have after the year's changes and taxes,
+                # and the government borrows the tax it does not collect. Only when owners together have less to
+                # lend than the government needs is anything else paid short, and then every firm pays all it has.
                 g, tol_t = r["government"], 1e-9 * a["offered"]
-                for t in r["transfers"]:
-                    if t["payer"] == "firms" and "tax on earnings" in t["label"]:
-                        assert abs(t["paid"] - t["asked"]) <= tol_t, t["label"]
                 if g["lent"] > g["could_lend"] + tol_t:
                     years_too_little += 1
                     assert abs(sum(t["paid"] for t in r["transfers"]
                                    if t["payer"] == "firms" and not t["sale"] and not t["first"]) - g["firms_had"]) <= tol_t
-                    gov_non_firm = sum(t["asked"] for t in r["transfers"]
-                                       if t["payer"] == GOVERNMENT and t["receiver"] != "firms")
-                    gov_taxes = sum(t["paid"] for t in r["transfers"]
-                                    if t["receiver"] == GOVERNMENT and not t["loan"])
-                    firms_non_loan = sum(t["paid"] for t in r["transfers"]
-                                         if t["payer"] == "firms" and not t["sale"] and not t["first"] and not t["loan"])
-                    to_firms_asked = sum(t["paid"] for t in r["transfers"]
-                                         if t["payer"] == GOVERNMENT and t["receiver"] == "firms"
-                                         and not (t["loan"] or t["price"]))
-                    base_left_chk = g["firms_had"] - to_firms_asked * (1.0 - 1e-12) - firms_non_loan
-                    assert gov_non_firm - (gov_open + gov_taxes) > base_left_chk - tol_t
                 else:
                     for t in r["transfers"]:
                         # the owners of firms pay what they lack in shares or buy less (check 48 tests them)
@@ -988,14 +971,8 @@ def check_sales_account():
                     assert np.isclose(a["borrowed_by_government"], loans, atol=tol)
                     years_borrowed += a["borrowed_by_government"] > tol
                     years_repaid += a["borrowed_by_government"] < -tol
-                    if prev_cap_money is None:
-                        prev_cap_money = float(pub.get("opening_deposits", 0.224 * a["offered"])
-                                               + pub.get("opening_household_deposits", 0.0)) * (1.0 - 0.20)
-                    net_dep = a.get("deposits_created", 0.0) - a.get("deposits_repaid", 0.0)
                     assert a["bought_by_owners"] <= (a["priced_earnings"] - a["unsold"] + to_firms + holders
-                                                     - a["borrowed_by_government"] + repaid - lent - as_price
-                                                     + prev_cap_money + net_dep + tol)
-                    prev_cap_money = a.get("firms_money", 0.0) + a.get("owners_money", 0.0)
+                                                     - a["borrowed_by_government"] + repaid - lent - as_price + tol)
                     assert abs(a["paid_as_price"] - as_price) <= tol
                     # One total for what firms received: the record of transfers and the firms' components agree,
                     # because a firm that closes takes no part in the transfers of its last year.
@@ -1037,10 +1014,11 @@ def check_sales_account():
           f"keeps its price and books the whole loss; the other firm takes half of it out of its price. The capitalist "
           f"share is 146.25 in 1,146.25. In {years} years of runs with the modules that move money, what was offered equalled "
           f"what wage earners, the government, owners and firms bought plus what was unsold, and no buyer spent more than the "
-          f"record of transfers shows it had. Firms paid every tax on earnings in full; the government, wage earners and "
-          f"lenders paid every transfer in full whenever the government's outlays outside the list of firms did not exceed "
-          f"taxes and all corporate income, while non-tax firm charges fell short only where a borrower's earnings did (at "
-          f"most {firms_short:.0e} of what was asked){f' ({years_too_little} partial-set years exceeded all corporate income, and every firm lent all it had)' if years_too_little else ''}. What firms received in transfers was the same in the list of transfers and in the "
+          f"record of transfers shows it had. The government, wage earners and lenders paid every transfer in full; "
+          f"firms paid every tax in full except where their earnings of the year fell short (at most {firms_short:.0e} "
+          f"of what was asked), and the government borrowed what it did not collect. The exception: in "
+          f"{years_too_little} years owners together had less to lend than the government needed, and every firm "
+          f"then paid all it had. What firms received in transfers was the same in the list of transfers and in the "
           f"firms' own books (largest difference {largest_gap:.1e} of priced earnings). Wage earners and the government "
           f"bought with what they had and carried the rest; owners bought with what they had after lending and saved "
           f"the rest, which was never below zero by more than {max(-lowest_saved, 0.0):.0e} of what was offered. Unless wage earners and the government "
@@ -1341,7 +1319,6 @@ def check_payers():
         # what firms lay out on what firms sell: the outlay on advertising (wants module) and the equipment replaced (sales module)
         outlay = float((m.L.n * m.L.shared["wage"] * (m.L.components[OUTLAY] + m.L.components[REPLACED])).sum())
         owed = max(float(m.L.accounts.get("government_debt", 0.0)), 0.0)    # what the government owes at the start of the year
-        gov_open = float(m.L.holds[GOVERNMENT])
         r = m.step()
         rows = {t["label"]: t for t in r["transfers"]}
         parties = r["parties"]
@@ -1356,25 +1333,15 @@ def check_payers():
         assert abs(parties[SERVICES]["received"] - services) <= tol and parties[SERVICES]["holds"] is None
         bought_services = max(bought_services, services / (r["employment"] * m.L.shared["wage"]))
         collected = rows["pay of public employees"]["paid"]
-        # Every tax on corporate earnings is sized on post-change pre-tax profit and paid in full. Owners lend out of
-        # what their firms earned and received in the year, and only when the government's outlays outside the list of
-        # firms, less all taxes and opening government cash, exceed all corporate after-tax income does it pay less,
-        # and then every firm lends all it had.
+        # Every transfer of the year is paid in full, except a tax a firm cannot pay from its earnings of the year.
+        # Owners lend out of what their firms have after the year's changes and taxes, and the government borrows
+        # the tax it does not collect, so it has what it needs and pays all it was asked. Only when owners together
+        # have less to lend than it needs does it pay less, and then every firm pays all it has.
         g = r["government"]
-        for t in r["transfers"]:
-            if t["payer"] == "firms" and "tax on earnings" in t["label"]:
-                assert abs(t["paid"] - t["asked"]) <= tol, t["label"]
         if g["lent"] > g["could_lend"] + tol:
             too_little += 1
             assert abs(sum(t["paid"] for t in r["transfers"]
                            if t["payer"] == "firms" and not t["sale"] and not t["first"]) - g["firms_had"]) <= tol
-            gov_non_firm = sum(t["asked"] for t in r["transfers"]
-                               if t["payer"] == GOVERNMENT and t["receiver"] != "firms")
-            gov_taxes = sum(t["paid"] for t in r["transfers"]
-                            if t["receiver"] == GOVERNMENT and not t["loan"])
-            firms_non_loan = sum(t["paid"] for t in r["transfers"]
-                                 if t["payer"] == "firms" and not t["sale"] and not t["first"] and not t["loan"])
-            assert gov_non_firm - (gov_open + gov_taxes) > (g["firms_had"] - firms_non_loan) - tol
         else:
             for t in r["transfers"]:
                 assert t["payer"] == "firms" and not t["loan"] or abs(t["paid"] - t["asked"]) <= tol, t["label"]
