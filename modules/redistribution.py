@@ -130,7 +130,8 @@ class Redistribution:
         income = float(L.earnings().sum()) + L.wage_bill()
         changes = [Publish("redistribution_law", s, self.name), Publish("redistribution_rate", rate, self.name),
                    Publish("redistribution_paid", asked / income if income > 0 else 0.0, self.name)]
-        if asked > 0:                                                              # part 3
-            changes += [Transfer(TAXED, payer=tax, receiver=GOVERNMENT, source=self.name),
-                        Transfer(PAID, payer=GOVERNMENT, receiver=WAGE_EARNERS, source=self.name, amount=asked)]
+        if rate > 0:                                                               # part 3
+            changes += [Transfer(TAXED, payer=tax, receiver=GOVERNMENT, source=self.name, tax_rate=rate),
+                        Transfer(PAID, payer=GOVERNMENT, receiver=WAGE_EARNERS, source=self.name, amount=asked,
+                                 match_tax=TAXED)]
         return changes

@@ -156,7 +156,8 @@ These are this model's own choices:
   - Taxing earnings before public-debt income is added.
   - Using the 100 largest firms where Hager uses the 2,500 largest corporations.
   - Counting the households outside the richest 1 per cent as wage earners.
-  - Working out the tax on the figures at the start of the year and collecting it at the end.
+  - Applying the enacted rate to each firm's pre-tax earnings of the year after the year's
+    changes in employees, markups and wages.
 
 WHAT IS MISSING
 
@@ -320,7 +321,8 @@ class PublicDebt:
 
         # part 7: the transfers. The tax goes to the government, and the government pays the interest
         # out of it. The core limits each payment to what its payer has.
-        transfers = [Transfer(TAX_EARNINGS, payer=paid, receiver=GOVERNMENT, source=self.name),
+        transfers = [Transfer(TAX_EARNINGS, payer=paid, receiver=GOVERNMENT, source=self.name,
+                              tax_rate=rate * relative_firm),
                      Transfer(TAX_WAGES, payer=WAGE_EARNERS, receiver=GOVERNMENT, source=self.name, amount=wage_tax),
                      Transfer(TO_FIRMS, payer=GOVERNMENT, receiver=holding, source=self.name, amount=of_firms),
                      Transfer(TO_WAGES, payer=GOVERNMENT, receiver=WAGE_EARNERS, source=self.name, amount=to_wages),

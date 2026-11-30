@@ -535,6 +535,9 @@ class Transfer:
     on_paid: object = None
     first: bool = False
     of_firms: object = None    # optional per-firm price of the firms or parts being sold, so closing targets are left out
+    tax_rate: object = None    # optional rate on post-change pre-tax corporate earnings, sized in Model.step
+    press_total: float = None  # optional target repayment split at one rate across post-change wages and earnings (debt module)
+    match_tax: str = None      # optional label of a firm tax transfer of the same module whose post-change total sets this amount
 
     def __post_init__(self):
         if self.sale:
@@ -717,6 +720,8 @@ class Ledger:
         self.debts = {}          # the debts that firms hold and modules keep, by name (see add_debt)
         self.loans = {}          # the debts that firms owe, kept as books of loans, by name (see add_loans)
         self.money = None        # the stocks of money that firms and parties hold in the sales account (see add_money)
+        self.same_year_receipts = True   # firms may pay taxes and lend the government out of income received in the same year
+        self.post_change_taxes = True    # statutory rates on firms' earnings apply to earnings after the year's changes
         # Components of earnings per employee. At the start the whole markup is the base markup.
         base = np.broadcast_to(np.asarray(epe, dtype=float), size) / self.shared["wage"]
         self.components = {BASE: base.copy()}
@@ -1045,11 +1050,11 @@ class Ledger:
         pay = self.own_pay() if which is None else self.own_pay()[which]
         return self.shared["wage"] * (n * pay).sum()
 
-    def wages_taxed(self):
+    def wages_taxed(self, which=None):
         """The pay that a tax on wages is charged on, in money: the wage bill of firms and the pay of public
         employees. Public employees pay the same taxes on their pay as other employees. The privatisation module
         publishes their pay as a part of the wage bill (`public_pay_part`), and a tax reads last year's part."""
-        return self.wage_bill() * (1.0 + max(float(self.accounts.get("public_pay_part", 0.0)), 0.0))
+        return self.wage_bill(which) * (1.0 + max(float(self.accounts.get("public_pay_part", 0.0)), 0.0))
 
     def unit_cost(self):
         """The cost of one employee's output: the wage and the named costs."""
@@ -2048,30 +2053,186 @@ class Model:
             # The settlement works these out by the same rule.
             # What a firm has is its earnings without last year's transfers, which the settlement replaces.
             settled = sum((L.components[name] for name in recording), np.zeros(count))
-            means = np.where(closing, 0.0, np.maximum(L.n * (L.e - settled), 0.0) * (1.0 - ROUNDING))
+            raw_e0 = np.where(closing, 0.0, np.maximum(L.n * (L.e - settled), 0.0))
+            means = raw_e0 * (1.0 - ROUNDING)
+            takes_part = ~closing & (L.n > 0)
+            wage_bill = L.wage_bill(~closing)
             # Interest paid first comes out of what firms have, and what they receive under it adds to it, as in
             # Model._settle (step 0).
-            means = self._after_first(transfers, means, closing, settled)
-            # A sale is paid in full whatever the firm earns, so it is left out of what the firm has to pay with.
-            by_firms = [(t, np.broadcast_to(np.asarray(t.payer, dtype=float), count))
-                        for t in transfers if not isinstance(t.payer, str) and not t.sale
-                        and not t.first]
-            asked_all = sum((np.where(closing, 0.0, ask) for _, ask in by_firms), np.zeros(count))
-            able = np.where(asked_all > means, means / np.maximum(asked_all, 1e-300), 1.0)
-            uncollected = sum(float(ask.sum() - (np.where(closing, 0.0, ask) * able).sum())
-                              for t, ask in by_firms if isinstance(t.receiver, str) and t.receiver == GOVERNMENT
-                              and not t.loan)
-            of_wages = [t for t in transfers if isinstance(t.payer, str) and t.payer == WAGE_EARNERS]
-            asked_wages = sum(float(t.amount) for t in of_wages)
-            wage_bill = L.wage_bill(~closing)
-            if asked_wages > wage_bill:
-                uncollected += sum(float(t.amount) for t in of_wages
-                                 if isinstance(t.receiver, str) and t.receiver == GOVERNMENT) * (1.0 - wage_bill / asked_wages)
-            left = np.maximum(means - asked_all, 0.0)
+            means, paid0, got0, wage_bill_left = self._after_first(transfers, means, closing, settled, details=True)
+            e_base1 = np.maximum(raw_e0 + got0 - paid0, 0.0)
+            # Wage earners pay their non-first transfers before corporate taxes and government loans settle, so firms
+            # hold what wage earners paid them (`same_year_receipts`), and statutory rates on corporate earnings are
+            # evaluated on the post-change pre-tax base (`post_change_taxes`).
+            w_firms_raw = np.zeros(count)
+            for t in transfers:
+                if (isinstance(t.payer, str) and t.payer == WAGE_EARNERS and not t.first
+                        and not isinstance(t.receiver, str) and not (t.loan or t.price)):
+                    parts = np.where(takes_part, np.broadcast_to(np.asarray(t.receiver, dtype=float), count), 0.0)
+                    amt = float(t.amount)
+                    if parts.sum() > 0 and amt > 0:
+                        w_firms_raw = w_firms_raw + parts * (amt / parts.sum())
+            def _is_pretax_charge(t):
+                return (not isinstance(t.payer, str) and not t.first and not t.sale and not t.loan
+                        and not t.price and not t.to_owner and t.tax_rate is None and t.press_total is None
+                        and not (isinstance(t.receiver, str) and t.receiver == GOVERNMENT))
+
+            def _is_corp_tax(t):
+                return (not isinstance(t.payer, str) and not t.first and not t.sale and not t.loan
+                        and not t.price and not t.to_owner
+                        and ((isinstance(t.receiver, str) and t.receiver == GOVERNMENT)
+                             or t.tax_rate is not None or t.press_total is not None))
+
+            def _is_aftertax_outlay(t):
+                return (not isinstance(t.payer, str) and not t.first and not t.sale and not t.loan
+                        and (t.to_owner or t.price))
+
+            def _pretax_deductions(cur_means):
+                if not L.post_change_taxes:
+                    return np.zeros(count), np.zeros(count)
+                asks1 = [(t, np.where(closing, 0.0, np.broadcast_to(np.asarray(t.payer, dtype=float), count)))
+                         for t in transfers if _is_pretax_charge(t)]
+                if not asks1:
+                    return np.zeros(count), np.zeros(count)
+                ask1 = sum((a for _, a in asks1), np.zeros(count))
+                able1 = np.where(ask1 > cur_means, cur_means / np.maximum(ask1, 1e-300), 1.0)
+                paid1 = ask1 * able1
+                got1 = np.zeros(count)
+                for t, a in asks1:
+                    if not isinstance(t.receiver, str) and not (t.loan or t.price):
+                        p_tot = float((a * able1).sum())
+                        if t.pairs is not None:
+                            py, rc, am = t.pairs
+                            with np.errstate(divide="ignore", invalid="ignore"):
+                                pt = np.where(a > 0, (a * able1) / a, 0.0)
+                            got1 = got1 + np.bincount(rc, am * pt[py], count)
+                        else:
+                            parts = np.where(takes_part, np.broadcast_to(np.asarray(t.receiver, dtype=float), count), 0.0)
+                            if parts.sum() > 0 and p_tot > 0:
+                                got1 = got1 + parts * (p_tot / parts.sum())
+                return paid1, got1
+
+            got_w_try = w_firms_raw if L.same_year_receipts else np.zeros(count)
+            paid1, got1 = _pretax_deductions(np.maximum(means + got_w_try * (1.0 - ROUNDING), 0.0))
+            if L.post_change_taxes:
+                e_try = np.where(takes_part, np.maximum(e_base1 + got_w_try + got1 - paid1, 0.0), 0.0)
+                transfers = self._size_press_taxes(transfers, e_try, closing)
+            of_wages_nf = [t for t in transfers if isinstance(t.payer, str) and t.payer == WAGE_EARNERS and not t.first]
+            asked_wages_nf = sum(float(t.amount) for t in of_wages_nf)
+            able_wages_nf = min(1.0, wage_bill_left / asked_wages_nf) if asked_wages_nf > 0 else 1.0
+            if able_wages_nf < 1.0 and L.same_year_receipts and w_firms_raw.sum() > 0:
+                for _ in range(2):
+                    got_w_try = w_firms_raw * able_wages_nf
+                    paid1, got1 = _pretax_deductions(np.maximum(means + got_w_try * (1.0 - ROUNDING), 0.0))
+                    if L.post_change_taxes and any(t.press_total is not None for t in transfers):
+                        e_try = np.where(takes_part, np.maximum(e_base1 + got_w_try + got1 - paid1, 0.0), 0.0)
+                        transfers = self._size_press_taxes(transfers, e_try, closing)
+                        of_wages_nf = [t for t in transfers if isinstance(t.payer, str) and t.payer == WAGE_EARNERS and not t.first]
+                        asked_wages_nf = sum(float(t.amount) for t in of_wages_nf)
+                        able_wages_nf = min(1.0, wage_bill_left / asked_wages_nf) if asked_wages_nf > 0 else 1.0
+            got_w = w_firms_raw * able_wages_nf if L.same_year_receipts else np.zeros(count)
+            means_w = np.maximum(means + got_w * (1.0 - ROUNDING), 0.0)
+            if L.post_change_taxes:
+                paid1, got1 = _pretax_deductions(means_w)
+                means_after1 = np.maximum(means_w + got1 * (1.0 - ROUNDING) - paid1, 0.0)
+                e_pre = np.where(takes_part, np.maximum(e_base1 + got_w + got1 - paid1, 0.0), 0.0)
+                transfers, gaps = self._size_earnings_taxes(transfers, gaps, e_pre, closing)
+                taxes_f = [(t, np.broadcast_to(np.asarray(t.payer, dtype=float), count))
+                           for t in transfers if _is_corp_tax(t)]
+                ask_tax = sum((np.where(closing, 0.0, a) for _, a in taxes_f), np.zeros(count))
+                able_tax = np.where(ask_tax > means_after1, means_after1 / np.maximum(ask_tax, 1e-300), 1.0)
+                paid_tax = ask_tax * able_tax
+                means_after_tax = np.maximum(means_after1 - paid_tax, 0.0)
+                after_f = [(t, np.broadcast_to(np.asarray(t.payer, dtype=float), count))
+                           for t in transfers if _is_aftertax_outlay(t)]
+                ask_after = sum((np.where(closing, 0.0, a) for _, a in after_f), np.zeros(count))
+                able_after = np.where(ask_after > means_after_tax, means_after_tax / np.maximum(ask_after, 1e-300), 1.0)
+                paid_after = ask_after * able_after
+                base_left = np.maximum(means_after_tax - paid_after, 0.0)
+                uncollected = (sum(float(a.sum() - (np.where(closing, 0.0, a) * able_tax).sum())
+                                   for t, a in taxes_f if isinstance(t.receiver, str) and t.receiver == GOVERNMENT)
+                               + sum(float(a.sum() - (np.where(closing, 0.0, a) * able_after).sum())
+                                     for t, a in after_f if isinstance(t.receiver, str) and t.receiver == GOVERNMENT))
+                gov_from_firms = (sum(float((np.where(closing, 0.0, a) * able_tax).sum())
+                                      for t, a in taxes_f if isinstance(t.receiver, str) and t.receiver == GOVERNMENT)
+                                  + sum(float((np.where(closing, 0.0, a) * able_after).sum())
+                                        for t, a in after_f if isinstance(t.receiver, str) and t.receiver == GOVERNMENT)
+                                  + sum(float(np.where(closing, 0.0, np.broadcast_to(np.asarray(t.payer, dtype=float), count)).sum())
+                                        for t in transfers if not isinstance(t.payer, str) and not t.first and t.sale
+                                        and isinstance(t.receiver, str) and t.receiver == GOVERNMENT))
+                means_had_base = means_w + got1 * (1.0 - ROUNDING)
+            else:
+                # A sale is paid in full whatever the firm earns, so it is left out of what the firm has to pay with.
+                by_firms = [(t, np.broadcast_to(np.asarray(t.payer, dtype=float), count))
+                            for t in transfers if not isinstance(t.payer, str) and not t.sale
+                            and not t.first]
+                asked_all = sum((np.where(closing, 0.0, ask) for _, ask in by_firms), np.zeros(count))
+                able = np.where(asked_all > means_w, means_w / np.maximum(asked_all, 1e-300), 1.0)
+                uncollected = sum(float(ask.sum() - (np.where(closing, 0.0, ask) * able).sum())
+                                  for t, ask in by_firms if isinstance(t.receiver, str) and t.receiver == GOVERNMENT
+                                  and not t.loan)
+                gov_from_firms = (sum(float((np.where(closing, 0.0, ask) * able).sum())
+                                      for t, ask in by_firms if isinstance(t.receiver, str) and t.receiver == GOVERNMENT
+                                      and not t.loan)
+                                  + sum(float(np.where(closing, 0.0, np.broadcast_to(np.asarray(t.payer, dtype=float), count)).sum())
+                                        for t in transfers if not isinstance(t.payer, str) and not t.first and t.sale
+                                        and isinstance(t.receiver, str) and t.receiver == GOVERNMENT))
+                base_left = np.maximum(means_w - asked_all, 0.0)
+                means_had_base = means_w
+            of_wages0 = [t for t in transfers if isinstance(t.payer, str) and t.payer == WAGE_EARNERS and t.first]
+            asked_w0 = sum(float(t.amount) for t in of_wages0)
+            if asked_w0 > wage_bill:
+                uncollected += sum(float(t.amount) for t in of_wages0
+                                   if isinstance(t.receiver, str) and t.receiver == GOVERNMENT) * (1.0 - wage_bill / asked_w0)
+            if asked_wages_nf > wage_bill_left:
+                uncollected += sum(float(t.amount) for t in of_wages_nf
+                                   if isinstance(t.receiver, str) and t.receiver == GOVERNMENT) * (1.0 - able_wages_nf)
+            g_vec = np.zeros(count)
+            if L.same_year_receipts:
+                for t in transfers:
+                    if (isinstance(t.payer, str) and t.payer == GOVERNMENT and not isinstance(t.receiver, str)
+                            and not (t.loan or t.price or t.out_of_surplus)):
+                        parts = np.where(takes_part, np.broadcast_to(np.asarray(t.receiver, dtype=float), count), 0.0)
+                        amt = float(t.amount)
+                        if parts.sum() > 0 and amt > 0:
+                            g_vec = g_vec + parts * (amt / parts.sum())
             holders = np.where(closing, 0.0, np.maximum(L.extra[HELD], 0.0)) if HELD in L.extra else None
-            government = self._government_loans(gaps, left, np.where(closing, 0.0, K0), uncollected, holders, limits)
+            k_open = np.where(closing, 0.0, K0)
+            if L.same_year_receipts and g_vec.sum() > 0:
+                left1 = base_left + g_vec * (1.0 - ROUNDING)
+                government = self._government_loans(gaps, left1, k_open, uncollected, holders, limits)
+                if government["lent"] <= 0:
+                    left, firms_had_sum = base_left, float(means_had_base.sum())
+                elif float(left1.sum()) >= government["lent"]:
+                    left = left1
+                    firms_had_sum = float((means_had_base + g_vec * (1.0 - ROUNDING)).sum())
+                else:
+                    asked_gov_sales = sum(float(t.amount) for t in transfers if isinstance(t.payer, str)
+                                          and t.payer == GOVERNMENT and t.sale and not t.out_of_surplus)
+                    asked_gov_others = sum(float(t.amount) for t in transfers if isinstance(t.payer, str)
+                                           and t.payer == GOVERNMENT and not t.sale and not t.out_of_surplus)
+                    gov_in = float(L.holds[GOVERNMENT]) + gov_from_firms
+                    for t in transfers:
+                        if isinstance(t.receiver, str) and t.receiver == GOVERNMENT:
+                            if isinstance(t.payer, str) and t.payer == WAGE_EARNERS and not t.first:
+                                gov_in += float(t.amount) * able_wages_nf
+                            elif isinstance(t.payer, str) and t.payer == WAGE_EARNERS and t.first:
+                                able_w0_g = min(1.0, wage_bill / asked_w0) if asked_w0 > 0 else 1.0
+                                gov_in += float(t.amount) * able_w0_g
+                            elif isinstance(t.payer, str) and t.payer not in (WAGE_EARNERS, GOVERNMENT, OWNERS) and not t.out_of_surplus:
+                                gov_in += float(t.amount)
+                    c_pre = max(gov_in - asked_gov_sales, 0.0)
+                    g_lend = float((g_vec * (1.0 - ROUNDING)).sum())
+                    alpha_gov = max(0.0, min(1.0, (c_pre + float(base_left.sum())) / max(asked_gov_others - g_lend, 1e-300)))
+                    left = base_left + alpha_gov * g_vec * (1.0 - ROUNDING)
+                    firms_had_sum = float((means_had_base + alpha_gov * g_vec * (1.0 - ROUNDING)).sum())
+                    government = self._government_loans(gaps, left, k_open, uncollected, holders, limits)
+            else:
+                left = base_left
+                firms_had_sum = float(means_had_base.sum())
+                government = self._government_loans(gaps, left, k_open, uncollected, holders, limits)
             # for the year's results: what all firms had before any transfer, and what owners had left to lend after taxes
-            government["firms_had"], government["could_lend"] = float(means.sum()), float(left.sum())
+            government["firms_had"], government["could_lend"] = firms_had_sum, float(left.sum())
             transfers += government.pop("loans")
             if recording or transfers:
                 self.owner_swaps = []
@@ -2327,19 +2488,89 @@ class Model:
                                                 amount=min(-need, owed), loan=True))
         return record
 
-    def _after_first(self, transfers, means, closing, settled):
+    def _size_press_taxes(self, transfers, e_pre, closing):
+        """Re-size any repayment tax (`press_total`, debt module) at one uniform rate across post-change wages and earnings."""
+        if not any(t.press_total is not None for t in transfers):
+            return transfers
+        L = self.L
+        wages_post = L.wages_taxed(~closing)
+        e_sum = float(e_pre.sum())
+        rates = {}
+        out = []
+        for t in transfers:
+            if t.press_total is not None:
+                press = float(t.press_total)
+                denom = wages_post + e_sum
+                r_p = press / denom if denom > 0 else 0.0
+                rates[t.source] = r_p
+                t = Transfer(t.label, payer=np.where(closing, 0.0, r_p * e_pre), receiver=t.receiver, source=t.source,
+                             amount=t.amount, loan=t.loan, price=t.price, sale=t.sale, if_short=t.if_short,
+                             to_owner=t.to_owner, out_of_surplus=t.out_of_surplus, pairs=t.pairs, on_paid=t.on_paid,
+                             first=t.first, of_firms=t.of_firms, press_total=t.press_total)
+            out.append(t)
+        if not rates:
+            return out
+        return [Transfer(t.label, payer=t.payer, receiver=t.receiver, source=t.source,
+                         amount=rates[t.source] * wages_post, loan=t.loan, price=t.price, sale=t.sale,
+                         if_short=t.if_short, to_owner=t.to_owner, out_of_surplus=t.out_of_surplus, pairs=t.pairs,
+                         on_paid=t.on_paid, first=t.first, of_firms=t.of_firms)
+                if (isinstance(t.payer, str) and t.payer == WAGE_EARNERS and not t.first
+                    and isinstance(t.receiver, str) and t.receiver == GOVERNMENT and t.source in rates) else t
+                for t in out]
+
+    def _size_earnings_taxes(self, transfers, gaps, e_pre, closing):
+        """Evaluate statutory corporate tax rates (`tax_rate`) on post-change pre-tax earnings `e_pre`, and update
+        matching government gaps and redistribution transfers."""
+        if not any(t.tax_rate is not None for t in transfers):
+            return transfers, gaps
+        count = e_pre.size
+        e_sum = float(e_pre.sum())
+        by_src = {}
+        by_match = {}
+        out_t = []
+        for t in transfers:
+            if t.tax_rate is not None:
+                r_vec = np.broadcast_to(np.asarray(t.tax_rate, dtype=float), count)
+                old_sum = float(np.broadcast_to(np.asarray(t.payer, dtype=float), count).sum())
+                new_payer = np.where(closing, 0.0, r_vec * e_pre)
+                new_sum = float(new_payer.sum())
+                by_src[t.source] = (old_sum, new_sum)
+                by_match[(t.source, t.label)] = new_sum
+                t = Transfer(t.label, payer=new_payer, receiver=t.receiver, source=t.source, amount=t.amount,
+                             loan=t.loan, price=t.price, sale=t.sale, if_short=t.if_short, to_owner=t.to_owner,
+                             out_of_surplus=t.out_of_surplus, pairs=t.pairs, on_paid=t.on_paid, first=t.first,
+                             of_firms=t.of_firms, tax_rate=t.tax_rate)
+            out_t.append(t)
+        if by_match:
+            out_t = [Transfer(t.label, payer=t.payer, receiver=t.receiver, source=t.source,
+                              amount=by_match[(t.source, t.match_tax)], loan=t.loan, price=t.price, sale=t.sale,
+                              if_short=t.if_short, to_owner=t.to_owner, out_of_surplus=t.out_of_surplus, pairs=t.pairs,
+                              on_paid=t.on_paid, first=t.first, of_firms=t.of_firms, match_tax=t.match_tax)
+                     if t.match_tax is not None and (t.source, t.match_tax) in by_match else t
+                     for t in out_t]
+        out_g = []
+        for g in gaps:
+            if g.source in by_src and (g.taxed_earnings > 0 or g.base_earnings > 0):
+                old_sum, new_sum = by_src[g.source]
+                g = GovernmentGap(g.label, float(g.gap + old_sum - new_sum), g.source,
+                                  new_sum, g.taxed_wages, e_sum, g.base_wages)
+            out_g.append(g)
+        return out_t, out_g
+
+    def _after_first(self, transfers, means, closing, settled, details=False):
         """What each firm has for the year's other transfers once the interest paid first is settled (step 0 of
         Model._settle): its earnings less what it paid first, plus what it received first. The same arithmetic as the
         settlement, worked out before it, so that the government borrows only the tax that will go uncollected."""
         L = self.L
         count = len(L)
+        wage_bill = L.wage_bill(~closing)
         firsts = [t for t in transfers if t.first]
         if not firsts:
-            return means
+            return (means, np.zeros(count), np.zeros(count), wage_bill) if details else means
         takes_part = ~closing & (L.n > 0)
-        wage_bill = L.wage_bill(~closing)
         asked_w0 = sum(float(t.amount) for t in firsts if isinstance(t.payer, str) and t.payer == WAGE_EARNERS)
         able_w0 = min(1.0, wage_bill / asked_w0) if asked_w0 > 0 else 1.0
+        wage_bill_left = max(wage_bill - asked_w0 * able_w0, 0.0)
         asks = [(t, np.where(closing, 0.0, np.broadcast_to(np.asarray(t.payer, dtype=float), count)))
                 for t in firsts if not isinstance(t.payer, str)]
         asked0 = sum((ask for _, ask in asks), np.zeros(count))
@@ -2365,7 +2596,8 @@ class Model:
         for t in firsts:
             if isinstance(t.payer, str) and t.payer == WAGE_EARNERS:
                 got0 += receive(t, None, float(t.amount) * able_w0)
-        return np.maximum(means + got0 * (1.0 - ROUNDING) - paid0, 0.0)
+        after = np.maximum(means + got0 * (1.0 - ROUNDING) - paid0, 0.0)
+        return (after, paid0, got0, wage_bill_left) if details else after
 
     def _settle(self, transfers, group, closing=None):
         """Settle the year's transfers, and enter the firms' side in the components that record them.
@@ -2384,12 +2616,13 @@ class Model:
           - A sale is paid in full. A firm pays it whatever it earns; a party that holds money must hold
             enough for it, or the core stops the run.
 
-        A payer that is asked for more than it has pays every one of its transfers in the same
-        proportion (a rule made for this model). What a payer does not pay, the receiver does
-        not get. What a firm receives in the year does not add to what it can pay in the same
-        year, so the result does not depend on the order of the transfers. The core settles
-        parties that hold money after the firms and the wage earners. A party that is paid by
-        another such party is settled after it.
+        A payer that is asked for more than it has pays every one of its transfers in that stage in
+        the same proportion (a rule made for this model). What a payer does not pay, the receiver
+        does not get. Interest marked `first` settles first, then wage earners and pre-tax business
+        charges, then corporate taxes on pre-tax profit, then after-tax payouts and prices, and then
+        parties that hold money, with the government's deficit loan settled alongside its outlays so
+        firms can lend public-debt interest received the same year. So the result does not depend on
+        the order of the modules.
 
         The core enters the firms' side as money for each employee, using the employees each firm
         has after the year's scalings. So the whole amount settled is the amount that changes the
@@ -2593,36 +2826,156 @@ class Model:
         received0 = sum((row["share"] for row in firsts if "share" in row), np.zeros(count))
         had = means + received0 * (1.0 - ROUNDING)       # what each firm had: its earnings and what it received first
         means = np.maximum(had - paid0, 0.0)
-        # 1. firms pay out of their earnings. A firm pays a sale in full: what it lacks, lenders lend it.
-        asked_of_firms = np.zeros(count)
-        for row in rows:
-            if (row["ask"] is not None and not row["t"].sale
-                    and not row["t"].first):
-                asked_of_firms = asked_of_firms + row["ask"]
-        able = np.where(asked_of_firms > means, means / np.maximum(asked_of_firms, 1e-300), 1.0)
-        for row in rows:
-            if row["ask"] is not None and not row["t"].first:
-                paid = row["ask"] if row["t"].sale else row["ask"] * able
-                give(row, paid.sum(), paid)
-                if row["t"].on_paid is not None:
-                    row["t"].on_paid(paid)
-        # 2. wage earners pay out of the wage bill
-        asked_of_wages = sum(row["asked"] for row in rows if row["ask"] is None and row["t"].payer == WAGE_EARNERS
-                             and not row["t"].first)
-        able_wages = min(1.0, wage_bill_left / asked_of_wages) if asked_of_wages > 0 else 1.0
-        for row in rows:
-            if row["ask"] is None and row["t"].payer == WAGE_EARNERS and not row["t"].first:
-                give(row, row["asked"] * able_wages)
+        # 1. wage earners pay out of the wage bill (when `same_year_receipts` is on, before firms pay taxes and lend,
+        # so firms hold what wage earners paid them in the year).
+        def settle_wages():
+            asked_of_wages = sum(row["asked"] for row in rows if row["ask"] is None and row["t"].payer == WAGE_EARNERS
+                                 and not row["t"].first)
+            able_wages = min(1.0, wage_bill_left / asked_of_wages) if asked_of_wages > 0 else 1.0
+            for row in rows:
+                if row["ask"] is None and row["t"].payer == WAGE_EARNERS and not row["t"].first:
+                    give(row, row["asked"] * able_wages)
+
+        if L.same_year_receipts:
+            settle_wages()
+            received_w = sum((row["share"] for row in rows
+                              if row["ask"] is None and row["t"].payer == WAGE_EARNERS and not row["t"].first
+                              and "share" in row and not (row["t"].loan or row["t"].price)), np.zeros(count))
+            had = had + received_w * (1.0 - ROUNDING)
+            means = np.maximum(had - paid0, 0.0)
+
+        # 2. firms pay taxes and non-loan transfers out of their earnings. A firm pays a sale in full: what it lacks,
+        # lenders lend it. With `post_change_taxes`, deductible pre-tax charges (funding interest, dues, restructuring
+        # fees, pension contributions) settle before corporate taxes, and after-tax payouts and takeover prices settle
+        # after corporate taxes. With `same_year_receipts`, the government's deficit loan (`LENT`) settles with the
+        # government's own outlays below so that firms can lend out of the public-debt interest they receive in the year.
+        def is_gov_loan(row):
+            return (L.same_year_receipts and row["ask"] is not None and not row["t"].first and not row["t"].sale
+                    and row["t"].loan and row["t"].source == GOVERNMENT
+                    and isinstance(row["t"].receiver, str) and row["t"].receiver == GOVERNMENT)
+
+        if L.post_change_taxes:
+            def is_pretax_row(row):
+                t = row["t"]
+                return (row["ask"] is not None and not t.first and not t.sale and not t.loan
+                        and not t.price and not t.to_owner and t.tax_rate is None and t.press_total is None
+                        and not (isinstance(t.receiver, str) and t.receiver == GOVERNMENT))
+
+            def is_tax_row(row):
+                t = row["t"]
+                return (row["ask"] is not None and not t.first and not t.sale and not t.loan
+                        and not t.price and not t.to_owner
+                        and ((isinstance(t.receiver, str) and t.receiver == GOVERNMENT)
+                             or t.tax_rate is not None or t.press_total is not None))
+
+            def is_aftertax_row(row):
+                t = row["t"]
+                return (row["ask"] is not None and not t.first and not t.sale and not is_gov_loan(row)
+                        and (t.to_owner or t.price or t.loan))
+
+            ask1 = sum((row["ask"] for row in rows if is_pretax_row(row)), np.zeros(count))
+            able1 = np.where(ask1 > means, means / np.maximum(ask1, 1e-300), 1.0)
+            paid1 = np.zeros(count)
+            for row in rows:
+                if is_pretax_row(row):
+                    paid = row["ask"] * able1
+                    paid1 = paid1 + paid
+                    give(row, paid.sum(), paid)
+                    if row["t"].on_paid is not None:
+                        row["t"].on_paid(paid)
+            received1 = sum((row["share"] for row in rows if is_pretax_row(row) and "share" in row
+                             and not (row["t"].loan or row["t"].price)), np.zeros(count))
+            had = had + received1 * (1.0 - ROUNDING)
+            means = np.maximum(means + received1 * (1.0 - ROUNDING) - paid1, 0.0)
+
+            ask_tax = sum((row["ask"] for row in rows if is_tax_row(row)), np.zeros(count))
+            able_tax = np.where(ask_tax > means, means / np.maximum(ask_tax, 1e-300), 1.0)
+            paid_tax = np.zeros(count)
+            for row in rows:
+                if is_tax_row(row):
+                    paid = row["ask"] * able_tax
+                    paid_tax = paid_tax + paid
+                    give(row, paid.sum(), paid)
+                    if row["t"].on_paid is not None:
+                        row["t"].on_paid(paid)
+            means = np.maximum(means - paid_tax, 0.0)
+
+            ask_after = sum((row["ask"] for row in rows if is_aftertax_row(row)), np.zeros(count))
+            able_after = np.where(ask_after > means, means / np.maximum(ask_after, 1e-300), 1.0)
+            paid_after = np.zeros(count)
+            for row in rows:
+                if row["ask"] is not None and not row["t"].first and not is_gov_loan(row):
+                    if row["t"].sale:
+                        paid = row["ask"]
+                        give(row, paid.sum(), paid)
+                        if row["t"].on_paid is not None:
+                            row["t"].on_paid(paid)
+                    elif is_aftertax_row(row):
+                        paid = row["ask"] * able_after
+                        paid_after = paid_after + paid
+                        give(row, paid.sum(), paid)
+                        if row["t"].on_paid is not None:
+                            row["t"].on_paid(paid)
+            base_left = np.maximum(means - paid_after, 0.0)
+        else:
+            asked_of_firms = np.zeros(count)
+            for row in rows:
+                if row["ask"] is not None and not row["t"].sale and not row["t"].first and not is_gov_loan(row):
+                    asked_of_firms = asked_of_firms + row["ask"]
+            able = np.where(asked_of_firms > means, means / np.maximum(asked_of_firms, 1e-300), 1.0)
+            paid_firms_pre = np.zeros(count)
+            for row in rows:
+                if row["ask"] is not None and not row["t"].first and not is_gov_loan(row):
+                    paid = row["ask"] if row["t"].sale else row["ask"] * able
+                    if not row["t"].sale:
+                        paid_firms_pre = paid_firms_pre + paid
+                    give(row, paid.sum(), paid)
+                    if row["t"].on_paid is not None:
+                        row["t"].on_paid(paid)
+            base_left = np.maximum(means - paid_firms_pre, 0.0)
+
+        if not L.same_year_receipts:
+            settle_wages()
+
         # 3. parties that hold money pay out of what they hold and what they have received this year
         def at_end(row):          # a sale paid out of what is left at the end of the year, after the owners of firms (5.)
             return row["ask"] is None and row["t"].sale and row["t"].out_of_surplus
-        waiting = [row for row in rows if row["paid"] is None and not (isinstance(row["t"].payer, str) and row["t"].payer == OWNERS)
+        gov_loans = [row for row in rows if is_gov_loan(row)]
+        waiting = [row for row in rows if row["paid"] is None and not is_gov_loan(row)
+                   and not (isinstance(row["t"].payer, str) and row["t"].payer == OWNERS)
                    and not at_end(row)]
-        while waiting:
+        gov_loans_done = not gov_loans
+        while waiting or not gov_loans_done:
             payers = sorted({row["t"].payer for row in waiting})
             # the owners of firms pay last, so nobody waits for what they pay
             still_to_receive = {row["t"].receiver for row in waiting if row["parts"] is None}
             ready = [p for p in payers if p not in still_to_receive or p in L.agencies]   # an agency spends nothing it receives in the year
+            if not gov_loans_done and (GOVERNMENT in ready or GOVERNMENT not in payers) and GOVERNMENT not in still_to_receive:
+                gov_mine = [row for row in waiting if row["t"].payer == GOVERNMENT]
+                gov_sales_ask = sum(row["asked"] for row in gov_mine if row["t"].sale)
+                gov_others = [row for row in gov_mine if not row["t"].sale and not row["t"].out_of_surplus]
+                gov_others_ask = sum(row["asked"] for row in gov_others)
+                g_vec = np.zeros(count)
+                for row in gov_others:
+                    if row["parts"] is not None and not (row["t"].loan or row["t"].price) and row["asked"] > 0:
+                        g_vec = g_vec + row["parts"] * (row["asked"] / row["parts"].sum())
+                c_pre = max(L.holds[GOVERNMENT] + received[GOVERNMENT] - gov_sales_ask, 0.0)
+                g_lend = float((g_vec * (1.0 - ROUNDING)).sum())
+                if c_pre + float(base_left.sum()) + g_lend >= gov_others_ask:
+                    alpha_gov = 1.0
+                else:
+                    alpha_gov = max(0.0, min(1.0, (c_pre + float(base_left.sum())) / max(gov_others_ask - g_lend, 1e-300)))
+                left_firm = base_left + alpha_gov * g_vec * (1.0 - ROUNDING)
+                asked_gl = sum((row["ask"] for row in gov_loans), np.zeros(count))
+                able_gl = np.where(asked_gl > left_firm, left_firm / np.maximum(asked_gl, 1e-300), 1.0)
+                for row in gov_loans:
+                    paid_gl = row["ask"] * able_gl
+                    give(row, paid_gl.sum(), paid_gl)
+                    if row["t"].on_paid is not None:
+                        row["t"].on_paid(paid_gl)
+                gov_loans_done = True
+                if not waiting:
+                    break
             if not ready:
                 raise LedgerError(f"the transfers among {', '.join(payers)} go round in a circle, so none of "
                                   f"them can be settled first")
@@ -2653,6 +3006,10 @@ class Model:
                 able_l = min(1.0, left / asked) if asked > 0 else 1.0
                 for row in last:
                     give(row, row["asked"] * able_l)
+                if p == GOVERNMENT and gov_loans:
+                    got_gov = sum((row["share"] for row in others
+                                   if "share" in row and not (row["t"].loan or row["t"].price)), np.zeros(count))
+                    had = had + got_gov * (1.0 - ROUNDING)
             waiting = [row for row in waiting if row["paid"] is None]
         # 4. the owners of firms pay prices last, out of the money they received in the year for firms and shares they
         # sold, as the account of sales counts it, less what firms paid them in cash for firms. What they lack, they pay in shares or they buy less (Transfer.if_short).

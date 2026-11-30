@@ -322,7 +322,8 @@ class Debt:
             wages = L.wages_taxed()                     # the pay of firms' employees and of public employees
             base = np.maximum(L.earnings() - L.n * L.components[PRESSED], 0.0)
             rate = press / (wages + base.sum())
-            changes += [Transfer(PRESSED_EARNINGS, payer=rate * base, receiver=GOVERNMENT, source=self.name),
+            changes += [Transfer(PRESSED_EARNINGS, payer=rate * base, receiver=GOVERNMENT, source=self.name,
+                                 press_total=press),
                         Transfer(PRESSED_WAGES, payer=WAGE_EARNERS, receiver=GOVERNMENT, source=self.name,
                                  amount=rate * wages)]
             changes += lend_to_government(REPAID, -press, L, GOVERNMENT, self.name)

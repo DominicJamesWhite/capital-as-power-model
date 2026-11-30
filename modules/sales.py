@@ -1441,7 +1441,8 @@ class Sales:
         rate, wage_rate = self.benefit_rate, self.benefit_wage_rate
         taxed = (rate * base.sum(), wage_rate * taxed_pay)
         tax = rate * (taxed_pay + base.sum()) if wage_rate == rate else sum(taxed)
-        out = [Transfer(BENEFIT_EARNINGS, payer=rate * base, receiver=GOVERNMENT, source=self.name),
+        out = [Transfer(BENEFIT_EARNINGS, payer=rate * base, receiver=GOVERNMENT, source=self.name,
+                        tax_rate=rate),
                Transfer(BENEFIT_WAGES, payer=WAGE_EARNERS, receiver=GOVERNMENT, source=self.name, amount=wage_rate * taxed_pay),
                Publish("benefit_paid", float(pay / wages), self.name)]
         out += lend_to_government(BENEFIT_LENT, float(pay - tax), L, GOVERNMENT, self.name, taxed, (base.sum(), taxed_pay))

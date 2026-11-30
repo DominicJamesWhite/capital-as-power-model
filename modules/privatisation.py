@@ -437,7 +437,8 @@ class Privatisation:
         if self.in_law:
             taxed = (self.rate * base.sum(), self.wage_rate * taxed_pay)
             tax = self.rate * (taxed_pay + base.sum()) if self.wage_rate == self.rate else sum(taxed)
-            changes += [Transfer(TAX_EARNINGS, payer=self.rate * base, receiver=GOVERNMENT, source=self.name),
+            changes += [Transfer(TAX_EARNINGS, payer=self.rate * base, receiver=GOVERNMENT, source=self.name,
+                                 tax_rate=self.rate),
                         Transfer(TAX_WAGES, payer=WAGE_EARNERS, receiver=GOVERNMENT, source=self.name,
                                  amount=self.wage_rate * taxed_pay)]
             changes += lend_to_government(LENT, float(pay + bought - tax), L, GOVERNMENT, self.name, taxed,
