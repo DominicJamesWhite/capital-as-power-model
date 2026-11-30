@@ -120,6 +120,28 @@ such holdings declares them with Ledger.add_stakes, and the core pays the rest t
 A module that sells a firm in another way books it with sale_of_firms, which pays the owners of each firm
 in the same way.
 
+A transfer from firms can be marked as paid to an owner (to_owner): the part of a firm's payout that
+belongs to a party because the party owns that part of the firm, such as a sovereign wealth fund. A
+firm's earnings are already the income of its owners, so the firm's earnings do not fall and the core
+does not enter the money in the component. The money leaves the other owners: the account of sales
+takes it out of what they lay out on goods. The receiver must be a party.
+
+A party that holds money can be registered as an agency: a government agency with money of its own,
+such as a sovereign wealth fund. An agency pays only out of what it held at the start of the year, so
+it can pay the government and be paid by it in the same year. A party can also name the added
+attribute that holds the part of each firm it owns (Ledger.add_party, `owns`). The sales module pays
+it that part of each firm's payout.
+
+An agency can hold a claim on the government's surplus (Ledger.claim_surplus). When the government
+has money to spare in a year, after its spending and before it repays any debt, it pays the agency
+the claimed part of it, no more than the limit the agency's module gives for the year (SurplusLimit),
+such as what a fund can still invest. The rest repays debt as any surplus does. The money to spare is
+what the government holds from earlier years, plus the year's taxes and other receipts less its
+spending. Taxes collected to repay the holders of the debt are left out. The government pays the
+claim only out of what it has left after all its other transfers of the year (Transfer,
+`out_of_surplus`), so it never pays more than it holds. The core adds the claim to the government's
+account as spending under its label.
+
 The government has one account. A module that makes the government pay more than its tax
 collects, or less, reports the gap, and the core adds up the gaps of all modules. The government
 uses the money it holds before it borrows. It repays its debt, no more than it owes, with what is
@@ -437,6 +459,11 @@ class Transfer:
               a holding of a debt.
     sale      True when the price is that of a firm, a part of one, or shares in one. A sale is a
               price, and the payer pays it in full (see the top of this file).
+    to_owner  True when firms pay a party the part of their payout that belongs to the party as the
+              owner of that part of each firm. A firm's earnings are already its owners' income, so
+              they do not fall. The receiver must be a party.
+    out_of_surplus  True when a party pays this only out of what it has left after all its other
+              transfers of the year, such as the government's payment of its surplus to a fund.
     The core pays out no more than the payer has (see Model._settle). The proposing module must
     have registered an income component with transfers=True if firms pay or receive: the core
     enters there, for each firm, what it received less what it paid, for each employee."""
@@ -450,6 +477,8 @@ class Transfer:
     sale: bool = False
     if_short: str = "shares"   # when the owners of firms (OWNERS) pay and lack the money: "shares", they pay the rest in
                                # shares (an exchange of ownership); "less", they buy less and pay only what they have
+    to_owner: bool = False
+    out_of_surplus: bool = False
 
     def __post_init__(self):
         if self.sale:
@@ -501,6 +530,16 @@ class WriteOff:
     firms: object
     source: str
     holder: str = OWNERS
+
+
+@dataclass
+class SurplusLimit:
+    """The most of the government's surplus that an agency with a claim on it can take in this year, in money,
+    such as what a fund can still invest. The core pays the claim up to this amount, and the government uses
+    the rest of its surplus as it uses any (see Model._government_loans)."""
+    party: str
+    amount: float
+    source: str
 
 
 @dataclass
@@ -612,6 +651,10 @@ class Ledger:
         self.public_debt_of_parties = {}   # the public debt that each party other than firms holds, in money (see hand_public_debt)
         self.opened = False      # True once the first year has begun: the opening holdings of the public debt are then fixed
         self.buyers = set()      # the parties that spend all they receive, in the same year, on what firms sell
+        self.agencies = set()    # government agencies that hold their own money and pay out of what they held at the start of the year
+        self.owned_parts = {}    # for a party that owns part of firms and is paid that part of their payout: the added attribute with its parts
+        self.surplus_claims = {} # for an agency with a claim on the government's surplus: (the part, the label, the labels of the
+                                 # government's account that are left out of the surplus)
         self.orders = {}         # for a party that buys from firms it names: the added attribute that names them
         self.overlap = {}        # for each group, the part of a smaller premium's excess that counts
         self.discounts_overlap = set()   # the groups whose discounts overlap as their premiums do (a switch for
@@ -671,17 +714,29 @@ class Ledger:
             self.public_debt_of_parties[party] = self.public_debt_of_parties.get(party, 0.0) + float(part) * whole
         self.extra[HELD] = self.extra[HELD] * max(1.0 - total, 0.0)
 
-    def add_party(self, name, holds=False, buys=False, orders=None):
+    def add_party(self, name, holds=False, buys=False, orders=None, agency=False, owns=None):
         """Name a party to transfers that is not a firm, such as a group of households. A module
         calls this in its start(). With holds=False the party only receives. With holds=True it
         keeps what it receives and can pay it out later, as the government does. With buys=True
         the party spends all it receives, in the same year, on what firms sell, and holds nothing.
         `orders` names an added attribute that says which firms such a party buys from: each firm's
-        value, against the sum over all firms, is its part of what the party buys."""
+        value, against the sum over all firms, is its part of what the party buys. With agency=True
+        the party is a government agency that holds its own money, such as a sovereign wealth fund.
+        It must hold money, and it pays only out of what it held at the start of the year. `owns`
+        names an added attribute with the part of each firm, from 0 to 1, that the party owns and
+        whose payout it is paid."""
         if holds and buys:
             raise LedgerError(f"party '{name}': a party that spends all it receives cannot hold money")
         if orders is not None and not buys:
             raise LedgerError(f"party '{name}': only a party that buys can name the firms it buys from")
+        if agency and not holds:
+            raise LedgerError(f"party '{name}': a government agency with its own money must hold it")
+        if owns is not None and owns not in self.extra:
+            raise LedgerError(f"party '{name}': the part of each firm it owns must be an added attribute")
+        if agency:
+            self.agencies.add(name)
+        if owns is not None:
+            self.owned_parts[name] = owns
         self.parties.add(name)
         if holds:
             self.holds.setdefault(name, 0.0)
@@ -689,6 +744,20 @@ class Ledger:
             self.buyers.add(name)
         if orders is not None:
             self.orders[name] = orders
+
+    def claim_surplus(self, name, part, label, left_out=()):
+        """Give an agency a claim on `part` of the government's money to spare in each year, paid before the
+        government repays any debt and no more than the agency's module allows for the year (SurplusLimit; see
+        Model._government_loans). `label` names the payment in the year's results and in the government's account.
+        `left_out` names labels of the government's account whose taxes are not part of the surplus, such as a tax
+        collected to repay the holders of the debt. A module calls this in its start()."""
+        if name not in self.agencies:
+            raise LedgerError(f"'{name}' cannot claim the government's surplus: it is no agency registered with add_party")
+        if not 0.0 <= float(part) <= 1.0:
+            raise LedgerError(f"the part of the government's surplus claimed by '{name}' must be from 0 to 1")
+        if sum(p for p, _, _ in self.surplus_claims.values()) + float(part) > 1.0 + BOOKS_ROUNDING:
+            raise LedgerError("the claims on the government's surplus come to more than the whole")
+        self.surplus_claims[name] = (float(part), label, tuple(left_out))
 
     def set_cash_rule(self, rule):
         """Name a function that gives, for the list of firms at the start of the year, the money each firm can pay this
@@ -1204,7 +1273,8 @@ class Model:
         paid = {}
         for t in self.settlement["transfers"]:
             row = paid.setdefault(t["label"], {"asked": 0.0, "paid": 0.0, "lent_to_government": 0.0, "to_firms": 0.0,
-                                               "paid_as_price": 0.0, "received_as_price": 0.0, "sales_to_firms": 0.0})
+                                               "paid_as_price": 0.0, "received_as_price": 0.0, "sales_to_firms": 0.0,
+                                               "paid_to_owners": 0.0})
             row["asked"] += t["asked"]
             row["paid"] += t["paid"]
             if t.get("price") and t["payer"] == "firms":   # what firms paid as the price of something they got
@@ -1213,9 +1283,11 @@ class Model:
                 row["received_as_price"] += t["paid"]
                 if t.get("sale"):                           # of that, the price of firms, parts of firms or shares
                     row["sales_to_firms"] += t["paid"]
+            if t.get("to_owner"):           # what firms paid a party as its part of their payout as an owner
+                row["paid_to_owners"] += t["paid"]
             if t["loan"]:                   # money firms lent to the government (above 0) or it repaid them (below 0)
                 row["lent_to_government"] += t["paid"] * ((t["payer"] == "firms") - (t["receiver"] == "firms"))
-            elif not t.get("price"):        # what firms received less what they paid: income to them
+            elif not (t.get("price") or t.get("to_owner")):   # what firms received less what they paid: income to them
                 row["to_firms"] += t["paid"] * ((t["receiver"] == "firms") - (t["payer"] == "firms"))
         # "wage_earners_net": what wage earners received in transfers less what they paid, as a part of the wage bill.
         w = self.settlement["parties"].get(WAGE_EARNERS)
@@ -1570,6 +1642,10 @@ class Model:
                     if L.extra_owner.get(c.name) != m.name:
                         raise LedgerError(f"module '{m.name}' tried to set the attribute '{c.name}', which it does "
                                           f"not own. A module may set only the attributes it added with an owner.")
+                elif isinstance(c, SurplusLimit):
+                    if c.party not in L.surplus_claims or not (np.isfinite(c.amount) and c.amount >= 0):
+                        raise LedgerError(f"module '{m.name}' limited the surplus claim of '{c.party}', which has no "
+                                          f"claim, or gave a limit below nothing or not a number")
                 elif isinstance(c, (Transfer, GovernmentGap, WriteOff, Exchange)):
                     if c.source != m.name:
                         raise LedgerError(f"module '{m.name}' proposed a transfer under the name '{c.source}'")
@@ -1650,6 +1726,10 @@ class Model:
                                     "amount": float(amount.sum()), "of_closing": float(amount[gone].sum()),
                                     "worth_of_closing": float(K0[gone].sum())})
         gaps = [c for c in changes if isinstance(c, GovernmentGap)]
+        limits = {}
+        for c in changes:
+            if isinstance(c, SurplusLimit):
+                limits[c.party] = min(limits.get(c.party, np.inf), float(c.amount))
         government = None
         recording = sorted(name for name, c in L.info.items() if c.settled)    # the components that record transfers
         self.settlement = {"transfers": [], "parties": {}}
@@ -1698,7 +1778,7 @@ class Model:
                                  if isinstance(t.receiver, str) and t.receiver == GOVERNMENT) * (1.0 - wage_bill / asked_wages)
             left = np.maximum(means - asked_all, 0.0)
             holders = np.where(closing, 0.0, np.maximum(L.extra[HELD], 0.0)) if HELD in L.extra else None
-            government = self._government_loans(gaps, left, np.where(closing, 0.0, K0), uncollected, holders)
+            government = self._government_loans(gaps, left, np.where(closing, 0.0, K0), uncollected, holders, limits)
             # for the year's results: what all firms had before any transfer, and what owners had left to lend after taxes
             government["firms_had"], government["could_lend"] = float(means.sum()), float(left.sum())
             transfers += government.pop("loans")
@@ -1855,7 +1935,7 @@ class Model:
 
     # ---- transfers
 
-    def _government_loans(self, gaps, have, K, uncollected=0.0, holders=None):
+    def _government_loans(self, gaps, have, K, uncollected=0.0, holders=None, limits=None):
         """The government's one account. Each module that taxes at a rate set in law reports its gap:
         what it makes the government pay less the tax it collects for it. The core:
 
@@ -1896,14 +1976,27 @@ class Model:
                   # the rates in law added up, each as a part of the income it is charged on
                   "rate_earnings": sum(g.taxed_earnings / g.base_earnings for g in gaps if g.base_earnings > 0),
                   "rate_wages": sum(g.taxed_wages / g.base_wages for g in gaps if g.base_wages > 0)}
-        if not gaps or (not any(g.gap != 0.0 for g in gaps) and uncollected <= 0.0):
+        claims = {p: c for p, c in sorted(L.surplus_claims.items()) if c[0] > 0}
+        if (not gaps or (not any(g.gap != 0.0 for g in gaps) and uncollected <= 0.0)) and not (claims and held > 0):
             return record
         others = {p: v for p, v in sorted(L.public_debt_of_parties.items()) if v > 0} if holders is not None else {}
         need = sum(by_label[k] for k in sorted(by_label)) + uncollected - held
+        # Agencies that claim part of the surplus are paid before the government repays any debt, up to the limit their
+        # module gives. The surplus is the money to spare, without the taxes collected to repay the holders of the debt.
+        record["to_agencies"] = {}
+        for p, (part, label, left_out) in claims.items():
+            surplus = held - uncollected - sum(by_label[k] for k in sorted(by_label) if k not in left_out)
+            claim = min(part * max(min(surplus, -need), 0.0), (limits or {}).get(p, np.inf))
+            if claim > 0:
+                need += claim
+                by_label[label] = by_label.get(label, 0.0) + claim
+                record["to_agencies"][p] = claim
+                record["loans"].append(Transfer(label, payer=GOVERNMENT, receiver=p, source=GOVERNMENT, amount=claim,
+                                                out_of_surplus=True))
         if need > 0 and have.sum() > 0:
             record["lent"] = need
-            record["loans"] = [Transfer(LENT, payer=need * have / have.sum(), receiver=GOVERNMENT,
-                                        source=GOVERNMENT, loan=True)]
+            record["loans"].append(Transfer(LENT, payer=need * have / have.sum(), receiver=GOVERNMENT,
+                                            source=GOVERNMENT, loan=True))
         elif need < 0 and holders is not None:
             # Every holder, firm or party, by what it holds. The government repays no more than they hold.
             firms = float(holders.sum())
@@ -1922,8 +2015,8 @@ class Model:
             K = np.maximum(K, 0.0)
             if K.sum() > 0 and owed > 0:
                 record["lent"] = -min(-need, owed)
-                record["loans"] = [Transfer(REPAID, payer=GOVERNMENT, receiver=K, source=GOVERNMENT,
-                                            amount=min(-need, owed), loan=True)]
+                record["loans"].append(Transfer(REPAID, payer=GOVERNMENT, receiver=K, source=GOVERNMENT,
+                                                amount=min(-need, owed), loan=True))
         return record
 
     def _settle(self, transfers, group, closing=None):
@@ -1980,7 +2073,13 @@ class Model:
                 if side not in L.parties:
                     raise LedgerError(f"module '{t.source}' named '{side}' in the transfer '{t.label}', and no "
                                       f"such party exists. Register it in start() with L.add_party.")
-            if (by_firms or to_firms) and not (t.loan or t.price) and L.transfer_component(t.source) is None:
+            if t.to_owner and (not by_firms or to_firms or t.loan or t.price):
+                raise LedgerError(f"the transfer '{t.label}' of module '{t.source}' is marked as paid to an owner. "
+                                  f"Such a transfer is paid by firms to a party, and is neither a loan nor a price.")
+            if t.out_of_surplus and by_firms:
+                raise LedgerError(f"the transfer '{t.label}' of module '{t.source}' is paid out of a surplus, and "
+                                  f"only a party has one")
+            if (by_firms or to_firms) and not (t.loan or t.price or t.to_owner) and L.transfer_component(t.source) is None:
                 raise LedgerError(f"module '{t.source}' proposed the transfer '{t.label}', which firms pay or "
                                   f"receive, and has no component to record it. Register one in start() with "
                                   f"L.add_component(name, owner, kind='income', transfers=True).")
@@ -2036,7 +2135,7 @@ class Model:
             t = row["t"]
             row["paid"] = float(total)
             if paid_by_firms is not None:
-                if not (t.loan or t.price):   # money lent, or paid as a price, comes out of earnings and does not lower them
+                if not (t.loan or t.price or t.to_owner):   # money lent, paid as a price or paid to an owner does not lower earnings
                     net[t.source] = net.get(t.source, 0.0) - paid_by_firms
                 elif t.loan and isinstance(t.receiver, str) and t.receiver == GOVERNMENT:
                     lent_by_firm[:] += paid_by_firms
@@ -2107,16 +2206,18 @@ class Model:
             payers = sorted({row["t"].payer for row in waiting})
             # the owners of firms pay last, so nobody waits for what they pay
             still_to_receive = {row["t"].receiver for row in waiting if row["parts"] is None}
-            ready = [p for p in payers if p not in still_to_receive]
+            ready = [p for p in payers if p not in still_to_receive or p in L.agencies]   # an agency spends nothing it receives in the year
             if not ready:
                 raise LedgerError(f"the transfers among {', '.join(payers)} go round in a circle, so none of "
                                   f"them can be settled first")
             for p in ready:
                 mine = [row for row in waiting if row["t"].payer == p]
-                has = L.holds[p] + received[p]
+                has = L.holds[p] + (0.0 if p in L.agencies else received[p])
                 # A party pays its sales first, in full, and its other transfers in the same proportion out of the rest.
+                # A transfer paid out of a surplus comes last, out of what is left after all the others.
                 sales = [row for row in mine if row["t"].sale]
-                others = [row for row in mine if not row["t"].sale]
+                others = [row for row in mine if not row["t"].sale and not row["t"].out_of_surplus]
+                last = [row for row in mine if not row["t"].sale and row["t"].out_of_surplus]
                 asked_sales = sum(row["asked"] for row in sales)
                 # rounding by the computer is allowed, as in the check of the books: against all firms' earnings of the year
                 if sales and asked_sales - has > BOOKS_ROUNDING * max(asked_sales, float(means.sum())):
@@ -2131,6 +2232,11 @@ class Model:
                 able_p = min(1.0, left / asked) if asked > 0 else 1.0
                 for row in others:
                     give(row, row["asked"] * able_p)
+                left = max(left - sum(row["paid"] for row in others), 0.0)
+                asked = sum(row["asked"] for row in last)
+                able_l = min(1.0, left / asked) if asked > 0 else 1.0
+                for row in last:
+                    give(row, row["asked"] * able_l)
             waiting = [row for row in waiting if row["paid"] is None]
         # 4. the owners of firms pay prices last, out of the money they received in the year for firms and shares they
         # sold, as the account of sales counts it, less what firms paid them in cash for firms. What they lack, they pay in shares or they buy less (Transfer.if_short).
@@ -2182,7 +2288,7 @@ class Model:
                            "payer": t.payer if row["ask"] is None else "firms",
                            "receiver": t.receiver if row["parts"] is None else "firms",
                            "asked": row["asked"], "paid": row["paid"], "loan": bool(t.loan), "price": bool(t.price),
-                           "sale": bool(t.sale),
+                           "sale": bool(t.sale), "to_owner": bool(t.to_owner),
                            "paid_by_top": row.get("paid_top", 0.0),            # the part the hundred largest firms paid
                            "received_by_top": row.get("received_top", 0.0)})   # the part they received
         # For the check of the books at the end of the year (Model._check_books).

@@ -1,4 +1,4 @@
-"""Forty-six checks of the model's bookkeeping. They test the arithmetic, not the theory.
+"""Fifty checks of the model's bookkeeping. They test the arithmetic, not the theory.
 
 The core is the part of the code in core.py that keeps the list of firms and does the bookkeeping.
 Differential capitalization is the average capitalization of the largest firms against the average
@@ -61,6 +61,10 @@ firm's. Each check builds a small list of firms or a short run and tests one thi
 - 48: every sale of a firm, a part of a firm or shares is paid in full, with a payer and a receiver, in mergers,
   forced sales, purchases across the border, purchases by funds and insiders' trades; a forced sale moves its
   part of the debt.
+- 49: ages and funds.
+- 50: the sovereign fund holds what it received less what it paid, keeps nothing idle, pays owners for every
+  share it takes, pays the government no more than it holds, keeps each stake within its limit and is given
+  shares in the buyer for its part of a firm that is bought. Owners lay out less by its part of the payout.
 
 Check 6 also tests that the figures a module declares for the workbench are figures it supplies.
 
@@ -3692,6 +3696,120 @@ def check_ages_and_funds():
           f"core's record, and the change shows in every firm that stayed in the list.")
 
 
+def check_sovereign_fund():
+    """50. The sovereign fund, for each source of its money and each mandate. Each year: what the fund holds changed by
+    what the core's record of transfers shows it received less what it paid; it pays out all it held at the start of
+    the year, so it keeps nothing idle; the owners of firms received, as the price of a sale, the capitalization at the
+    start of the year of the parts the fund took; the fund paid the government no more than it held at the start of
+    the year; no stake passes the mandate's limit; when a firm it holds part of is bought, the core gives it shares in
+    the buyer for its part, and its holdings pass into the merged firm. In year 1 owners plan to lay out less on goods
+    than in the same run without the fund, by the fund's part of the payout, and buy no more. A fund with no money and
+    no shares changes nothing. With no other fund in the run, owners save nothing below zero. The core checks the books every year."""
+    import registry
+    from stage2 import starting_ledger
+    from modules.sovereign_funds import SovereignFunds, FUND, ATTRIBUTE, VALUED, WORTH, TO_GOVERNMENT, BOUGHT
+
+    names = list(registry.BASIC) + ["capacity", "sales", "coalitions"]
+
+    def model(fund=None, firms=2000):
+        modules = registry.make(names) + ([fund] if fund is not None else [])
+        m = Model(starting_ledger(1, firms), modules, seed=1)
+        caught = {}
+        settle = m._settle
+
+        def watched(transfers, group, closing=None):
+            # after the year's changes to firms' records and before the year's mergers: the stakes the fund set
+            out = settle(transfers, group, closing)
+            caught["stake"] = m.L.extra[ATTRIBUTE].copy() if ATTRIBUTE in m.L.extra else None
+            caught["closing"] = np.zeros(len(m.L), dtype=bool) if closing is None else closing.copy()
+            caught["ind"] = m.L.ind.copy()
+            return out
+        m._settle = watched
+        return m, caught
+
+    found, carried = {}, 0
+    for funded_by in ("surplus", "none"):
+        for mandate in ("index", "strategic"):
+            fund = SovereignFunds(funded_by=funded_by, mandate=mandate, surplus_part=1.0,
+                                  start_stake=0.02 if funded_by == "none" else 0.0)
+            m, caught = model(fund)
+            L = m.L
+            sales = next(x for x in m.modules if x.name == "sales")
+            bought = to_government = received_all = 0.0
+            for year in range(10):
+                K0 = L.cap()
+                worth0 = L.extra[WORTH]
+                stake0 = np.where(worth0 > 0, L.extra[VALUED] / np.where(worth0 > 0, worth0, 1.0), L.extra[ATTRIBUTE])
+                holds0, value0 = L.holds[FUND], float((stake0 * K0).sum())
+                r = m.step()
+                got = sum(t["paid"] for t in r["transfers"] if t["receiver"] == FUND)
+                gave = sum(t["paid"] for t in r["transfers"] if t["payer"] == FUND)
+                assert abs(L.holds[FUND] - (holds0 + got - gave)) <= 1e-9 * max(holds0 + got + gave, 1.0)
+                assert abs(gave - holds0) <= 1e-9 * max(holds0, 1.0)          # nothing idle
+                paid = sum(t["paid"] for t in r["transfers"] if t["label"] == TO_GOVERNMENT)
+                assert paid <= holds0 * (1 + 1e-12) + 1e-9
+                assert paid <= fund.pays_government * value0 * (1 + 1e-12) + 1e-9
+                # the parts the fund took, against what the core's record says the owners of firms received for them
+                taken = caught["stake"] - stake0
+                assert (taken >= -1e-12).all()                     # the fund never sells
+                sold = [t for t in r["transfers"] if t["label"] == BOUGHT]
+                price = sum(t["paid"] for t in sold)
+                assert all(t["receiver"] == "owners" and t["sale"] and t["paid"] == t["asked"] for t in sold)
+                assert abs(price - float((taken * K0).sum())) <= 1e-9 * max(float(K0.sum()), 1.0)
+                # its holdings pass into merged firms: the worth it set, less that of firms that closed, is what it holds
+                kept = float((caught["stake"] * np.maximum(K0, 0.0))[~caught["closing"]].sum())
+                assert abs(float(L.extra[VALUED].sum()) - kept) <= 1e-9 * max(kept, 1.0)
+                carried += sum(1 for e in L.accounts.get("exchanges", []) if e["receiver"] == FUND and e["value"] > 0)
+                if year > 0:
+                    assert sales.account["owners_saved"] >= -1e-9 * sales.account["offered"]
+                bought += price
+                to_government += paid
+                received_all += got
+                # The fund buys no firm beyond its limit. Under the index mandate no stake passes the limit at all: a
+                # merged firm's stake is the average of two stakes within it. Under the strategic mandate a firm outside
+                # the industries can come to hold part of the fund's stakes when it buys a firm inside them.
+                if mandate == "index":
+                    limit_then = np.full(caught["ind"].size, fund.stake_cap)
+                else:
+                    limit_then = np.where(np.isin(caught["ind"], list(fund.strategic_industries)), fund.strategic_stake, 0.0)
+                assert (caught["stake"][taken > 1e-12] <= limit_then[taken > 1e-12] + 1e-12).all()
+                if mandate == "index":
+                    assert (L.extra[ATTRIBUTE] <= fund.stake_cap + 1e-12).all()
+                    assert (L.extra[VALUED] <= fund.stake_cap * L.extra[WORTH] * (1 + 1e-12) + 1e-12).all()
+            assert bought > 0 and received_all > 0
+            found[(funded_by, mandate)] = (received_all, bought, to_government)
+    assert carried > 0
+
+    def year_one(fund):
+        m, _ = model(fund)
+        r = m.step()
+        m.step()
+        sales = next(x for x in m.modules if x.name == "sales")
+        due = sum(t["paid"] for t in r["transfers"] if t["receiver"] == FUND and t["payer"] == "firms")
+        return due, sales.account
+
+    _, off = year_one(None)
+    _, empty = year_one(SovereignFunds(funded_by="none"))
+    _, by_default = year_one(SovereignFunds())          # the default: no money into the fund, as in the United States
+    due, on = year_one(SovereignFunds(funded_by="none", start_stake=0.02))
+    for a in (empty, by_default):
+        assert a["bought_by_owners"] == off["bought_by_owners"] and a["unsold"] == off["unsold"]
+    assert due > 0
+    # Owners lay out on goods less by the fund's part of the payout, as for any payment into a fund, and buy no more.
+    assert np.isclose(on["paid_into_funds"] - off["paid_into_funds"], due, rtol=1e-12) and on["bought_by_owners"] <= off["bought_by_owners"] * (1 + 1e-12)
+    assert np.isclose(off["owners_short"] - on["owners_short"], due, rtol=1e-9)
+    s, o = found[("surplus", "index")], found[("none", "strategic")]
+    print(f"50. The sovereign fund: with each source of money and each mandate, for 10 years from 2,000 firms, what it "
+          f"holds is what the core's record shows it received less what it paid, it pays out each year all it held at "
+          f"the start, the owners of firms received the price of the parts it took, it paid the government no more "
+          f"than it held, and no stake passed its limit. When firms it held were bought, the core gave it shares in "
+          f"the buyer {carried} times, and its holdings passed into the merged firms. Funded by the whole surplus with "
+          f"the index mandate it received {s[0]:,.0f}, bought shares for {s[1]:,.0f} and paid the government "
+          f"{s[2]:,.0f}; with no new money and the strategic mandate, {o[0]:,.0f}, {o[1]:,.0f} and {o[2]:,.0f}. Owners "
+          f"save nothing below zero. In year 1 a fund with 2 per cent of every firm receives {due:,.2f} of the payout, "
+          f"and owners plan to lay out that much less on goods than without the fund. A fund with nothing, and the default, change nothing.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -3742,4 +3860,5 @@ if __name__ == "__main__":
     check_prices_by_firm()
     check_sales_of_firms()
     check_ages_and_funds()
-    print("All forty-nine checks passed.")
+    check_sovereign_fund()
+    print("All fifty checks passed.")

@@ -106,18 +106,19 @@ The default run gives these figures, averaged over the six seeds:
 
 Seven modules cannot be left out, because another module reads a number they publish: `sabotage`, `debt`, `greenfield`, `resistance`, `boundary_contest`, `regime_consensus` and `second_country`. For the last three, the section gives the changes when the module that can take its place runs instead.
 
-Eight modules change nothing. Without any one of them the run is the same in every year and every seed:
+Nine modules change nothing. Without any one of them the run is the same in every year and every seed:
 
 - `synchronisation`, `plant` and `concentration_measures` are readouts.
+- `sovereign_funds` receives and holds nothing by default (`surplus_part` 0).
 - `owners` records who owns the firms and changes no firm's terms.
 - `policy_rate` and `eruptions` act only when popular resistance reaches 0.3 and 0.4. It never passes 0.23 in these runs.
 - `cross_border` and `currencies` act only across an open border. The border to the second country stays shut in every seed. For the same reason, `second_country` with `mergers` in its place moves no figure by more than the difference between seeds.
 
-Five modules change little:
+Four modules change little:
 
 - `slump_spending` moves no figure by more than the difference between seeds.
 - `energy` moves only popular resistance, from 0.18 to 0.14 without it.
-- `leaders`, `force` and `sovereign_funds` each move two or three figures by small amounts.
+- `leaders` and `force` each move two or three figures by small amounts.
 
 Four modules change the most:
 
@@ -302,7 +303,7 @@ A firm should gain power from what it does or holds, and grow from that. Its siz
 | Labour (27) | Unions are weaker where the top 100 hold the industry. |
 | Household debt (28) | With `finance_holds` off, interest goes more to industries that the top 100 hold. By default finance firms hold the debt and the top 100 only appear in a readout. |
 
-Other rules use size itself rather than the group: price leaders (13) rank firms in size groups scaled to the smallest top-100 firm; protections (23) give a larger firm a stronger tie to government agencies, so a better chance of a grant and a renewal; costs shifted onto others (33) go with a firm's capitalization against the top 100's average; owners (18) let funds buy only the largest firms; and the sovereign fund (38) buys an index of the 100 largest. The fear module (40) and the policy rate module (22) read an index of the top 100's capitalization, and several modules read the top 100's part of all employees (`concentration`).
+Other rules use size itself rather than the group: price leaders (13) rank firms in size groups scaled to the smallest top-100 firm; protections (23) give a larger firm a stronger tie to government agencies, so a better chance of a grant and a renewal; costs shifted onto others (33) go with a firm's capitalization against the top 100's average; and owners (18) let funds buy only the largest firms. The fear module (40) and the policy rate module (22) read an index of the top 100's capitalization, and several modules read the top 100's part of all employees (`concentration`).
 
 Readouts that only measure the top 100, such as differential capitalization, breadth and depth, change nothing in a run.
 
@@ -1645,6 +1646,7 @@ In the basic set only the debt module proposes transfers, and only once the gove
 | A purchase across the border (cross-border ownership module) | The firms of the buying group, by their employees, in the buyer's currency: cash as for a merger, the rest in their shares | The firm's direct owners; a fund keeps its part | The direct part of its worth times 1.45, at the year's exchange rate |
 | A sale back across the border | The local owners of firms, in their own currency | The firms of the foreign group, by their employees | Its worth times 1.45 |
 | Shares bought by funds (owners module) | The two kinds of fund, out of what was paid into them | The direct owners | The worth of the shares |
+| Shares bought by the sovereign fund (module 38) | The fund, out of the money it held at the start of the year | The direct owners | The worth of the shares |
 | Insiders' trades (hype module) | Insiders for what they buy, outsiders for what insiders sell; the core books the difference | The other side | The worth of the shares |
 
 The premium of 0.45 is the average offer premium for US public targets (module 4 gives the source). A payment in the buyer's shares is an exchange of ownership: no money moves, and the core records it with its payer, its receiver and the worth of the shares. In 15,368 US acquisitions by public bidders from 1981 to 2017, purchases of private firms were paid all in cash in 40 per cent of deals, all in shares in 39 per cent and with both in 21 per cent; purchases of subsidiaries in 76, 11 and 12 per cent (Dessaint, Eckbo and Golubov 2024, as reported by Eckbo, Malenko and Thorburn 2025, Table 2). Counting half of a mixed payment as shares, the model has a buyer pay 0.49 of the price of a firm in shares and 0.17 of the price of a part of a firm. A buyer that cannot pay the cash part out of what it keeps after its payout pays the rest in shares too, so lenders lend for a sale only what a buyer's own money falls short of in the account of sales. The core's check of the books at the end of each year finds that every sale was paid in full and that what the payer paid is what the receivers received.
@@ -1713,7 +1715,7 @@ One number in the core is an allowance for rounding and not a rule. A firm that 
 1. A bailout is a guarantee that is never called on. The government never pays out on it, so no tax pays for it, although the literature says that taxpayers bear it.
 2. The price of a takeover has no source. The owners of the buying firms pay it out of their earnings of the year, as they pay a loan, so the firms' earnings do not fall.
 3. The earnings on privatised employees are a markup and are paid in the price. What the government goes on paying to the firms that run a service after a takeover is not in the record.
-4. Two kinds of money still have a side missing: the gain from burdens that firms shift onto later years, which nobody pays, and what the sovereign funds module charges to nobody. Military orders are paid for by tax alone, and no bonds are sold for them.
+4. One kind of money still has a side missing: the gain from burdens that firms shift onto later years, which nobody pays. Military orders are paid for by tax alone, and no bonds are sold for them.
 5. A tax is worked out at the start of the year and collected at the end. When earnings change a great deal in between, the two differ, and the public debt module publishes the amounts asked for and not the amounts paid.
 6. A firm that pays all it has is left with almost no earnings, and its capitalization falls with them. No rule says what should happen to such a firm.
 7. Wage earners lose part of their wages to tax and interest, and nothing in the model responds. The core publishes the loss so that a later rule can use it.
@@ -1856,6 +1858,7 @@ At the start of each year the module works out the account of the year just ende
    - What is left unpaid of each firm's order stays on order for that firm.
 
    For example, a firm of 200 employees has added 100 jobs and orders equipment for 160. Its income is 30, so it pays 0.74 of its usual payout of 13.1, which is 9.7, and buys 20.3 of equipment with the rest. Two other firms kept 20.6 between them, and lenders put it into the first firm's equipment. The firm is neither in the smaller half nor in the largest tenth, so 15.7 is a loan and 4.9 is owners' money. The other 119.1 stays on order. With all firms as one (`by_firm` off), every firm pays out in full, the equipment of all firms shares what is left, and no loan is recorded.
+4b. **A party that owns part of firms is paid that part of their payout.** The sovereign fund (module 38) is one. The money comes out of what firms pay out, so the other owners lay out that much less on goods, as for what they pay into funds. For example, a fund that holds 2 per cent of a firm with a payout of 50 receives 1. In the account, the rise over the year in the money that a government agency such as that fund holds counts as owners' saving (`held_for_owners_by_agencies`): the agency pays it all out the next year, to owners for shares or to the government.
 5. **What is left is unsold.** The unsold part is the unsold amount divided by all that was offered. The wages were paid in full, so the whole loss falls on owners. Their money income for the year is the priced earnings less the unsold amount, plus the interest and other payments that firms and holders of debt received. These payments come from the core's record of transfers. Next year's payout follows that income.
 6. **Each firm loses what its own buyers did not buy.** A firm's loss is what it offered less what buyers spent with it. Four buyers spend: consumers (wage earners, and owners out of what they are paid), buyers of equipment (new equipment and the equipment replaced), the government, and firms for their other outlays.
    - **Each industry sells to these buyers in its own mix**, taken from the US input-output tables (see "Who buys from whom" below). Each buyer spends on each industry in proportion to what the industry offers, weighted by the industry's part of that buyer's purchases. So when firms build less, the industries that sell equipment lose most.
@@ -5834,113 +5837,133 @@ Name in the model: `sovereign_funds`
 
 ### What it is about
 
-Some governments hold shares in large corporations through an investment fund of their own, called a sovereign wealth fund. The module adds one such fund. It asks what a government does differently once it is itself an owner of the largest firms.
+Some governments own parts of companies through an investment fund of their own, called a sovereign wealth fund. The module adds one such fund. It asks what a government does differently once it owns part of the largest firms.
 
-Think of the fund that Norway built from its oil income, or the funds of Abu Dhabi and Singapore. Each holds a small part of thousands of companies around the world. Each is judged as any investment fund is judged: did it do better than the market average?
+Norway's fund receives the state's income from oil and gas and holds a small part of thousands of companies. Singapore's and China's funds are built from government surpluses. Temasek, the Public Investment Fund of Saudi Arabia and Mubadala of Abu Dhabi hold large or controlling stakes in a few companies. The module can run the last two kinds. A fund fed by oil waits on issue #117, which will give industries real names.
 
-In the model the government agency that runs the fund is judged in the same way. When its fund falls behind the average, it removes obstacles to the mergers of the largest firms, because mergers are what lift those firms above the average.
+The fund is a government agency with money of its own. Every payment to and from it has a payer and a receiver.
 
 ### What the theory says
 
-The book, chapter 13, "The state of capital" and its section "Sovereign owners?"; chapter 14, "Differential accumulation"; chapter 12, a note on the price of oil and a passage on indirect ownership. Joseph Baines and Sandy Brian Hager, "From Passive Owners to Planet Savers?" (2022), for one figure.
-
-Chapter 13 asks how far "the various organs of government have been conditioned, habituated and shaped by the logic of capital". It gives the sovereign wealth fund as an illustration:
+The book, chapter 13, "The state of capital" and its section "Sovereign owners?"; chapter 14, "Differential accumulation"; chapter 12, a note on the price of oil.
 
 - What came before the funds: "Traditionally, capitalist governments treated their foreign reserves as a buffer for securing imports and protecting the currency. Consequently, the extra money was usually 'parked' in liquid foreign government bonds."
-- How the funds arose: "Massive shifts in the global distribution of income gave rise to a significant concentration of foreign currency assets". "These piles of cash made the lure of capital too difficult to resist, as a result of which many governments started to invest their holdings through a new institution: the 'sovereign wealth fund'".
-- Their size: "By 2006, sovereign wealth funds had amassed assets estimated at $2.5 trillion — representing 10 per cent of all institutionally held investments in the world and nearly 1.5 per cent of all global financial assets." A forecast had them exceeding "the sum total of global reserves by as much as 50 per cent" by 2015.
-- The funds are not a government intrusion into the market: "By setting up and managing sovereign wealth funds, governments are further integrating, if not locking themselves, into the larger architecture of capitalist power."
-- The book quotes an official of Abu Dhabi, who lists the principles of that government's funds as "maximizing risk-adjusted returns, relative to well-established market indices; taking a long-term view; avoiding leverage; and investing in a well-diversified portfolio". He says that the main fund holds "minority stakes in companies that have included no control rights".
-- The book adds that "there is (still) no means of preventing governments from using their assets in line with their policy goals", but "it is not clear how their investment and divestment decisions would differ from the business-as-usual policies of ExxonMobil, Bechtel or Samsung".
+- How the funds arose: "Massive shifts in the global distribution of income gave rise to a significant concentration of foreign currency assets — first in the hands of oil-producing countries, and more recently also in the coffers of Asian governments". "These piles of cash made the lure of capital too difficult to resist, as a result of which many governments started to invest their holdings through a new institution: the 'sovereign wealth fund'".
+- What they buy: the book quotes an official of Abu Dhabi on "maximizing risk-adjusted returns, relative to well-established market indices; taking a long-term view; avoiding leverage; and investing in a well-diversified portfolio", with "minority stakes in companies that have included no control rights".
+- What it means: "By setting up and managing sovereign wealth funds, governments are further integrating, if not locking themselves, into the larger architecture of capitalist power." And "it is not clear how their investment and divestment decisions would differ from the business-as-usual policies of ExxonMobil, Bechtel or Samsung".
 
-Chapter 14 states the test that every owner faces: "Every investment is stacked against its own group benchmark — and, in the abstract, against the global benchmark", and "the goal is not to maximize but to exceed, not to meet but to beat". A benchmark is the average that an investment is measured against.
+Chapter 14 states the test that every owner faces: "the goal is not to maximize but to exceed, not to meet but to beat".
 
-A note in chapter 12 says that the value of the sovereign wealth funds of oil-producing governments "swells and contracts with the ups and downs of petroleum prices".
+A note in chapter 12 says that the value of the funds of oil-producing governments "swells and contracts with the ups and downs of petroleum prices".
 
-Baines and Hager report that "effective control can be exercised with stakes as low as five percent". That is a threshold for control over a corporation. Neither they nor the book give it as a limit on what a sovereign fund holds.
+### How real funds work
 
-These sources give no rule for how fast a government buys. They do not say which acts of government change once a government is an owner.
+- **Who owns them.** The Santiago Principles define a sovereign wealth fund as "owned by the general government" (International Forum of Sovereign Wealth Funds, "What is a SWF?").
+- **Norway's money.** "The government's net cash flow from petroleum activities has been transferred to the fund each year" (Norwegian Petroleum, "Management of revenues").
+- **Norway's spending.** The government spends "only its expected real return – currently estimated to 3 %" (the same page). The Ministry of Finance lowered the estimate from 4 to 3 per cent in 2017.
+- **Norway's holdings.** The fund owns "almost 1.5 percent of all shares in the world's listed companies" (Norges Bank Investment Management, "About the fund"). Its benchmark has been 70 per cent equities since 2017 (Ministry of Finance).
+- **Norway's limit.** "The equity portfolio may not be invested in more than 10 per cent of the voting shares in an individual company" (Norges Bank, Investment Mandate, last amended 6 February 2019, section 3.2, paragraph 10).
+- **Controlling stakes.** Temasek's Singapore companies are ones "in which we typically hold a shareholding interest of at least 20%" (Temasek Review, "Strategy"). The Public Investment Fund holds 62 per cent of Saudi Telecom (stc annual report 2025). Mubadala held 77.05 per cent of GlobalFoundries on 31 March 2026 (Schedule 13G).
 
 ### What the module does each year
 
-The module adds one government agency. It holds a reserve of money and a fund of shares. The shares are small parts of the 100 firms with the highest capitalization, which the book uses as its measure of dominant capital: the largest firms and their allies in government.
+1. **It judges the fund on the past year.** The verdict is the growth in the value of the shares the fund held, less the growth of the average capitalization of all firms. New money is not counted as growth. A fund that grew by 5 per cent while the average grew by 8 per cent has failed.
+2. **It pays the government.** The fund pays the government 3 per cent of its value, out of the money it holds at the start of the year. If it holds less, it pays what it holds, and the module reports the shortfall. It never borrows and never sells to pay.
+3. **It buys shares with all the rest of that money.** It pays the owners of firms the capitalization of the parts it buys, as the funds of the owners module do. What it buys depends on the mandate (see below). It sells nothing.
+4. **It receives money during the year.** It holds that money until it spends it the next year:
+   - its part of each firm's payout to owners, which the sales module (module 11) pays it;
+   - with the surplus as its source, the government's money to spare, up to what the fund can still invest.
+5. **A fund that trails wears down roadblocks.** Roadblocks are the model's name for the obstacles that resistance puts in the way of mergers. The module averages the verdict over the last five years. If the average is below zero, it publishes a number: 0.3, times the part of the fund's assets held as shares at the start of the year, times how far the fund trails. A fund that trails by 5 per cent a year or more counts as trailing completely. The resistance module (module 8) lowers the roadblocks by that number times their level.
 
-1. **It judges the fund on the past year.** The verdict is the growth in the value of the shares the fund held, less the growth of the average capitalization of all firms. New money put into the fund is not counted as growth. A fund that grew by 5 per cent while the average grew by 8 per cent has failed. A fund that shrank by 2 per cent while the average shrank by 6 per cent has succeeded.
-2. **The reserve receives the year's income.** The reserve is held in government bonds and earns the normal rate of return, which is 5 per cent unless another module changes it. It also receives 0.3 per cent of the earnings of all firms, and the earnings that belong to the fund's shares.
-3. **The fund sells what has left the top 100.** When a firm drops out of the 100 largest, the fund sells its whole stake in it, and the money returns to the reserve.
-4. **The government agency moves a tenth of the reserve into shares.** The fund buys the same additional part of every one of the 100 largest firms, so it spends on each in proportion to its capitalization. It never holds more than 5 per cent of any firm. Money that finds no room under that limit stays in the reserve.
-5. **A merger extends the stake.** When one of the 100 buys another firm, the fund's stake covers the whole merged firm.
-6. **A fund that trails makes the government agency wear down roadblocks.** Roadblocks are the model's name for the obstacles that resistance puts in the way of mergers. The module averages the verdict over the last five years. If the average is below zero, it publishes a number: 0.3, times the part of the agency's assets that is held as shares, times how far the fund trails. A fund that trails by 5 per cent a year or more counts as trailing completely. The resistance module (module 8) then lowers the roadblocks by that number times their level. A fund that beats the average does nothing to the roadblocks.
-7. **It reports.** The table under "What it reads from other modules and what it gives them" lists the numbers.
+A firm that closes takes the fund's stake with it. When a firm the fund holds part of is bought, the core gives the fund shares in the buyer for its part (Ledger.add_stakes). The fund's stake in the merged firm is then its stakes in both firms, valued at their capitalization at the start of the year, over the worth of both. For example, a stake of 10 per cent in a buyer worth 900 and of 5 per cent in a target worth 100 become 9.5 per cent of the merged firm, worth 1,000.
 
-The module changes no price, no earnings, no employment and no capitalization. The only thing it records on a firm is the part of that firm which the fund holds.
+**Where the money comes from** (`funded_by`):
 
-**An example.** The reserve holds 1,000. All firms together earn 20,000 in the year, and the fund's shares earn 30.
+- **"surplus"**, the default. When the government has money to spare in a year, it pays the fund the part `surplus_part` of it before it repays any debt. The money to spare is what the government holds from earlier years, plus the year's taxes and other receipts less its spending. Taxes that the debt module collects to repay the holders of the debt are left out. The government pays the fund only out of what it has left after its other payments, so it never pays more than it holds. It pays the fund no more than the fund can still invest: the room left under each firm's limit after the year's buying, valued at the firm's capitalization. The rest of the surplus repays debt as any surplus does. In a year with no surplus the fund gets nothing new.
+- **"none"**. No new money comes in. The fund lives on what its shares pay.
+- **An oil take** waits on issue #117. The coalitions module (module 16) labels oil and arms firms together, so the model cannot yet tell oil firms apart.
 
-- The reserve receives 5 per cent of 1,000 in interest, which is 50. It receives 0.3 per cent of 20,000, which is 60. It receives the 30 from the shares. It now holds 1,140.
-- The government agency moves a tenth, 114, into shares, if there is room under the limit of 5 per cent of each firm.
-- Over the last five years the fund's shares have grown by 3 per cent a year less than the average firm. The fund trails by 0.03 ÷ 0.05 = 0.6 of the full amount.
-- Shares are 40 per cent of the agency's assets. The number it publishes is 0.3 × 0.4 × 0.6 = 0.072.
-- If roadblocks stand at 0.25, the resistance module lowers them by 0.072 × 0.25 = 0.018 in the year.
+With any source, the fund can start with a part of every firm (`start_stake`, 0 by default).
+
+**What it buys** (`mandate`):
+
+- **"index"**, the default. The fund buys the same additional part of every firm, new firms included, so it spends on each in proportion to its capitalization. No stake passes 10 per cent (`stake_cap`). Money that finds no room is spent on the firms that still have room.
+- **"strategic"**. The fund buys towards half of every firm (`strategic_stake`) in three industries (`strategic_industries`), the same additional part of each, and buys nothing else.
+
+Money that finds no room because every firm the fund may buy is at its limit, the fund pays to the government in the same year. The government spends it or repays its debt, as it does with any money it receives. The fund keeps nothing idle: at a year end it holds only what it received in that year. The one exception is the price of a stake in a firm that closes in the year, which nobody receives. The fund keeps that money until the next year.
+
+**Owners do not spend what the fund holds.** The fund's part of each firm's payout comes out of what owners lay out on goods, as what owners pay into funds does (sales module, module 11). The price it pays owners for shares is no income to them, so they do not spend it on goods either.
+
+**What owners saved.** In the sales account, what owners had is less by the fund's part of the payout. The fund pays out all it holds the next year, to owners for shares or to the government, which repays owners or spends it. So the account counts the rise over the year in the money the fund holds as owners' saving, held for them by the fund (`held_for_owners_by_agencies`). Without it, `owners_saved` would be below 0 by that rise. The money that the funds of the owners module hold is not counted in this way.
+
+**An example.** At the start of the year the fund holds 100 of money and shares worth 2,000. The firms it may buy are worth 50,000 and all have room.
+
+- It pays the government 3 per cent of 2,000, which is 60. It has 40 left.
+- It buys 40 ÷ 50,000 = 0.08 per cent more of every firm. The owners of a firm worth 500 receive 0.40.
+- During the year its shares pay it 70, and the government has 30 to spare, which it pays the fund. The fund ends the year with 100.
+- Owners paid the fund 70 and received 40 for shares. They buy 30 less than they would have.
 
 ### Settings
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `levy` | 0.003 | The part of the earnings of all firms that the reserve receives each year | This model's own choice |
-| `lure` | 0.10 | The part of the reserve that is moved into shares each year | This model's own choice |
-| `stake_cap` | 0.05 | The largest part of any one firm that the fund holds | A plain setting. Baines and Hager give 5 per cent as the lowest stake that gives control over a corporation. The module uses the figure for something else: a limit that keeps the fund below control. |
-| `index_size` | 100 | How many of the largest firms the fund buys | This model's own choice. It is the book's count for dominant capital. |
+| `funded_by` | "surplus" | Where the money comes from: "surplus" or "none" | This model's own choice among the kinds of fund above |
+| `surplus_part` | 0 | The part of the government's money to spare that it pays the fund, up to what the fund can invest | 0 as in the United States, which has no national fund and repays debt with a surplus: the surpluses of 1998 to 2001 cut the debt held by the public by $452.8 billion (Congressional Research Service, RS20645). With 0 the fund receives and holds nothing. 1 as in Chile and Singapore. Chile's Fiscal Responsibility Law of 2006 sends the effective fiscal surplus into the Pension Reserve Fund, up to 0.5 per cent of last year's GDP, and the rest into the Economic and Social Stabilization Fund (Ministry of Finance of Chile). In Singapore, budget surpluses add to the past reserves, invested by GIC, the Monetary Authority of Singapore and Temasek (Ministry of Finance of Singapore). A country with no fund, such as the United States, repays debt with a surplus, which is 0. |
+| `start_stake` | 0 | The part of every firm the fund holds at the start, for which it pays nothing | This model's own choice |
+| `mandate` | "index" | What the fund buys: "index" or "strategic" | This model's own choice |
+| `stake_cap` | 0.10 | The largest part of any firm the index fund holds | Norway's limit of 10 per cent of the voting shares in one company (Norges Bank, Investment Mandate, section 3.2) |
+| `strategic_stake` | 0.5 | The stake the strategic fund buys towards | This model's own choice. The stakes reported above run from 20 to 77 per cent. |
+| `strategic_industries` | 0, 20 and 40 | The industries the strategic fund buys | This model's own choice: the resource industries of the nature module, in the oil and arms sector |
+| `pays_government` | 0.03 | The part of its value the fund pays the government each year | Norway's fiscal rule since 2017: spending follows the expected real return of 3 per cent |
 | `judged_over` | 5 | The number of years over which the verdict is averaged | This model's own choice. It represents "taking a long-term view". |
 | `full_shortfall` | 0.05 | A fund that trails the average by this much a year counts as trailing completely | This model's own choice |
-| `relief` | 0.3 | The part of the roadblocks that the government agency wears down in a year when all its assets are shares and the fund trails completely. At 0 the module only reports. | This model's own choice |
+| `relief` | 0.3 | The part of the roadblocks worn down in a year when all the fund's assets are shares and it trails completely. At 0 the module only reports. | This model's own choice |
 
 ### What it reads from other modules and what it gives them
 
-It reads each firm's earnings and capitalization, and the normal rate of return. It reads nothing that another module publishes.
+It reads each firm's capitalization and earnings, the money the fund holds, and the core's record of last year's transfers. The sales module pays it its part of each firm's payout.
 
-It publishes nine numbers.
+It publishes these numbers.
 
 | Name in the code | What it is | Who reads it |
 |---|---|---|
-| `sovereign_relief` | The number from step 6 | The resistance module (module 8). It reads 0 when this module is off. |
-| `sovereign_verdict` | The verdict on the past year from step 1 | Nobody |
+| `sovereign_relief` | The number from step 5 | The resistance module (module 8). It reads 0 when this module is off. |
+| `sovereign_verdict` | The verdict on the past year | Nobody |
 | `sovereign_part` | The fund as a part of all capitalization | Nobody |
-| `sovereign_stake_top` | The fund's part of the 100 largest firms | Nobody |
+| `sovereign_stake_top` | The fund's part of the 100 largest firms. No rule uses it. | Nobody |
 | `sovereign_dk` | The fund's value divided by the average capitalization of a firm | Nobody |
 | `sovereign_rank` | The rank the fund would have if it were a firm | Nobody |
-| `sovereign_reserve` | The reserve as a part of all capitalization | Nobody |
-| `sovereign_dependence` | The part of the government agency's assets that is held as shares | Nobody |
-| `sovereign_income_from_shares` | The part of its yearly income that comes from its shares | Nobody |
+| `sovereign_money` | The money the fund held at the start of the year, as a part of all capitalization | Nobody |
+| `sovereign_dependence` | The part of the fund's assets held as shares at the start of the year | Nobody |
+| `sovereign_income_from_shares` | The part of last year's receipts that its shares paid | Nobody |
+| `sovereign_received` | What the fund received last year, as a part of all income | Nobody |
+| `sovereign_paid_government` | What the fund pays the government this year, as a part of all income | Nobody |
+| `sovereign_shortfall` | What it could not pay the government, as a part of all income | Nobody |
+| `sovereign_unspent` | Money that found no shares because every firm it may buy is at its limit, which the fund pays the government, as a part of all income | Nobody |
 
 ### What it changes in the default run
 
-Left out of the default run from 30,000 firms over 60 years, seeds 0 to 5, it changes these figures. Each gives the average without the module, then with it:
+By default (`surplus_part` 0) the fund receives nothing and holds nothing, so it wears down no roadblocks. In the default run from 30,000 firms over 60 years, seeds 0 to 5, unemployment over the last 20 years is 4.9 per cent and 673 firms close a year, against 4.9 per cent and 667 with the earlier version of this module, whose reserve received money that nobody paid. Without that money nothing reaches the resistance module, which is the only difference: the earlier module with `relief` at 0 gives the same run, to the last digit, in seed 0.
 
-- employees bought each year 1.00 per cent against 1.08 per cent
-- openness of the national boundary 0.07 against 0.25
-
-Its own figures, averaged over the last 20 years and the six seeds: fund's share of capitalization 2.3 per cent; fund's reserve 7.6 per cent.
+With `surplus_part` at 1 (seed 0), the fund holds 9.1 per cent of all capitalization in year 60. Over the last 20 years it pays the government 0.41 per cent of all income a year. At a year end it holds at most 1.6 per cent of a year's income. Unemployment over the last 20 years is 5.0 per cent, against 4.8 per cent by default, and 809 firms close a year, against 679. Differential capitalization in year 60 is 97, against 134.
 
 "What each module changes in the default run", near the start of this file, says how these figures were measured.
 
 ### What is known to be wrong or untested
 
-- **The sources supply the outline and no rule.** They supply the reserve held in government bonds, the move into shares, buying by an index, the minority stakes, the test against a benchmark, and the statement that governments lock themselves into the order of capital. Every number is this model's own.
-- **Step 6 as a whole is this model's own.** The book says that the decisions of such an owner would not differ from business as usual. It does not name roadblocks or any other act of government.
-- **Feeding the reserve from the earnings of firms is this model's own.** The book speaks of foreign currency received by the governments of exporting countries, and the model has one country unless the second country module runs.
-- **The fund is judged against the average of all firms.** That is a choice. The fund is nearly the same thing as the list of firms it buys, so it could not be judged against that list.
-- **Nobody pays the money the reserve receives.** It is taken from no firm and from no wage, because the model has no taxes of this kind.
+- **The surplus is paid in the year it arises.** The government repays its debt with any surplus in the same year, so it never holds money to pay the fund later.
+- **A government that pays its surplus into the fund repays no debt with it.** With `surplus_part` at 1, only the taxes collected to repay the holders reduce the debt.
+- **Money the fund cannot invest may not return to spending.** The fund pays it to the government the next year. In a year with a surplus the government repays debt with it, and owners do not spend repayments.
+- **A merger does not count the premium in the fund's stake.** The core gives the fund shares worth its part of the price, premium included. The stake in the merged firm counts the two firms at their capitalization.
+- **The fund buys from the owners of firms as a class.** It pays them in full for the parts it takes. A firm that closes in the same year takes the part with it.
+- **There is no oil take yet.** It waits on issue #117.
 - **The fund's buying does not raise the price of shares.**
 - **There is one government agency.** The funds of different governments cannot be judged against each other.
 - **The fund does not cross a border** when the second country module is on.
 - **This module and the module on who owns the firms do not know of each other.**
-- **A merger gives the fund a stake in the bought firm without payment.** It does the same for every owner of the buyer. The buyer pays the bought firm's owners, but the fund is not paid for its own stake in the firm bought, because its reserve is not a party in the core's record.
-- **The reserve is not set against the government's debt** that the debt module (module 2) reports.
-- **That difference may not be the rule's doing.** It all grows from a few years of lower roadblocks around 1930. Module 7, which chooses between buying firms and raising prices, remembers twenty years, and a difference that grows so much from so small a cause may owe more to that memory than to this rule.
-- **The sector boundary opened no further** than without the module.
-
-What should happen: the fund should reach its limit of 5 per cent of the 100 largest firms within a few years, because those firms are small at the start. After that the fund's part of all capitalization should follow the top 100's part. The verdict should be close to the differential accumulation of the top 100, which is the book's name for their growth against the average, because the fund holds the top 100. It should be favourable during a wave of mergers and unfavourable during a period of stagflation. The government agency should wear roadblocks down only during and just after a period. Lower roadblocks should let mergers resume sooner and let boundaries open a little further. More mergers should raise concentration, and that should bring the next period sooner.
+- **Without the sales module the fund receives nothing from its shares.** No other module works out a payout.
+- **Step 5 as a whole is this model's own.** The book says that the decisions of such an owner would not differ from business as usual. It does not name roadblocks or any other act of government.
+- **The fund is judged against the average of all firms.** The index fund is nearly the same thing as the list of firms, so it could not be judged against that list.
 
 ---
 

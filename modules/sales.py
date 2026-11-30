@@ -287,6 +287,12 @@ payer and a receiver, paid in full in the year of the sale (core.py). This modul
   - What owners pay into funds (owners module) comes out of what firms pay out to them, so they lay out
     that much less on goods. What wage earners pay into funds comes out of what they have, as a tax does.
   - A fund or other party that holds money keeps what it is paid and does not spend it on goods.
+  - A party that owns part of firms and is paid that part of their payout, such as the sovereign fund
+    (module 38), is paid it out of what firms pay out to owners (`pay_owning_parties`). The other owners
+    receive that much less, so they lay out that much less on goods, as for what owners pay into funds.
+    The rise over the year in the money that a government agency holds, such as the sovereign fund,
+    counts as owners' saving (`owners_saved`), held for them by the agency: the agency pays all of it
+    out the next year, to owners for shares or to the government, which repays owners or spends it.
 
 WHO BUYS FROM WHOM
 
@@ -555,6 +561,7 @@ class Sales:
         self.payout_follows = payout_follows   # part of the gap between what owners are paid and the paid-out part of the last income that closes in a year
         self.payout = None              # what owners are paid and lay out in a year, in years of the wage
         self.carried = {WAGE_EARNERS: 0.0, GOVERNMENT: 0.0}   # money that found no goods to buy last year
+        self.agencies_held = 0.0        # the money agencies held at the end of the year before the year accounted
         self.dk, self.share = [], []    # differential capitalization and the capitalist share, year by year
         self.account = {}               # the last account, in money
 
@@ -643,6 +650,15 @@ class Sales:
         sold_for = float(mine.get("sale_received", 0.0))
         bought_for = float(mine.get("sale_paid", 0.0))
         into_funds = float(mine.get("price_paid", 0.0)) - bought_for
+        # A party's part of each firm's payout, paid to it as an owner (pay_owning_parties), comes out of the payout too.
+        to_owning = sum(row.get("paid_to_owners", 0.0) for row in A.get("transfers", {}).values())
+        into_funds += to_owning
+        # The rise over the year in the money that agencies hold: owners' saving, held for them until the agency pays it out.
+        if flows:
+            held_now = sum(float(flows[p].get("holds") or 0.0) for p in sorted(flows) if p in L.agencies)
+            agencies_rise, self.agencies_held = held_now - self.agencies_held, held_now
+        else:
+            agencies_rise = 0.0
         as_price -= float(mine.get("price_received", 0.0)) - float(mine.get("price_paid", 0.0))
         sales_to_firms = sum(row.get("sales_to_firms", 0.0) for row in A.get("transfers", {}).values())
 
@@ -735,7 +751,7 @@ class Sales:
         self.sold = self.sell(L, asked, spent, unsold)
         beyond = float(self.sold["beyond"].sum())
         income = priced - unsold + beyond + to_firms + holders     # owners' money income of the year
-        had = income - borrowed + repaid - lent - beyond - as_price   # what owners had, after what they lent, were repaid and paid as a price
+        had = income - borrowed + repaid - lent - beyond - as_price - to_owning   # what owners had, after what they lent, were repaid, paid as a price and paid owning parties
         # What is paid out to owners moves part of the way toward the paid-out part of the year's income.
         # What firms kept is the result: what owners earned less what was paid out to them.
         self.payout += self.payout_follows * (self.paid_out * income / wage - self.payout)
@@ -743,7 +759,8 @@ class Sales:
                 "bought_by_wage_earners": by_wages, "bought_by_government": by_government,
                 "bought_by_owners": by_owners, "bought_by_firms": outlays, "unsold": unsold,
                 "wage_earners_had": has_wages, "government_had": has_government,
-                "owners_had": had, "owners_income": income, "owners_saved": had - by_owners,
+                "owners_had": had, "owners_income": income, "owners_saved": had - by_owners + agencies_rise,
+                "held_for_owners_by_agencies": agencies_rise, "paid_to_owning_parties": to_owning,
                 "owners_short": max(on_goods + ordered - by_owners, 0.0), "lent_to_firms": beyond,
                 "paid_into_funds": into_funds, "owners_sold_for": sold_for, "owners_bought_for": bought_for,
                 "owners_outlay": outlay, "kept": income - outlay, "building": building, "building_ordered": ordered,
@@ -888,7 +905,28 @@ class Sales:
                     SetAttribute(UNCOVERED, uncovered, self.name)]
         if total > 0:
             changes.append(ScaleComponent(PRICE_CUT, 1.0 - price_cut, self.name))
-        return changes + holding + by_firm + self.pay_out_of_work(L)
+        return changes + holding + by_firm + self.pay_out_of_work(L) + self.pay_owning_parties(L, asked)
+
+    def pay_owning_parties(self, L, asked):
+        """A party that owns part of firms and named its parts with Ledger.add_party (`owns`), such as the sovereign fund,
+        receives that part of each firm's payout. With the payout worked out firm by firm, it is each firm's own payout.
+        Otherwise it is the firm's part of all firms' payout, in proportion to the earnings it priced for. The money
+        comes out of the payout, so the firms' earnings do not fall and the other owners receive that much less
+        (Transfer, `to_owner`)."""
+        if not L.owned_parts or not len(L):
+            return []
+        if self.firm is not None:
+            payout = np.maximum(self.firm["paid"], 0.0)
+        else:
+            priced = np.maximum(L.n * asked, 0.0)
+            firms = max(self.payout, 0.0) * L.shared["wage"]
+            payout = firms * priced / priced.sum() if priced.sum() > 0 else np.zeros(len(L))
+        out = []
+        for p, attribute in sorted(L.owned_parts.items()):
+            due = np.clip(L.extra[attribute], 0.0, 1.0) * payout
+            if due.sum() > 0:
+                out.append(Transfer(f"payout to {p}", payer=due, receiver=p, source=self.name, to_owner=True))
+        return out
 
     def hold_back(self, L, s, dominant):
         """Production held back firm by firm (`held_by_firm`). Each firm of dominant capital keeps its price and holds
