@@ -104,7 +104,7 @@ class BoundaryContest:
         self.top = top                    # kept so that saved runs still load; no rule uses it
 
     def start(self, L):
-        L.add_component(COST, self.name)
+        L.add_component(COST, self.name, market_wide=False)
         return {"pressure": 0.0, "boundary_push": 0.0, "boundary_hold": 0.0}
 
     def sway(self, L):

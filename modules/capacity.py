@@ -72,11 +72,13 @@ from modules.costcutting import CUT
 
 PLANT = "plant in place"                  # job capacity at normal utilization assuming last year's orders were paid in full
 ORDERED = "plant ordered"                 # job capacity ordered last year (before deducting unpaid orders)
+STARTUP_ORDERED = "startup plant ordered" # initial startup job capacity ordered last year
 DEEP = "plant for cuts"                   # cost-cutting equipment (in job-equivalents) assuming last year's orders were paid in full
 DEEP_ORDERED = "plant for cuts ordered"   # cost-cutting equipment ordered last year
 EMPLOYED = "employees when equipment was counted"   # prior-year employees (plus privatised arrivals) for lagged utilization readouts
-SPLIT = (PLANT, ORDERED, DEEP, DEEP_ORDERED, EMPLOYED)   # firm attributes split proportionally on partial divestitures
+SPLIT = (PLANT, ORDERED, STARTUP_ORDERED, DEEP, DEEP_ORDERED, EMPLOYED)   # firm attributes split proportionally on partial divestitures
 UNPAID = "plant ordered not paid for"                    # firm-level unpaid job-equipment orders set by the sales module
+UNPAID_STARTUP = "startup plant ordered not paid for"    # firm-level unpaid initial startup job orders set by the sales module
 UNPAID_CUTS = "plant for cuts ordered not paid for"      # firm-level unpaid cost-cutting orders set by the sales module
 
 
@@ -116,6 +118,21 @@ def cuts_ordered(L):
     return order if unpaid is None else order + unpaid
 
 
+def startup_jobs_ordered(L):
+    """Initial startup jobs ordered this year (de novo entrants plus re-queued unpaid startup jobs), or None if inactive."""
+    if PLANT not in L.extra:
+        return None
+    held = plant_held(L)
+    jobs = np.maximum(L.n - held, 0.0)
+    split_kids = np.zeros(len(L), dtype=bool)
+    for child, _, _, _ in L.accounts.get("split_from", ()):
+        split_kids[child] = True
+    fresh = (L.extra[PLANT] == 0.0) & (L.extra[EMPLOYED] == 0.0) & (L.n > 0) & ~split_kids
+    unpaid = _unpaid(L, UNPAID_STARTUP, STARTUP_ORDERED)
+    carry = np.zeros(len(L)) if unpaid is None else np.minimum(unpaid, jobs)
+    return np.where(fresh, jobs, carry)
+
+
 class Capacity:
     name = "capacity"
     reads = ()                    # also inspects privatisation_jobs, plant_unpaid, and cost-cutting attributes when present
@@ -134,6 +151,7 @@ class Capacity:
     def start(self, L):
         L.add_attribute(PLANT, L.n.copy(), 0.0, adds=True, owner=self.name)
         L.add_attribute(ORDERED, 0.0, 0.0, adds=True, owner=self.name)
+        L.add_attribute(STARTUP_ORDERED, 0.0, 0.0, adds=True, owner=self.name)
         L.add_attribute(DEEP, 0.0, 0.0, adds=True, owner=self.name)
         L.add_attribute(DEEP_ORDERED, 0.0, 0.0, adds=True, owner=self.name)
         L.add_attribute(EMPLOYED, L.n.copy(), 0.0, adds=True, owner=self.name)
@@ -143,6 +161,7 @@ class Capacity:
         paid_plant = plant_held(L)
         employees = L.n
         new_orders = np.maximum(employees - paid_plant, 0.0)
+        startup_orders = startup_jobs_ordered(L)
         idle_plant = np.maximum(paid_plant - employees, 0.0)
         next_plant = employees + idle_plant * (1.0 - self.wear)
 
@@ -170,6 +189,7 @@ class Capacity:
         return [
             SetAttribute(PLANT, next_plant, self.name),
             SetAttribute(ORDERED, new_orders, self.name),
+            SetAttribute(STARTUP_ORDERED, startup_orders, self.name),
             SetAttribute(DEEP, next_cuts, self.name),
             SetAttribute(DEEP_ORDERED, cut_orders, self.name),
             SetAttribute(EMPLOYED, counted_employees, self.name),

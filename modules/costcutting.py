@@ -149,7 +149,7 @@ class CostCutting:
         return self.gap * settle / (2.0 * 0.5 * (low + high))
 
     def start(self, L):
-        L.add_component(EDGE, self.name)
+        L.add_component(EDGE, self.name, market_wide=False)
         L.add_component(COST, self.name, kind="cost")
         L.add_attribute(CUT, 0.0, 0.0, adds=True, owner=self.name)
         L.add_attribute(OWN_EDGE, 1.0, 1.0, owner=self.name)

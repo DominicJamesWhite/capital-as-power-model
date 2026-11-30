@@ -17,8 +17,19 @@ employer firms are founded at 8 to 14 per cent of firms a year. With the setting
 of an industry bars that part of the founding of new firms there.
 
 A new firm is staffed out of the year's new employment of the small firms of its industry and
-takes nobody from an existing firm. It starts with the part of its industry's markup that any firm
-can have, and with no premium or other income that it does not hold.
+takes nobody from an existing firm. It starts at the wage in force when it enters (`entry_wage`,
+on), with its industry's unconcerted market-wide markup plus `newcomer_share` (`0.0` by default)
+of the industry's firm-specific markup advantages, and with no hold-on-buyers premium or other
+income that it does not hold. In US Census manufacturing data, entrants have slightly higher
+physical productivity than mature plants yet only 41 per cent of their demand at a given price,
+so they charge lower average prices and markups than incumbents (Foster, Haltiwanger and Syverson
+2008, 2016); in UK universal company filings, entrants earn roughly a quarter less operating
+return on assets than 5-to-10-year-old firms (Warusawitharana 2012); and in the US Census Annual
+Survey of Entrepreneurs (2014), 27.3 per cent of employer firms under 2 years old made losses
+against 18.2 to 19.0 per cent at 11 years or older. Bank credit cuts (`lenders_cut` from the
+failure module) and non-bank owners' cash (`owners_money` from the sales module) limit how many
+new firms can be financed (`credit_limits_entry`, on; `bank_entry_share` 0.37, Robb and Robinson
+2010, Tables 4 and 7).
 
 The buyers of a firm that closed (the failure module) turn to the firms left in its industry,
 which hire for them the next year in proportion to their size. The book says that "the number
@@ -43,7 +54,7 @@ import csv
 from functools import lru_cache
 from pathlib import Path
 import numpy as np
-from core import Scale, Found, Set, Publish, acts_in_concert
+from core import BASE, Scale, Found, Set, Publish, acts_in_concert
 from modules.sales import held_back
 
 DATA = Path(__file__).resolve().parent.parent / "data"
@@ -95,7 +106,8 @@ class Greenfield:
     }
 
     def __init__(self, new_firm_share=0.35, new_firm_size=0.15, taken_on=1.0, taken_by_top=True, floor=0.005,
-                 census_sizes=True, entry_by_bodies=False):
+                 census_sizes=True, entry_by_bodies=False, newcomer_share=0.0, entry_wage=True,
+                 credit_limits_entry=True, bank_entry_share=0.37, startup_job_cost=0.66):
         self.entry_by_bodies = entry_by_bodies   # True: the part of an industry that a body holds bars that part of the founding of new firms; False: bodies bar none of it
         self.census_sizes = census_sizes       # True: each new firm's size is drawn from the Census table of new firms; False: every new firm has new_firm_size
         if census_sizes:
@@ -105,6 +117,11 @@ class Greenfield:
         self.taken_by_top = taken_by_top       # True: the firms that act together take on their part too, in proportion to size; False: only the other firms do
         self.new_firm_size = new_firm_size     # size of a new firm with census_sizes off, as a fraction of the working population for each firm in the first year (the average firm if everybody had work)
         self.floor = floor                       # unemployment cannot fall below this
+        self.newcomer_share = newcomer_share     # share of its industry's firm-specific markup advantages a new firm starts with (0.0: market-wide markup only; 1.0: whole industry stacking markup)
+        self.entry_wage = entry_wage             # True: set a new firm's dimensionless base markup directly so same-year wage rises do not erode it; False: fix money earnings at the start-of-year wage
+        self.credit_limits_entry = credit_limits_entry   # True: bank lending cuts (`lenders_cut`) and depleted `owners_money` limit new-firm founding; False: finance never limits founding
+        self.bank_entry_share = bank_entry_share         # formal bank-credit share of first-year startup capital (Robb and Robinson 2010, Tables 4 and 7: $39,850 / $109,016 = 0.37)
+        self.startup_job_cost = startup_job_cost         # startup capital per initial job in years of the economy-wide wage (Census ASE 2014: $31,898 per employee / $48,465 SUSB mean pay = 0.66)
         self.founded = 0      # new firms founded so far in this run
         self.withheld = 0     # new firms that the rounding asked for and the year's hiring could not staff
 
@@ -161,7 +178,15 @@ class Greenfield:
         entry = A["entry_open"] if self.entry_by_bodies else np.ones(k)
         entry = entry * A.get("protection_open", 1.0)             # protections bar entry (another module); 1 without it
         entry = entry * A.get("nature_open", 1.0)                 # owners of nature bar entry too (another module); 1 without it
+        if self.credit_limits_entry:
+            lcut = float(np.clip(A.get("lenders_cut", 0.0), 0.0, 1.0))
+            entry = entry * max(0.0, 1.0 - self.bank_entry_share * lcut)
         to_new = np.where(up & ~dominant, jobs * self.new_firm_share * entry[ind], 0.0)
+        if self.credit_limits_entry and A.get("money_stocks_on", 0.0) > 0 and to_new.sum() > 0:
+            owners_avail = max(float(A.get("owners_money", 0.0)), 0.0)
+            nb_per_emp = max(0.0, 1.0 - self.bank_entry_share) * self.startup_job_cost * L.shared["wage"]
+            if nb_per_emp > 0 and to_new.sum() * nb_per_emp > owners_avail:
+                to_new = to_new * (owners_avail / (to_new.sum() * nb_per_emp))
         # A new firm is measured against the working population for each firm, not against the people whom
         # existing firms still employ: what it takes to enter an industry does not shrink when the firms
         # in it dismiss people.
@@ -204,23 +229,35 @@ class Greenfield:
             n_j = np.maximum(np.bincount(ind, n, k), 1e-12)
             EH = L.earnings() * L.h
             total = int(count.sum())
-            # A new firm starts with the part of its industry's markup that any firm can have, averaged
-            # over the industry's employees. It takes no part of a premium that depends on a hold on buyers
-            # (a protection, a size premium, a hold on wants) and no other income, because it holds
-            # none of these. The module hands the core the earnings per employee that this markup
-            # gives at the wage of the start of the year, and the core places them in the new
-            # firm's base markup. Every other component of the new firm takes its starting value.
-            # The figure is an amount of money fixed at the start of the year: in a year
-            # when the wage rises, the new firm's markup is lower by the rise.
-            # The core works out the new firm's price from the wage and that markup, so no price
-            # is handed over. A new firm starts with no named cost of any module.
-            stacking = n * (L.shared["wage"] * L.stacking_markup())   # earnings from the part of the markup that any firm can have
-            changes.append(Found(
-                employees=sizes,
-                epe=(np.bincount(ind, stacking, k) / n_j)[where],
-                hype=np.ones(total),
-                risk=np.full(total, EH.sum() / (EH / L.d).sum()),      # the average risk
-                industry=where, source=self.name))
+            # A new firm starts with its industry's unconcerted market-wide markup plus `newcomer_share` of the
+            # industry's firm-specific multiplying advantages, and with no hold-on-buyers premium or other income.
+            # With `entry_wage` on, it hands the core its dimensionless base markup directly so that a wage rise during
+            # the year does not erode its markup.
+            all_m = np.bincount(ind, n * L.stacking_markup(), k) / n_j
+            if self.newcomer_share >= 1.0:
+                start_m = all_m[where]
+            else:
+                mm = L.market_markup()
+                free = ~dominant
+                free_n = np.bincount(ind[free], n[free], k)
+                free_m = np.bincount(ind[free], (n * mm)[free], k)
+                every_mm = np.bincount(ind, n * mm, k) / n_j
+                mkt_m = np.where(free_n > 0, free_m / np.maximum(free_n, 1e-12), every_mm)
+                start_m = (mkt_m + self.newcomer_share * (all_m - mkt_m))[where]
+            if self.entry_wage:
+                changes.append(Found(
+                    employees=sizes,
+                    epe=None,
+                    hype=np.ones(total),
+                    risk=np.full(total, EH.sum() / (EH / L.d).sum()),      # the average risk
+                    industry=where, source=self.name, components={BASE: start_m}))
+            else:
+                changes.append(Found(
+                    employees=sizes,
+                    epe=L.shared["wage"] * start_m,
+                    hype=np.ones(total),
+                    risk=np.full(total, EH.sum() / (EH / L.d).sum()),      # the average risk
+                    industry=where, source=self.name))
         return changes
 
     def draw_sizes(self, given, hiring, unit, rng):

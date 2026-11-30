@@ -284,12 +284,16 @@ changes is which firms pay out and which firms' equipment is bought.
     rest is owners' money put in. The failure module adds the part lent to the firm's debt. What
     lenders lend for prices and for equipment together is no more than what firms and holders had for
     equipment. This follows from the rule.
-  - A firm founded the year before, buying its first equipment, borrows `debt_part`, 0.54. This is the
-    part of their first year's money that US firms founded in 2004 owed as debt of every kind (Kauffman
-    Firm Survey: Robb and Robinson, "The capital structure decisions of new firms", Review of Financial
-    Studies, 2014; working paper 2010, table 4: outside debt 43.9, inside debt 5.8 and owners' personal
-    debt 4.6 per cent). The source counts the owners' own personal loans as debt; the model puts all of
-    it on the firm.
+  - A firm founded the year before, buying its first equipment, orders `startup_job_cost` (`0.66` years of the
+    economy-wide wage per initial job: US Census Annual Survey of Entrepreneurs 2014 mean startup capital
+    `$165,549` across `5.19` employees, `$31,898` per employee = `1.00` of young-firm pay, divided by 2014 Census
+    SUSB mean employer pay `$48,465`) rather than `job_cost` (`1.6` years of the wage for mature corporate
+    expansion), raises that startup capital externally (`startup_external`, on) rather than out of post-entry
+    profits, and borrows `debt_part`, 0.54, with non-bank owners putting in the remaining 0.46 as equity. `debt_part` is the part of their first year's money that US
+    firms founded in 2004 owed as debt of every kind (Kauffman Firm Survey: Robb and Robinson, "The capital
+    structure decisions of new firms", Review of Financial Studies, 2014; working paper 2010, table 4: outside
+    debt 43.9, inside debt 5.8 and owners' personal debt 4.6 per cent). The source counts the owners' own
+    personal loans as debt; the model puts all of it on the firm.
   - An established firm borrows by its size (`debt_by_size`, on). Firms are ranked each year by the
     equipment each holds. A firm in the smaller half borrows `small_debt_part`, 0.47; one in the
     largest tenth `large_debt_part`, 0.86; one in between `middle_debt_part`, 0.76. The figures come
@@ -434,7 +438,7 @@ from core import (ScaleComponent, SetComponent, SetAttribute, Publish, Transfer,
                   WAGE_EARNERS, GOVERNMENT, OWNERS, RETIRED, ROUNDING, PAID_AS_PRICE, PAID_FOR_FIRMS,
                   FIRM_NET_CASH, PAID_TO_OWNERS)
 from industries import buyer_mix, finance_industries
-from modules.capacity import plant_held, cuts_held, cuts_ordered
+from modules.capacity import plant_held, cuts_held, cuts_ordered, startup_jobs_ordered
 
 # The part of a firm's markup given up by cutting its price for want of sales, as far as no later
 # rise has restored it. A later rise of the firm's markup, from any rule, restores this component
@@ -482,13 +486,13 @@ _HAS_BANK = "bank share of new loans"
 _LENDER_CUT = "lender credit cut"
 _GOV_BUYERS = "government agencies that buy"
 # The jobs of each firm's order, and the equipment for cuts, that nobody paid for: these stay on order (capacity module).
-from modules.capacity import UNPAID, UNPAID_CUTS     # noqa: E402
+from modules.capacity import UNPAID, UNPAID_STARTUP, UNPAID_CUTS     # noqa: E402
 # Attributes for production held back firm by firm (`held_by_firm`). Each is in jobs, so that a buyer that adds its
 # targets' values holds back the average of their parts, weighted by employees.
 HOLD = "jobs held back for unsold goods"       # the employees a firm holds back next year for its own unsold goods
 HOLD_OF = "employees when jobs were held back"  # the firm's employees in the year it reckoned them
 SEEK = "employees sought by buying"             # the employees a firm seeks by buying in place of jobs it held back
-PARTS = (PAYOUT, UNPAID, UNPAID_CUTS, HOLD, HOLD_OF, SEEK)   # the attributes that a part of a firm takes with it when it is sold
+PARTS = (PAYOUT, UNPAID, UNPAID_STARTUP, UNPAID_CUTS, HOLD, HOLD_OF, SEEK)   # the attributes that a part of a firm takes with it when it is sold
 
 
 def _part_of_employees(L, name):
@@ -552,7 +556,10 @@ class Sales:
                  replaced=0.08, plant_waits=True, by_firm=True, pays_below=1.0, growing_pays=0.74, debt_part=0.54,
                  debt_by_size=True, small_debt_part=0.47, middle_debt_part=0.76, large_debt_part=0.86,
                  switching=3.9, named=True, held_by_firm=True, money_stocks=True, owners_save=0.15,
-                 firm_deposit_share=0.27, wage_deposit_share=0.20, opening_deposits_share=0.224):
+                 firm_deposit_share=0.27, wage_deposit_share=0.20, opening_deposits_share=0.224,
+                 startup_job_cost=0.66, startup_external=True):
+        self.startup_job_cost = startup_job_cost    # initial startup capital per job in years of the wage (Census ASE 2014: $31,898 / $48,465 SUSB mean pay = 0.66; None: use `job_cost`)
+        self.startup_external = startup_external    # True: initial startup equipment is raised externally (`debt_part` debt, rest owner equity, Robb and Robinson 2010) rather than out of year-1 operating profit
         self.money_stocks = money_stocks          # keep stocks of money for firms and parties, with bank deposit creation and repayment
         self.owners_save = owners_save            # part of payouts saved into `owners_money` rather than spent on consumer goods (Saez and Zucman 2016: 0.36 total less 0.25 corporate saving, over 0.75 paid out)
         self.firm_deposit_share = firm_deposit_share      # part of opening deposits held by firms (Financial Accounts, Z.1, 2019Q4: 0.27)
@@ -624,7 +631,7 @@ class Sales:
         if self.by_firm:
             # A buyer pays out what both firms paid, owes both loans and has both orders. A new firm pays nothing
             # until its payout has grown toward the paid-out part of its income.
-            for name in (PAYOUT, PLANT_LENT, PRICE_LENT, UNPAID, UNPAID_CUTS):
+            for name in (PAYOUT, PLANT_LENT, PRICE_LENT, UNPAID, UNPAID_STARTUP, UNPAID_CUTS):
                 L.add_attribute(name, 0.0, 0.0, adds=True, owner=self.name)
         # Registered before any module starts, so that every module's first reading of prices includes it.
         each = self.replaced * self.job_cost
@@ -736,11 +743,23 @@ class Sales:
         # equipment did not already hold need equipment: people taken back on into idle equipment need none.
         # A job whose equipment owners had no money for last year is still on order (capacity module).
         held = plant_held(L)
-        added = float(A.get("jobs_created", 0.0)) if held is None else float(np.maximum(n - held, 0.0).sum())
-        # The equipment for last year's cost cuts, and the part of it still on order, in jobs of standard equipment.
         cuts = cuts_ordered(L)
         for_cuts = 0.0 if cuts is None else float(cuts.sum())
-        ordered = building = self.job_cost * wage * (added + for_cuts)
+        if held is None:
+            added = float(A.get("jobs_created", 0.0))
+            ordered = building = self.job_cost * wage * (added + for_cuts)
+            jobs = s_jobs = cut_jobs = s_order = order = None
+        else:
+            jobs = np.maximum(n - held, 0.0)
+            s_jobs = startup_jobs_ordered(L)
+            if s_jobs is None or self.startup_job_cost is None:
+                s_jobs = np.zeros(len(L))
+                s_order = np.zeros(len(L))
+            else:
+                s_order = s_jobs * (self.startup_job_cost * wage)
+            cut_jobs = np.zeros(len(L)) if cuts is None else cuts
+            order = s_order + self.job_cost * wage * ((jobs - s_jobs) + cut_jobs)
+            ordered = building = float(order.sum())
         # The equipment replaced, which firms priced for and bought from firms. Net building, as the national accounts
         # count it, is all building less the wear of all equipment: idle equipment wears out too and is not replaced.
         replacement = float((n * wage * L.components.get(REPLACED, 0.0)).sum())
@@ -754,9 +773,6 @@ class Sales:
             # order of equipment is at most `pays_below` times its income of last year; otherwise it pays the part
             # `growing_pays` of it. Holders of debt pay out of the interest they receive as owners do. A firm that paid
             # a price pays it before it pays its owners: it pays out no more than its earnings less the price.
-            jobs = np.maximum(n - held, 0.0)
-            cut_jobs = np.zeros(len(L)) if cuts is None else cuts
-            order = self.job_cost * wage * (jobs + cut_jobs)
             usual = np.maximum(L.extra[PAYOUT], 0.0) if self.payout_holders is not None else n * asked
             if self.payout_holders is None:
                 self.payout_holders = 0.0
@@ -773,8 +789,8 @@ class Sales:
             price = np.where(price > ROUNDING * np.maximum(gross, earned), price, 0.0)
             paid = np.where(price > 0, np.minimum(paid, np.maximum(earned - price, 0.0)), paid)
             outlay = float(paid.sum()) + max(self.payout_holders, 0.0) * wage
-            self.firm = {"jobs": jobs, "cut_jobs": cut_jobs, "order": order, "usual": usual, "paid": paid, "pays": pays,
-                         "held": held}
+            self.firm = {"jobs": jobs, "startup_jobs": s_jobs, "startup_order": s_order, "cut_jobs": cut_jobs,
+                         "order": order, "usual": usual, "paid": paid, "pays": pays, "held": held}
 
         # What each bought. Wage earners and the government spend all they have. If that is more than
         # everything offered, each buys in proportion and keeps the rest of its money for next year.
@@ -906,18 +922,28 @@ class Sales:
 
         # 3. Planned payouts and equipment orders.
         held = plant_held(L)
-        added = float(A.get("jobs_created", 0.0)) if held is None else float(np.maximum(n - held, 0.0).sum())
         cuts = cuts_ordered(L)
         for_cuts = 0.0 if cuts is None else float(cuts.sum())
-        ordered = self.job_cost * wage * (added + for_cuts)
+        if held is None:
+            added = float(A.get("jobs_created", 0.0))
+            ordered = self.job_cost * wage * (added + for_cuts)
+            jobs = s_jobs = cut_jobs = s_order = order = None
+        else:
+            jobs = np.maximum(n - held, 0.0)
+            s_jobs = startup_jobs_ordered(L)
+            if s_jobs is None or self.startup_job_cost is None:
+                s_jobs = np.zeros(count)
+                s_order = np.zeros(count)
+            else:
+                s_order = s_jobs * (self.startup_job_cost * wage)
+            cut_jobs = np.zeros(count) if cuts is None else cuts
+            order = s_order + self.job_cost * wage * ((jobs - s_jobs) + cut_jobs)
+            ordered = float(order.sum())
         replacement = float((n * wage * L.components.get(REPLACED, 0.0)).sum())
         idle = 0.0 if held is None else float(np.maximum(held - n, 0.0).sum())
         outlay = max(self.payout, 0.0) * wage
         self.firm = None
         if self.by_firm and held is not None:
-            jobs = np.maximum(n - held, 0.0)
-            cut_jobs = np.zeros(count) if cuts is None else cuts
-            order = self.job_cost * wage * (jobs + cut_jobs)
             usual = np.maximum(L.extra[PAYOUT], 0.0) if self.payout_holders is not None else n * asked
             if self.payout_holders is None:
                 self.payout_holders = 0.0
@@ -931,8 +957,8 @@ class Sales:
             price_o = np.where(price_o > ROUNDING * np.maximum(gross, earned), price_o, 0.0)
             paid = np.where(price_o > 0, np.minimum(paid, np.maximum(earned - price_o, 0.0)), paid)
             outlay = float(paid.sum()) + max(self.payout_holders, 0.0) * wage
-            self.firm = {"jobs": jobs, "cut_jobs": cut_jobs, "order": order, "usual": usual, "paid": paid, "pays": pays,
-                         "held": held}
+            self.firm = {"jobs": jobs, "startup_jobs": s_jobs, "startup_order": s_order, "cut_jobs": cut_jobs,
+                         "order": order, "usual": usual, "paid": paid, "pays": pays, "held": held}
             target_priv = max(float(paid.sum()) - to_owning, 0.0)
             w_priv = np.maximum(paid - to_owner_firm, 0.0)
             want_priv_div = (target_priv * w_priv / w_priv.sum() if w_priv.sum() > 0
@@ -997,7 +1023,13 @@ class Sales:
             m_own_for_plant = max(m_own_after_adv - min(eff_on_g, m_own_after_adv), 0.0)
             if self.firm is not None:
                 order_v = self.firm["order"]
-                first_cap = np.minimum(order_v, cash1)
+                if self.startup_external:
+                    last_p = L.extra[LAST_PRICE]
+                    new_f = (last_p <= 0) & (last_p > 0).any()
+                    internal_order = np.where(new_f, np.maximum(order_v - self.firm["startup_order"], 0.0), order_v)
+                else:
+                    internal_order = order_v
+                first_cap = np.minimum(internal_order, cash1)
                 lack_cap = order_v - first_cap
                 ext_ratio = 1.0 - d_p * has_bank * (1.0 - lender_cut)
                 max_ext = lack_cap * ext_ratio
@@ -1344,7 +1376,9 @@ class Sales:
             self.payout_holders += self.payout_follows * (self.paid_out * holders / wage - self.payout_holders)
             return [SetAttribute(PAYOUT, usual, self.name), SetAttribute(PLANT_LENT, lent_part, self.name),
                     SetAttribute(PRICE_LENT, price_lent, self.name),
-                    SetAttribute(UNPAID, unpaid * f["jobs"], self.name), SetAttribute(UNPAID_CUTS, unpaid * f["cut_jobs"], self.name),
+                    SetAttribute(UNPAID, unpaid * f["jobs"], self.name),
+                    SetAttribute(UNPAID_STARTUP, unpaid * f["startup_jobs"], self.name),
+                    SetAttribute(UNPAID_CUTS, unpaid * f["cut_jobs"], self.name),
                     Publish("payers_part", float(f["pays"].mean()) if len(L) else 0.0, self.name),
                     Publish("plant_lent_part", float(loans.sum() / bought_all) if bought_all > 0 else 0.0, self.name),
                     Publish("plant_debt_part", self.plant_debt, self.name)]
@@ -1359,7 +1393,13 @@ class Sales:
         base = np.maximum(after, 0.0)
         part = min(1.0, have / base.sum()) if base.sum() > 0 else 0.0
         money = part * base                             # each firm's own money for equipment, after its own price
-        first = np.minimum(order, money)
+        if self.startup_external:
+            last_p = L.extra[LAST_PRICE]
+            new_f = (last_p <= 0) & (last_p > 0).any()
+            internal_order = np.where(new_f, np.maximum(order - f["startup_order"], 0.0), order)
+        else:
+            internal_order = order
+        first = np.minimum(internal_order, money)
         # Firms buy no more equipment with their own money than the account found for building. The money for
         # equipment and to lend can be more than that when owners received the price of firms and shares they sold.
         if first.sum() > bought_all > 0:
@@ -1402,7 +1442,9 @@ class Sales:
         self.payout_holders += self.payout_follows * (self.paid_out * holders / wage - self.payout_holders)
         return [SetAttribute(PAYOUT, usual, self.name), SetAttribute(PLANT_LENT, lent_part, self.name),
                 SetAttribute(PRICE_LENT, price_lent, self.name),
-                SetAttribute(UNPAID, unpaid * f["jobs"], self.name), SetAttribute(UNPAID_CUTS, unpaid * f["cut_jobs"], self.name),
+                SetAttribute(UNPAID, unpaid * f["jobs"], self.name),
+                SetAttribute(UNPAID_STARTUP, unpaid * f["startup_jobs"], self.name),
+                SetAttribute(UNPAID_CUTS, unpaid * f["cut_jobs"], self.name),
                 Publish("payers_part", float(f["pays"].mean()) if len(L) else 0.0, self.name),
                 Publish("plant_lent_part", float(loans.sum() / bought_all) if bought_all > 0 else 0.0, self.name),
                 Publish("plant_debt_part", self.plant_debt, self.name)]

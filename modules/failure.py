@@ -462,7 +462,11 @@ class Failure:
                  term=7.5, patience=3, restructuring_risk=0.5, reorganising=4.8, top=100, zombie_years=3, zombie_age=10,
                  owners_give_up=True, owners_span=5, outside_part=0.325, loss_cut=7.5, equity_part=0.113,
                  funding_rate=0.188, household_funding=0.60, margin_in_sales=True,
-                 purpose_borrowing=True, deposit_funding=True):
+                 purpose_borrowing=True, deposit_funding=True,
+                 startup_debt=True, startup_job_cost=0.66, startup_debt_part=0.54):
+        self.startup_debt = startup_debt              # when the sales module does not supply `PLANT_LENT`, put a newborn firm's initial debt (`startup_debt_part` of `startup_job_cost` per job) onto its book in its first year
+        self.startup_job_cost = startup_job_cost
+        self.startup_debt_part = startup_debt_part
         self.purpose_borrowing = purpose_borrowing    # firms roll over maturing debt up to `lends` and borrow above their existing debt only for cash needs; False: borrow automatically up to `lends` when sales grow
         self.deposit_funding = deposit_funding        # open lenders' deposit funding moves one for one with bank deposit creation and repayment; False: reset each year to 1 - `equity_part` of loans held
         self.margin_in_sales = margin_in_sales        # the lending margin is part of what finance industries sell, not an addition to it (BEA: financial services furnished without payment)
@@ -626,6 +630,14 @@ class Failure:
         adv = np.zeros(len(L)) + L.extra.get(UNCOVERED, 0.0)
         if PLANT_LENT in L.extra:
             adv = adv + L.extra[PLANT_LENT]
+        elif self.startup_debt and self.seen > 0 and AGE in L.extra:
+            split_kids = np.zeros(len(L), dtype=bool)
+            for child, _, _, _ in L.accounts.get("split_from", ()):
+                split_kids[child] = True
+            fresh = (L.extra[AGE] == 0.0) & (L.n > 0) & ~split_kids
+            if fresh.any():
+                c_mult = 1.0 if credit is None else credit
+                adv = adv + np.where(fresh, self.startup_debt_part * self.startup_job_cost * L.shared["wage"] * L.n * c_mult, 0.0)
         if PRICE_LENT in L.extra:
             adv = adv + L.extra[PRICE_LENT]
         short = short_repay + adv

@@ -277,7 +277,7 @@ class Coalitions:
 
     def start(self, L):
         L.add_attribute("coalition", self.firm_labels(L), UNSET)
-        L.add_component(PREMIUM, self.name)      # the war premium: this module's part of the markup. It multiplies the other parts
+        L.add_component(PREMIUM, self.name, market_wide=False)      # the war premium: this module's part of the markup. It multiplies the other parts
         L.add_attribute(WAR, 0.0, 0.0, owner=self.name)
         self._prev_war = None
         self._prev_w = None

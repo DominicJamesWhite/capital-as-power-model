@@ -102,7 +102,7 @@ class Stagflation:
         self.wage_lag = 0.0                 # remaining log gap between past concerted price rises and wages
 
     def start(self, L):
-        L.add_component(LEAD, self.name)
+        L.add_component(LEAD, self.name, market_wide=False)
         if self.wage_catch_up > 0:
             L.add_attribute(AHEAD, 0.0, 0.0, owner=self.name)
         return {"crisis": 0.0, "inflation_push": 0.0}

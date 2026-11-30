@@ -673,6 +673,8 @@ class Component:
                                     # (below it if negative); it is part of the wage bill (see Ledger.wage_bill)
     zero_sum: bool = False          # markup component in an overlap group only: moves earnings between the firms of an
                                     # industry and leaves each industry's total priced markup unchanged (see Model._balance_overlap_groups)
+    market_wide: bool = True        # markup component only: True for an industry-wide price condition that newcomers inherit in full,
+                                    # False for an advantage built up by specific firms
 
 
 def group_value(values, part, discounts_overlap=False):
@@ -904,7 +906,7 @@ class Ledger:
 
     def add_component(self, name, owner, kind="markup", group=None, default=None, values=None,
                       paid_from_wages=False, transfers=False, bought_from_firms=False, unpriced=False, wages=False,
-                      zero_sum=False):
+                      zero_sum=False, market_wide=None):
         """Register a component of earnings per employee. A module calls this in its start().
 
         kind    "markup" (neutral value 1), "income" (neutral value 0, in money per employee) or
@@ -928,6 +930,8 @@ class Ledger:
                 wage bill, so wage earners receive it (wage_bill, own_pay).
         zero_sum  priced markup component in an overlap group only: moves earnings between the open
                 firms of an industry and leaves each industry's total priced markup unchanged.
+        market_wide  markup component only: True for an industry-wide condition (defaults to True when
+                `group is None`, False in a group), False for a firm-specific advantage.
         The base markup exists from the start; registering it gives it its owner."""
         if kind not in ("markup", "income", "cost"):
             raise LedgerError(f"component '{name}': kind must be 'markup', 'income' or 'cost'")
@@ -952,9 +956,10 @@ class Ledger:
             raise LedgerError(f"component '{name}': only a cost component that is not laid out on what firms sell can be pay")
         if zero_sum and (kind != "markup" or group is None or unpriced):
             raise LedgerError(f"component '{name}': only a priced markup component in an overlap group can be zero_sum")
+        is_market_wide = (kind == "markup" and group is None) if market_wide is None else bool(market_wide)
         self.info[name] = Component(kind, owner, neutral, neutral if default is None else float(default),
                                     group, bool(paid_from_wages), bool(transfers), bool(bought_from_firms),
-                                    bool(unpriced), bool(wages), bool(zero_sum))
+                                    bool(unpriced), bool(wages), bool(zero_sum), is_market_wide)
         start = neutral if values is None else values
         self.components[name] = np.broadcast_to(np.asarray(start, dtype=float), self.n.size).copy()
         if group is not None:
@@ -1011,6 +1016,26 @@ class Ledger:
             if c.kind == "markup" and c.group is None:
                 out = out * self.components[name]
         return np.broadcast_to(np.asarray(out, dtype=float), self.n.size)
+
+    def market_markup(self):
+        """Each firm's multiplying markup stripped of firm-specific multiplying advantages (`cost-cutting edge`,
+        `stagflation lead` and `war premium`). Worked out from `stacking_markup()` and un-netted standing attributes so
+        that `Model._net` never alters it."""
+        sm = self.stacking_markup()
+        s_rel = np.ones(self.n.size)
+        if "standing cost edge" in self.extra:
+            s = self.extra["standing cost edge"]
+            k = self.sector_of.size
+            lvl = np.bincount(self.ind, self.n * s, k) / np.maximum(np.bincount(self.ind, self.n, k), 1e-12)
+            s_rel = np.where(lvl[self.ind] > 0, s / np.maximum(lvl[self.ind], 1e-300), 1.0)
+        lead = np.zeros(self.n.size)
+        cap = np.log1p(np.maximum(sm, 0.0))
+        for attr in ("ahead of wages", "war gain"):
+            if attr in self.extra:
+                lead = lead + np.clip(self.extra[attr], 0.0, cap)
+        lead = np.minimum(lead, cap)
+        base_sm = np.where(lead > 0.0, np.maximum((1.0 + sm) * np.exp(-lead) - 1.0, 1e-300), sm)
+        return np.maximum(base_sm / np.maximum(s_rel, 1e-300), 1e-300)
 
     def other_income(self, only_outside_wages=False):
         """Other income per employee: the sum of the income components. With only_outside_wages,
