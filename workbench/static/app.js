@@ -456,6 +456,21 @@ function openFolderMenu(g, anchor, focus) {
 // ================================================ line chart
 // Year labels: every 5, 10 or 20 years, to suit the length of the run.
 const yearStep = span => span <= 30 ? 5 : span <= 70 ? 10 : 20;
+function snapFlat(lo, hi) {
+  if (hi - lo <= Math.max(Math.abs(lo), Math.abs(hi), 1) * 1e-9) { const mid = Math.abs(lo + hi) < 1e-9 ? 0 : (lo + hi) / 2; return [mid, mid]; }
+  return [lo, hi];
+}
+function linearTicks(lo, hi, n) {
+  const span = hi - lo;
+  if (!(span > 0) || !isFinite(span)) return isFinite(lo) ? [lo] : [];
+  const raw = span / n, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(st => st >= raw) || 10 * mag;
+  const k0 = Math.ceil(lo / step - 1e-9), k1 = Math.floor(hi / step + 1e-9);
+  if (!(step > 0) || !isFinite(step) || !Number.isSafeInteger(k0) || !Number.isSafeInteger(k1)) return [+lo.toPrecision(12)];
+  const out = [];
+  for (let k = k0; k <= k1 && out.length <= n * 4; k++) out.push(+(k * step).toPrecision(12));
+  return out;
+}
 function lineChart(cfg) {
   const W = cfg.width || 400, H = cfg.height || 170, L = 44, R = 8, T = 8, B = 22;
   const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
@@ -465,7 +480,11 @@ function lineChart(cfg) {
   if (!all.length) return svg;
   let lo = cfg.fixed ? cfg.fixed[0] : Math.min(...all), hi = cfg.fixed ? cfg.fixed[1] : Math.max(...all);
   if (cfg.zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
-  if (!cfg.log && !cfg.fixed) { const pad = (hi - lo) * 0.06 || Math.abs(hi) * 0.1 || 1; lo = (lo >= 0 && lo - pad < 0) ? 0 : lo - pad; hi += pad; }
+  if (!cfg.log && !cfg.fixed) {
+    [lo, hi] = snapFlat(lo, hi);
+    const pad = (hi - lo) * 0.06 || Math.abs(hi) * 0.1 || 1;
+    lo = (lo >= 0 && lo - pad < 0) ? 0 : lo - pad; hi += pad;
+  }
   const x0 = Math.min(...years), x1 = Math.max(...years);
   const f = cfg.log ? Math.log10 : v => v;
   const flo = f(lo), fhi = f(hi) === f(lo) ? f(lo) + 1 : f(hi);
@@ -473,11 +492,10 @@ function lineChart(cfg) {
   const ty = v => T + (1 - (f(v) - flo) / (fhi - flo)) * (H - T - B);
   let ticks = [];
   if (cfg.log) { for (let e = Math.floor(flo); e <= Math.ceil(fhi); e++) for (const m of [1, 2, 5]) { const v = m * 10 ** e; if (v >= lo * 0.999 && v <= hi * 1.001) ticks.push(v); } if (ticks.length > 6) ticks = ticks.filter(v => /^1/.test(String(v))); }
-  else { const raw = (hi - lo) / 4, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(st => st >= raw);
-    for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) ticks.push(+v.toFixed(10)); }
+  else ticks = linearTicks(lo, hi, 4);
   for (const v of ticks) {
     svg.append(s("line", { x1: L, x2: W - R, y1: ty(v), y2: ty(v), class: "gridline" }));
-    const t = s("text", { x: L - 6, y: ty(v) + 3, "text-anchor": "end" }); t.textContent = cfg.unit === "pct" ? Math.round(v * 1000) / 10 + "%" : fmt(v, "num"); svg.append(t);
+    const t = s("text", { x: L - 6, y: ty(v) + 3, "text-anchor": "end" }); t.textContent = cfg.unit === "pct" ? +(v * 100).toPrecision(10) + "%" : fmt(v, "num"); svg.append(t);
   }
   if (cfg.zero && lo < 0 && hi > 0) svg.append(s("line", { x1: L, x2: W - R, y1: ty(0), y2: ty(0), class: "axisline" }));
   const ys = yearStep(x1 - x0);
@@ -968,11 +986,11 @@ function spark(series, w, h, opts = {}) {
   const v = s("svg", { viewBox: `0 0 ${w} ${h}`, preserveAspectRatio: "none" });
   const all = series.flatMap(x => x.values).filter(x => x != null && isFinite(x));
   if (!all.length) return v;
-  let lo = Math.min(...all), hi = Math.max(...all);
+  let [lo, hi] = snapFlat(Math.min(...all), Math.max(...all));
   if (opts.zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
   if (hi === lo) { hi += 1; lo -= 1; }
   const n = Math.max(...series.map(x => x.values.length));
-  const X = i => i / (n - 1) * w, Y = y => h - 2 - (y - lo) / (hi - lo) * (h - 4);
+  const X = i => i / (n - 1 || 1) * w, Y = y => h - 2 - (y - lo) / (hi - lo) * (h - 4);
   if (opts.zero) v.append(s("line", { x1: 0, x2: w, y1: Y(0), y2: Y(0), stroke: css("--axis"), "stroke-width": 1, "vector-effect": "non-scaling-stroke" }));
   for (const x of series) {
     let d = "", pen = false;
@@ -1104,10 +1122,7 @@ $("mp-year").addEventListener("input", e => { MS.year = +e.target.value; renderM
 const EXP_FIGS = ["dk", "breadth", "depth", "unemployment", "capital_share", "resistance"];
 function niceTicks(lo, hi, n, log) {
   if (log) { const out = []; for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++) for (const m of [1, 2, 5]) { const v = m * 10 ** e; if (v >= lo * 0.999 && v <= hi * 1.001) out.push(v); } return out.length > n + 1 ? out.filter(v => /^1/.test(String(v))) : out; }
-  const raw = (hi - lo) / n, p = 10 ** Math.floor(Math.log10(raw)), f = raw / p;
-  const step = (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p;
-  const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-6; v += step) out.push(+v.toFixed(10));
-  return out;
+  return linearTicks(lo, hi, n);
 }
 function extent(key, lists) {
   const f = FIG[key];
@@ -1116,8 +1131,9 @@ function extent(key, lists) {
   for (const l of lists) for (const [, v] of l) if (v != null && isFinite(v) && (!f.log || v > 0)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
   if (!isFinite(lo)) return [0, 1];
   if (f.log) return [lo / 1.15, hi * 1.15];
+  [lo, hi] = snapFlat(lo, hi);
   if (f.unit === "pct" || lo >= 0) lo = Math.min(lo, 0);
-  return [lo, hi + ((hi - lo) * 0.06 || 1)];
+  return [lo, hi + ((hi - lo) * 0.06 || Math.abs(hi) * 0.1 || 1)];
 }
 function xchart(svgEl, opts) {
   const { key, lines, bands = [], yDom, compact } = opts, f = FIG[key];
