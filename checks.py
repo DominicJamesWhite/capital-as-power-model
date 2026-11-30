@@ -76,7 +76,7 @@ Run from the folder that holds this file:
 import numpy as np
 from core import (Ledger, Model, Scale, SetComponent, ScaleComponent, MoveMarkup, Merge, Found, Set, Publish, Transfer, LedgerError,
                   readouts, top_positions, group_value, squeeze, lend_to_government, HOLD_ON_BUYERS, BASE, WAGE_EARNERS, GOVERNMENT,
-                  LENT, REPAID, WriteOff, OWNERS)
+                  LENT, REPAID, WriteOff, OWNERS, dominant_positions)
 
 
 def make_ledger(count=3000, seed=1):
@@ -1010,7 +1010,7 @@ def check_failure():
     """Firms that fail: what each firm owes, how its debt is carried, who closes, and what the books show afterwards."""
     from stage2 import starting_ledger
     import registry
-    from modules.failure import Failure, DEBT, INTEREST, UNDER, OUTSIDE, TO_LENDERS, TO_OUTSIDE
+    from modules.failure import Failure, DEBT, INTEREST, UNDER, OUTSIDE, TO_LENDERS, TO_OUTSIDE, FUND_OUTSIDE, FUND_HOUSEHOLDS
     from modules.sales import Sales
     from modules.proletarianization import Proletarianization
     from core import Dissolve, SetAttribute, HOLDERS
@@ -1086,10 +1086,15 @@ def check_failure():
     assert np.isclose(w["charged_to_parties"][OUTSIDE], fm.outside_part * w["amount"], rtol=1e-12)
     assert np.isclose(w["charged_to_firms"], (1.0 - fm.outside_part) * w["amount"], rtol=1e-12)
     assert np.isclose(w["worth_of_closing"], worth_before, rtol=1e-12) and 0 < w["worth_of_closing"] < w["amount"]
-    assert {t["label"] for t in r["transfers"]} == {TO_LENDERS, TO_OUTSIDE}
-    # each firm pays what it is asked as far as its earnings reach, and its lenders receive what it paid
-    assert np.isclose(sum(t["asked"] for t in r["transfers"]), ask.sum(), rtol=1e-12)
-    assert np.isclose(sum(t["paid"] for t in r["transfers"]), np.minimum(ask, means).sum(), rtol=1e-9)
+    assert {t["label"] for t in r["transfers"]} == {TO_LENDERS, TO_OUTSIDE, FUND_OUTSIDE, FUND_HOUSEHOLDS}
+    # each firm pays what it is asked as far as its earnings reach, the holder of each loan lends it the rest, and
+    # the interest of the firms that close is written off with their loans
+    loans = [t for t in r["transfers"] if t["label"] in (TO_LENDERS, TO_OUTSIDE)]
+    assert np.isclose(sum(t["asked"] for t in loans), ask.sum(), rtol=1e-12)
+    assert np.isclose(sum(t["paid"] for t in loans), np.minimum(ask, means).sum(), rtol=1e-9)
+    books = r["books"]["firms' debt"]
+    assert np.isclose(books["interest_lent"], (ask - np.minimum(ask, means)).sum(), rtol=1e-9)
+    assert books["interest_written_off"] > 0 and np.isclose(books["interest_owed"] - books["interest_written_off"], ask.sum(), rtol=1e-12)
     assert not m.history[-2]["written_off"]          # in a year with no closure nothing is written off
     assert np.array_equal(m.L.n[:100], before[:100]) and np.array_equal(m.L.n[100:], before[150:])
     assert (m.L.extra[DEBT][:100] > d1[:100]).all() and (m.L.extra[DEBT][:100] < fm.worth(m.L)[:100]).all()   # the shortfall was lent
@@ -1098,7 +1103,8 @@ def check_failure():
     assert np.isclose(r["unemployment"] - m.history[0]["unemployment"], 500.0 / before.sum())
     assert np.isclose(sum(r["attribution"].values()), r["da"], atol=1e-10)
     assert np.isclose(r["published"]["failed_by_industry"] @ np.bincount(ledger().ind, before, 20), 500.0)
-    assert np.isclose(r["published"]["debt_owed"], m.L.extra[DEBT].sum())
+    # the debt published comes before the interest that firms could not pay this year was lent to them
+    assert np.isclose(r["published"]["debt_owed"] + r["books"]["firms' debt"]["interest_lent"], m.L.extra[DEBT].sum())
 
     # A firm whose sales halve still owes what it borrowed. One part in `term` of its debt falls due, and it repays what its
     # earnings leave after interest; lenders lend it the rest again. A firm whose sales are unchanged owes the same.
@@ -1151,6 +1157,25 @@ def check_failure():
     assert w["of_closing"] == 0.0 and w["worth_of_closing"] == 0.0
     K = m.modules[1].worth(m.L)
     assert np.isclose(m.L.extra[DEBT][-1] / K[-1], m.L.extra[DEBT][:-1].sum() / K[:-1].sum(), rtol=1e-9)
+    # A large firm that earns a thirtieth of what the others earn owes about six times what it is worth. It pays all it
+    # earns in interest, so its owners' part is worth almost nothing and it falls out of the 40 largest by
+    # capitalization. It is not dominant capital, so its lenders close it in the third year, and its whole debt is
+    # written off and charged to its holders.
+    L = ledger()
+    L.components[BASE][-1] = 0.003
+    L.refresh()
+    m = Model(L, [Lenders(), Failure(top=40)], seed=0)
+    for _ in range(2):
+        r = m.step()
+        assert r["published"]["failures"] == 0 and r["published"]["restructurings"] == 0
+    fm = m.modules[1]
+    assert m.L.extra[DEBT][-1] > 5.0 * fm.worth(m.L)[-1]
+    assert -1 + len(m.L) not in set(dominant_positions(m.L, 40).tolist())
+    owed_before = fm.year(m.L)[1]
+    r = m.step()
+    assert r["published"]["failures"] == 1 and r["published"]["restructurings"] == 0 and len(m.L) == 399
+    (w,) = r["written_off"]
+    assert np.isclose(w["amount"], owed_before[-1], rtol=1e-12) and np.isclose(w["of_closing"], w["amount"], rtol=1e-12)
 
     # Switched off, or with nothing owed, no firm fails.
     for module, share in (Failure(on=False), 0.4), (Failure(), 0.0):
@@ -1199,12 +1224,15 @@ def check_failure():
         closed += r["published"]["failures"]
         restructured += r["published"]["restructurings"]
         assert np.isclose(sum(r["attribution"].values()), r["da"], atol=1e-9)
-        # every year with a closure or a restructuring writes debt off against the owners, and a closed firm was worth
-        # less than it owed
-        assert bool(r["written_off"]) == (r["published"]["failures"] + r["published"]["restructurings"] > 0)
+        # every year with a closure or a restructuring writes debt off, charged to its holders, and the firms that
+        # closed were worth less than what was written off of their debt. A lender's funding written off when it
+        # closes is a second write-off, charged to the parties that funded it.
+        loans = [w for w in r["written_off"] if w["label"] == "debt of firms that closed or were restructured"]
+        assert bool(loans) == (r["published"]["failures"] + r["published"]["restructurings"] > 0)
         for w in r["written_off"]:
             assert w["holder"] == HOLDERS and w["of_closing"] <= w["amount"] * (1.0 + 1e-12)
             assert np.isclose(w["charged_to_firms"] + sum(w["charged_to_parties"].values()), w["amount"], rtol=1e-9)
+        for w in loans:
             assert w["worth_of_closing"] < w["of_closing"] or w["of_closing"] == 0.0
     assert closed > 0
     print(f"15. Failure: in the first year the interest that firms owe adds up to the total, a small firm owes 5.92 for "
@@ -1521,12 +1549,16 @@ def check_no_earnings():
               [Repay(), Sales(top=1, paid_out=1.0, payout_follows=1.0, benefit=0.0), failure], top=1)
     with np.errstate(divide="ignore"):
         for _ in range(3):
-            m.step()
+            last = m.step()
     lent_for_loss = m.L.extra[UNCOVERED].copy()
     with_loan = failure.year(m.L)[1]
     m.L.extra[UNCOVERED][:] = 0.0
     without = failure.year(m.L)[1]
-    assert np.allclose(lent_for_loss, [210.0, 140.0]) and np.allclose(with_loan - without, lent_for_loss)
+    # The firms now also pay interest to their holders, so the loss differs a little from 350; it is what the account
+    # of sales lent, shared 3 to 2 by priced earnings, and the failure module adds all of it.
+    assert np.isclose(lent_for_loss.sum(), last["published"]["sales_account"]["lent_to_firms"], rtol=1e-12)
+    assert np.isclose(lent_for_loss[0] / lent_for_loss[1], 1.5) and abs(lent_for_loss.sum() - 350.0) < 2.0
+    assert np.allclose(with_loan - without, lent_for_loss)
 
     # 2. The green-field module: the top firm's industry rate is -0.5 and it holds back 0.9 of what is left for
     #    want of sales. It keeps 0.5 x 0.1 = 0.05 of its employees.
@@ -3124,7 +3156,7 @@ def check_owners_give_up():
     """Owners shut down a firm whose return to them fell short of the normal rate of return and of the return of all
     firms together in each of the last 5 years, whatever its size. Its debt is written off in the core's record. A
     firm that closes neither buys nor is bought in the same year, and takes no part in the year's transfers."""
-    from modules.failure import Failure, DEBT, TO_LENDERS, TO_OUTSIDE
+    from modules.failure import Failure, DEBT, TO_LENDERS, TO_OUTSIDE, FUND_OUTSIDE, FUND_HOUSEHOLDS
     from core import Dissolve, HOLDERS
 
     # Industry 10 is the one finance industry of 20. None of the first 100 firms is in it, so no lender closes.
@@ -3205,8 +3237,8 @@ def check_owners_give_up():
     assert np.isclose(w["charged_to_firms"] + sum(w["charged_to_parties"].values()), w["amount"], rtol=1e-12)
     assert np.isclose(w["of_closing"], w["amount"], rtol=1e-12) and np.isclose(w["worth_of_closing"], worth[gone].sum(), rtol=1e-12)
     assert w["worth_of_closing"] > w["of_closing"] > 0
-    assert sorted(t["label"] for t in r["transfers"] if not t["sale"]) == sorted(["levy", TO_LENDERS, TO_OUTSIDE])
-    assert np.isclose(r["published"]["debt_owed"], after["debt"].sum())
+    assert sorted(t["label"] for t in r["transfers"] if not t["sale"]) == sorted(["levy", TO_LENDERS, TO_OUTSIDE, FUND_OUTSIDE, FUND_HOUSEHOLDS])
+    assert np.isclose(r["published"]["debt_owed"] + r["books"]["firms' debt"]["interest_lent"], after["debt"].sum())
     assert not np.isin(after["numbers"], falling).any() and np.isin(np.arange(50, 100), after["numbers"]).all()
     # A firm that closes neither buys nor is bought. Firms 300 and 301 stay with their own employees and debt, firm 398
     # buys only firm 302, and firm 0 counts among the closed firms. So the debt of the firms at the end of the year is
@@ -3908,7 +3940,7 @@ def check_lenders():
     hold comes to what firms owe, each holder receives the interest its own borrowers paid on its loans, the losses
     charged come to the debt written off, a closed lender's loans pass to its creditors, a lender that lost money lends
     less the next year, and the holders of the public debt press by what each firm holds."""
-    from modules.failure import Failure, DEBT, INTEREST, INCOME, OUTSIDE, TO_LENDERS
+    from modules.failure import Failure, DEBT, INTEREST, INCOME, OUTSIDE, TO_LENDERS, LOAN_INTEREST
     from modules.sales import finance_industries
     from modules.debt import Debt, PRESSED_EARNINGS, PRESSED_WAGES
     from core import Dissolve, HOLDERS, HELD, paired_transfer
@@ -3957,6 +3989,7 @@ def check_lenders():
             whole(fm, m.L)
             break
         b, h, p, i = fm.b.copy(), fm.h.copy(), fm.p.copy(), fm.i.copy()
+        fb, fh, fi = fm.fb.copy(), fm.fh.copy(), fm.fi.copy()
         ask = np.bincount(b, i, len(L))
         means = np.maximum(L.n * (L.e - L.components[INCOME]), 0.0) * (1.0 - 1e-12)
         with np.errstate(divide="ignore", invalid="ignore"):
@@ -3975,10 +4008,30 @@ def check_lenders():
         if year < 4:       # nobody closes: positions stay, and each firm's income from interest is exact
             whole(fm, m.L)
             got = np.bincount(h[h >= 0], (i * part[b])[h >= 0], len(L))
-            assert np.allclose(m.L.n * m.L.components[INCOME], got - ask * part, rtol=1e-9, atol=1e-9 * ask.max())
-            outside = float((i * part[b])[h == -1].sum())
-            assert np.isclose(r["parties"][OUTSIDE]["received"], outside, rtol=1e-9)
-            assert np.isclose(sum(t["paid"] for t in r["transfers"]), float((ask * part).sum()), rtol=1e-9)
+            # each lender pays the interest on its funding out of what its borrowers paid it
+            fask = np.bincount(fb, fi, len(L))
+            with np.errstate(divide="ignore", invalid="ignore"):
+                fpart = np.where(fask > 0, np.minimum(1.0, got / np.where(fask > 0, fask, 1.0)), 0.0)
+            assert np.allclose(m.L.n * m.L.components[INCOME], got - ask * part - fask * fpart, rtol=1e-9,
+                               atol=1e-9 * ask.max())
+            for code, party in enumerate((OUTSIDE, WAGE_EARNERS)):
+                expected = float((i * part[b])[h == -1 - code].sum() + (fi * fpart[fb])[fh == -1 - code].sum())
+                assert np.isclose(r["parties"][party]["received"], expected, rtol=1e-9)
+            loan_paid = sum(t["paid"] for t in r["transfers"] if t["label"] in LOAN_INTEREST)
+            assert np.isclose(loan_paid, float((ask * part).sum()), rtol=1e-9)
+            # what borrowers could not pay, each holder lent them, so interest received and lent comes to interest owed
+            books = r["books"]["firms' debt"]
+            assert np.isclose(books["interest_lent"], float((ask * (1.0 - part)).sum()), rtol=1e-9, atol=1e-12)
+            assert np.isclose(books["interest_paid"] + books["interest_lent"], books["interest_owed"], rtol=1e-12)
+            assert np.isclose(books["interest_owed"], i.sum(), rtol=1e-12) and books["interest_written_off"] == 0.0
+            if year == 3:
+                assert books["interest_lent"] > 0      # the firms cut in the second year cannot pay all their interest
+            fund = r["books"]["lenders' funding"]
+            assert np.isclose(fund["interest_paid"] + fund["interest_lent"], fi.sum(), rtol=1e-12)
+            # lenders fund all but `equity_part` of the loans they hold (before the year's unpaid interest is lent)
+            held_now = np.bincount(fm.h[fm.h >= 0], fm.p[fm.h >= 0], len(L))
+            assert abs(fm.fp.sum() / held_now.sum() - (1.0 - fm.equity_part)) < 0.02
+            assert set(np.unique(fm.fb)) == set(np.flatnonzero(held_now > 0))
         if year == 4:
             (w,) = r["written_off"]
             assert w["holder"] == HOLDERS and np.isclose(w["charged_to_firms"], claim.sum(), rtol=1e-9)
@@ -3993,23 +4046,37 @@ def check_lenders():
 
     # 2. The loans held by a lender that closes. Firm 0 owes 100 to lender 3 and 50 outside the list, firm 1 owes 80 to
     #    lender 4, firm 2 owes 40 to lender 3, firm 4 owes 10 to lender 3, and lender 3 owes 150 to lender 4 and 50
-    #    outside. Firm 1 and lender 3 close. Lender 4 loses all of firm 1's 80. Lender 3 holds 150 of loans against a
-    #    debt of 200: its creditors take back all 150 and lose 50, 37.5 lender 4 and 12.5 outside, and its loans pass
-    #    to them, three quarters to lender 4 and a quarter outside. Lender 4 comes to hold three quarters of its own
-    #    debt to lender 3, 7.5, which ends.
+    #    outside. Lender 3 is funded with 80 by households and 40 by holders outside the list. Firm 1 and lender 3
+    #    close. Lender 4 loses all of firm 1's 80. Lender 3 holds 150 of loans. Its funders come first: they take back
+    #    all 120 and lose nothing. The holders of its debt of 200 take back the other 30 and lose 170: 127.5 lender 4 and
+    #    42.5 outside. Its loans pass to them in those parts: 80, 40, 22.5 and 7.5 of each 150. Lender 4 comes to hold
+    #    part of its own debt to lender 3, 1.5, which ends.
     f = Failure()
     f.b, f.h = np.array([0, 0, 1, 2, 4, 3, 3]), np.array([3, -1, 4, 3, 3, 4, -1])
     f.p = np.array([100.0, 50.0, 80.0, 40.0, 10.0, 150.0, 50.0])
     f.i = f.p * 0.05
+    f.fb, f.fh, f.fp = np.array([3, 3]), np.array([-2, -1]), np.array([80.0, 40.0])
+    f.fi = f.fp * 0.01
     closes = np.array([False, True, False, True, False, False])
-    write, lost_firms, lost_outside, recovered, passes, ended = f.settle_losses(6, closes, np.ones(6))
-    assert np.allclose(write, [0, 80, 0, 50, 0, 0]) and np.allclose(lost_firms, [0, 0, 0, 0, 80 + 37.5, 0])
-    assert np.isclose(lost_outside, 12.5) and np.isclose(recovered[3], 150.0) and np.isclose(ended, 7.5)
-    assert np.isclose(write.sum(), lost_firms.sum() + lost_outside)
+    s = f.settle_losses(6, closes, np.ones(6))
+    assert np.allclose(s["write"], [0, 80, 0, 170, 0, 0]) and np.allclose(s["lost_firms"], [0, 0, 0, 0, 80 + 127.5, 0])
+    assert np.isclose(s["lost_parties"][OUTSIDE], 42.5) and np.isclose(s["lost_parties"][WAGE_EARNERS], 0.0)
+    assert np.isclose(s["recovered"][3], 30.0) and np.isclose(s["fund_recovered"][3], 120.0)
+    assert np.allclose(s["fund_write"], 0.0) and np.isclose(s["cancelled"], 1.5) and f.fb.size == 0
+    assert np.isclose(s["write"].sum(), s["lost_firms"].sum() + sum(s["lost_parties"].values()))
     owed = {(int(x), int(y)): v for x, y, v in zip(f.b, f.h, f.p)}
-    assert np.isclose(owed[(0, 4)], 75.0) and np.isclose(owed[(0, -1)], 50.0 + 25.0) and np.isclose(owed[(2, 4)], 30.0)
-    assert np.isclose(owed[(2, -1)], 10.0) and np.isclose(owed[(4, -1)], 2.5) and (4, 4) not in owed
+    assert np.isclose(owed[(0, -2)], 100 * 80 / 150) and np.isclose(owed[(0, -1)], 50.0 + 100 * 47.5 / 150)
+    assert np.isclose(owed[(0, 4)], 15.0) and np.isclose(owed[(2, 4)], 6.0) and np.isclose(owed[(2, -2)], 40 * 80 / 150)
+    assert (4, 4) not in owed and np.isclose(owed[(4, -1)], 10 * 47.5 / 150)
     assert not (f.h == 3).any() and not np.isin(f.b, [1, 3]).any()
+    # With loans of only 100 against funding of 120, the funders take back 100 and lose 20, by their parts.
+    f.b, f.h, f.p = np.array([0, 3]), np.array([3, 4]), np.array([100.0, 50.0])
+    f.i = f.p * 0.05
+    f.fb, f.fh, f.fp = np.array([3, 3]), np.array([-2, -1]), np.array([80.0, 40.0])
+    f.fi = f.fp * 0.01
+    s = f.settle_losses(5, np.array([False, False, False, True, False]), np.ones(5))
+    assert np.isclose(s["fund_write"][3], 20.0) and np.isclose(s["fund_lost_parties"][WAGE_EARNERS], 20 * 80 / 120)
+    assert np.isclose(s["write"][3], 50.0) and np.isclose(s["lost_firms"][4], 50.0)
 
     # 3. The core stops a run when the book does not balance: a lender closed by another module with its loans still
     #    held, loans that no longer come to what firms owe, losses charged that do not come to the debt written off, and
@@ -4052,7 +4119,7 @@ def check_lenders():
     m.step()
     own = float(fm.p[(fm.b == target) & (fm.h == buyer)].sum())
     r = m.step()
-    assert own > 0 and np.isclose(r["published"]["loans_cancelled"], own, rtol=1e-12)
+    assert own > 0 and np.isclose(r["books"]["firms' debt"]["cancelled"], own, rtol=1e-12)
     whole(fm, m.L)
 
     # 5. The holders of the public debt press by what each firm holds above its first holdings. A firm that lent 100
@@ -4070,7 +4137,9 @@ def check_lenders():
     assert np.isclose(taxed, 0.05 * 100.0)
     print(f"52. Lenders: every loan to a firm is held by a finance firm or by the holders outside the list of firms "
           f"({fm.outside_part:.3f} of each), and the loans come to what each firm owes. Each lender receives what its own "
-          f"borrowers paid on its loans, as far as their earnings reached. When 50 firms close, {lost:,.0f} is written off "
+          f"borrowers paid on its loans, as far as their earnings reached, and lends them the rest, so interest paid and lent "
+          f"comes to interest owed. Each lender funds all but {fm.equity_part:.3f} of its loans and pays its funders out of "
+          f"what its borrowers paid it. When 50 firms close, {lost:,.0f} is written off "
           f"and charged to their lenders and the outside holders, and each lender lends less the next year by 7.5 times its "
           f"loss against what it held. A closed lender's loans pass to its creditors as far as they cover its debt, and "
           f"a firm that comes to hold its own debt cancels it. The core stops the run for a lender closed with its loans, "

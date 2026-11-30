@@ -63,10 +63,12 @@ THE RULE IN PLAIN WORDS
      it. A restructuring loses them the part written off. Neither is a payment: a claim on a
      firm's future earnings ends, and nobody receives anything. Each holder is charged what it
      held of the debt written off, and the core checks that the losses charged come to the debt
-     written off. When the firm that closes is itself a lender, the loans it held pass to the
-     holders of its own debt, each by its part of that debt, as far as they cover it. They lose
-     only the rest. Loans it held beyond its debt pass to its owners, who hold them outside the
-     list of firms. The module publishes what was written off, as a part of all debt owed, the
+     written off. When the firm that closes is itself a lender, the loans it held pass first to
+     the parties that fund it (part 11), each by its part of the funding, as far as they cover
+     it: deposits come first, as under the US National Depositor Preference Amendment of 1993.
+     Then they pass to the holders of its own debt, each by its part of that debt, as far as they
+     cover it. Each group loses only what the loans do not cover. Loans beyond both pass to its
+     owners, who hold them outside the list of firms. The module publishes what was written off, as a part of all debt owed, the
      interest that the firms left owe, as a part of their earnings before the interest they pay,
      and the debt that they owe, and the debt module reports the last two.
   9. A lender that lost money lends less the next year. Its new loans to the firms it lends to
@@ -78,14 +80,27 @@ THE RULE IN PLAIN WORDS
      for less when firms draw a new lender (part 2a).
  10. Interest. Each year every firm pays the interest on each of its loans, at the rates at which
      they were lent, to the holder of the loan: to its lender, as a transfer from firm to firm in
-     pairs, and to the holders outside the list of firms. The core settles both (core.py). A firm
-     pays out of its earnings of the year, and what it cannot pay its holders do not receive. The
-     core enters what each firm received less what it paid in an income component of this module,
-     so a borrower's capitalization prices its earnings after interest, and a lender's prices the
-     interest it receives.
+     pairs, and to the parties that hold loans: the holders outside the list of firms, and
+     households, which can come to hold loans when a lender that they fund closes. The core
+     settles the payments (core.py). A firm pays out of its earnings of the year. A firm asked for
+     more than it has in a year pays every one of its transfers in the same part (core.py), so it
+     may not pay all its interest. What it does not pay, the holder of each loan lends it at once,
+     at the year's rate for its size: the interest is paid in money or lent, and never lost. The
+     interest of a firm that closes is written off with its loans. The core checks each year that
+     the interest paid, lent and written off comes to the interest owed. The core enters what each
+     firm received less what it paid in an income component of this module, so a borrower's
+     capitalization prices its earnings after interest, and a lender's prices its margin.
+ 11. Funding. A lender funds all but `equity_part`, 0.113, of the loans it holds by borrowing from
+     two parties: households, which hold `household_funding`, 0.60, of it as deposits, and the
+     holders outside the list of firms, which hold the rest. At the end of each year its funding is
+     brought to that part of what it holds: its funders lend it more or are repaid. It owes them
+     interest at `funding_rate` times the normal rate of return, and pays it out of the interest its
+     borrowers paid it in the year. What it cannot pay, its funders lend it. So a lender's earnings
+     from lending are its margin: the interest it is owed less the interest on its funding. The
+     book of funding is checked by the core as the book of loans is.
 
 Lending and repaying move no money: a loan adds to what the borrower owes and to what its
-holders hold, and a repayment takes from both.
+holders hold, and a repayment takes from both. The same holds for funding.
 
 WHO HOLDS THE LOANS
 
@@ -116,6 +131,21 @@ not leave it when the lender lends less. That a firm draws its lender by lending
 model's own choice; capital limits what a bank may lend under the Basel rules, and the model
 measures it by capitalization. A firm that buys another takes on all its loans with their holders,
 so a large firm that grew by buying firms owes many lenders.
+
+How a lender is funded: FDIC, Quarterly Banking Profile, fourth quarter 2019 (FDIC Quarterly,
+vol. 14 no. 1, 2020), all insured institutions in 2019. Total assets $18,645 billion, equity
+capital $2,114 billion, an equity capital ratio of 11.32 per cent: `equity_part`, 0.113. Deposits
+$14,535 billion, 0.88 of liabilities. Interest income $705.5 billion and interest expense $158.7
+billion, so interest expense was 0.96 per cent of liabilities and 0.225 of interest income; net
+interest margin 3.36 per cent. `funding_rate` is 0.96 against the 5.1 per cent of Baines and Hager's
+firms in between, who pay the normal rate of return in the model: 0.188. The Financial Accounts
+(Z.1, tables L.204 and L.205, fourth quarter 2019) give households 0.68 of checkable, time and
+savings deposits (0.71 with their currency, less about 0.03 of currency); 0.88 x 0.68 = 0.60 is
+`household_funding`. The rest of the funding is held outside the list of firms in the model, the
+deposits of firms among it. The figures are for one year, and the cost of funding moves with
+interest rates. US banks paid their staff and premises out of the margin; in the model a lender's
+employees are paid out of its own sales, as in any firm. In terms of power: the lender's
+differential earnings come from "interest rate differentials and credit volumes" (chapter 13).
 
 How much a lender cuts after a loss: Joe Peek and Eric Rosengren ("The international transmission
 of financial shocks: the case of Japan", American Economic Review, 1997; Federal Reserve Bank of
@@ -282,24 +312,27 @@ Nobody receives a failed firm's equipment: with the capacity module on, the equi
 with the firm. Borrowing against sales buys nothing: that debt follows the firm's sales, and its sales
 do not follow its debt. Only a loan for equipment (sales module) pays for something.
 
-Lending and repaying move no money. So a lender that lends less after a loss (part 9) changes
-what its borrowers owe and pay in interest, not what they can buy: the sales module lends for
-equipment out of the money that firms and holders kept, whoever their lender is. Chodorow-Reich
-finds that firms whose lenders cut back cut jobs; the model has no such path.
+Lending and repaying move no money, and nor does funding. So a lender that lends less after a loss
+(part 9) changes what its borrowers owe and pay in interest, not what they can buy: the sales module
+lends for equipment out of the money that firms and holders kept, whoever their lender is.
+Chodorow-Reich finds that firms whose lenders cut back cut jobs; the model has no such path. Firms
+and parties hold no money from one year to the next, so a loan in money needs either lenders that
+hold money or loans that create it ("whenever a bank makes a loan, it simultaneously creates a
+matching deposit in the borrower's bank account": McLeay, Radia and Thomas, "Money creation in the
+modern economy", Bank of England Quarterly Bulletin, 2014 Q1). Either needs the sales module to keep
+stocks of money.
 
-Lenders pay nothing for the money they lend, so a finance firm's earnings are all the interest it
-receives. In US data banks pay interest to depositors and others who fund them. In the default run
-from 30,000 firms, finance firms come to hold about two thirds of the places in the top 100 within
-three years.
-
-A firm that pays every one of its transfers in the same part (core.py) pays its interest in that
-part too. In the default run from 30,000 firms about a tenth of the interest asked is not paid, and
-its holders do not receive it. What a firm cannot pay of its interest and repayment out of its
-earnings is lent to it (part 4), so most of it becomes debt.
+Finance firms fill more of the top 100 than in US data. A lender keeps its margin, about 0.8 of
+the interest it is owed, as earnings; US banks paid their staff, premises and losses out of a
+margin of the same size, while in the model a lender's employees are paid out of its own sales. In
+the default run from 30,000 firms, finance firms are 0.56 to 0.67 of the top 100 over the last 20
+years (six seeds), and 0.69 from 100,000 firms. Financials were 23 of the 100 largest companies in
+the world by market value on 31 March 2018 (PwC, Global Top 100 companies by market
+capitalisation, 2018).
 """
 import numpy as np
 from core import (Dissolve, Scale, Publish, SetAttribute, WriteOff, Transfer, HOLDERS, LedgerError, dominant_positions,
-                  paired_transfer)
+                  paired_transfer, WAGE_EARNERS)
 from modules.sales import UNCOVERED, PLANT_LENT, PRICE_LENT, finance_industries
 
 DEBT = "debt"            # each firm's debt, in money
@@ -316,7 +349,17 @@ INCOME = "interest on firms' debt"       # this module's income component: inter
 OUTSIDE = "holders of firms' debt outside the list of firms"   # a party that only receives: holders abroad, pension funds, households and government
 TO_LENDERS = "interest on firms' debt, to lenders in the list of firms"
 TO_OUTSIDE = "interest on firms' debt, to holders outside the list of firms"
+TO_HOUSEHOLDS = "interest on firms' debt, to households"
 LOANS = "firms' debt"                    # the name under which the core checks the book of loans
+FUNDING = "lenders' funding"             # an added attribute: what each firm owes the parties that fund the loans it holds
+FUNDING_LOANS = "lenders' funding"       # the name under which the core checks the book of funding
+FUND_OUTSIDE = "interest on lenders' funding, to holders outside the list of firms"
+FUND_HOUSEHOLDS = "interest on lenders' funding, to households"
+PARTIES = (OUTSIDE, WAGE_EARNERS)        # the parties that hold loans and funding: holder -1 and holder -2 in the books
+LOAN_INTEREST = (TO_LENDERS, TO_OUTSIDE, TO_HOUSEHOLDS)
+FUNDING_INTEREST = (FUND_OUTSIDE, FUND_HOUSEHOLDS)
+FUNDING_WRITTEN_OFF = "funding of lenders that closed"   # this module's write-off of funding in the core's record
+FLOWS = ("lent", "repaid", "written_off", "cancelled", "interest_owed", "interest_lent", "interest_written_off")
 
 
 class Failure:
@@ -325,9 +368,8 @@ class Failure:
     supplies = ("failures", "failed_employees", "failed_by_industry", "closed_employees", "restructurings", "interest_owed",
                 "debt_owed", "debt_lost", "short_of_cover", "interest_cover", "zombie_share", "zombie_stay", "new_firms",
                 "five_year_survivors", "owners_return", "short_of_normal", "given_up", "given_up_employees",
-                "loans_lent", "loans_repaid", "loans_written_off", "loans_cancelled", "lenders_finance_part",
-                "lenders_outside_part", "lenders_top_part", "rate_small", "rate_middle", "rate_large", "interest_lost",
-                "lenders_cut")
+                "lenders_finance_part", "lenders_outside_part", "lenders_top_part", "rate_small", "rate_middle",
+                "rate_large", "interest_lent", "lenders_cut", "lenders_margin", "finance_in_top")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "failures": ("Firms that failed", "number", "Firms that closed in the year: firms outside the top 100 that lenders refused, and firms that owners gave up."),
         "failed_employees": ("Employees of failed firms", "share", "Employees of the firms that closed in the year, as a part of all employees."),
@@ -351,14 +393,24 @@ class Failure:
         "rate_small": ("Rate paid by small firms", "rate", "Interest owed divided by debt, for the smaller half of firms by sales. Baines and Hager give 7.8 per cent for US listed firms in 2019."),
         "rate_middle": ("Rate paid by firms in between", "rate", "The same for the firms between the smaller half and the largest tenth by sales. Baines and Hager: 5.1 per cent."),
         "rate_large": ("Rate paid by large firms", "rate", "The same for the largest tenth of firms by sales. Baines and Hager: 3.9 per cent."),
-        "interest_lost": ("Interest not paid", "share", "The part of last year's interest on firms' debt that borrowers could not pay, which their lenders did not receive."),
+        "interest_lent": ("Interest lent to borrowers", "share", "The part of last year's interest on firms' debt that borrowers could not pay out of their earnings, which the holder of each loan lent them."),
         "lenders_cut": ("Lending cut after losses", "share", "The part of lenders' holdings held by lenders that cut their lending this year because of last year's losses, weighted by the cut."),
+        "lenders_margin": ("Lenders' margin", "share", "The interest that lenders are owed this year less the interest they owe on their funding, as a part of the interest they are owed. US banks in 2019: 0.78 (FDIC)."),
+        "finance_in_top": ("Finance firms in the top 100", "share", "The part of the 100 largest firms by capitalization that are in finance industries."),
     }
 
     def __init__(self, on=True, small_burden=5.92, medium_burden=3.48, large_burden=1.90,
                  small_rate=7.8, medium_rate=5.1, large_rate=3.9, small_part=0.5, large_part=0.1,
                  term=7.5, patience=3, restructuring_risk=0.5, top=100, zombie_years=3, zombie_age=10,
-                 owners_give_up=True, owners_span=5, outside_part=0.325, loss_cut=7.5):
+                 owners_give_up=True, owners_span=5, outside_part=0.325, loss_cut=7.5, equity_part=0.113,
+                 funding_rate=0.188, household_funding=0.60):
+        self.equity_part = equity_part                # the part of the loans a lender holds that it funds with its owners' money (FDIC, 2019: equity capital 11.32 per cent of assets)
+        self.funding_rate = funding_rate              # the rate on a lender's funding, as a part of the normal rate of return (FDIC, 2019: interest expense 0.96 per cent of liabilities, against 5.1 per cent for the firms in between)
+        self.household_funding = household_funding    # the part of a lender's funding that households lend it (FDIC, 2019: deposits 0.88 of liabilities; Z.1: households 0.68 of deposits)
+        self.fb = self.fh = self.fp = self.fi = None  # the book of funding: lender, holder (-1 outside, -2 households), principal, interest a year
+        self.flows = dict.fromkeys(FLOWS, 0.0)        # the year's flows in the book of loans, for the core's check
+        self.fund_flows = dict.fromkeys(FLOWS, 0.0)   # the same for the book of funding
+        self.last_lent_part = 0.0                     # the part of last year's interest that borrowers were lent
         self.on = on                                  # False switches the module off: no firm fails and nothing else changes
         self.small_burden = small_burden              # interest paid by a small firm for each 100 of its sales in the first year; only the proportions among the three count
         self.medium_burden = medium_burden            # the same for a firm that is neither small nor large
@@ -397,24 +449,34 @@ class Failure:
         L.add_attribute(BELOW, 0.0, 0.0, owner=self.name)
         L.add_attribute(WORTH_BEFORE, 0.0, 0.0, adds=True, owner=self.name)
         L.add_attribute(SHORT_YEARS, 0.0, 0.0, owner=self.name)
+        L.add_attribute(FUNDING, 0.0, 0.0, adds=True, owner=self.name)
 
     def start(self, L):
         if self.on:
             L.add_component(INCOME, self.name, kind="income", transfers=True)
             L.add_party(OUTSIDE)
-            L.add_loans(LOANS, DEBT, self.name, self.book, lent="loans_lent", repaid="loans_repaid",
-                        written_off="loans_written_off", cancelled="loans_cancelled")
+            L.add_loans(LOANS, DEBT, self.name, self.book, lambda: self.flows, LOAN_INTEREST)
+            L.add_loans(FUNDING_LOANS, FUNDING, self.name, self.funding_book, lambda: self.fund_flows, FUNDING_INTEREST)
         return {"failures": 0.0, "failed_employees": 0.0, "failed_by_industry": np.zeros(L.sector_of.size),
                 "closed_employees": np.zeros(L.sector_of.size), "restructurings": 0.0, "debt_lost": 0.0, "short_of_cover": 0.0,
                 "interest_cover": 0.0, "zombie_share": 0.0, "zombie_stay": 0.0, "new_firms": 0.0, "five_year_survivors": 0.0, "owners_return": 0.0,
                 "short_of_normal": 0.0, "given_up": 0.0, "given_up_employees": 0.0}
 
     def book(self):
-        """The book of loans, for the core's check: borrower, holder, principal, interest and the party marked -1."""
+        """The book of loans, for the core's check: borrower, holder, principal, interest and the parties that hold
+        loans (holder -1 and -2)."""
         if self.b is None:
             empty = np.zeros(0)
-            return empty.astype(int), empty.astype(int), empty, empty, OUTSIDE
-        return self.b, self.h, self.p, self.i, OUTSIDE
+            return empty.astype(int), empty.astype(int), empty, empty, PARTIES
+        return self.b, self.h, self.p, self.i, PARTIES
+
+    def funding_book(self):
+        """The book of funding, for the core's check: the lender, the party that funds it, the principal and the
+        interest a year."""
+        if self.fb is None:
+            empty = np.zeros(0)
+            return empty.astype(int), empty.astype(int), empty, empty, PARTIES
+        return self.fb, self.fh, self.fp, self.fi, PARTIES
 
     # ---- sizes and terms
 
@@ -478,7 +540,9 @@ class Failure:
         borrowed = planned - kept
         repaid = np.maximum(debt - planned, 0.0)
         earnings = self.gross_earnings(L)
-        short = np.maximum(interest + repaid - earnings, 0.0)   # what lenders lend to cover what the firm cannot pay
+        # what lenders lend to cover the repayment that the firm's earnings after interest cannot pay; the interest that
+        # its earnings cannot pay the holder of each loan lends it once the year's payments are settled (lend_unpaid)
+        short = np.maximum(repaid - np.maximum(earnings - interest, 0.0), 0.0)
         # and what they lent it last year for a loss beyond its earnings, when buyers did not pay back its wages
         short = short + L.extra.get(UNCOVERED, 0.0)
         # and what they lent it last year for equipment it could not pay for from what it kept (sales module, firm by firm)
@@ -502,12 +566,23 @@ class Failure:
         cancelled = float(self.p[own].sum())
         keep = ~own & ((self.p > 0) | (self.i > 0))
         b, h, p, i = self.b[keep], self.h[keep], self.p[keep], self.i[keep]
-        key = b.astype(np.int64) * (int(max(b.max(initial=0), h.max(initial=0))) + 2) + (h + 1)
-        uniq, first, inverse = np.unique(key, return_index=True, return_inverse=True)
-        self.b, self.h = b[first], h[first]
-        self.p = np.bincount(inverse, p, uniq.size)
-        self.i = np.bincount(inverse, i, uniq.size)
+        self.b, self.h, self.p, self.i = self._combine(b, h, p, i)
         return cancelled
+
+    @staticmethod
+    def _combine(b, h, p, i):
+        """Add up the loans with the same borrower and holder."""
+        if b.size == 0:
+            return b, h, p, i
+        span = int(max(b.max(), h.max(), 0)) + len(PARTIES) + 1
+        key = b.astype(np.int64) * span + (h + len(PARTIES))
+        uniq, first, inverse = np.unique(key, return_index=True, return_inverse=True)
+        return b[first], h[first], np.bincount(inverse, p, uniq.size), np.bincount(inverse, i, uniq.size)
+
+    def _tidy_funding(self):
+        """Add up the funding with the same lender and party, and drop what is paid off."""
+        keep = (self.fp > 0) | (self.fi > 0)
+        self.fb, self.fh, self.fp, self.fi = self._combine(self.fb[keep], self.fh[keep], self.fp[keep], self.fi[keep])
 
     def follow(self, L):
         """Move the book to where the firms are now (the core's L.accounts["moved_to"] and ["split_from"]): a bought
@@ -520,6 +595,10 @@ class Failure:
             if (b < 0).any() or ((self.h >= 0) & (h < 0)).any():
                 raise LedgerError("The book of firms' debt names a firm that closed last year.")
             self.b, self.h = b, h
+            fb = to[self.fb]
+            if (fb < 0).any():
+                raise LedgerError("The book of lenders' funding names a firm that closed last year.")
+            self.fb = fb
             # A firm keeps its own lender and its cut, and a buyer keeps its own. A lender that was bought is now its buyer.
             main = np.full(count, -1, dtype=int)
             cut = np.ones(count)
@@ -554,6 +633,10 @@ class Failure:
         if (gap > 1e-9 * (np.abs(debt) + np.abs(owed) + float(np.abs(debt).sum()) / max(count, 1))).any():
             raise LedgerError("The book of firms' debt does not come to what firms owe after the year's mergers and "
                               "new firms.")
+        if not np.allclose(np.bincount(self.fb, self.fp, count), L.extra[FUNDING], rtol=1e-9,
+                           atol=1e-9 * max(float(L.extra[FUNDING].sum()) / max(count, 1), 1e-300)):
+            raise LedgerError("The book of lenders' funding does not come to what lenders owe after the year's mergers.")
+        self._tidy_funding()
         return self._tidy()
 
     def open_book(self, L, debt, interest, rng):
@@ -564,6 +647,8 @@ class Failure:
         self.cut = np.ones(count)
         self.b = np.zeros(0, dtype=int); self.h = np.zeros(0, dtype=int)
         self.p = np.zeros(0); self.i = np.zeros(0)
+        self.fb = np.zeros(0, dtype=int); self.fh = np.zeros(0, dtype=int)
+        self.fp = np.zeros(0); self.fi = np.zeros(0)
         self.choose(L, np.ones(count, dtype=bool), np.zeros(count, dtype=bool), rng)
         self.lend_new(debt, interest)
 
@@ -605,34 +690,44 @@ class Failure:
         self.p = np.concatenate([self.p, amount[a] * inside[a], amount[has] * (1.0 - inside[has])])
         self.i = np.concatenate([self.i, interest[a] * inside[a], interest[has] * (1.0 - inside[has])])
 
-    def successors(self, closes, held, owed):
-        """Where the loans held by each firm that closes go: to the holders of its own debt, as far as they cover it,
-        and the rest to its owners, who hold them outside the list of firms. Returns the part of each closing firm's
-        loans that goes to its creditors and each creditor's part of that, as arrays over the closing firm's loans:
-        (closing firm, new holder, part of the closing firm's holdings)."""
+    def successors(self, closes, held, owed, funded):
+        """Where the loans held by each firm that closes go. First to the parties that fund it, each by its part of
+        that funding, as far as they cover it: deposits come first (US National Depositor Preference Amendment, 1993).
+        Then to the holders of its own debt, each by its part of that debt, as far as they cover it. The rest go to its
+        owners, who hold them outside the list of firms. Returns the passes as arrays over the closing firm's
+        successors (closing firm, new holder, part of the closing firm's holdings), and what the funders and the
+        holders of its debt took back."""
         rows_j, rows_k, rows_f = [], [], []
+        took_f, took_d = np.zeros(held.size), np.zeros(held.size)
         for j in np.flatnonzero(closes & (held > 0)):
-            D, H = owed[j], held[j]
-            passed = min(H, D)
+            H, F, D = held[j], funded[j], owed[j]
+            pf = min(H, F)
+            pd = min(H - pf, D)
+            took_f[j], took_d[j] = pf, pd
+            if pf > 0:
+                mine = self.fb == j
+                share = self.fp[mine] / self.fp[mine].sum()
+                rows_j.append(np.full(share.size, j)); rows_k.append(self.fh[mine]); rows_f.append(share * pf / H)
             mine = self.b == j
-            if passed > 0 and self.p[mine].sum() > 0:
+            if pd > 0 and self.p[mine].sum() > 0:
                 share = self.p[mine] / self.p[mine].sum()
-                rows_j.append(np.full(share.size, j)); rows_k.append(self.h[mine]); rows_f.append(share * passed / H)
-            rows_j.append(np.array([j])); rows_k.append(np.array([-1])); rows_f.append(np.array([1.0 - passed / H]))
+                rows_j.append(np.full(share.size, j)); rows_k.append(self.h[mine]); rows_f.append(share * pd / H)
+            rows_j.append(np.array([j])); rows_k.append(np.array([-1])); rows_f.append(np.array([(H - pf - pd) / H]))
         if not rows_j:
-            return np.zeros(0, dtype=int), np.zeros(0, dtype=int), np.zeros(0)
-        return np.concatenate(rows_j), np.concatenate(rows_k), np.concatenate(rows_f)
+            return (np.zeros(0, dtype=int), np.zeros(0, dtype=int), np.zeros(0)), took_f, took_d
+        return (np.concatenate(rows_j), np.concatenate(rows_k), np.concatenate(rows_f)), took_f, took_d
 
     def settle_losses(self, count, closes, keep):
         """Write the book down for the year's restructurings and closures, and charge each holder its loss.
 
         `keep` is the part of its debt that each firm keeps (below 1 for a restructured firm), and `closes` marks the
-        firms that close. A closing firm's loans end. The loans it held pass to its creditors, each by its part of what
-        the closing firm owed, as far as they cover that debt; the rest pass to its owners, who hold them outside the
-        list of firms. The creditors lose what the loans do not cover. Loans passed to a firm that itself closes this
-        year go to its owners too. Returns the debt written off for each firm, the loss charged to each firm that held
-        the debt, the loss charged to the holders outside the list, what creditors took back in loans, the passes
-        (successors), and what ended because a firm came to hold its own debt."""
+        firms that close. A closing firm's loans and funding end. The loans it held pass to its successors
+        (successors). The funders and the holders of its debt lose what the loans do not cover. Loans passed to a firm
+        that itself closes this year go to its owners too. Returns a dictionary: the debt written off for each firm
+        ("write"), the loss charged to each firm that held it ("lost_firms") and to each party ("lost_parties"), what
+        the holders of the debt took back in loans ("recovered"), the same three for the funding ("fund_write",
+        "fund_lost_parties", "fund_recovered"), the passes, and what ended because a firm came to hold its own debt
+        ("cancelled")."""
         loss_pair = self.p * (1.0 - keep[self.b])          # what each holder loses in the restructurings
         cut_down = np.bincount(self.b, loss_pair, count)
         self.p, self.i = self.p * keep[self.b], self.i * keep[self.b]
@@ -642,18 +737,65 @@ class Failure:
         live = ~gone_pair
         firm_held = live & (self.h >= 0)
         held_live = np.bincount(self.h[firm_held], self.p[firm_held], count)
-        passes = self.successors(closes, held_live * closes, owed_by_closing)
-        recovered = np.where(closes, np.minimum(held_live, owed_by_closing), 0.0)   # what creditors take back
+        funded = np.bincount(self.fb, self.fp, count)
+        passes, took_f, took_d = self.successors(closes, held_live * closes, owed_by_closing, funded)
         with np.errstate(divide="ignore", invalid="ignore"):
-            recovery = np.where(owed_by_closing > 0, recovered / np.where(owed_by_closing > 0, owed_by_closing, 1.0), 0.0)
+            recovery = np.where(owed_by_closing > 0, took_d / np.where(owed_by_closing > 0, owed_by_closing, 1.0), 0.0)
+            fund_recovery = np.where(funded > 0, took_f / np.where(funded > 0, funded, 1.0), 0.0)
         loss_pair = loss_pair + claims * (1.0 - recovery[self.b])
         lost_firms = np.bincount(self.h[self.h >= 0], loss_pair[self.h >= 0], count)
-        lost_outside = float(loss_pair[self.h < 0].sum())
+        lost_parties = {p: float(loss_pair[self.h == -1 - k].sum()) for k, p in enumerate(PARTIES)}
         write = cut_down + owed_by_closing * (1.0 - recovery)
+        # the funding of the lenders that close: written off as far as their loans did not cover it
+        fund_gone = closes[self.fb]
+        fund_loss = self.fp * fund_gone * (1.0 - fund_recovery[self.fb])
+        fund_write = np.bincount(self.fb, fund_loss, count)
+        fund_lost_parties = {p: float(fund_loss[self.fh == -1 - k].sum()) for k, p in enumerate(PARTIES)}
+        fund_interest_gone = float(self.fi[fund_gone].sum())
+        self.fb, self.fh, self.fp, self.fi = (x[~fund_gone] for x in (self.fb, self.fh, self.fp, self.fi))
         b1, h1, p1, i1 = self.b[live], self.h[live], self.p[live], self.i[live]
         self.b, self.h, self.p, self.i = self.pass_on(b1, h1, p1, i1, *passes)
         self.h = np.where((self.h >= 0) & closes[np.maximum(self.h, 0)], -1, self.h)
-        return write, lost_firms, lost_outside, recovered, passes, self._tidy()
+        return {"write": write, "lost_firms": lost_firms, "lost_parties": lost_parties, "recovered": took_d,
+                "fund_write": fund_write, "fund_lost_parties": fund_lost_parties, "fund_recovered": took_f,
+                "fund_interest_gone": fund_interest_gone, "passes": passes, "cancelled": self._tidy()}
+
+    def unpaid_handler(self, L, payers, holders, amounts, loans):
+        """A function for the core to call once a transfer of interest is settled (Transfer, `on_paid`): each payer
+        paid each holder the same part of what it was asked, and the holder lends it the rest."""
+        def on_paid(paid):
+            ask = np.bincount(payers, amounts, len(paid))
+            with np.errstate(divide="ignore", invalid="ignore"):
+                part = np.clip(np.where(ask > 0, paid / np.where(ask > 0, ask, 1.0), 0.0), 0.0, 1.0)
+            self.lend_unpaid(L, payers, holders, amounts * (1.0 - part[payers]), loans)
+        return on_paid
+
+    def lend_unpaid(self, L, payers, holders, unpaid, loans, attributes=True):
+        """The holder of each loan lends the borrower the interest it could not pay, at this year's rate for the
+        borrower's size (`loans`), or the parties that fund a lender lend it the interest on its funding that it could
+        not pay, at the rate on funding. With `attributes`, what each firm owes is brought up to date at once."""
+        keep = unpaid > 0
+        if not keep.any():
+            return
+        payers, holders, unpaid = payers[keep], holders[keep], unpaid[keep]
+        count = len(L)
+        if loans:
+            rate = self.rate_now[payers]
+            self.b, self.h = np.concatenate([self.b, payers]), np.concatenate([self.h, holders])
+            self.p, self.i = np.concatenate([self.p, unpaid]), np.concatenate([self.i, rate * unpaid])
+            if attributes:
+                L.extra[DEBT] += np.bincount(payers, unpaid, count)
+                L.extra[INTEREST] += np.bincount(payers, rate * unpaid, count)
+            flows = self.flows
+        else:
+            rate = self.funding_rate * L.shared["nrr"]
+            self.fb, self.fh = np.concatenate([self.fb, payers]), np.concatenate([self.fh, holders])
+            self.fp, self.fi = np.concatenate([self.fp, unpaid]), np.concatenate([self.fi, rate * unpaid])
+            if attributes:
+                L.extra[FUNDING] += np.bincount(payers, unpaid, count)
+            flows = self.fund_flows
+        flows["lent"] += float(unpaid.sum())
+        flows["interest_lent"] += float(unpaid.sum())
 
     @staticmethod
     def pass_on(b, h, p, i, js, ks, fs):
@@ -709,6 +851,10 @@ class Failure:
             self.finance = finance_industries(k)
         first = self.terms is None
         cancelled = 0.0
+        owed_last = self.flows["interest_owed"] - self.flows["interest_written_off"]
+        self.last_lent_part = self.flows["interest_lent"] / owed_last if owed_last > 0 else 0.0
+        self.flows = dict.fromkeys(FLOWS, 0.0)
+        self.fund_flows = dict.fromkeys(FLOWS, 0.0)
         if first:
             debt0, interest0 = self.first_year(L)
             self.open_book(L, debt0, interest0, rng)
@@ -754,11 +900,13 @@ class Failure:
         written = np.where(restructured, np.minimum(average * np.maximum(worth, 0.0) / (1.0 + self.restructuring_risk), debt), debt)
         with np.errstate(divide="ignore", invalid="ignore"):
             keep = np.where(restructured & (debt > 0), written / np.where(debt > 0, debt, 1.0), 1.0)
-        write, lost_firms, lost_outside, recovered, passes, ended = self.settle_losses(count, closes, keep)
+        fund_start = (self.fb.copy(), self.fh.copy(), self.fp.copy(), self.fi.copy())
+        s = self.settle_losses(count, closes, keep)
+        write, lost_firms = s["write"], s["lost_firms"]
         written_total = float(write.sum())
-        repaid += float(recovered.sum())     # a closing firm's debt that its creditors took back in the loans it held
-        cancelled += ended
-        js, ks, fs = passes
+        repaid += float(s["recovered"].sum())     # a closing firm's debt that its creditors took back in the loans it held
+        cancelled += s["cancelled"]
+        js, ks, fs = s["passes"]
         before = float(debt.sum())
         debt = np.bincount(self.b, self.p, count)
         owed = np.bincount(self.b, self.i, count)
@@ -773,18 +921,68 @@ class Failure:
         # The loans of a lender that closes pass to its successors before the interest is paid.
         pb, ph, pp, pi = self.pass_on(b0, h0, p0, i0, js, ks, fs)
         ph = np.where((ph >= 0) & closes[np.maximum(ph, 0)], -1, ph)
-        pay = ~closes[pb] & (pi > 0)
-        to_firm = pay & (ph >= 0) & (ph != pb)
-        to_firm &= (L.n[np.maximum(ph, 0)] > 0)             # a holder with no employees cannot be paid this year
-        to_out = pay & (ph < 0)
+        mine = ph == pb                                      # interest a firm came to owe itself: it ends with the loan
+        pb, ph, pi = pb[~mine], ph[~mine], pi[~mine]
+        gone = closes[pb]                                    # interest of firms that close is written off with their loans
+        pay = ~gone & (pi > 0)
+        to_firm = pay & (ph >= 0) & (L.n[np.maximum(ph, 0)] > 0)
+        idle = pay & (ph >= 0) & ~to_firm                    # a holder with no employees cannot be paid this year
+        self.rate_now = rate
+        self.flows["interest_owed"] = float(pi.sum())
+        self.flows["interest_written_off"] = float(pi[gone].sum())
+        self.lend_unpaid(L, pb[idle], ph[idle], pi[idle], loans=True, attributes=False)
         changes = []
         if to_firm.any():
-            changes.append(paired_transfer(TO_LENDERS, pb[to_firm], ph[to_firm], pi[to_firm], count, self.name))
-        if to_out.any():
-            changes.append(Transfer(TO_OUTSIDE, payer=np.bincount(pb[to_out], pi[to_out], count), receiver=OUTSIDE,
-                                    source=self.name))
+            t = paired_transfer(TO_LENDERS, pb[to_firm], ph[to_firm], pi[to_firm], count, self.name)
+            t.on_paid = self.unpaid_handler(L, pb[to_firm], ph[to_firm], pi[to_firm], loans=True)
+            changes.append(t)
+        for code, (label, party) in enumerate(((TO_OUTSIDE, OUTSIDE), (TO_HOUSEHOLDS, WAGE_EARNERS))):
+            sel = pay & (ph == -1 - code)
+            if sel.any():
+                changes.append(Transfer(label, payer=np.bincount(pb[sel], pi[sel], count), receiver=party, source=self.name,
+                                        on_paid=self.unpaid_handler(L, pb[sel], ph[sel], pi[sel], loans=True)))
         asked_in = np.bincount(ph[to_firm], pi[to_firm], count)
-        asked_out = np.bincount(pb[to_firm | to_out], pi[to_firm | to_out], count)
+        asked_out = np.bincount(pb[pay], pi[pay], count)
+        # Each lender pays the interest on its funding, as at the start of the year, out of the interest its borrowers
+        # paid it. What it cannot pay, its funders lend it. A lender that closes pays none: it is written off.
+        fb0, fh0, fp0, fi0 = fund_start
+        self.fund_flows["interest_owed"] = float(fi0.sum())
+        self.fund_flows["interest_written_off"] = s["fund_interest_gone"]
+        for code, (label, party) in enumerate(((FUND_OUTSIDE, OUTSIDE), (FUND_HOUSEHOLDS, WAGE_EARNERS))):
+            sel = ~closes[fb0] & (fh0 == -1 - code) & (fi0 > 0)
+            if sel.any():
+                changes.append(Transfer(label, payer=np.bincount(fb0[sel], fi0[sel], count), receiver=party,
+                                        source=self.name, out_of_received=TO_LENDERS,
+                                        on_paid=self.unpaid_handler(L, fb0[sel], fh0[sel], fi0[sel], loans=False)))
+        asked_in = asked_in - np.bincount(fb0[~closes[fb0]], fi0[~closes[fb0]], count)
+        margin = (float(pi[to_firm].sum()) - float(fi0[~closes[fb0]].sum())) / float(pi[to_firm].sum()) if to_firm.any() else 0.0
+        # Each lender's funding comes to the part 1 - `equity_part` of the loans it holds at the end of the year: its
+        # funders lend it more or are repaid. New funding is lent at this year's rate. No money moves.
+        debt = np.bincount(self.b, self.p, count)
+        owed = np.bincount(self.b, self.i, count)
+        held_end = np.bincount(self.h[self.h >= 0], self.p[self.h >= 0], count)
+        target = (1.0 - self.equity_part) * held_end
+        have = np.bincount(self.fb, self.fp, count)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            factor = np.where(have > target, target / np.where(have > 0, have, 1.0), 1.0)
+        fund_repaid = float((self.fp * (1.0 - factor[self.fb])).sum())
+        self.fp, self.fi = self.fp * factor[self.fb], self.fi * factor[self.fb]
+        up = np.maximum(target - have, 0.0)
+        new_f = np.flatnonzero(up > 0)
+        frate = self.funding_rate * L.shared["nrr"]
+        parts = np.array([1.0 - self.household_funding, self.household_funding])     # holders -1 and -2
+        for code in range(len(PARTIES)):
+            amount = up[new_f] * parts[code]
+            self.fb = np.concatenate([self.fb, new_f]); self.fh = np.concatenate([self.fh, np.full(new_f.size, -1 - code)])
+            self.fp = np.concatenate([self.fp, amount]); self.fi = np.concatenate([self.fi, frate * amount])
+        self._tidy_funding()
+        ff = self.fund_flows
+        ff["lent"] = float(up.sum())
+        ff["repaid"] = fund_repaid + float(s["fund_recovered"].sum())
+        ff["written_off"] = float(s["fund_write"].sum())
+        fl = self.flows
+        fl["lent"] += lent
+        fl["repaid"], fl["written_off"], fl["cancelled"] = repaid, written_total, cancelled
 
         # Readouts.
         employed = n.sum()
@@ -820,10 +1018,10 @@ class Failure:
         holders = np.bincount(self.h[held_in], self.p[held_in], count)
         holding = np.sort(holders[holders > 0])
         top_part = float(holding[-max(1, int(round(0.01 * holding.size))):].sum() / holding.sum()) if holding.size else 0.0
-        last = L.accounts.get("transfers", {})
-        asked = sum(last[x]["asked"] for x in (TO_LENDERS, TO_OUTSIDE) if x in last)
-        paid = sum(last[x]["paid"] for x in (TO_LENDERS, TO_OUTSIDE) if x in last)
+        top100 = dominant_positions(L, 100)
+        finance_in_top = float(self.finance[L.ind[top100]].mean()) if len(top100) else 0.0
         changes += [SetAttribute(DEBT, debt, self.name), SetAttribute(INTEREST, owed, self.name),
+                    SetAttribute(FUNDING, np.bincount(self.fb, self.fp, count), self.name),
                     SetAttribute(UNDER, under, self.name),
                     SetAttribute(AGE, age, self.name), SetAttribute(BELOW, below, self.name),
                     SetAttribute(WORTH_BEFORE, worth_before, self.name),
@@ -852,20 +1050,22 @@ class Failure:
                     Publish("short_of_cover", float((n[small] * short[small]).sum() / small_n), self.name),
                     Publish("interest_cover", float(earnings[small].sum() / interest[small].sum())
                             if interest[small].sum() > 0 else 0.0, self.name),
-                    # the core checks the book of loans against these
-                    Publish("loans_lent", lent, self.name), Publish("loans_repaid", repaid, self.name),
-                    Publish("loans_written_off", written_total, self.name), Publish("loans_cancelled", cancelled, self.name),
                     Publish("lenders_finance_part", finance_part, self.name),
                     Publish("lenders_outside_part", float(self.p[~held_in].sum() / total) if total > 0 else 0.0, self.name),
                     Publish("lenders_top_part", top_part, self.name),
                     Publish("rate_small", group_rate[0], self.name), Publish("rate_middle", group_rate[1], self.name),
                     Publish("rate_large", group_rate[2], self.name),
-                    Publish("interest_lost", float(1.0 - paid / asked) if asked > 0 else 0.0, self.name),
-                    Publish("lenders_cut", cut_now, self.name)]
+                    Publish("interest_lent", self.last_lent_part, self.name),
+                    Publish("lenders_cut", cut_now, self.name),
+                    Publish("lenders_margin", margin, self.name),
+                    Publish("finance_in_top", finance_in_top, self.name)]
         if written_total > 0:
             # Each holder of the debt is charged what it lost; the core checks that the losses come to the write-off.
             changes.append(WriteOff(WRITTEN_OFF, np.maximum(write, 0.0), self.name, HOLDERS, charged=lost_firms,
-                                    charged_parties={OUTSIDE: lost_outside}))
+                                    charged_parties=s["lost_parties"]))
+        if s["fund_write"].sum() > 0:
+            changes.append(WriteOff(FUNDING_WRITTEN_OFF, s["fund_write"], self.name, HOLDERS,
+                                    charged_parties=s["fund_lost_parties"]))
         if restructured.any():
             changes.append(Scale("risk", np.where(restructured, 1.0 + self.restructuring_risk, 1.0), self.name))
         if closes.any():

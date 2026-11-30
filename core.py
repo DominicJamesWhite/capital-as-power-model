@@ -230,7 +230,14 @@ HOLDERS what was charged to firms and to each party.
 Transfers in pairs. Interest on a loan goes to the holder of that loan. A transfer from firms to firms
 can name, for each payment, the firm that pays and the firm that receives (Transfer, `pairs`). A firm
 that pays a part of what it is asked pays that part of each of its pairs, and each receiver gets what
-its own payers paid.
+its own payers paid. A transfer that firms pay can be paid out of what each firm received in the year
+under another named transfer (Transfer, `out_of_received`), as a lender pays the interest on its
+funding out of the interest its borrowers paid it. Such payments come after all the firms' other
+payments, and a firm pays all of them in the same part. A module can ask to be told what each firm
+paid of a transfer once it is settled (Transfer, `on_paid`), so that it can lend a payer what it could
+not pay in the same year. A book of loans names the labels of the transfers that pay its interest, and
+the core checks that the interest paid, the interest lent and the interest written off come to the
+interest owed.
 
 Two kinds of money are spent on goods, so they are not transfers between the parties above:
 
@@ -492,6 +499,11 @@ class Transfer:
               paired_transfer. Each receiver gets what its own payers paid on its pairs: a payer that pays
               a part of what it is asked pays that part of each of its pairs. Every receiver must take part
               in the year's transfers, and no firm may pay itself.
+    out_of_received  for a transfer that firms pay: the label of another transfer whose receipts pay for it. Each
+              firm pays it out of what it received in the year under that label, and not out of its earnings, as
+              a lender pays the interest on its funding out of the interest its borrowers paid it.
+    on_paid   for a transfer that firms pay: a function that the core calls with what each firm paid, once the
+              transfer is settled, so that the module can lend a payer what it could not pay.
     The core pays out no more than the payer has (see Model._settle). The proposing module must
     have registered an income component with transfers=True if firms pay or receive: the core
     enters there, for each firm, what it received less what it paid, for each employee."""
@@ -508,6 +520,8 @@ class Transfer:
     to_owner: bool = False
     out_of_surplus: bool = False
     pairs: tuple = None
+    out_of_received: str = None
+    on_paid: object = None
 
     def __post_init__(self):
         if self.sale:
@@ -736,20 +750,22 @@ class Ledger:
         self.debts[name] = {"attribute": attribute, "owner": owner, "owed": owed, "lent": lent,
                             "repaid": repaid, "written_off": written_off}
 
-    def add_loans(self, name, attribute, owner, book, lent, repaid, written_off, cancelled):
+    def add_loans(self, name, attribute, owner, book, flows, interest_labels=()):
         """Declare a debt that firms owe, kept as a book of loans, so that the core can check its books (see the top of
         this file). `attribute` is an added attribute, owned by `owner` and adding up in a merger, that holds what each
         firm owes, in money. `book` is a function of no arguments that returns the loans as the module holds them at the
-        time of the check: four arrays, the borrower, the holder (a position in the list of firms, or -1 for a party),
-        the principal and the interest a year, and the name of the party that holds the loans marked -1. `lent`,
-        `repaid`, `written_off` and `cancelled` are the keys of numbers that the module publishes every year, in money:
-        what was lent, repaid and written off in the year, and what ended because a firm came to hold its own debt. A
-        module calls this in its start()."""
+        time of the check: four arrays, the borrower, the holder (a position in the list of firms, or -1 - k for the
+        party at place k of the list that comes fifth), the principal and the interest a year, and the list of the
+        parties that hold loans. `flows` is a function of no arguments that returns the year's flows, in money: what was
+        "lent", "repaid", "written_off" and "cancelled" (what ended because a firm came to hold its own debt), and the
+        interest of the year: what was "interest_owed", what the borrowers could not pay and were lent
+        ("interest_lent"), and what was written off with the loans ("interest_written_off"). `interest_labels` are the
+        labels of the transfers that pay that interest. A module calls this in its start()."""
         if self.extra_owner.get(attribute) != owner or attribute not in self.extra_adds:
             raise LedgerError(f"module '{owner}' declared the loans '{name}' on the attribute '{attribute}'. The "
                               f"attribute must be one it added with itself as owner and with adds=True.")
-        self.loans[name] = {"attribute": attribute, "owner": owner, "book": book, "lent": lent, "repaid": repaid,
-                            "written_off": written_off, "cancelled": cancelled, "total": None}
+        self.loans[name] = {"attribute": attribute, "owner": owner, "book": book, "flows": flows,
+                            "interest_labels": tuple(interest_labels), "total": None}
 
     def hand_public_debt(self, parts):
         """Before the first year only: give parties other than firms their part of the opening public debt.
@@ -1520,21 +1536,23 @@ class Model:
         for name in sorted(L.loans):
             d = L.loans[name]
             owner = [d["owner"]]
-            borrower, holder, principal, interest, party = d["book"]()
+            borrower, holder, principal, interest, parties = d["book"]()
+            parties = list(parties)
             borrower, holder = np.asarray(borrower, dtype=int), np.asarray(holder, dtype=int)
             principal, interest = np.asarray(principal, dtype=float), np.asarray(interest, dtype=float)
             if not (len(borrower) == len(holder) == len(principal) == len(interest)):
                 raise LedgerError(f"The books do not balance in year {len(self.history) + 1}. The book of '{name}' "
                                   f"does not give a borrower, a holder, a principal and an interest for every loan.")
-            bad = ((borrower < 0) | (borrower >= count) | (holder < -1) | (holder >= count) | (borrower == holder)
+            bad = ((borrower < 0) | (borrower >= count) | (holder < -len(parties)) | (holder >= count) | (borrower == holder)
                    | ~np.isfinite(principal) | ~np.isfinite(interest) | (principal < 0) | (interest < 0))
             if bad.any():
                 raise LedgerError(f"The books do not balance in year {len(self.history) + 1}. {int(bad.sum())} loans of "
                                   f"'{name}' have no borrower or holder in the list, are owed by a firm to itself, or "
                                   f"are below nothing. Module: {d['owner']}.")
-            if (holder == -1).any() and party not in L.parties:
-                raise LedgerError(f"The loans of '{name}' held outside the list of firms name '{party}', which no module "
-                                  f"registered.")
+            for party in parties:
+                if party not in L.parties:
+                    raise LedgerError(f"The loans of '{name}' held outside the list of firms name '{party}', which no "
+                                      f"module registered.")
             live = principal > 0
             ends = closing[borrower[live]].any() or closing[holder[live & (holder >= 0)]].any()
             if ends:
@@ -1549,12 +1567,17 @@ class Model:
                 self._unbalanced(float(gap[worst]), float(allowed[worst] / BOOKS_ROUNDING),
                                  f"What {int((np.abs(gap) > allowed).sum())} firms owe of '{name}' is not what their "
                                  f"loans come to. The gap is for the firm with the largest one.", owner, one_firm=True)
+            flows = d["flows"]()
             keys = ("lent", "repaid", "written_off", "cancelled")
-            missing = [d[k] for k in keys if d[k] not in published]
-            if missing:
-                raise LedgerError(f"module '{d['owner']}' declared the loans '{name}' and did not publish "
-                                  f"{', '.join(missing)} in year {len(self.history) + 1}")
-            lent, repaid, written_off, cancelled = (float(published[d[k]]) for k in keys)
+            lent, repaid, written_off, cancelled = (float(flows[k]) for k in keys)
+            # The interest of the year: what the holders received in money, what the borrowers were lent because they
+            # could not pay it, and what was written off with the loans, come to the interest owed.
+            paid = sum(row["paid"] for row in self.settlement["transfers"] if row["label"] in d["interest_labels"])
+            owed_i = float(flows.get("interest_owed", 0.0))
+            got_i = paid + float(flows.get("interest_lent", 0.0)) + float(flows.get("interest_written_off", 0.0))
+            self._unbalanced(got_i - owed_i, abs(owed_i) + abs(got_i),
+                             f"The interest on '{name}' that its holders received, that borrowers were lent and that was "
+                             f"written off does not come to the interest owed, {owed_i:,.6g}.", owner)
             total = float(principal.sum())
             if d["total"] is not None:
                 scale = abs(d["total"]) + abs(lent) + abs(repaid) + abs(written_off) + abs(cancelled)
@@ -1564,7 +1587,10 @@ class Model:
             d["total"] = total
             out[name] = {"lent": lent, "repaid": repaid, "written_off": written_off, "cancelled": cancelled,
                          "owed": total, "held_by_firms": float(principal[holder >= 0].sum()),
-                         "held_by_parties": {party: float(principal[holder == -1].sum())} if party else {}}
+                         "held_by_parties": {p: float(principal[holder == -1 - k].sum()) for k, p in enumerate(parties)},
+                         "interest_owed": owed_i, "interest_paid": paid,
+                         "interest_lent": float(flows.get("interest_lent", 0.0)),
+                         "interest_written_off": float(flows.get("interest_written_off", 0.0))}
         return out
 
     def _check_parties(self, touching):
@@ -1903,7 +1929,7 @@ class Model:
             means = np.where(closing, 0.0, np.maximum(L.n * (L.e - settled), 0.0) * (1.0 - ROUNDING))
             # A sale is paid in full whatever the firm earns, so it is left out of what the firm has to pay with.
             by_firms = [(t, np.broadcast_to(np.asarray(t.payer, dtype=float), count))
-                        for t in transfers if not isinstance(t.payer, str) and not t.sale]
+                        for t in transfers if not isinstance(t.payer, str) and not t.sale and t.out_of_received is None]
             asked_all = sum((np.where(closing, 0.0, ask) for _, ask in by_firms), np.zeros(count))
             able = np.where(asked_all > means, means / np.maximum(asked_all, 1e-300), 1.0)
             uncollected = sum(float(ask.sum() - (np.where(closing, 0.0, ask) * able).sum())
@@ -2318,7 +2344,9 @@ class Model:
                     price_by_firm[:] += paid_by_firms
                 if t.sale:
                     sale_by_firm[:] += paid_by_firms
-                if not t.sale:              # a sale is paid in full, beyond what the firm has (see the top of this file)
+                # a sale is paid in full, beyond what the firm has (see the top of this file), and a payment out of
+                # what a firm received in the year is not paid out of its earnings before transfers
+                if not t.sale and t.out_of_received is None:
                     paid_by_firm[:] += paid_by_firms
                 row["paid_top"] = float(paid_by_firms[group].sum())
                 row["paid_side"] = float(paid_by_firms.sum())
@@ -2353,6 +2381,7 @@ class Model:
                     sale_by_firm[:] -= share
                 row["received_top"] = float(share[group].sum())
                 row["received_side"] = float(share.sum())
+                row["share"] = share
             else:
                 received[t.receiver] += float(total)
                 row["received_side"] = float(total)
@@ -2368,13 +2397,31 @@ class Model:
         # 1. firms pay out of their earnings. A firm pays a sale in full: what it lacks, lenders lend it.
         asked_of_firms = np.zeros(count)
         for row in rows:
-            if row["ask"] is not None and not row["t"].sale:
+            if row["ask"] is not None and not row["t"].sale and row["t"].out_of_received is None:
                 asked_of_firms = asked_of_firms + row["ask"]
         able = np.where(asked_of_firms > means, means / np.maximum(asked_of_firms, 1e-300), 1.0)
         for row in rows:
-            if row["ask"] is not None:
+            if row["ask"] is not None and row["t"].out_of_received is None:
                 paid = row["ask"] if row["t"].sale else row["ask"] * able
                 give(row, paid.sum(), paid)
+                if row["t"].on_paid is not None:
+                    row["t"].on_paid(paid)
+        # 1a. firms pay what they owe out of what they received in the year under a named transfer, such as a lender's
+        # interest on its funding out of the interest its borrowers paid it. What a firm received does not run short
+        # by the order of the transfers: every such payment comes after all the firms' other payments.
+        # A firm asked for more than it received under the label pays every such transfer in the same part.
+        for source in sorted({row["t"].out_of_received for row in rows
+                              if row["ask"] is not None and row["t"].out_of_received is not None}):
+            mine = [row for row in rows if row["ask"] is not None and row["t"].out_of_received == source]
+            got = sum((r["share"] for r in rows if r["t"].label == source and "share" in r), np.zeros(count))
+            got = got * (1.0 - ROUNDING)           # an allowance for rounding, as for what a firm has (see above)
+            asked_r = sum((row["ask"] for row in mine), np.zeros(count))
+            able_r = np.clip(np.where(asked_r > got, got / np.maximum(asked_r, 1e-300), 1.0), 0.0, 1.0)
+            for row in mine:
+                paid = row["ask"] * able_r
+                give(row, paid.sum(), paid)
+                if row["t"].on_paid is not None:
+                    row["t"].on_paid(paid)
         # 2. wage earners pay out of the wage bill
         asked_of_wages = sum(row["asked"] for row in rows if row["ask"] is None and row["t"].payer == WAGE_EARNERS)
         able_wages = min(1.0, wage_bill / asked_of_wages) if asked_of_wages > 0 else 1.0
