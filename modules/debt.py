@@ -54,13 +54,22 @@ pays the government for the public services it takes over (the privatisation mod
 government repays the holders with it in the same year (`PROCEEDS`). What is left once it owes
 nothing it holds, and uses before it borrows.
 
-The debt above the first year's (`added`) is what holders lent since, less what they were repaid
-and what ended with holders that closed. Its holders press for repayment. Each year the module
-charges a tax at one rate on the wage bill and on every firm's earnings, of `holders_press` times
-the added debt. The tax goes into the government's one account, so it first pays for what the
-other taxes do not cover, such as interest on the debt, and what is left repays the holders, in
-proportion to what each holds. For example, with an added debt of 1,000 the tax is 50; if the
-other modules leave the government 30 short, the holders are repaid 20.
+The firms that hold the public debt press for repayment, each by what it holds above what it held
+in the first year (`press_by_holdings`). A firm that has lent more presses; a firm that has been
+repaid below its first holdings presses for nothing, and does not offset the others. A new firm
+held nothing in the first year, and a buyer takes on its targets' first holdings. Households and
+the holders outside the list of firms do not press: they lend nothing after the first year.
+Hager finds that the large corporations hold most of what corporations hold of the debt ("Corporate
+ownership of the public debt", 2015, Table 1), and writes of "dominant owners" as the force that
+resists cutting the debt without a recovery (2016, chapter 4). The pressure acts on the rates of
+tax: each year the module charges a tax at one rate on the wage bill and on every firm's earnings,
+of `holders_press` times the debt that presses. The tax goes into the government's one account, so
+it first pays for what the other taxes do not cover, such as interest on the debt, and what is left
+repays the holders, in proportion to what each holds. For example, when one firm holds 1,000 more
+than it held in the first year and another 500 less, the tax is 50; if the other modules leave the
+government 30 short, the holders are repaid 20. With `press_by_holdings` off, every holder presses
+by the debt above the first year's (`added`): what holders lent since, less what they were repaid
+and what ended with holders that closed.
 Sandy Brian Hager writes that the interests of the large holders of the debt "are best served
 by an austerity program of social spending cuts" (Public Debt, Inequality, and Power, 2016,
 chapter 1), and Bichler and Nitzan that the deficits after 2008 were reversed "because of the
@@ -76,7 +85,8 @@ to debt/GDP ranges from 0.05 to 0.12, depending on sample period and specificati
 2008, so the data support anything from a little below 0 to about 0.1. With federal military
 spending held apart as well, as Bohn does, it is 0.061 (give or take 0.032) for 1960 to 2007. In terms of power:
 what the holders of the debt can make the government collect from everybody else, for them.
-With no added debt the tax is nothing, so a run without the modules that add debt is unchanged.
+When no firm holds more than it held in the first year, the tax is nothing, so a run without the
+modules that add debt is unchanged.
 
 The holders press only in a lasting recovery: when unemployment has fallen in each of the last
 `recovery_years` years, 2. Hager writes that "Any effort to drastically reduce the debt without a
@@ -178,20 +188,21 @@ holders of the added debt and its single rate on all income, the number of years
 unemployment before they press, the first year's holdings in proportion to capitalization, and the form of the rise as a part of what is kept.
 """
 import numpy as np
-from core import Publish, Transfer, lend_to_government, in_group, WAGE_EARNERS, GOVERNMENT, HELD
+from core import Publish, Transfer, SetAttribute, lend_to_government, in_group, WAGE_EARNERS, GOVERNMENT, HELD
 
 PRESSED = "tax pressed by the holders of the public debt"   # this module's income component; the core sets it
 PRESSED_EARNINGS = "tax on earnings pressed by the holders of the public debt"
 PRESSED_WAGES = "tax on wages pressed by the holders of the public debt"
 REPAID = "repaid to the holders of the public debt"
 PROCEEDS = "proceeds of privatisation, repaid to the holders of the public debt"   # the privatisation module's gap
+FIRST_HELD = "public debt held in the first year"   # an added attribute: what each firm held of the public debt in the first year
 
 
 class Debt:
     name = "debt"
     reads = ("transfers", "unemployment")
     supplies = ("interest_share", "corporate_debt", "government_debt", "government_debt_dominant",
-                "tax_kept_earnings", "tax_kept_wages")
+                "tax_kept_earnings", "tax_kept_wages", "government_debt_pressing")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "interest_share": ("Interest terms", "share", "Interest that firms owe, as a part of their earnings (the failure module); without it, the part of the first year."),
         "corporate_debt": ("Corporate debt", "number", "The debt that firms owe, in money (the failure module); without it, the interest capitalized at the normal rate of return."),
@@ -199,12 +210,14 @@ class Debt:
         'government_debt_dominant': ('Government debt held by the top 100', 'number', "The public debt that the top 100 hold, in money. Without the record of holdings, the debt times their part of all capitalization."),
         "tax_kept_earnings": ("Rate on earnings kept", "share", "Each rate of tax in law on firms' earnings next year, as a part of this year's: below 1 after a surplus, above 1 after a deficit."),
         "tax_kept_wages": ("Rate on wages kept", "share", "Each rate of tax in law on wages next year, as a part of this year's: below 1 after a surplus, above 1 after a deficit."),
+        "government_debt_pressing": ("Public debt pressing for repayment", "number", "What firms hold of the public debt above what each held in the first year, in money. Its holders press for repayment in a lasting recovery."),
     }
 
     def __init__(self, government_part=0.02, start=0.20, holders_press=0.05, cut_surplus=True, owners_pace=2.3,
                  cut_part=0.24, rise_part=0.045, rise_pace=5.2, owners_resist=0.039, recovery_years=2,
                  rise_kept=True, kept_earnings=0.155, kept_wages=0.054, war_earnings=1.80, war_wages=0.25,
-                 holdings=True, war_by_orders=True):
+                 holdings=True, war_by_orders=True, press_by_holdings=True):
+        self.press_by_holdings = press_by_holdings   # with the record of holdings: each firm presses by what it holds above its first holdings (True), or all holders by the debt added since the first year (False)
         self.war_by_orders = war_by_orders   # measure war by module 17's military orders as a part of all income (True), or by its military jobs as a part of the working population (False)
         self.holdings = holdings             # keep each firm's holdings of the public debt, so that firms are repaid and paid interest by what they lent
         self.government_part = government_part   # government interest payments as a part of all income
@@ -229,6 +242,8 @@ class Debt:
         self.debt = None                  # the debt that firms owe (the failure module); None without it
         self.added = 0.0                  # the debt above the first year's: what holders lent since, less what they were repaid and what ended with holders that closed, in money
         self.first = None                 # the first year's debt, in money, with the record of holdings
+        self.first_set = False            # whether each firm's first holdings have been recorded
+        self.pressing = 0.0               # the debt whose holders press for repayment: what firms hold above their first holdings
 
     def accounts(self, L):
         capitalist = L.earnings().sum()
@@ -263,6 +278,8 @@ class Debt:
             K = np.maximum(L.cap(), 0.0)
             held = out["government_debt"] * K / K.sum() if K.sum() > 0 else np.zeros(len(L))
             L.add_attribute(HELD, held, 0.0, adds=True, owner=self.name)
+            # what each firm held in the first year; a buyer takes on its targets', and a new firm held nothing
+            L.add_attribute(FIRST_HELD, 0.0, 0.0, adds=True, owner=self.name)
             self.first = float(held.sum())
         return out
 
@@ -286,7 +303,20 @@ class Debt:
         # and on every firm's earnings before this tax, and the government repays them what it collects.
         if "unemployment" in A:
             self.jobless.append(float(A["unemployment"]))
-        press = self.holders_press * max(self.added, 0.0) if self.recovering() else 0.0
+        # With the record of holdings, each firm presses by what it holds above what it held in the first year, and
+        # households and holders outside the list of firms do not press. Without it, all holders press by the added debt.
+        if self.first is not None and HELD in L.extra and self.press_by_holdings:
+            if not self.first_set:            # each firm's first holdings, after the public debt module gave out its parts
+                self.first_set = True
+                first_held = L.extra[HELD].copy()
+                changes.append(SetAttribute(FIRST_HELD, first_held, self.name))
+            else:
+                first_held = L.extra[FIRST_HELD]
+            self.pressing = float(np.maximum(L.extra[HELD] - first_held, 0.0).sum())
+        else:
+            self.pressing = max(self.added, 0.0)
+        changes.append(Publish("government_debt_pressing", self.pressing, self.name))
+        press = self.holders_press * self.pressing if self.recovering() else 0.0
         if press > 0:
             wages = L.wages_taxed()                     # the pay of firms' employees and of public employees
             base = np.maximum(L.earnings() - L.n * L.components[PRESSED], 0.0)
