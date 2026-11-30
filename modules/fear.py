@@ -58,7 +58,8 @@ RULE
   1. The power index. The model has no shares. The price of a share is taken to be the
      capitalization of dominant capital divided by its employees, because a firm that grows by
      merger adds employees much as a firm that pays for a merger in shares adds shares. The power
-     index is that price divided by the wage. Dominant capital is the hundred largest firms.
+     index is that price divided by the wage. Dominant capital is every firm weighted by its concert
+     (core.concert_of), the part of its industry with which it acts; no count of the largest enters.
   2. Its own history. The module keeps every yearly reading of the index since the start of the
      run. It publishes the index with the mean of those readings set to 100. It publishes the
      distance of the index from its mean, counted in standard deviations of the logarithm of the
@@ -88,7 +89,7 @@ RULES MADE FOR THIS MODEL
 
 The ratio, the normalisation to a mean of 100, the two standard deviations and the window of ten
 years are the paper's. Everything else is this model's own:
-  - taking capitalization for each employee of the hundred largest firms as the share price;
+  - taking capitalization for each employee of all firms, weighted by concert, as the share price;
   - using only the history of the run so far, where the authors look back over 132 years of US data;
   - waiting for thirty readings before the distance is reported (with fewer, a slow early rise
     reads as a ceiling, because the index has hardly varied yet);
@@ -115,7 +116,7 @@ things that become harder to move near the ceiling. Only hype is tied to the ind
 module is not tied to it, because it would read a lasting high index as a lasting crisis.
 """
 import numpy as np
-from core import Publish, top_positions
+from core import Publish, concert_of
 
 NOTHING = float("nan")     # published while a reading cannot yet be computed
 
@@ -128,7 +129,7 @@ class Fear:
     reads = ()
     supplies = KEYS
     figures = {                   # what the workbench calls each published number: label, unit, note
-        "power_index": ("Power index", "times", "Capitalization per employee of the top 100, divided by the wage."),
+        "power_index": ("Power index", "times", "Capitalization per employee of all firms weighted by concert, divided by the wage."),
         "power_index_100": ("Power index, mean 100", "number", "The power index with the mean of its readings set to 100."),
         "power_distance": ("Distance from the mean", "number", "In standard deviations of the log of the power index."),
         "power_ceiling_gap": ("Gap to the ceiling", "number", "The ceiling is 2 standard deviations above the mean."),
@@ -143,7 +144,7 @@ class Fear:
         self.least_years = least_years  # readings needed before the mean and the standard deviation are used (this model's own choice)
         self.window = window            # years over which price and current earnings are correlated: the paper's ten-year average (its use on yearly changes is this model's own choice)
         self.link = link                # part of the fear that is passed to the hype module; 0 leaves the module measuring only (this model's own choice)
-        self.top = top                  # dominant capital is the hundred largest firms, as in the book
+        self.top = top                  # kept so that old settings still load; no rule uses it
         self.index, self.price, self.earnings = [], [], []
         self.at_ceiling = 0
 
@@ -154,10 +155,12 @@ class Fear:
 
     def propose(self, L, rng):
         K = L.cap()
-        top = top_positions(K, np.arange(len(L)), self.top)
-        employees = float(L.n[top].sum())
-        price = float(K[top].sum()) / employees                 # part 1: the stand-in for the price of a share
-        earnings = float(L.earnings()[top].sum()) / employees   # current earnings for each employee
+        # Part 1: dominant capital is every firm weighted by its concert (core.concert_of), the part of its industry with
+        # which it acts, so the index follows the firms that act together and no count of the largest.
+        w = concert_of(L)
+        employees = float((L.n * w).sum())
+        price = float((K * w).sum()) / employees                 # part 1: the stand-in for the price of a share
+        earnings = float((L.earnings() * w).sum()) / employees   # current earnings for each employee
         index = price / L.shared["wage"]
         self.index.append(index)
         self.price.append(price)

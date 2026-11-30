@@ -6156,16 +6156,16 @@ These sources give the two definitions, one figure for the limit and the directi
 
 ### What the module does each year
 
-A module sees the list of firms only as it stood at the start of the year, so every reading describes the year before. "The top 100" are the 100 firms with the highest capitalization.
+A module sees the list of firms only as it stood at the start of the year, so every reading describes the year before. Dominant capital here is every firm weighted by its concert: the part of its industry with which it acts, through a body or alone (sabotage module, step 7). The power index feeds the hype module, so it must not rest on a rank or a count of firms.
 
-1. **It works out the power index.** The model has no shares. The module takes the price of a share to be the capitalization of the top 100 divided by the number of their employees. The power index is that price divided by the wage.
+1. **It works out the power index.** The model has no shares. The module takes the price of a share to be the capitalization of all firms divided by their employees, each firm weighted by its concert. The power index is that price divided by the wage.
 2. **It compares the index with its own past.** It keeps every yearly reading since the start of the run. It publishes the index with the average of those readings set to 100. It also works out the distance of this year's reading from the average, counted in standard deviations. It uses the logarithms of the readings for this. Until thirty readings exist, the distance is published as 0.
 3. **It marks the limit.** The limit is two standard deviations above the average. The module publishes the gap between the index and the limit, and counts the years in which the index stood at or above it.
-4. **It measures the fear index.** It records the share price from step 1 and the earnings of the top 100 for each of their employees. The fear index is the correlation, over the last ten years, between the yearly change of that price and the yearly change of those earnings. A reading near 1 means that capitalization followed current earnings. A reading near 0 means that it did not.
+4. **It measures the fear index.** It records the share price from step 1 and the earnings for each employee, weighted in the same way. The fear index is the correlation, over the last ten years, between the yearly change of that price and the yearly change of those earnings. A reading near 1 means that capitalization followed current earnings. A reading near 0 means that it did not.
 5. **It publishes a degree of fear between 0 and 1.** The degree is 0 when the power index is at or below its average. It rises in a straight line with the distance from step 2, and it is 1 at the limit.
 6. **The hype module acts on that degree.** The hype module moves each firm's multiple every year. The multiple is the earnings that owners expect divided by the earnings that have arrived. With this module on, the hype module multiplies every such movement, up or down, by one minus the degree of fear. At the limit the multiples stand still, so owners price each firm on its current earnings alone.
 
-**An example.** The top 100 have a capitalization of 50,000,000 and employ 1,000,000 people. The wage is 1.
+**An example.** Weighted by concert, firms have a capitalization of 50,000,000 and employ 1,000,000 people. The wage is 1.
 
 - The price of a share is 50,000,000 ÷ 1,000,000 = 50, and the power index is 50 ÷ 1 = 50.
 - The readings of the run so far put this year's index 1.2 standard deviations above their average.
@@ -6181,7 +6181,7 @@ A module sees the list of firms only as it stood at the start of the year, so ev
 | `least_years` | 30 | The number of readings needed before the average and the standard deviation are used | This model's own choice |
 | `window` | 10 | The number of years over which price and current earnings are correlated | The 2016 paper averages over ten years. Its use on yearly changes is this model's own. |
 | `link` | 1.0 | The part of the degree of fear that is passed to the hype module. At 0 the module only measures. | This model's own choice |
-| `top` | 100 | How many firms count as dominant capital, the book's name for the largest firms and their allies in government | The book, chapter 14 |
+| `top` | 100 | Kept so that old settings still load; no rule or readout uses it | |
 
 ### What it reads from other modules and what it gives them
 
