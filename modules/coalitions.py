@@ -330,10 +330,11 @@ class Coalitions:
                    Publish("coalition_takeover_top", m["takeover_top"], self.name)]
         r = self.price_rise * violence
         if self.own_war_premium and WAR in L.extra:
-            war = self._current_war(L)
+            markup = L.priced_markup()        # the markup in each firm's price. The module works out the price rise on it
+            # At most ln(1 + markup) of war gain can still stand in a firm's price once other rules have worn its margin down.
+            war = np.minimum(self._current_war(L), np.log1p(np.maximum(markup, 0.0)))
             if m["active"] or np.any(war > 1e-15):
                 in_coal, w = m["members"], m["weight"]
-                markup = L.priced_markup()    # the markup in each firm's price. The module works out the price rise on it
                 # Each oil and arms firm adds ln(1 + w * r) to its war gain during violence and loses
                 # fade * (1 - violence) of its own accumulated war gain as violence subsides. Working in
                 # expm1 keeps a markup near 0 exact without losing 1e-19 to rounding of 1 + markup - 1.

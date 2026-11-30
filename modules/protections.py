@@ -8,13 +8,13 @@ a markup above the markup of its unprotected neighbours, and other firms cannot 
 it. The module holds no knowledge, invention or productivity. It holds only the protection,
 which is what the book says is capitalized.
 
-  1. The tie. Each firm has a tie to government agencies, between 0 and 1: its concert, the
-     part of its industry with which it acts (core.concert_of, from the bodies of the sabotage
-     module that firms join and pay for). A body presses the state for patents, licences and
-     standards for its members; lobbying is "highly persistent" and "strongly associated with
-     firm size" because of its "up-front costs" (Kerr, Lincoln and Mishra 2011), which is the
-     cost of belonging to a body. A firm alone presses with its own share. A firm's worth does
-     not enter its tie, so no firm wins a protection because it is large or ranks high.
+  1. The tie. Each firm has a tie to government agencies, between 0 and 1: its own share of its
+     industry's employees (setting `tie_by_own_share`, on; with it off for comparisons, its
+     concert from the bodies of the sabotage module). Whereas trade associations lobby together
+     for sector-wide rules, individual firms lobby alone for firm-specific protections that keep
+     rivals out (Bombardini and Trebbi 2012), and lobbying is "highly persistent" and "strongly
+     associated with firm size" because of its "up-front costs" (Kerr, Lincoln and Mishra 2011).
+     A firm's worth does not enter its tie, so no firm wins a protection because it ranks high.
   2. Grants. Each year a firm that holds no protection gets one with a small probability.
      The probability has a part that every firm has and a part in proportion to the tie.
      A protection lasts 15 years.
@@ -121,6 +121,14 @@ WHAT IT IS BASED ON
     artificially scarce, the rents of pharmaceutical companies would quickly evaporate." The
     top tenth of pharmaceutical firms "record the highest profit margins of any company
     grouping in this study", and the bottom half record "by far the lowest".
+  - Bombardini and Trebbi, "Competition and Political Organization: Together or Alone, How Do
+    Industries Lobby?" (2012; NBER working paper 14771, 2009). Competitive sectors with
+    substitutable products lobby together through sector-wide trade associations, whereas
+    firms in concentrated and differentiated markets lobby individually for product-specific
+    protections that raise their own prices and profits.
+  - Dinlersoz, Goldschlag, Myers and Zolas, "An Anatomy of U.S. Firms Seeking Trademark
+    Registration" (USPTO / Census Bureau working paper, 2018), Table 4: only 0.40 to 0.60 per
+    cent of US employer firms from 1997 to 2011 ever applied for a patent.
 
 RULES MADE FOR THIS MODEL
 
@@ -131,7 +139,8 @@ raises a markup, or how often it is renewed. So the form of every part is this m
 choice, and so is every number except the term of 15 years. That term is the term of one
 Israeli cable licence, applied to every protection. These are also this model's own
 choices:
-  - measuring a firm's tie by its size against the average firm
+  - measuring a firm's tie for a firm-specific protection by its own share of its industry's
+    employees
   - letting popular resistance weaken enforcement, in the same form that the sabotage
     module uses for the hold of dominant capital (the 100 largest firms)
   - measuring the limit on entry by the protected firms' share of the industry's employees
@@ -170,7 +179,7 @@ class Protections:
     }
 
     def __init__(self, premium=0.5, term=15, grant_any=0.002, grant_tied=0.10, renew=1.0,
-                 bar=1.0, volume_cost=0.5, top=100, against="own"):
+                 bar=1.0, volume_cost=0.5, top=100, against="own", tie_by_own_share=True):
         self.premium = premium        # excess of a protected firm's markup over what its markup would be without the protection, as a fraction
                                       # of that, under full enforcement (0.5 means one and a half times) (this model's own choice)
         self.term = int(term)         # years a protection lasts. The value is this model's own choice: 15 years is the renewal that the Israeli cable companies sought for one licence in Bichler and Nitzan (2002), which is one case, and the literature gives no general term
@@ -189,6 +198,7 @@ class Protections:
                                       # comparisons: the premium is set so that the parts of the firm's markup that
                                       # multiply together, times the premium, are 1 plus the setting times the average
                                       # of those parts over the unprotected firms of its industry.
+        self.tie_by_own_share = tie_by_own_share  # True: each firm's tie for a firm-specific protection is its own share of its industry's employees (Bombardini and Trebbi 2012); False: its concert from industry bodies
 
     ATTRIBUTE = "protection_years"    # one plus the years of protection a firm has left; 1 means no protection
 
@@ -207,9 +217,10 @@ class Protections:
         years = np.rint(stored - 1.0)                  # years left, counting this year
         holds = years >= 1
         K = L.cap()
+        n_j = np.bincount(ind, n, k)
 
-        # part 1: the tie is the part of its industry with which the firm acts, through its body or alone
-        tie = concert_of(L)
+        # part 1: a firm's tie for a firm-specific protection is its own share of its industry's employees
+        tie = n / np.maximum(n_j, 1e-300)[ind] if self.tie_by_own_share else concert_of(L)
         # part 6: popular resistance weakens enforcement
         enforced = 1.0 - min(1.0, max(0.0, A.get("resistance", 0.0)))
 
@@ -226,7 +237,6 @@ class Protections:
 
         # part 3: the markup of a protected firm against its unprotected neighbours
         m = L.markup()
-        n_j = np.bincount(ind, n, k)
         free_n = np.bincount(ind[~holds], n[~holds], k)
         free_m = np.bincount(ind[~holds], (n * m)[~holds], k)
         every_m = np.bincount(ind, n * m, k) / np.maximum(n_j, 1e-12)
@@ -251,8 +261,14 @@ class Protections:
         open_part = 1.0 - np.clip(self.bar * enforced * covered, 0.0, 1.0)
 
         top = top_positions(K, np.arange(count), self.top)
-        was = holds & (ref > 0)
-        premium_now = float((n[was] * m[was] / ref[was]).sum() / n[was].sum()) if was.any() else 1.0
+        mr = L.priced_markup()
+        if "lenders' margin in sales" in L.components:
+            mr = mr / np.maximum(L.components["lenders' margin in sales"], 1e-30)
+        free_mr = np.bincount(ind[~holds], (n * mr)[~holds], k)
+        every_mr = np.bincount(ind, n * mr, k) / np.maximum(n_j, 1e-12)
+        ref_mr = np.where(free_n > 0, free_mr / np.maximum(free_n, 1e-12), every_mr)[ind]
+        was = holds & (ref_mr > 0)
+        premium_now = float((n[was] * mr[was] / ref_mr[was]).sum() / n[was].sum()) if was.any() else 1.0
         changes = [Publish("protection_open", open_part, self.name),
                    Publish("protected_share", float(n[protected].sum() / n.sum()), self.name),
                    Publish("protected_top", float(protected[top].mean()), self.name),

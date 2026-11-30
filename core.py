@@ -1156,9 +1156,10 @@ def squeeze(markup, change):
     firm's lenders decide whether it goes on."""
     markup = np.asarray(markup, dtype=float)
     change = np.broadcast_to(np.asarray(change, dtype=float), markup.shape)
-    with np.errstate(divide="ignore", over="ignore"):
+    with np.errstate(divide="ignore", over="ignore", invalid="ignore"):
         f = np.minimum(change, 0.0)
         fall = markup * markup / (np.sqrt(markup * markup + f * f) - f)     # the same as sqrt(m^2 + F^2) - F, without cancelling
+        fall = np.where(markup > 0.0, np.maximum(fall, np.minimum(markup, 1e-300)), fall)
     return np.where(change >= 0, markup + change, fall)
 
 
@@ -1205,6 +1206,12 @@ CORE_FIGURES = {
     "employment": ("Employment", "number", "Number of people employed."),
     "markup": ("Average markup", "share", "Weighted by employees."),
     "markup_top": ("Average markup of the top 100", "share", "Weighted by employees."),
+    "price_over_cost_p50": ("Price over unit cost: median", "times",
+                            "50th percentile of price divided by unit cost, weighted by sales."),
+    "price_over_cost_p75": ("Price over unit cost: 75th percentile", "times",
+                            "75th percentile of price divided by unit cost, weighted by sales."),
+    "price_over_cost_p90": ("Price over unit cost: 90th percentile", "times",
+                            "90th percentile of price divided by unit cost, weighted by sales."),
     "other_income_part": ("Other income", "share", "Other income as a part of capitalist income."),
     "other_income_part_top": ("Other income of the top 100", "share", "Other income as a part of the top 100's capitalist income."),
     "inflation": ("Inflation", "rate", "Change in the price level from the year before."),
@@ -1247,6 +1254,20 @@ def spread(x):
             "percent": largest(0.01), "tenth_percent": largest(0.001)}
 
 
+def weighted_quantiles(values, weights, quantiles):
+    """Quantiles of `values`, weighted by `weights`, over entries where `weights` is above zero."""
+    values = np.asarray(values, dtype=float)
+    weights = np.asarray(weights, dtype=float)
+    ok = np.isfinite(values) & np.isfinite(weights) & (weights > 0)
+    if not ok.any():
+        return tuple(1.0 for _ in quantiles)
+    v, w = values[ok], weights[ok]
+    order = np.argsort(v)
+    v, w = v[order], w[order]
+    cum = np.cumsum(w) / w.sum()
+    return tuple(float(np.interp(q, cum, v)) for q in quantiles)
+
+
 def readouts(L, top=100, mask=None, group=None):
     """Differential capitalization, breadth, depth and other readouts for a set of firms, such as
     one industry, one sector or the whole country.
@@ -1282,6 +1303,10 @@ def readouts(L, top=100, mask=None, group=None):
         total_income = E[members].sum() + (wage * emp if not L.pays_own() else L.wage_bill(members))
         other_part = other_part_top = 0.0
     S = {"cap": spread(K[members]), "earnings": spread(E[members]), "employees": spread(n[members])}
+    uc = L.unit_cost()[members]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        pc = np.where(uc > 0, L.p[members] / np.where(uc > 0, uc, 1.0), np.nan)
+    pc_p50, pc_p75, pc_p90 = weighted_quantiles(pc, np.where(uc > 0, n[members] * L.p[members], 0.0), (0.50, 0.75, 0.90))
     return {
         "firms": members.size,
         "dk": D["cap"] / A["cap"],                       # differential capitalization
@@ -1310,6 +1335,9 @@ def readouts(L, top=100, mask=None, group=None):
         "employment": emp,
         "markup": (n[members] * markup[members]).sum() / emp,        # average markup, weighted by employees
         "markup_top": (n[g] * markup[g]).sum() / n[g].sum(),         # the same for the top group
+        "price_over_cost_p50": pc_p50,                               # price divided by unit cost, percentiles weighted by sales
+        "price_over_cost_p75": pc_p75,
+        "price_over_cost_p90": pc_p90,
         "other_income_part": other_part,                 # other income as a part of capitalist income
         "other_income_part_top": other_part_top,         # the same for the top group
     }

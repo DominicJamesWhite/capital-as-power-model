@@ -5376,7 +5376,7 @@ def check_cost_cutting_erodes_only_cost():
             return super().propose(L, rng)
 
     def run_nat(per_firm):
-        L = Ledger(employees=[900.0, 10.0, 500.0], epe=0.10, industry=[0, 0, 1], sector_of_industry=[0, 1])
+        L = Ledger(employees=[900.0, 10.0, 500.0], epe=[0.08, 0.35, 0.10], industry=[0, 0, 1], sector_of_industry=[0, 1])
         sab = QuietSab()
         nat = Nature(industries=[0], core_owners=1, per_firm_aim=per_firm)
         cc = CostCutting(whole_spread=False, gain=0.0, erode_only_cost=True)
@@ -5395,6 +5395,101 @@ def check_cost_cutting_erodes_only_cost():
           f"while a 2x cost edge erodes back to {r1_cost:.2f}x; a war gain peaking at {peak_on:.3f} below `usual` (0.35) "
           f"fades to {end_on:.4f} in peace (frozen at {end_off:.3f} under the old rule); and a small resource firm stays "
           f"at {small_on:.2f} <= aim {aim0:.2f} (against {small_off:.2f} under an industry ratio).")
+
+
+def check_markup_spread_and_readouts():
+    """Sales-weighted percentiles of price over unit cost match their definition, routine target-return pricing in
+    `sabotage` preserves standing advantages from other rules (`respect_advantages`), and firm-specific protections
+    in `protections` follow each firm's own share of its industry rather than trade-association membership."""
+    from core import weighted_quantiles, CONCERT
+    from modules.sabotage import Sabotage
+    from modules.protections import Protections, PREMIUM as PROT_PREM
+    from modules.costcutting import EDGE, OWN_EDGE
+    from modules.coalitions import Coalitions, WAR
+
+    # 1. Yearly readouts of price over unit cost (50th, 75th and 90th percentiles, weighted by sales).
+    L0 = Ledger(employees=[10.0, 20.0, 30.0, 40.0], epe=[0.10, 0.25, 0.50, 1.00],
+                industry=[0, 0, 0, 0], sector_of_industry=[0])
+    L0.add_component("extra cost", "c", kind="cost", values=[0.0, 0.25, 0.25, 1.00])
+    L0.refresh()
+    # unit_cost = [1.00, 1.25, 1.25, 2.00], p = [1.10, 1.50, 1.75, 3.00], p/c = [1.10, 1.20, 1.40, 1.50]
+    by_hand = weighted_quantiles(L0.p / L0.unit_cost(), L0.n * L0.p, (0.50, 0.75, 0.90))
+    ro = readouts(L0, top=2)
+    assert np.allclose([ro["price_over_cost_p50"], ro["price_over_cost_p75"], ro["price_over_cost_p90"]], by_hand, rtol=1e-12)
+    assert 1.0 < ro["price_over_cost_p50"] < ro["price_over_cost_p75"] < ro["price_over_cost_p90"] <= 1.50
+
+    # 2. Sabotage (`respect_advantages`): two concerted body members with a 1.5x protection and a 1.5x vs 0.5x
+    #    cost-cutting advantage keep their 4.5x markup ratio as routine base pricing moves to 0.30, whereas with
+    #    `respect_advantages=False` sabotage pulls both total markups to 0.30 (`ratio -> 1`).
+    class Steady:
+        name, supplies = "steady", ("industry_growth", "industry_sought")
+
+        def start(self, L):
+            return {"industry_sought": np.full(L.sector_of.size, L.shared["workforce_growth"])}
+
+        def propose(self, L, rng):
+            return []
+
+    def run_sab(respect):
+        L = Ledger(employees=[500.0, 500.0], epe=0.20, industry=[0, 0], sector_of_industry=[0],
+                   shared={"workforce": 1000.0 / 0.95, "workforce_growth": 0.0})
+        L.add_component(PROT_PREM, "holder", group=HOLD_ON_BUYERS, values=[1.50, 1.00])
+        L.add_component(EDGE, "holder", values=[1.50, 0.50])
+        L.add_attribute(OWN_EDGE, [1.50, 0.50], 1.0)
+        L.refresh()
+        m = Model(L, [Sabotage(dues=2.0, volume_cost=0.0, respect_advantages=respect), Steady()], top=1, seed=0)
+        for _ in range(80):
+            m.step()
+        return L.priced_markup().copy()
+
+    pm_on, pm_off = run_sab(True), run_sab(False)
+    assert np.allclose(pm_on, [0.30 * 1.50 * 1.50, 0.30 * 0.50], rtol=2e-3)
+    assert np.isclose(pm_on[0] / pm_on[1], 4.50, rtol=2e-3)
+    assert np.allclose(pm_off, [0.30, 0.30], rtol=5e-3)
+
+    # 3. Protections (`tie_by_own_share`): one 900-employee firm and nine 10-employee members of the same body all
+    #    have `concert = 1.0`, while their own shares are 0.90 and 0.01. With `tie_by_own_share` on, grants go
+    #    overwhelmingly to the large firm rather than equally to every small member of the body.
+    def run_prot(own_share):
+        L = Ledger(employees=[900.0] + [10.0] * 9, epe=0.25, industry=[0] * 10, sector_of_industry=[0],
+                   shared={"workforce": 990.0 / 0.95, "workforce_growth": 0.0})
+        L.add_attribute(CONCERT, np.ones(10), 0.0)
+        p = Protections(grant_any=0.0, grant_tied=0.40, term=1, renew=0.0, volume_cost=0.0, top=1,
+                        tie_by_own_share=own_share)
+        m = Model(L, [p], top=1, seed=7)
+        large_hits, small_hits = 0, 0
+        for _ in range(120):
+            m.step()
+            prot = L.components[PROT_PREM] > 1.01
+            large_hits += int(prot[0])
+            small_hits += int(prot[1:].sum())
+        return large_hits, small_hits / 9.0, float(L.accounts["protection_tie_top"])
+
+    lg_on, sm_on, tie_on = run_prot(True)
+    lg_off, sm_off, tie_off = run_prot(False)
+    assert np.isclose(tie_on, 900.0 / 990.0, rtol=1e-9) and np.isclose(tie_off, 1.0, rtol=1e-9)
+    assert lg_on > 25 and sm_on < 3.0 and sm_off > 30.0
+
+    # 4. Coalitions caps standing war gain at `ln(1 + markup)` when another rule has already worn a firm's margin down,
+    #    preventing `squeeze` from squaring a tiny markup to zero in peace.
+    Lw = Ledger(employees=[500.0, 500.0], epe=0.10, industry=[0, 4], sector_of_industry=[0, 1, 2, 3, 4])
+    Lw.add_attribute(CONCERT, [1.0, 1.0], 0.0)
+    cw = Coalitions(rise=0.0, fall=1.0, spark=0.0, own_war_premium=True, top=1)
+    mw = Model(Lw, [cw], top=1)
+    Lw.accounts["stagflation_intensity"] = 0.0
+    Lw.extra[WAR][0] = 0.35
+    Lw.components[BASE][0] = 1e-5
+    Lw.refresh()
+    for _ in range(10):
+        mw.step()
+    assert np.isfinite(Lw.priced_markup()[0]) and Lw.priced_markup()[0] > 1e-6
+
+    print(f"63. Markup spread and readouts: sales-weighted price/cost percentiles ({ro['price_over_cost_p50']:.3f}, "
+          f"{ro['price_over_cost_p75']:.3f}, {ro['price_over_cost_p90']:.3f}) match hand calculation; routine base pricing "
+          f"preserves a 4.50x non-base advantage ({pm_on[0]:.3f} vs {pm_on[1]:.3f}, against {pm_off[0]:.3f} vs "
+          f"{pm_off[1]:.3f} under flat targeting); own-share protection ties grant {lg_on} vs {sm_on:.1f} per small body "
+          f"member (against {sm_off:.1f} under body concert); and a worn-down war margin stays finite at "
+          f"{Lw.priced_markup()[0]:.2e}.")
 
 
 if __name__ == "__main__":
@@ -5460,4 +5555,5 @@ if __name__ == "__main__":
     check_hiring_and_workforce_growth()
     check_hold_on_buyers_conservation()
     check_cost_cutting_erodes_only_cost()
-    print("All sixty-two checks passed.")
+    check_markup_spread_and_readouts()
+    print("All sixty-three checks passed.")

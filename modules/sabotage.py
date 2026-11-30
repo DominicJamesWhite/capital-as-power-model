@@ -51,7 +51,11 @@ The rule has six parts, each tied to a passage of the book (see modules.md):
      and Konings, American Economic Review, 2019; De Loecker, Eeckhout and Unger 2020, section 4). It also
      keeps unemployment cycles from ratcheting high markups down against low ones inside an industry (in US
      data, 1951 to 2010, the correlation between the top 100's differential profit growth and the change in
-     unemployment three years earlier is +0.08). The module proposes each firm's
+     unemployment three years earlier is +0.08). With `respect_advantages` on, the routine target of part 4 and
+     the normal floor of part 2 are scaled by each firm's standing advantages from other rules (holds on buyers,
+     relative cost-cutting edge, inflation lead and war premium), and concerted resource firms held above that
+     target by the nature module are not pulled down, so routine target-return pricing neither erodes advantages
+     won under other rules nor subsidises lags. The module proposes each firm's
      change as an amount, and the core adds it to the amounts of the stagflation and coalitions modules for
      the same firm (MoveMarkup in core.py). With the setting own_markups off, every firm of an industry
      follows the industry's markup.
@@ -101,7 +105,7 @@ class Sabotage:
     def __init__(self, normal_markup=0.10, target_markup=0.30, erosion=1.0, response=0.5,
                  hold=0.1, share_gain=0.75, labour_gain=2.6, gain_years=3.0, labour_holds_at=0.05, volume_cost=0.5,
                  own_markups=True, undercut_by_margin=True, dues=DUES_YEARS, press_by_margin=True,
-                 press_rises_by_margin=True, undercut_to_normal=True):
+                 press_rises_by_margin=True, undercut_to_normal=True, respect_advantages=True):
         self.normal_markup = normal_markup    # the markup at which small firms neither expand nor cut back
         self.target_markup = target_markup    # the markup dominant capital holds an industry toward
         self.erosion = erosion                # fall in the markup per unit of capacity growth beyond the growth of the working population (part 2)
@@ -121,6 +125,7 @@ class Sabotage:
                                               # proportion to each firm's markup against its industry's, conserving the industry's share move.
         self.undercut_to_normal = undercut_to_normal  # True: when hiring falls short of workforce growth, part 2 restores markups only up to
                                               # the normal markup. False: part 2 raises markups above normal as well.
+        self.respect_advantages = respect_advantages  # True: with own_markups, routine target-return pricing (part 4) and normal recovery (part 2) scale the target and normal level by each firm's standing non-base advantages, without pulling down resource firms held above target by the nature module. False: compare the whole priced markup against the flat target.
         self.bodies = []                      # this year's changes to the bodies, returned with the year's other changes
         self.own_markups = own_markups        # True: each firm moves its own markup from its own position (part 6).
                                               # False: every firm of an industry follows the industry's markup.
@@ -357,14 +362,32 @@ class Sabotage:
             average = np.bincount(ind, L.n * m, k) / safe
             ratio = np.where(at(average) > 0, m / np.where(at(average) > 0, at(average), 1.0), 1.0)
             undercut = np.where(undercut < 0, undercut * ratio, undercut)
+        if self.respect_advantages:
+            sm = np.maximum(L.stacking_markup(), 1e-300)
+            mult = m / sm
+            if "standing cost edge" in L.extra:
+                s = L.extra["standing cost edge"]
+                lvl = np.bincount(ind, L.n * s, k) / safe
+                mult = mult * np.where(lvl[ind] > 0, s / np.maximum(lvl[ind], 1e-300), 1.0)
+            price_lead = np.zeros(len(L))
+            if "ahead of wages" in L.extra:
+                price_lead = price_lead + np.minimum(L.extra["ahead of wages"], np.log1p(np.maximum(m, 0.0)))
+            if "war gain" in L.extra:
+                price_lead = price_lead + np.minimum(L.extra["war gain"], np.log1p(np.maximum(m, 0.0)))
+            with_advantages = lambda level: ((1.0 + level) * np.exp(price_lead) - 1.0) * mult
+        else:
+            with_advantages = lambda level: at(level)
         if self.undercut_to_normal:
             # Unwillingness to sell below a normal return restores an unorganised seller's markup only as far as the
             # normal markup (chapter 12, "Is free competition free of power?"); holding or raising markups above normal
             # comes from acting in concert (part 4, and the stagflation module) or from unemployment weakening wages.
-            normal = self.normal_markup * L.accounts.get("policy_rate_markup", 1.0)
+            normal = with_advantages(self.normal_markup * at(L.accounts.get("policy_rate_markup", 1.0)))
             undercut = np.where(undercut > 0, np.minimum(undercut, np.maximum(normal - m, 0.0)), undercut)
-        target = self.target_markup * grip + self.normal_markup * (1 - grip)
-        held_rise = acts_with * self.hold * (at(target) - m)                          # part 4
+        target = with_advantages(self.target_markup * grip + self.normal_markup * (1 - grip))
+        held_rise = acts_with * self.hold * (target - m)                              # part 4
+        if self.respect_advantages:
+            nature_held = at(np.asarray(L.accounts.get("nature_open", 1.0)) < 1.0)
+            held_rise = np.where(nature_held & (m > target), 0.0, held_rise)
         change = wages + undercut + held_rise
         new = squeeze(m, change)
         # Wage earners take back only what owners still hold, as in the rule for a whole industry. The part of a
