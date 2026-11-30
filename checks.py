@@ -76,7 +76,7 @@ Run from the folder that holds this file:
 import numpy as np
 from core import (Ledger, Model, Scale, SetComponent, ScaleComponent, MoveMarkup, Merge, Found, Set, Publish, Transfer, LedgerError,
                   readouts, top_positions, group_value, squeeze, lend_to_government, HOLD_ON_BUYERS, BASE, WAGE_EARNERS, GOVERNMENT,
-                  LENT, REPAID, WriteOff, OWNERS, dominant_positions, MEMBER, CONCERT)
+                  LENT, REPAID, WriteOff, OWNERS, MEMBER, CONCERT)
 
 
 def make_ledger(count=3000, seed=1):
@@ -3510,7 +3510,9 @@ def check_privileged_group():
     largest firms of the year as dominant capital. In the test of `privileges` the core holds a group fixed from
     the start: a firm keeps its place while it exists, a firm it buys brings none, and a new firm has none. Readouts
     still measure the 100 largest firms of the year."""
-    from core import spread, dominant_positions, GROUP
+    from core import spread, GROUP
+    import registry
+    from stage2 import starting_ledger
 
     even, one = spread([1.0, 1.0, 1.0, 1.0]), spread([0.0, 0.0, 0.0, 4.0])
     assert np.isclose(even["gini"], 0.0) and np.isclose(even["hh"], 0.25) and np.isclose(even["percent"], 0.25)
@@ -3523,8 +3525,6 @@ def check_privileged_group():
         return Ledger(employees=n, epe=0.10, industry=np.arange(400) % 20, sector_of_industry=np.repeat(np.arange(5), 4),
                       shared={"workforce": float(n.sum())})
 
-    L = ledger()
-    assert set(dominant_positions(L, 100)) == set(top_positions(L.cap(), np.arange(400), 100))
     assert GROUP not in Model(ledger(), []).L.extra                     # by default the core keeps no group
 
     # Firm 399, in the group, buys firm 0. Firm 1, outside it, buys firm 398, in the group. A new firm is founded.
@@ -3544,12 +3544,17 @@ def check_privileged_group():
     assert len(L) == 399 and flag.sum() == 99                            # firm 398 left the list with its place
     assert flag[0] == 0.0                                                # firm 1, now first, bought a group firm and has no place
     assert flag[-2] == 1.0 and flag[-1] == 0.0                           # firm 399 keeps its place; the new firm has none
-    group = dominant_positions(L, 100)
-    assert group.size == 99 and set(group) == set(np.flatnonzero(flag))
+    group = np.flatnonzero(flag)
     largest = top_positions(L.cap(), np.arange(len(L)), 100)
     assert len(L) - 1 in largest and len(L) - 1 not in group             # the new firm is among the largest, not in the group
     assert np.isclose(r["dk"], readouts(L, group=largest)["dk"])        # the readout measures the largest firms
-    assert set(dominant_positions(L, 5)) == set(top_positions(L.cap(), np.arange(len(L)), 5))   # another count keeps the rank
+    # No rule gives the group anything: with every module, a run whose group is picked at random is the same, year by
+    # year, as a run with no group. So no rule treats any firm differently because of a rank or a count of firms.
+    runs = {}
+    for which in ("worth", "random"):
+        m = Model(starting_ledger(3, 2000), registry.make(registry.plan()), seed=3, privileges=which)
+        runs[which] = [(r["dk"], r["unemployment"], r["firms"], r["markup"], r["capital_share"]) for r in (m.step() for _ in range(12))]
+    assert runs["worth"] == runs["random"], "a rule treats the group given privileges differently"
 
     picks = [np.flatnonzero(Model(ledger(), [], seed=s, privileges="random").L.extra[GROUP]) for s in (0, 0, 1)]
     assert picks[0].size == 100 and np.array_equal(picks[0], picks[1]) and not np.array_equal(picks[0], picks[2])
@@ -3560,8 +3565,9 @@ def check_privileged_group():
         pass
 
     print("45. Spread over all firms: 4 firms of the same size give a Gini index of 0 and a Herfindahl-Hirschman index "
-          "of 0.25, and 1 firm with everything gives 0.75 and 1. By default the rules treat the 100 largest firms as "
-          "dominant capital. In the test that holds the group of the first year fixed, a firm of the group keeps its place "
+          "of 0.25, and 1 firm with everything gives 0.75 and 1. No rule gives a group of firms anything: with every "
+          "module, a run in which 100 firms picked at random are marked as a group is the same, year by year for 12 "
+          "years, as a run with no group. In the test that holds the group of the first year fixed, a firm of the group keeps its place "
           "after a purchase, a group firm that is bought takes its place out of the list, and the firm that bought it and a new "
           "firm get none. Differential capitalization still measures the 100 largest firms of the year. A group picked at random "
           "is the same for the same seed.")

@@ -21,10 +21,10 @@ Run from the folder that holds this file:
                              means only the largest premium counts. 1 means the premiums multiply together
         [--discounts-overlap] for comparisons only: discounts from a hold on the same buyers overlap in
                              the same way as the premiums. Without it, every discount counts in full
-        [--privileges which] for a test only: the firms that the rules treat as dominant capital. worth,
-                             the default, is the 100 largest firms by capitalization each year. first_year
-                             holds the 100 largest firms of the first year, and random 100 firms picked at
-                             random at the start. Readouts always measure the 100 largest firms of the year
+        [--privileges which] for a test only: mark a group of 100 firms at the start, to see whether it
+                             comes to lead. No rule reads the mark. worth, the default, marks none;
+                             first_year marks the 100 largest firms of the first year, and random 100 firms
+                             picked at random. Readouts always measure the 100 largest firms of the year
 For example:
     python full.py 30000 60 0 --with envelope
 

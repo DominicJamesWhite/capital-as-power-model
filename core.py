@@ -327,8 +327,8 @@ BOOKS_ROUNDING = 1e-9
 
 BASE = "base"                      # the markup of the industry; always present; multiplies with the others
 HOLD_ON_BUYERS = "hold on buyers"  # the group of premiums that come from a hold on the same buyers (a rule made for this model)
-GROUP = "in the group given privileges"   # an added attribute, kept only for a test of how much of the top 100's lead is
-                                   # built in (Model, `privileges`): 1 for a firm of the group fixed at the start, 0 otherwise
+GROUP = "in the group given privileges"   # an added attribute, kept only for a test of whether a group marked at the start
+                                   # comes to lead (Model, `privileges`): 1 for a firm of the group, 0 otherwise. No rule reads it
 GROUP_SIZE = "size of the group given privileges"   # a shared number kept with GROUP: the count the group stands for
 MEMBER = "member of its industry's body"   # an added attribute, kept by the sabotage module: 1 for a firm that belongs to the body
                                    # through which the firms of its industry act together, and pays for it; 0 otherwise
@@ -1058,18 +1058,6 @@ def top_positions(K, members, top):
     return members[part]
 
 
-def dominant_positions(L, top=100):
-    """Positions of the firms that a rule treats as dominant capital: the `top` largest by capitalization.
-
-    Readouts that measure the top 100 use top_positions. A rule that gives the top 100 something the
-    other firms do not get calls this function, so that a test can give the same things to another
-    group of firms (Model, `privileges`). In that test the core keeps the group in the attribute GROUP,
-    and this function returns the firms of the group wherever a rule asks for as many firms as the
-    group stands for. Other counts, such as the 5 largest firms of a second country, keep the rank."""
-    group = in_group(L, top)
-    return top_positions(L.cap(), np.arange(len(L)), top) if group is None else group
-
-
 def concert_of(L):
     """Each firm's concert: the part of its industry's employees with which it sets its price, from 0 to 1.
 
@@ -1097,16 +1085,6 @@ def acts_in_concert(L, member=None):
     if "second_country_group" in L.extra:
         group = group | (L.extra["second_country_group"] > 0.5)
     return group
-
-
-def in_group(L, top, members=None):
-    """In the test of `privileges` (Model), the positions of the firms of the group among `members` (default:
-    all firms), if a rule asks for as many firms as the group stands for. Otherwise None, and the rule ranks
-    the firms by capitalization as usual."""
-    if GROUP not in L.extra or L.shared.get(GROUP_SIZE) != top:
-        return None
-    flagged = L.extra[GROUP] > 0.5
-    return np.flatnonzero(flagged) if members is None else members[flagged[members]]
 
 
 def squeeze(markup, change):
@@ -1317,12 +1295,12 @@ class Model:
     def __init__(self, ledger, modules=(), top=100, seed=0, overlap=None, netting=True, discounts_overlap=(),
                  privileges="worth"):
         self.L = ledger
-        # privileges: which firms the rules treat as dominant capital. "worth", the default, is the `top` largest
-        # firms by capitalization each year. Two settings are for a test only, to measure how much of the top
-        # 100's lead their rank gives them: "first_year" holds the group of the `top` largest firms at the start
-        # fixed, and "random" holds a group of `top` firms picked at random at the start. A firm keeps its place
-        # in such a group for as long as it exists, a firm it buys does not bring one, and a new firm has none.
-        # Readouts such as differential capitalization always measure the `top` largest firms of the year.
+        # privileges: a test of whether a group of firms marked at the start comes to lead. No rule gives a group, a
+        # rank or a count of firms anything: firms gain power from the bodies they join and pay for and from what
+        # they hold (concert_of, acts_in_concert). "worth", the default, marks no group. "first_year" marks the
+        # `top` largest firms at the start, and "random" `top` firms picked at random. A firm keeps its place in
+        # such a group for as long as it exists, a firm it buys does not bring one, and a new firm has none. The
+        # marks change nothing in a run; readouts compare the group with the `top` largest firms of each year.
         if privileges not in ("worth", "first_year", "random"):
             raise ValueError(f"privileges is 'worth', 'first_year' or 'random', not '{privileges}'")
         self.privileges = privileges
