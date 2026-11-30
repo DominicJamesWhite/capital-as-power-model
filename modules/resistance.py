@@ -7,13 +7,14 @@ contradictions and counter-forces" of another kind: institutions that cannot ada
 
 The module holds one level of each. Popular resistance rises under stagflation and when
 unemployment is above its usual level. It lets wages keep up with prices, lowers the cohesion
-of dominant capital, and raises its risk. Roadblocks rise with the volume of mergers: "as
+of dominant capital, and raises the risk of each firm in proportion to its concert (the part of its
+industry with which it sets its price, from the sabotage module's bodies). Roadblocks rise with the volume of mergers: "as
 amalgamation builds up momentum, it also generates higher and higher roadblocks" (chapter 15,
 "Three transformations"). They slow mergers and hold boundaries closed. Both fade when their
 causes are absent.
 
-Popular resistance also rises a little with the part of all employees who work for the top 100
-(from_power). The book does not support this: it calls the population "impartial to breadth", and
+Popular resistance also rises a little with the employees' average concert (from_power; the
+sabotage module's `in_concert`). The book does not support this: it calls the population "impartial to breadth", and
 says that few find reason to resist consolidation (chapter 16, "The politics of inflation").
 Unemployment here only adds to resistance, though the book also says crises "undermine the ability
 of most people to resist price increases" (chapter 16, "The stagflation norm").
@@ -21,30 +22,29 @@ of most people to resist price increases" (chapter 16, "The stagflation norm").
 Two numbers for a whole society is the largest simplification in the model. No rate has a source.
 """
 import numpy as np
-from core import Scale, Publish, dominant_positions
+from core import Scale, Publish, concert_of
 
 
 class Resistance:
     name = "resistance"
-    reads = ("unemployment", "concentration")
+    reads = ("unemployment", "in_concert")
     supplies = ("resistance", "roadblocks")
     figures = {                   # what the workbench calls each published number: label, unit, note
-        "resistance": ("Popular resistance", "index", "Resistance to rising prices, unemployment and the power of the top 100, from 0 to 1."),
+        "resistance": ("Popular resistance", "index", "Resistance to rising prices, unemployment and firms acting in concert, from 0 to 1."),
         "roadblocks": ("Roadblocks to mergers", "index", "How strongly institutions slow mergers and keep boundaries closed, from 0 to 1."),
     }
 
     def __init__(self, from_inflation=0.6, from_mergers=3.0, from_unemployment=0.5, from_power=0.02, usual_unemployment=0.05,
-                 fade=0.08, risk=0.5, start=0.0, top=100):
+                 fade=0.08, risk=0.5, start=0.0):
         self.from_inflation = from_inflation        # rise per unit of dominant capital's yearly price rise
         self.from_mergers = from_mergers            # rise per unit of merger volume
         self.from_unemployment = from_unemployment  # rise per unit of unemployment above its usual level
         self.usual_unemployment = usual_unemployment
-        self.from_power = from_power                # rise per unit of the part of the economy dominant capital holds
+        self.from_power = from_power                # rise per unit of the employees' average concert (sabotage module, in_concert)
         self.fade = fade                            # yearly decay
-        self.risk = risk                            # rise in dominant capital's risk per unit rise in resistance
+        self.risk = risk                            # rise in the risk of a firm acting with its whole industry per unit rise in resistance; a firm with less concert, in proportion
         self.level = start
         self.roadblocks = 0.0
-        self.top = top
 
     def start(self, L):
         return {"resistance": self.level, "roadblocks": self.roadblocks}
@@ -53,7 +53,7 @@ class Resistance:
         A = L.accounts
         rise = (self.from_inflation * A.get("inflation_push", 0.0)
                 + self.from_unemployment * max(0.0, A["unemployment"] - self.usual_unemployment)
-                + self.from_power * A["concentration"]
+                + self.from_power * A["in_concert"]
                 + A.get("protection_anger", 0.0)                # anger at bailouts of dominant capital (another module); 0 without it
                 + A.get("energy_grievance", 0.0)                # a fall in livelihood energy per head (another module); 0 without it
                 + A.get("externalisation_grievance", 0.0))      # burdens shifted off the books onto employees and communities (another module); 0 without it
@@ -67,8 +67,8 @@ class Resistance:
                                         - A.get("sovereign_relief", 0.0) * self.roadblocks, 0.0, 1.0))
         changes = [Publish("resistance", new, self.name), Publish("roadblocks", self.roadblocks, self.name)]
         if new > self.level:
-            dominant = np.zeros(len(L), dtype=bool)
-            dominant[dominant_positions(L, self.top)] = True
-            changes.append(Scale("risk", np.where(dominant, 1 + self.risk * (new - self.level), 1.0), self.name))
+            # Resistance falls on firms as far as they act in concert: "to rein in the leading corporations" (chapter 16,
+            # "The politics of inflation"). A firm alone with a small share of its industry is hardly touched.
+            changes.append(Scale("risk", 1 + self.risk * (new - self.level) * concert_of(L), self.name))
         self.level = new
         return changes

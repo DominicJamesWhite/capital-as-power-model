@@ -1077,27 +1077,26 @@ The book treats resistance as something people do. It quotes Nicholas Georgescu-
 
 ### What the module does each year
 
-1. **Popular resistance rises** with three things: the price rise of the top 100 that the stagflation module published (0.6 for each unit), unemployment above 5 per cent (0.5 for each unit), and the part of all employees who work for the top 100 (0.02 for each unit).
+1. **Popular resistance rises** with three things: the rise in concert that the stagflation module published (0.6 for each unit), unemployment above 5 per cent (0.5 for each unit), and the employees' average concert that the sabotage module publishes (`in_concert`, 0.02 for each unit).
 2. **Popular resistance fades** by 8 per cent of its level each year.
 3. **Roadblocks rise** with the year's merger volume (3 for each unit) and fade by 8 per cent of their level each year.
 4. **Both numbers are kept between 0 and 1.**
-5. **If popular resistance rose, the risk of each top-100 firm rises** by half of the rise.
+5. **If popular resistance rose, the risk of each firm rises** by half of the rise times its concert: the part of its industry with which it sets its price (sabotage module, step 7). Resistance falls on the firms that act together, as the book says the population demands "to rein in the leading corporations" (chapter 16, "The politics of inflation"), and not on firms by rank.
 
-**An example.** Popular resistance stands at 0.20. The top 100 raise prices 5 per cent, unemployment is 8 per cent and the top 100 employ a quarter of all employees. Resistance rises by 0.6 × 0.05 + 0.5 × 0.03 + 0.02 × 0.25 = 0.05 and fades by 0.08 × 0.20 = 0.016. It ends at 0.234, and the risk of each top-100 firm rises by 1.7 per cent. Roadblocks stand at 0.10 and the merger volume is 1 per cent. They rise by 0.03 and fade by 0.008, and end at 0.122.
+**An example.** Popular resistance stands at 0.20. The rise in concert is 5 per cent, unemployment is 8 per cent and the employees' average concert is a quarter. Resistance rises by 0.6 × 0.05 + 0.5 × 0.03 + 0.02 × 0.25 = 0.05 and fades by 0.08 × 0.20 = 0.016. It ends at 0.234, and the risk of a firm that acts with its whole industry rises by 1.7 per cent, of a firm that acts with half of it by 0.85 per cent. Roadblocks stand at 0.10 and the merger volume is 1 per cent. They rise by 0.03 and fade by 0.008, and end at 0.122.
 
 ### Settings
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `from_inflation` | 0.6 | The rise in popular resistance for each unit of the top 100's yearly price rise | No source |
+| `from_inflation` | 0.6 | The rise in popular resistance for each unit of the yearly rise in concert | No source |
 | `from_unemployment` | 0.5 | The rise for each unit of unemployment above usual | No source |
-| `from_power` | 0.02 | The rise for each unit of the part of employees that the top 100 hold | No source |
+| `from_power` | 0.02 | The rise for each unit of the employees' average concert | No source |
 | `from_mergers` | 3.0 | The rise in roadblocks for each unit of merger volume | No source |
 | `usual_unemployment` | 0.05 | The usual level of unemployment | No source |
 | `fade` | 0.08 | The part of each level that fades each year | No source |
-| `risk` | 0.5 | The rise in a top-100 firm's risk for each unit rise in popular resistance | No source |
+| `risk` | 0.5 | The rise in the risk of a firm that acts with its whole industry for each unit rise in popular resistance; a firm with less concert, in proportion | No source |
 | `start` | 0.0 | Popular resistance in the first year | No source |
-| `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
 
 ### What it reads from other modules and what it gives them
 
@@ -1105,7 +1104,7 @@ It reads:
 
 - `inflation_push`, from the stagflation module
 - `merger_volume`, from the mergers module
-- `unemployment` and `concentration`, from the core
+- `unemployment`, from the core, and `in_concert`, from the sabotage module
 
 It publishes two numbers.
 
@@ -1141,7 +1140,7 @@ Its own figures, averaged over the last 20 years and the six seeds: popular resi
 
 - **Two numbers describe everything people do.** The module cannot say who resists, how, or what new form the resistance takes.
 - **Wage earners' losses to tax and interest do not feed resistance.** Some modules make wage earners pay tax and interest. The core publishes what they lose, and this module does not read it.
-- **Popular resistance rises with the size of the top 100, which the book does not support.** Step 1 adds 0.02 for each unit of the part of all employees who work for the top 100 (`from_power`). The book says the population is "impartial to breadth", and that few find reason to resist consolidation "let alone to do so politically" (chapter 16, "The politics of inflation"). In the book the population demands "to rein in the leading corporations" when inflation hits it.
+- **Popular resistance rises with how far firms act together, which the book does not support.** Step 1 adds 0.02 for each unit of the employees' average concert (`from_power`). The book says the population is "impartial to breadth", and that few find reason to resist consolidation "let alone to do so politically" (chapter 16, "The politics of inflation"). In the book the population demands "to rein in the leading corporations" when inflation hits it.
 - **Unemployment raises resistance, while the book says crises also weaken it.** The population is "almost always hostile to depth", and depth comes with unemployment, so anger rises with it. But the book also says crises "undermine the ability of most people to resist price increases" (chapter 16, "The stagflation norm"). Here unemployment only adds to resistance. Module 15 takes the weakening into account in its own rule, through slack.
 - **The other rules follow the book.** Resistance rises with inflation and raises dominant capital's risk (chapter 11, "Risk and power"; chapter 16, "Capitalization risk" and "The politics of inflation"). Roadblocks rise with mergers (chapter 15, "Three transformations"). Every quotation in this section matches the book. The sizes are this model's own.
 
