@@ -87,7 +87,7 @@ The book gives no rule for these:
   - Equipment bought for cuts wears out at the rate of all equipment and is not replaced.
 """
 import numpy as np
-from core import Publish, SetAttribute, dominant_positions
+from core import Publish, SetAttribute
 from modules.costcutting import CUT
 
 PLANT = "plant in place"     # each firm's equipment, in the jobs it holds at the standard use, if every order last year was paid for
@@ -173,15 +173,16 @@ class Capacity:
         built = np.maximum(n - held, 0.0)            # jobs that equipment does not hold: this year's order
         idle = np.maximum(held - n, 0.0)
         plant = n + idle * (1.0 - self.wear)
-        # Public employees whom the top 100 take over this year (privatisation module) arrive with their equipment,
-        # because a takeover creates no new capacity. The module shares them among the top 100 by employees.
+        # Public employees whom firms take over this year (privatisation module) arrive with their equipment, because a
+        # takeover creates no new capacity. The module shares them as that module does, by employees times concert.
         arriving = float(L.accounts.get("privatisation_jobs", 0.0))
         employed = n.copy()
         if arriving > 0:
-            top = dominant_positions(L, self.top)
-            share = arriving * n[top] / max(float(n[top].sum()), 1e-300)
-            plant[top] += share
-            employed[top] += share
+            from modules.privatisation import takers
+            weight = takers(L)
+            share = arriving * weight / max(float(weight.sum()), 1e-300)
+            plant += share
+            employed += share
         # The use of equipment and the idle part are last year's. Owners pay for each year's order in the same year
         # (sales module), and only this year does the module learn what part of last year's order they had no money
         # for. So `held` is the equipment paid for by the end of last year, and the module sets it against the people

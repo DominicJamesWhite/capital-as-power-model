@@ -228,7 +228,16 @@ WHAT IS MISSING
     population is "impartial to breadth", and may be too kind.
 """
 import numpy as np
-from core import Scale, Publish, SetAttribute, Transfer, dominant_positions, lend_to_government, WAGE_EARNERS, GOVERNMENT
+from core import Scale, Publish, SetAttribute, Transfer, concert_of, acts_in_concert, lend_to_government, WAGE_EARNERS, GOVERNMENT
+
+
+def takers(L):
+    """Each firm's weight in a takeover of public services: for a firm that acts in concert (a member of its industry's
+    body, core.acts_in_concert), its employees times its concert (core.concert_of), the part of its industry with which
+    it acts; 0 for a firm alone. The firms that take over public services are those fused with government organs through
+    the bodies that press the state; no firm takes them over because of its rank. The capacity module reads the same
+    weights for the equipment that arrives with the employees."""
+    return np.where(acts_in_concert(L), L.n * concert_of(L), 0.0)
 from modules.debt import PROCEEDS
 
 TAX = "tax for public employment"       # what each firm pays, for each employee; the core (the part of the code in core.py that keeps the list of firms and does the bookkeeping) sets it
@@ -334,34 +343,32 @@ class Privatisation:
             L.add_attribute(TAKEN, 0.0, 0.0, adds=True, owner=self.name)
             L.add_party(SERVICES, buys=True, orders=TAKEN)
         self.pool = self.start_part * L.shared["workforce"]                              # part 1
-        top = dominant_positions(L, self.top)
-        return {c.key: c.value for c in self.readouts(L, L.n[top].sum())}
+        return {c.key: c.value for c in self.readouts(L, float(takers(L).sum()))}
 
     def propose(self, L, rng):
         A = L.accounts
         W, g = L.shared["workforce"], L.shared["workforce_growth"]
         K = L.cap()
-        top = dominant_positions(L, self.top)
-        employed, held = L.n.sum(), L.n[top].sum()
+        weight = takers(L)
+        employed, held = L.n.sum(), float(weight.sum())
         changes = []
 
         # Part 4: carry out the takeover planned and published last year.
         take, built, released = min(self.planned_take, self.pool), self.planned_build, self.planned_release
         if take > 0 and held > 0:
-            factor = np.ones(len(L))
-            factor[top] = 1 + take / held
-            changes.append(Scale("employees", factor, self.name))
+            share = take * weight / held                 # each firm's part of the takeover, in employees
+            changes.append(Scale("employees", 1 + share / np.maximum(L.n, 1e-300), self.name))
             if self.go_on_buying:              # part 9: government agencies go on buying these services from the firms that took them
                 taken = L.extra[TAKEN].copy()
-                taken[top] += take * L.n[top] / held
+                taken += share
                 changes.append(SetAttribute(TAKEN, taken, self.name))
         else:
             take = 0.0
-        # Part 4a: the price is a part of the capitalization that the takeover adds to the 100 largest firms. Each pays
-        # for what it takes over, and the government repays the holders of its debt with it in the same year.
+        # Part 4a: the price is a part of the capitalization that the takeover adds to the firms that take it over. Each
+        # pays for what it takes over, and the government repays the holders of its debt with it in the same year.
         price = np.zeros(len(L))
-        if take > 0:
-            price[top] = self.price_part * np.maximum(K[top], 0.0) * take / held
+        if take > 0 and held > 0:
+            price = self.price_part * np.maximum(K, 0.0) * (take * weight / held) / np.maximum(L.n, 1e-300)
         self.proceeds = float(price.sum())
         if self.proceeds > 0:
             changes.append(Transfer(PRICE, payer=price, receiver=GOVERNMENT, source=self.name, price=True))
