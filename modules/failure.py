@@ -2,9 +2,9 @@
 
 Each firm carries a debt from year to year, and owes interest on it at the rate at which it was
 lent. A firm that cannot pay its interest is lent the shortfall. When it has owed more than it is
-worth for `patience` years in a row, its lenders refuse to lend more. A firm outside
-the hundred largest is then closed: it leaves the list, and its employees are without work until
-another firm hires them. A firm among the hundred largest is restructured by its lenders. Owners
+worth for `patience` years in a row, its lenders refuse to lend more. Its lenders then restructure
+it when the debt they keep by restructuring is more than restructuring costs; otherwise it is
+closed: it leaves the list, and its employees are without work until another firm hires them. Owners
 shut down a firm, of any size, whose return to them has fallen short of the normal rate of return
 and of the return of all firms together in each of the last `owners_span` years (see "The return
 to owners" below).
@@ -49,11 +49,19 @@ THE RULE IN PLAIN WORDS
      earnings before the interest it pays: its capitalization, with the interest it paid on
      balance last year added back and priced as the rest of its earnings are. Owners then have had nothing left in the firm for years, and
      lending more puts lenders' own money behind a claim already worth less than it promises.
-     Lenders wait because closing a firm loses them its whole debt. A firm outside the hundred
-     largest that lenders refuse is closed.
-  6. A firm among the hundred largest that lenders refuse is not closed. Its lenders write its
-     debt down to the debt of the average firm for what it is worth, with the interest in the
-     same proportion, and its risk rises.
+     Lenders wait because closing a firm loses them its whole debt.
+  6. Lenders restructure a firm they refuse when they keep more by doing so than it costs. Closing
+     it returns them nothing: in a liquidation "the median Chapter 7 dissipates substantially all
+     its assets" (Bris, Welch and Zhu, "The Costs of Bankruptcy", Journal of Finance 2006). A
+     restructuring keeps them the debt of the average firm for what the firm is worth after its
+     risk has risen, and costs a sum that does not grow with the firm: in the same study a Chapter
+     11 case consumed $166,627 in fees on average ($21,403 in the median), "larger cases have lower
+     debtor expense ratios", and "firm scale is strongly related to ... the choice of Chapter"
+     (`reorganising`, 4.8 years of a US employee's pay, as the mean fee against private wages of
+     $35,038 a year in 1998, BEA table 6.6D). So a refused firm is restructured when that debt is
+     more than the cost, and closed otherwise. A restructured firm pays the cost to wage earners
+     (the lawyers and accountants), its debt is written down, with the interest in the same
+     proportion, and its risk rises. No firm is restructured because of its rank.
   7. Its buyers. The module publishes, for each industry, the part of its employees that
      worked for firms that closed. The next year the green-field module has the firms that
      are left in the industry take on the closed firms' buyers and hire for them, and the
@@ -365,7 +373,7 @@ is concentrated in the largest lenders, because a firm draws its lender by capit
 """
 import numpy as np
 from core import (Dissolve, Scale, Publish, SetAttribute, SetComponent, WriteOff, Transfer, HOLDERS, LedgerError,
-                  dominant_positions, paired_transfer, WAGE_EARNERS, ROUNDING as CORE_ROUNDING)
+                  top_positions, paired_transfer, WAGE_EARNERS, ROUNDING as CORE_ROUNDING)
 from modules.sales import UNCOVERED, PLANT_LENT, PRICE_LENT, finance_industries
 
 DEBT = "debt"            # each firm's debt, in money
@@ -375,6 +383,7 @@ AGE = "years in the list"                # the years a firm has been in the list
 BELOW = "years earning less than interest"   # the years in a row that a firm has earned less than its interest
 WORTH_BEFORE = "worth a year before"     # each firm's capitalization a year before, for the return to its owners; a buyer adds its targets'
 WRITTEN_OFF = "debt of firms that closed or were restructured"   # this module's write-off in the core's record
+FEES = "fees of restructuring"     # what a restructured firm pays the lawyers and accountants of its case
 SHORT_YEARS = "years short of the normal rate and the average"   # years in a row a firm's return to owners fell short of both
 ROUNDING = 1e-9          # a return short of a bar by less than this is rounding; the core's check of the books allows the same
 
@@ -409,7 +418,7 @@ class Failure:
     figures = {                   # what the workbench calls each published number: label, unit, note
         "failures": ("Firms that failed", "number", "Firms that closed in the year: firms outside the top 100 that lenders refused, and firms that owners gave up."),
         "failed_employees": ("Employees of failed firms", "share", "Employees of the firms that closed in the year, as a part of all employees."),
-        "restructurings": ("Top 100 firms restructured", "number", "Top 100 firms that failed in the year and were kept going by their lenders."),
+        "restructurings": ("Firms restructured", "number", "Firms that lenders refused in the year and restructured, because the debt they kept was more than restructuring cost."),
         "interest_owed": ("Interest owed", "share", "Interest that the firms left owe, as a part of their earnings before the interest they pay."),
         "debt_owed": ("Debt owed by firms", "number", "The debt that the firms left owe, in money."),
         "debt_lost": ("Debt lost by lenders", "share", "Debt of firms that closed, and debt written off in restructurings, less what lenders recovered from the loans that closed lenders held, as a part of all debt owed before them."),
@@ -439,7 +448,7 @@ class Failure:
 
     def __init__(self, on=True, small_burden=5.92, medium_burden=3.48, large_burden=1.90,
                  small_rate=7.8, medium_rate=5.1, large_rate=3.9, small_part=0.5, large_part=0.1,
-                 term=7.5, patience=3, restructuring_risk=0.5, top=100, zombie_years=3, zombie_age=10,
+                 term=7.5, patience=3, restructuring_risk=0.5, reorganising=4.8, top=100, zombie_years=3, zombie_age=10,
                  owners_give_up=True, owners_span=5, outside_part=0.325, loss_cut=7.5, equity_part=0.113,
                  funding_rate=0.188, household_funding=0.60, margin_in_sales=True):
         self.margin_in_sales = margin_in_sales        # the lending margin is part of what finance industries sell, not an addition to it (BEA: financial services furnished without payment)
@@ -463,7 +472,9 @@ class Failure:
         self.term = term                              # years over which a debt falls due: one part in `term` each year
         self.patience = patience                      # years in a row that lenders carry a firm that owes more than it is worth
         self.restructuring_risk = restructuring_risk  # rise in the risk of a firm of dominant capital when its lenders restructure it
-        self.top = top                                # the number of firms counted as dominant capital, as in the book
+        self.reorganising = reorganising              # what a restructuring costs, in years of a US employee's pay (Bris, Welch and Zhu 2006: mean Chapter 11 fees)
+        self.census_per_firm = None                   # employees of the average US firm (Census), read when first needed
+        self.top = top                                # for the readout of finance firms among the 100 largest only
         self.zombie_years = zombie_years              # for the measure only: years in a row of earning less than interest
         self.zombie_age = zombie_age                  # for the measure only: the years a firm must have been in the list
         self.owners_give_up = owners_give_up          # False: owners keep every firm, and only lenders close firms
@@ -555,6 +566,13 @@ class Failure:
     def gross_earnings(self, L):
         """Each firm's earnings before the interest it pays on balance on firms' debt, and never below 0."""
         return np.maximum(L.n * L.e + self.interest_paid(L), 0.0)
+
+    def staff(self, L):
+        """Model employees for one US employee, as the green-field module measures new firms."""
+        if self.census_per_firm is None:
+            from modules.greenfield import census_new_firms
+            self.census_per_firm = census_new_firms()[2]
+        return L.shared["workforce"] / max(len(L), 1) / self.census_per_firm
 
     def worth(self, L, K=None):
         """What each firm is worth: the price owners put on all its expected earnings, before the interest it pays on
@@ -908,8 +926,6 @@ class Failure:
         interest_start = np.bincount(b0, i0, count)
         held_start = np.bincount(h0[h0 >= 0], p0[h0 >= 0], count)
         K = L.cap()
-        dominant = np.zeros(count, dtype=bool)
-        dominant[dominant_positions(L, self.top)] = True
         # Lenders refuse or owners give up: who closes this year. The firm's own lender lends it this year's new loans,
         # at its part of its usual lending after last year's losses.
         credit = np.where(self.main >= 0, self.cut[np.maximum(self.main, 0)], 1.0)
@@ -921,7 +937,13 @@ class Failure:
         # The return to owners on what each firm was worth a year before, and the firms owners give up.
         R, whole, seen = self.owners_return(L, K)
         given_up, short_years = self.given_up(L, R, seen, whole)
-        closes, restructured = (refused & ~dominant) | given_up, refused & dominant & ~given_up
+        # Lenders restructure a refused firm when the debt they would keep is more than restructuring costs (part 6).
+        good_now = ~refused & (worth > 0)
+        average_now = debt[good_now].sum() / worth[good_now].sum() if worth[good_now].sum() > 0 else 0.0
+        kept = np.minimum(average_now * np.maximum(worth, 0.0) / (1.0 + self.restructuring_risk), debt)
+        fee = self.reorganising * self.staff(L) * L.shared["wage"]
+        worth_it = kept > fee
+        closes, restructured = (refused & ~worth_it) | given_up, refused & worth_it & ~given_up
         # A firm whose lender closes, cannot lend, or is not a finance firm is given a new lender for its new loans.
         can = self.finance[L.ind] & (L.n > 0) & ~closes & (K > 0)
         needs = (self.main < 0) | ~can[np.maximum(self.main, 0)]
@@ -1048,7 +1070,8 @@ class Failure:
 
         # Readouts.
         employed = n.sum()
-        small = ~dominant
+        small = np.ones(count, dtype=bool)               # readouts only: the firms outside the 100 largest by worth
+        small[top_positions(K, np.arange(count), self.top)] = False
         small_n = max(n[small].sum(), 1e-300)
         by_industry = np.bincount(L.ind[closes], n[closes], k) / np.maximum(np.bincount(L.ind, n, k), 1e-300)
         earnings = self.gross_earnings(L)
@@ -1082,7 +1105,7 @@ class Failure:
         top_part = float(holding[-max(1, int(round(0.01 * holding.size))):].sum() / holding.sum()) if holding.size else 0.0
         E = np.maximum(L.earnings(), 0.0)
         finance_earnings = float(E[self.finance[L.ind]].sum() / E.sum()) if E.sum() > 0 else 0.0
-        top100 = dominant_positions(L, 100)
+        top100 = top_positions(L.cap(), np.arange(count), self.top)       # a readout only
         finance_in_top = float(self.finance[L.ind[top100]].mean()) if len(top100) else 0.0
         changes += [SetAttribute(DEBT, debt, self.name), SetAttribute(INTEREST, owed, self.name),
                     SetAttribute(FUNDING, np.bincount(self.fb, self.fp, count), self.name),
@@ -1137,6 +1160,7 @@ class Failure:
             changes.append(SetComponent(MARGIN_IN_SALES, in_sales, self.name))
         if restructured.any():
             changes.append(Scale("risk", np.where(restructured, 1.0 + self.restructuring_risk, 1.0), self.name))
+            changes.append(Transfer(FEES, payer=np.where(restructured, fee, 0.0), receiver=WAGE_EARNERS, source=self.name))
         if closes.any():
             changes.append(Dissolve(np.flatnonzero(closes), self.name))
         return changes

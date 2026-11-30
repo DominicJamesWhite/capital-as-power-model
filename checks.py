@@ -1147,12 +1147,12 @@ def check_failure():
     except LedgerError:
         pass
 
-    # A firm among the largest that owes more than it is worth is restructured: it stays, with every employee, its
-    # risk rises, and its debt is written down to the average firm's for what it is now worth.
+    # A firm that owes more than it is worth, whose lenders would keep more by restructuring it than restructuring
+    # costs, is restructured: it stays, with every employee, its risk rises, and its debt is written down to the
+    # average firm's for what it is now worth.
     L = ledger()
-    # One of the largest firms earns a fifth of what the others earn: it owes more than it is worth. After its interest
-    # its owners' part is worth less than that of some lenders that receive interest, and it is still among the 50
-    # largest by capitalization, so it is dominant capital.
+    # A large firm earns a fifth of what the others earn: it owes more than it is worth, and the debt its lenders keep
+    # by restructuring it is more than the fees of a restructuring.
     L.components[BASE][-1] = 0.020
     L.refresh()
     m = Model(L, [Lenders(), Failure(top=50, margin_in_sales=False)], seed=0)
@@ -1162,6 +1162,10 @@ def check_failure():
     r = m.step()
     assert len(m.L) == 400 and m.L.n[-1] == 5000.0 and np.isclose(m.L.d[-1], 1.5) and m.L.extra[UNDER][-1] == 0
     assert r["published"]["restructurings"] == 1 and r["published"]["failures"] == 0
+    fees = [t for t in r["transfers"] if t["label"] == "fees of restructuring"]     # the firm pays its case's fees to wage earners
+    fm1 = m.modules[1]
+    assert len(fees) == 1 and fees[0]["receiver"] == WAGE_EARNERS
+    assert np.isclose(fees[0]["asked"], fm1.reorganising * fm1.staff(m.L) * m.L.shared["wage"], rtol=1e-9)
     assert np.isclose(r["published"]["debt_lost"], (owed_before[-1] - m.L.extra[DEBT][-1]) / owed_before.sum(), rtol=1e-9)
     (w,) = r["written_off"]                          # charged to its holders; no firm closed, so no worth left the list
     assert w["holder"] == HOLDERS and np.isclose(w["amount"], owed_before[-1] - m.L.extra[DEBT][-1], rtol=1e-9)
@@ -1170,9 +1174,9 @@ def check_failure():
     K = m.modules[1].worth(m.L)
     assert np.isclose(m.L.extra[DEBT][-1] / K[-1], m.L.extra[DEBT][:-1].sum() / K[:-1].sum(), rtol=1e-9)
     # A large firm that earns a thirtieth of what the others earn owes about six times what it is worth. It pays all it
-    # earns in interest, so its owners' part is worth almost nothing and it falls out of the 40 largest by
-    # capitalization. It is not dominant capital, so its lenders close it in the third year, and its whole debt is
-    # written off and charged to its holders.
+    # earns in interest, so its owners' part is worth almost nothing, and the debt its lenders would keep by restructuring
+    # it is less than the fees. So its lenders close it in the third year, and its whole debt is written off and charged
+    # to its holders.
     L = ledger()
     L.components[BASE][-1] = 0.003
     L.refresh()
@@ -1182,7 +1186,9 @@ def check_failure():
         assert r["published"]["failures"] == 0 and r["published"]["restructurings"] == 0
     fm = m.modules[1]
     assert m.L.extra[DEBT][-1] > 5.0 * fm.worth(m.L)[-1]
-    assert -1 + len(m.L) not in set(dominant_positions(m.L, 40).tolist())
+    K_now, D_now = fm.worth(m.L), m.L.extra[DEBT]
+    kept = min(D_now[:-1].sum() / K_now[:-1].sum() * max(K_now[-1], 0.0) / (1.0 + fm.restructuring_risk), D_now[-1])
+    assert kept < fm.reorganising * fm.staff(m.L) * m.L.shared["wage"]
     owed_before = fm.year(m.L)[1]
     r = m.step()
     assert r["published"]["failures"] == 1 and r["published"]["restructurings"] == 0 and len(m.L) == 399
@@ -1256,7 +1262,9 @@ def check_failure():
           f"it and the holders outside the list of firms the rest, with "
           f"what the closed firms were worth, which is less than they owed, and no payment; the only transfers are the "
           f"interest, which each firm pays as far as its earnings reach to the holders of its loans; in a merger the buyer takes on its targets' debt, and only the owner may set "
-          f"it; a firm among the largest is restructured and stays, with the average debt for its worth; switched off, "
+          f"it; a firm whose lenders keep more by restructuring it than the fees cost is restructured, pays the fees to "
+          f"wage earners and stays, with the average debt for its worth, and one whose lenders would keep less is "
+          f"closed; switched off, "
           f"nothing fails; firms bought and firms closed in one year are each credited with their own part of the gain. "
           f"In a run of 60 years from 5,000 firms with the sales, proletarianization, privatisation, public debt, and war and armed forces modules, {closed:.0f} firms closed and {restructured:.0f} of the largest "
           f"were restructured.")
