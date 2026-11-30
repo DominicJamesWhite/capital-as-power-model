@@ -161,7 +161,7 @@ WHAT IS MISSING
   - Co-option is a fixed discount. It does not change over time.
 """
 import numpy as np
-from core import Scale, Publish, dominant_positions
+from core import Scale, Publish, concert_of
 
 PREMIUM = "labour_strike_premium"     # a number for each firm: the rise in risk from strikes that is in the firm's risk this year
 
@@ -202,11 +202,12 @@ class Labour:
     # ------------------------------------------------------------------ pieces of the rule
 
     def held(self, L):
-        """Employees in each industry, and the part of them that dominant capital holds."""
+        """Employees in each industry, and the part of them held by firms acting in concert: each firm's employees
+        times its concert (core.concert_of), the part of its industry with which it acts. Owners co-opt and discipline
+        labour where they act together, not where firms rank high."""
         k = L.sector_of.size
-        dominant = dominant_positions(L, self.top)
         n = np.bincount(L.ind, L.n, k)
-        return n, np.bincount(L.ind[dominant], L.n[dominant], k) / np.maximum(n, 1e-12)
+        return n, np.bincount(L.ind, L.n * concert_of(L), k) / np.maximum(n, 1e-12)
 
     def strength(self, held, militancy):
         quiet = self.quiet_part * (1 - self.cooption * held)                       # part 6

@@ -4270,7 +4270,7 @@ These sources give no rule for how organisation grows, how often organised emplo
 
 1. **It keeps the organised part of each industry.** This is the part of the industry's employees who are organised. At the start it is 3 per cent in every industry.
 2. **It measures the grievance.** The grievance is how far the real wage has fallen below its recent best. The real wage is the wage divided by the average price. The module compares this year's real wage with the best real wage of the last 10 years. The grievance is the shortfall divided by 5 per cent, and never more than 1. It is the same in every industry, because the model has one wage and one average price.
-3. **Employees organise.** The unorganised part of an industry shrinks by 5 per cent, times the grievance, times a number for the size of the firms in the industry. That number is 0.3 in an industry where the top 100 firms employ nobody, and 1 in an industry where they employ everybody.
+3. **Employees organise.** The unorganised part of an industry shrinks by 5 per cent, times the grievance, times a number for the size of the firms in the industry. That number runs from 0.3 to 1 with the part of the industry held by firms that act in concert: each firm's employees times its concert, the part of its industry with which it acts (sabotage module, step 7). It is high where a body, or a few large firms, hold the industry, and low where many small firms act alone. No firm's rank enters it.
 4. **Organisation wears down.** The organised part of an industry shrinks by its own size times the sum of three things:
    - a yearly loss of 3 per cent
    - the repression that module 17 (war and the armed forces) publishes
@@ -4278,7 +4278,7 @@ These sources give no rule for how organisation grows, how often organised emplo
 
    The second and third are 0 when those modules are off.
 5. **Unemployment holds back strikes.** Discipline is unemployment divided by 25 per cent, and never more than 1. Militancy, the will to strike, is the grievance times one minus discipline. The strike activity of an industry is its organised part times militancy. It is the part of the industry's employees who are on strike in the year.
-6. **A union that does not strike counts for less.** An organisation that is not striking counts for half its size. In an industry where the top 100 employ everybody it counts for a quarter. In between, the part falls in proportion. This rule models a large union that the largest firms have turned into a restraint on its own members.
+6. **A union that does not strike counts for less.** An organisation that is not striking counts for half its size. In an industry wholly held by firms that act in concert it counts for a quarter. In between, the part falls in proportion. This rule models a large union that the largest firms have turned into a restraint on its own members.
 7. **It works out the strength of labour.** The strength in an industry is its organised part, times the sum of two things: the part of step 6, and the rest multiplied by militancy. When militancy is 1, the strength equals the organised part. The strength in the whole economy is the average over industries, weighted by employees.
 8. **Two of the basic modules (1 to 10) use the strength in place of popular resistance.**
    - The sabotage module (module 1) has a level of unemployment at which wages keep pace with prices. It uses the strength in each industry to raise that level, by 5 points at full strength.
@@ -4286,7 +4286,7 @@ These sources give no rule for how organisation grows, how often organised emplo
 9. **Strikes raise the risk of the firms they hit.** The module multiplies the risk of every firm in an industry by 1 plus the strike activity of the industry. Each year it removes last year's rise before it applies this year's, so the rise lasts only as long as the strikes.
 10. **It reports** the numbers listed below.
 
-**An example.** The best real wage of the last 10 years was 0.91, and this year it is 0.88. The shortfall is 3.3 per cent, so the grievance is 0.66. In one industry the top 100 employ 60 per cent of the employees, and 10 per cent of the employees are organised. Unemployment is 5 per cent.
+**An example.** The best real wage of the last 10 years was 0.91, and this year it is 0.88. The shortfall is 3.3 per cent, so the grievance is 0.66. In one industry firms that act in concert hold 60 per cent of the employees, weighted by concert, and 10 per cent of the employees are organised. Unemployment is 5 per cent.
 
 - The number for the size of firms is 0.3 + 0.7 × 0.6 = 0.72.
 - New organising adds 0.05 × 0.66 × 0.72 × 0.9 = 2.1 points. The yearly loss takes away 0.03 × 10 = 0.3 points. The organised part becomes 11.8 per cent.
@@ -4303,15 +4303,14 @@ These sources give no rule for how organisation grows, how often organised emplo
 | `start` | 0.03 | The organised part of employees at the start. The 1950 and present starts set it from the data: 0.304 and 0.101 | Brennan 2016: "In 1900, unionization was below 3 percent" |
 | `memory` | 10 | The years over which the best real wage is remembered | This model's own choice |
 | `full_grievance` | 0.05 | The shortfall of the real wage below its remembered best at which the grievance reaches 1 | This model's own choice |
-| `organise` | 0.05 | The part of the unorganised employees who organise in a year when the grievance is 1, in an industry where the top 100 employ everybody | This model's own choice |
-| `small_units` | 0.3 | The rate of `organise` in an industry where the top 100 employ nobody, as a part of the rate above | This model's own choice |
+| `organise` | 0.05 | The part of the unorganised employees who organise in a year when the grievance is 1, in an industry wholly held by firms that act in concert | This model's own choice |
+| `small_units` | 0.3 | The rate of `organise` in an industry where every firm acts alone with a tiny share, as a part of the rate above | This model's own choice |
 | `fade` | 0.03 | The part of organisation lost each year when nothing else acts on it | This model's own choice |
 | `dilution` | 5.0 | The part of organisation lost for each unit of the working population newly drawn in. It is used only with the proletarianization module. | This model's own choice |
 | `discipline_at` | 0.25 | The unemployment at which the fear of losing a job silences strikes altogether | This model's own choice |
 | `quiet_part` | 0.5 | The part of an organisation that counts toward strength when it is not striking | This model's own choice |
-| `cooption` | 0.5 | The part of the strength of a union that is not striking lost in an industry where the top 100 employ everybody. 0 switches this off. | This model's own choice |
+| `cooption` | 0.5 | The part of the strength of a union that is not striking lost in an industry wholly held by firms that act in concert. 0 switches this off. | This model's own choice |
 | `strike_risk` | 1.0 | The rise in a firm's risk for each unit of the part of its industry's employees on strike. 0 switches it off. | This model's own choice |
-| `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
 
 ### What it reads from other modules and what it gives them
 
@@ -4329,7 +4328,7 @@ It publishes eight numbers.
 | `labour_strength` | The strength of labour in the whole economy | The stagflation module, in place of popular resistance, as in step 8 |
 | `labour_organisation` | The organised part of all employees | Nobody |
 | `labour_organisation_by_industry` | The organised part of each industry's employees | The hierarchy module, which pays organised employees more |
-| `labour_organisation_held` | The organised part in the industries where the top 100 employ more than half | Nobody |
+| `labour_organisation_held` | The organised part in the industries more than half held by firms that act in concert | Nobody |
 | `strike_activity` | The part of all employees on strike | Nobody |
 | `labour_grievance` | The grievance of step 2 | Nobody |
 | `labour_militancy` | The militancy of step 5 | Nobody |
