@@ -76,7 +76,7 @@ Run from the folder that holds this file:
 import numpy as np
 from core import (Ledger, Model, Scale, SetComponent, ScaleComponent, MoveMarkup, Merge, Found, Set, Publish, Transfer, LedgerError,
                   readouts, top_positions, group_value, squeeze, lend_to_government, HOLD_ON_BUYERS, BASE, WAGE_EARNERS, GOVERNMENT,
-                  LENT, REPAID, WriteOff, OWNERS, dominant_positions, MEMBER)
+                  LENT, REPAID, WriteOff, OWNERS, dominant_positions, MEMBER, CONCERT)
 
 
 def make_ledger(count=3000, seed=1):
@@ -774,6 +774,8 @@ def check_sales_account():
 
     # Both firms are in one industry with the same price change, so both lose the same part.
     L = Ledger(employees=[600.0, 400.0], epe=0.15, industry=[0, 0], sector_of_industry=[0])
+    # The larger firm sets its price with its whole industry; the smaller with its own share, 0.4 (core.concert_of).
+    L.add_attribute(CONCERT, [1.0, 0.0], 0.0)
     # The equipment that firms replace is left out here (`replaced` 0) and tested below. Equipment costs 3 wages
     # a job in this check, in place of the default, so that the sums come out whole.
     m = Model(L, [Push(), Sales(top=1, replaced=0.0, job_cost=3.0)], top=1)
@@ -790,13 +792,14 @@ def check_sales_account():
     assert np.isclose(r2["published"]["unsold"], 33.75 / 1180) and np.isclose(r2["published"]["sold_part"], 146.25 / 180)
     assert np.isclose(r2["published"]["sales_cut"], 33.75 / 1180)
     lost = 33.75 / 180
-    # The larger firm keeps its price and books the whole loss. The smaller takes half out of its price and books half.
+    # The larger firm keeps its price and books the whole loss. The smaller keeps 0.4 of its price, its concert, and of
+    # the rest takes half out of its price: 0.3 of its loss. It books the other 0.7.
     # (The core has set the price cut against the standing rise of the same firm, so the markup is tested.)
-    assert np.allclose(L.markup_without(SHORTFALL), [0.18, 0.18 * (1 - 0.5 * lost)])
-    assert np.allclose(L.components[PRICE_CUT] * L.components["push"], [1.2, 1.2 * (1 - 0.5 * lost)])
-    assert np.allclose(L.components[SHORTFALL], [1 - lost, (1 - lost) / (1 - 0.5 * lost)])
+    assert np.allclose(L.markup_without(SHORTFALL), [0.18, 0.18 * (1 - 0.3 * lost)])
+    assert np.allclose(L.components[PRICE_CUT] * L.components["push"], [1.2, 1.2 * (1 - 0.3 * lost)])
+    assert np.allclose(L.components[SHORTFALL], [1 - lost, (1 - lost) / (1 - 0.3 * lost)])
     assert np.allclose(L.e, [0.18 * (1 - lost), 0.18 * (1 - lost)])
-    assert np.isclose(L.p[0], 1.18) and np.isclose(L.p[1], 1 + 0.18 * (1 - 0.5 * lost))
+    assert np.isclose(L.p[0], 1.18) and np.isclose(L.p[1], 1 + 0.18 * (1 - 0.3 * lost))
     assert np.isclose(r2["capital_share"], 146.25 / 1146.25)        # unsold goods are income to nobody
     with np.errstate(divide="ignore"):
         r3 = m.step()                                               # the payout moves half of the way to three quarters of the 146.25 received
@@ -806,6 +809,7 @@ def check_sales_account():
     # for each employee and spends it on what firms sell: 240 more is offered and firms buy it. The 33.75
     # unsold, owners' income and every firm's earnings are unchanged. Prices are 0.24 higher.
     L = Ledger(employees=[600.0, 400.0], epe=0.15, industry=[0, 0], sector_of_industry=[0])
+    L.add_attribute(CONCERT, [1.0, 0.0], 0.0)
     m = Model(L, [Push(), Sales(top=1, job_cost=3.0)], top=1)
     with np.errstate(divide="ignore"):
         m.step()
