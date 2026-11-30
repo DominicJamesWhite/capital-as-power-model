@@ -16,8 +16,10 @@ than by buying firms or hiring.
      gap each year, because arms contracts take about 3 years to become deliveries. While the
      demand is below the level, the level closes a smaller part of the gap each year (`fade`),
      because armed forces outlast the conflict that built them.
-  3. The arms contractors. These are the firms of the top 100 in the arms sectors. If the
-     coalitions module is on, they are the firms of the top 100 that carry its oil and arms label.
+  3. The arms contractors. Every firm of the arms sectors is a contractor as far as it acts in
+     concert: its weight is its concert (core.concert_of), the part of its industry with which it
+     acts, through a body of its industry or alone. Not by rank. If the coalitions module is on,
+     they are the firms that carry its oil and arms label.
      Other firms that make arms receive the rest of the orders (part 9), but they hire nobody for
      them.
   4. Military orders. At full force, the government spends a fixed part of all income on the
@@ -58,7 +60,8 @@ than by buying firms or hiring.
      publishes the rate on earnings. It records each firm's orders in money, and the sales module
      has the armed forces spend that money with those firms.
   9. The other firms that make arms. The contractors receive the part `top_part` of all military
-     orders. The armed forces order the rest from the firms that make arms outside the top 100.
+     orders, each by its employees times its concert. The armed forces order the rest from the
+     firms that make arms as far as they act alone, by their employees times one less their concert.
      These are the firms of the arms sectors or, with the coalitions module on, those that carry
      its oil and arms label. Each such firm's part is in proportion to what it makes, in money.
      With `top_part` at 0.67, the other firms receive 0.33 ÷ 0.67 of what the contractors
@@ -181,7 +184,7 @@ WHAT IS MISSING
   - The module has no resistance to war itself.
 """
 import numpy as np
-from core import Scale, Publish, SetAttribute, Transfer, dominant_positions, lend_to_government, WAGE_EARNERS, GOVERNMENT
+from core import Scale, Publish, SetAttribute, Transfer, top_positions, concert_of, lend_to_government, WAGE_EARNERS, GOVERNMENT
 
 CONFLICT_LABEL, UNSET_LABEL = 1, -1     # the codes the coalitions module uses for its labels
 
@@ -248,23 +251,25 @@ class Force:
         return in_arms
 
     def contractors(self, L):
-        """Positions of the arms contractors, and of the top 100."""
-        top = dominant_positions(L, self.top)
-        return top[self.in_arms(L, top)], top
-
-    def smaller(self, L, top):
-        """Positions of the firms that make arms outside the top 100."""
-        rest = np.setdiff1d(np.arange(len(L)), top)
-        return rest[self.in_arms(L, rest)]
+        """Positions of the firms that make arms, each firm's weight as a contractor, and the 100 largest firms for the
+        readouts. A firm that makes arms is a contractor as far as it acts in concert: its weight is its concert
+        (core.concert_of), the part of its industry with which it acts, through a body or alone. The "Weapondollar" core
+        of the 1995 paper is firms "large and sufficiently dependent on defence contracts", whose group "included the ten
+        top DoD contractors every year", and a body is how firms press the state for orders. No firm becomes a
+        contractor because of its rank."""
+        everyone = np.arange(len(L))
+        arms = everyone[self.in_arms(L, everyone)]
+        top = top_positions(L.cap(), everyone, self.top)
+        return arms, concert_of(L)[arms], top
 
     def readouts(self, L):
-        mine, top = self.contractors(L)
+        mine, w, top = self.contractors(L)
         K = L.cap()
         return [Publish("force", self.level, self.name),
                 Publish("repression", self.repress * self.level, self.name),
                 Publish("force_hires", max(self.planned, 0.0), self.name),
                 Publish("force_jobs", self.jobs / L.shared["workforce"], self.name),
-                Publish("force_contractors_top", float(K[mine].sum() / K[top].sum()), self.name),
+                Publish("force_contractors_top", float((K[mine] * w * np.isin(mine, top)).sum() / K[top].sum()), self.name),
                 Publish("force_tax", self.rate, self.name),
                 Publish("force_orders", self.orders_part, self.name)]
 
@@ -278,8 +283,8 @@ class Force:
 
     def propose(self, L, rng):
         A = L.accounts
-        mine, top = self.contractors(L)
-        employed, held = L.n.sum(), L.n[mine].sum()
+        mine, w, top = self.contractors(L)
+        employed, held = L.n.sum(), float((L.n[mine] * w).sum())     # the contractors' employees, each firm by its concert
         changes = []
         # Part 4: the military jobs on the books are jobs of this year's contractors.
         self.jobs = min(self.jobs, float(held))
@@ -293,7 +298,7 @@ class Force:
             done = -min(-self.planned, self.jobs, (1 - self.hold) * held)
         if done != 0.0:
             factor = np.ones(len(L))
-            factor[mine] = 1 + done / held          # each contractor in proportion to its size
+            factor[mine] = 1 + done * w / held      # each contractor in proportion to its size times its concert
             changes.append(Scale("employees", factor, self.name))
         self.jobs += done
 
@@ -305,7 +310,7 @@ class Force:
         # Part 4, first half: the plan for next year. At full force the orders are `military_part` of all income, and the
         # contractors' part of them pays for this many jobs at the contractors' prices.
         workforce = L.shared["workforce"]
-        price = float((L.n[mine] * L.p[mine]).sum() / held) if mine.size else float((L.n * L.p).sum() / employed)
+        price = float((L.n[mine] * w * L.p[mine]).sum() / held) if held > 0 else float((L.n * L.p).sum() / employed)
         income = float(L.earnings().sum()) + L.wage_bill()
         if self.by_income:
             called = self.military_part * self.top_part * self.level * max(income, 0.0) / price if price > 0 else 0.0
@@ -324,12 +329,12 @@ class Force:
         # Part 9: the rest of the orders, beyond the part `top_part` that the contractors receive, goes to the firms
         # that make arms outside the top 100. Each firm's part is in proportion to what it makes, in money.
         ordered = np.zeros(len(L))
-        if mine.size:
-            ordered[mine] = orders * L.n[mine] * L.p[mine] / (L.n[mine] * L.p[mine]).sum()
-        others = self.smaller(L, top) if self.smaller_orders and 0 < self.top_part < 1 else np.zeros(0, dtype=int)
-        if others.size and orders > 0 and (L.n[others] * L.p[others]).sum() > 0:
+        if held > 0:
+            ordered[mine] = orders * L.n[mine] * w * L.p[mine] / (L.n[mine] * w * L.p[mine]).sum()
+        alone = L.n[mine] * (1.0 - w) * L.p[mine]         # what the arms makers make, as far as they act alone
+        if self.smaller_orders and 0 < self.top_part < 1 and orders > 0 and alone.sum() > 0:
             rest = orders * (1.0 - self.top_part) / self.top_part
-            ordered[others] = rest * L.n[others] * L.p[others] / (L.n[others] * L.p[others]).sum()
+            ordered[mine] += rest * alone / alone.sum()
             orders += rest
         changes.append(SetAttribute(ORDERED, ordered, self.name))
         self.orders_part = float(orders / income) if income > 0 else 0.0
