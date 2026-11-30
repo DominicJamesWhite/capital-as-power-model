@@ -2599,7 +2599,7 @@ class Model:
                            "payer": t.payer if row["ask"] is None else "firms",
                            "receiver": t.receiver if row["parts"] is None else "firms",
                            "asked": row["asked"], "paid": row["paid"], "loan": bool(t.loan), "price": bool(t.price),
-                           "sale": bool(t.sale), "to_owner": bool(t.to_owner),
+                           "sale": bool(t.sale), "to_owner": bool(t.to_owner), "first": bool(t.first),
                            "paid_by_top": row.get("paid_top", 0.0),            # the part the hundred largest firms paid
                            "received_by_top": row.get("received_top", 0.0)})   # the part they received
         # For the check of the books at the end of the year (Model._check_books).

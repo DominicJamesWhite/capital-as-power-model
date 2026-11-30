@@ -73,7 +73,7 @@ class Mergers:
     def start(self, L):
         return {"merger_volume": 0.0, "pool_open": 1.0}
 
-    def propose(self, L, rng):
+    def propose(self, L, rng, bought=None):
         K, n, ind, sec = L.cap(), L.n, L.ind, L.sector
         count = len(L)
         c = concert_of(L)                    # the part of its industry with which each firm sets its price
@@ -119,7 +119,8 @@ class Mergers:
             np.bincount(ind, n, n_ind) if self.by_size else sizes, 1e-300)
         mean_n = np.where(sizes > 0, drawn_n, 0.0)
         taken = np.zeros(count, dtype=bool)        # bought this year
-        bought = np.zeros(count, dtype=bool)       # bought a firm this year, so it is not bought itself
+        # bought a firm this year (here, or across the border in second_country), so it is not bought itself
+        bought = np.zeros(count, dtype=bool) if bought is None else np.asarray(bought, dtype=bool).copy()
 
         def draw(a, i, s):
             """One firm drawn for buyer a, or -1: from its industry, its sector or the economy as far as each is open,

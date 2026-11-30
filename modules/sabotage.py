@@ -11,7 +11,10 @@ The rule has six parts, each tied to a passage of the book (see modules.md):
   2. Where an industry is not concentrated, growth of capacity beyond the growth of the
      working population wears the markup down (sellers undercut each other). The growth
      counted is the hiring that firms set out to do, so the markup also wears down when
-     firms seek more people than there are and bid against each other for them.
+     firms seek more people than there are and bid against each other for them. Where hiring
+     falls short of the growth of the working population, unorganised sellers recover only up
+     to the normal markup (setting undercut_to_normal, on; chapter 12, "Is free competition
+     free of power?").
   3. Small firms expand while the markup is above the normal level and cut back below it.
   4. Where firms that act together hold an industry, the other firms' extra hiring is barred and the
      markup is held toward a target. Raising the markup costs those firms some volume. The founding of
@@ -38,7 +41,17 @@ The rule has six parts, each tied to a passage of the book (see modules.md):
      industries. Using the share itself as the measure is this model's
      own choice. Part 2 undercuts each firm in proportion to its own markup against its industry's average
      (setting undercut_by_margin, on), so undercutting wears every seller's margin down by the same part,
-     as it does with own_markups off. That is this model's own choice too. The module proposes each firm's
+     as it does with own_markups off. Part 5 moves each firm's markup in that same proportion when
+     unemployment moves, for rises as well as falls (settings press_by_margin and press_rises_by_margin,
+     both on). That is NOT a point in Capital as Power — "Can Capitalists Afford Recovery?" (2014) measures
+     only the total capitalist share against unemployment. Scaling rises as well as falls by the firm's
+     markup is this model's own choice, based on micro pass-through data: small firms with little share pass
+     cost shifts through to prices almost in full and keep near-constant markups, while firms with high
+     shares and markups have incomplete pass-through and absorb cost shifts in their margins (Amiti, Itskhoki
+     and Konings, American Economic Review, 2019; De Loecker, Eeckhout and Unger 2020, section 4). It also
+     keeps unemployment cycles from ratcheting high markups down against low ones inside an industry (in US
+     data, 1951 to 2010, the correlation between the top 100's differential profit growth and the change in
+     unemployment three years earlier is +0.08). The module proposes each firm's
      change as an amount, and the core adds it to the amounts of the stagflation and coalitions modules for
      the same firm (MoveMarkup in core.py). With the setting own_markups off, every firm of an industry
      follows the industry's markup.
@@ -87,7 +100,8 @@ class Sabotage:
 
     def __init__(self, normal_markup=0.10, target_markup=0.30, erosion=1.0, response=0.5,
                  hold=0.1, share_gain=0.75, labour_gain=2.6, gain_years=3.0, labour_holds_at=0.05, volume_cost=0.5,
-                 own_markups=True, undercut_by_margin=True, dues=DUES_YEARS, press_by_margin=True):
+                 own_markups=True, undercut_by_margin=True, dues=DUES_YEARS, press_by_margin=True,
+                 press_rises_by_margin=True, undercut_to_normal=True):
         self.normal_markup = normal_markup    # the markup at which small firms neither expand nor cut back
         self.target_markup = target_markup    # the markup dominant capital holds an industry toward
         self.erosion = erosion                # fall in the markup per unit of capacity growth beyond the growth of the working population (part 2)
@@ -103,6 +117,10 @@ class Sabotage:
         self.dues = dues                      # yearly cost of belonging to a body, in years of a US employee's pay (DUES_YEARS)
         self.press_by_margin = press_by_margin  # True: with own_markups, when wage earners press (part 5), each firm's margin falls in
                                               # proportion to its own markup against its industry's. False: every firm by the same amount.
+        self.press_rises_by_margin = press_rises_by_margin  # True: with own_markups and press_by_margin, rises from part 5 also move in
+                                              # proportion to each firm's markup against its industry's, conserving the industry's share move.
+        self.undercut_to_normal = undercut_to_normal  # True: when hiring falls short of workforce growth, part 2 restores markups only up to
+                                              # the normal markup. False: part 2 raises markups above normal as well.
         self.bodies = []                      # this year's changes to the bodies, returned with the year's other changes
         self.own_markups = own_markups        # True: each firm moves its own markup from its own position (part 6).
                                               # False: every firm of an industry follows the industry's markup.
@@ -267,6 +285,9 @@ class Sabotage:
         wages = gain * (1 + markup) ** 2          # a share s is a markup of s / (1 - s), so a small rise ds of the share is ds (1 + markup)^2 of markup
         wages = wages + L.accounts.get("currency_markup", 0.0)                    # a devaluation raises prices against wages (the currencies module); 0 without it
         undercut = -(1 - held) * self.erosion * (growth - g)                     # part 2
+        if self.undercut_to_normal:
+            normal = self.normal_markup * L.accounts.get("policy_rate_markup", 1.0)
+            undercut = np.where(undercut > 0, np.minimum(undercut, np.maximum(normal - markup, 0.0)), undercut)
         held_rise = held * self.hold * (self.target_markup * grip + self.normal_markup * (1 - grip) - markup)   # part 4
         if self.own_markups:
             return self.firm_by_firm(L, n, held, gain, growth - g, grip, acts_with, member) + self.bodies
@@ -315,22 +336,33 @@ class Sabotage:
             # Wage earners take back only what owners still hold: when they press, each firm's margin falls by the same
             # part, in proportion to its own markup against its industry's average weighted by employees. A firm with
             # almost no margin left gives up almost nothing, where an equal fall would square its markup every year.
+            # With press_rises_by_margin on, rises when unemployment weakens wages move in the same proportion, so the
+            # industry's share move is conserved and relative markups inside an industry are unchanged, as with
+            # own_markups off.
             average_m = np.bincount(ind, L.n * m, k) / safe
             ratio = np.where(at(average_m) > 0, m / np.where(at(average_m) > 0, at(average_m), 1.0), 1.0)
-            pressed_share = np.where(pressed_share < 0, pressed_share * ratio, pressed_share)
+            if self.press_rises_by_margin:
+                pressed_share = at(gain * (1 + average_m) ** 2) * ratio
+            else:
+                pressed_share = np.where(pressed_share < 0, pressed_share * ratio, pressed_share)
         wages = pressed_share + at(L.accounts.get("currency_markup", 0.0))
         undercut = -(1 - acts_with) * self.erosion * at(outgrown)                      # part 2
         if self.undercut_by_margin:
             # Undercutting wears every seller's margin down by the same part: a firm is undercut in proportion to its
             # own markup against its industry's average markup, weighted by employees. A firm at the average is
             # undercut by the whole amount, and a firm with almost no margin left by almost nothing. Only a fall is
-            # shared so, as with press_by_margin. Where the industry's firms hired more slowly than the working
-            # population grew, the markup rises, and every firm's by the same amount: a rise in proportion to a firm's
-            # markup against an average that one large firm with almost no margin holds down would multiply the
-            # markups of the small firms of its industry many times in a year.
+            # shared so. Where the industry's firms hired more slowly than the working population grew, a rise in
+            # proportion to a firm's markup against an average that one large firm with almost no margin holds down
+            # would multiply the markups of the small firms of its industry many times in a year.
             average = np.bincount(ind, L.n * m, k) / safe
             ratio = np.where(at(average) > 0, m / np.where(at(average) > 0, at(average), 1.0), 1.0)
             undercut = np.where(undercut < 0, undercut * ratio, undercut)
+        if self.undercut_to_normal:
+            # Unwillingness to sell below a normal return restores an unorganised seller's markup only as far as the
+            # normal markup (chapter 12, "Is free competition free of power?"); holding or raising markups above normal
+            # comes from acting in concert (part 4, and the stagflation module) or from unemployment weakening wages.
+            normal = self.normal_markup * L.accounts.get("policy_rate_markup", 1.0)
+            undercut = np.where(undercut > 0, np.minimum(undercut, np.maximum(normal - m, 0.0)), undercut)
         target = self.target_markup * grip + self.normal_markup * (1 - grip)
         held_rise = acts_with * self.hold * (at(target) - m)                          # part 4
         change = wages + undercut + held_rise

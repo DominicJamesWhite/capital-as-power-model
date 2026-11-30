@@ -88,7 +88,7 @@ const LINE = {
   greenfield: "Firms hire new workers, and new small firms are founded.",
   mergers: "Large firms buy other firms they can reach.",
   "cost cutting": "Firms lower their costs. Rivals copy them, so the gain does not last.",
-  stagflation: "Large firms raise prices faster than small ones.",
+  stagflation: "Firms that act together push prices ahead of wages while a bout lasts.",
   regime: "Decides whether large firms lean towards mergers or price rises.",
   resistance: "People push back against price rises, unemployment and mergers.",
   envelope: "Opens the boundaries between industries, sectors and countries.",
@@ -784,7 +784,7 @@ function gainRunList(shownG, cur) {
 const FIGNAME = { unemployment: "Unemployment", concentration: "Top 100's share of employees", industry_growth: "Growth of each industry",
   hire_small: "Hiring rate of small firms", hire_dominant: "Hiring rate of the top 100", entry_open: "Room for new firms",
   new_hires: "New hires", merger_volume: "Merger volume", pool_open: "Firms the top 100 can still buy",
-  stagflation_intensity: "Intensity of stagflation", cohesion: "Cohesion of the top 100", crisis: "Crisis level", inflation_push: "Price rise pushed by the top 100",
+  stagflation_intensity: "Intensity of stagflation", cohesion: "Cohesion of the top 100", crisis: "Crisis level", inflation_push: "Price rise in concert",
   resistance: "Resistance", roadblocks: "Roadblocks against mergers", pressure: "Pressure on boundaries", government_debt: "Government debt",
   interest_share: "Interest terms", corporate_debt: "Corporate debt", government_debt_dominant: "Government debt held by the top 100" };
 const figName = k => FIGMETA[k] ? figInfo(k).title : FIGNAME[k] || human(k);

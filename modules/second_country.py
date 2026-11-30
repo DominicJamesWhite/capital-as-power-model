@@ -228,17 +228,19 @@ class SecondCountry:
         gone[cross_t] = True
 
         # part 2: the merger rule, once for each country
-        def apply(rule, pos, shared, accounts):
+        def apply(rule, pos, shared, accounts, bought=None):
             view = _View(L, pos, K, shared, accounts)
             published, b, t = {}, np.zeros(0, int), np.zeros(0, int)
-            for ch in rule.propose(view, rng):
+            for ch in rule.propose(view, rng, bought=bought):
                 if isinstance(ch, Publish):
                     published[ch.key] = ch.value
                 elif isinstance(ch, Merge):
                     b, t = pos[ch.buyers], pos[ch.targets]
             return published, b, t
 
-        pub1, b1, t1 = apply(self.home, home_pos, L.shared, A)
+        # A firm of the first country that has already bought across the border this year is not itself bought at home.
+        pub1, b1, t1 = apply(self.home, home_pos, L.shared, A,
+                             bought=np.isin(home_pos, cross_b) if cross_b else None)
         own = dict(A)
         own["roadblocks"] = self.roadblocks
         stay = sec_pos[~gone[sec_pos]]

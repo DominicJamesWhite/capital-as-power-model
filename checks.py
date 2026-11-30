@@ -1,4 +1,4 @@
-"""Fifty-one checks of the model's bookkeeping. They test the arithmetic, not the theory.
+"""Fifty-four checks of the model's bookkeeping. They test the arithmetic, not the theory.
 
 The core is the part of the code in core.py that keeps the list of firms and does the bookkeeping.
 Differential capitalization is the average capitalization of the largest firms against the average
@@ -67,6 +67,10 @@ firm's. Each check builds a small list of firms or a short run and tests one thi
   shares in the buyer for its part of a firm that is bought. Owners lay out less by its part of the payout.
 - 51: with every module, owners never buy more than they have, and what they had is what the core's record
   shows they received less what they paid.
+- 52: every loan to a firm has a holder, interest paid and lent comes to interest owed, losses are charged to
+  holders, and a lender's margin is part of what finance sells.
+- 53: in a price rise, each firm passes on the wage rise and gets the part of the rest that matches its concert,
+  and wages recover the gap in later years so firms in concert give back the gain when inflation slows or ends.
 
 Check 6 also tests that the figures a module declares for the workbench are figures it supplies.
 
@@ -918,7 +922,8 @@ def check_sales_account():
                 g, tol_t = r["government"], 1e-9 * a["offered"]
                 if g["lent"] > g["could_lend"] + tol_t:
                     years_too_little += 1
-                    assert abs(sum(t["paid"] for t in r["transfers"] if t["payer"] == "firms") - g["firms_had"]) <= tol_t
+                    assert abs(sum(t["paid"] for t in r["transfers"]
+                                   if t["payer"] == "firms" and not t["sale"] and not t["first"]) - g["firms_had"]) <= tol_t
                 else:
                     for t in r["transfers"]:
                         # the owners of firms pay what they lack in shares or buy less (check 48 tests them)
@@ -1323,7 +1328,8 @@ def check_payers():
         g = r["government"]
         if g["lent"] > g["could_lend"] + tol:
             too_little += 1
-            assert abs(sum(t["paid"] for t in r["transfers"] if t["payer"] == "firms") - g["firms_had"]) <= tol
+            assert abs(sum(t["paid"] for t in r["transfers"]
+                           if t["payer"] == "firms" and not t["sale"] and not t["first"]) - g["firms_had"]) <= tol
         else:
             for t in r["transfers"]:
                 assert t["payer"] == "firms" and not t["loan"] or abs(t["paid"] - t["asked"]) <= tol, t["label"]
@@ -1474,6 +1480,24 @@ def check_second_country_purchases():
     assert np.isclose(sc.bought_in, made[1], rtol=1e-9) and np.isclose(sc.bought_out, made[2], rtol=1e-9)
     assert np.isclose(sc.roadblocks, r_expected, rtol=1e-9, atol=1e-12)
     assert np.isclose(sc.within_made * n_start[second].sum(), year[0], rtol=1e-9)
+
+    # When members of a body in the first country absorb members in the second country while larger firms in the
+    # first country also buy at home, no firm that bought across the border is itself bought at home in the same year.
+    sc_body = SecondCountry(start_permeability=1.0, takeover=1.0)
+    Lb = Ledger(employees=[5000.0, 200.0, 200.0, 50.0, 50.0, 40.0], epe=0.15,
+                industry=[0, 0, 0, 1, 1, 1], sector_of_industry=[0, 1])
+    Lb.add_attribute(MEMBER, [1.0, 1.0, 0.0, 1.0, 1.0, 0.0], 0.0)
+    Lb.add_attribute(CONCERT, [0.5, 0.5, 0.0, 0.5, 0.5, 0.0], 0.0)
+    mb = Model(Lb, [sc_body], seed=0)
+    for i in range(40):
+        sc_body.permeability, sc_body.roadblocks = 1.0, 0.0
+        merges = [c for c in sc_body.propose(mb.L, np.random.default_rng(i)) if isinstance(c, Merge)]
+        bought, buyers = set(), set()
+        for c in merges:
+            t, b = set(map(int, c.targets)), set(map(int, c.buyers))
+            assert not (t | b) & bought and not t & buyers, "a buyer across the border was bought at home"
+            bought |= t; buyers |= b
+
     print(f"18. Second country: in {years} years with the border open and 26 firms tied for fifth place in the "
           f"second country, purchases across the border happened in {cross}, and no firm was bought twice or bought "
           f"after it had bought. In 15 years in which a tenth of firms close each year, the core left out "
@@ -1628,7 +1652,18 @@ def check_leaders():
     # in a year, so a firm of standing 1 has 1 + 4 x 0.5 = 3 times the markup of a firm of standing 0.
     L = Ledger(employees=[900.0, 60.0, 3.0], epe=0.15, industry=[0, 0, 0], sector_of_industry=[0])
     L.add_attribute(CONCERT, [1.0, 4 / 7, 0.0], 0.0)
-    lead = Leaders()
+    # By default both lead and hold are 0, so the module changes nothing in a rise or a fall.
+    d = Leaders()
+    md = Model(Ledger(employees=[900.0, 60.0, 3.0], epe=0.15, industry=[0, 0, 0], sector_of_industry=[0]), [d], top=1)
+    md.L.add_attribute(CONCERT, [1.0, 4 / 7, 0.0], 0.0)
+    d.propose(md.L, np.random.default_rng(0))
+    for mult in (0.5, 2.0):
+        d.last_price = np.array([mult])
+        out_d = d.propose(md.L, np.random.default_rng(0))
+        assert np.allclose([c for c in out_d if isinstance(c, SetComponent)][0].values, 1.0)
+        assert np.allclose([c for c in out_d if isinstance(c, Scale)][0].factor, 1.0)
+        assert [c for c in out_d if isinstance(c, Publish)][0].value == 0.0
+    lead = Leaders(lead=4.0, hold=1.0)
     m = Model(L, [lead], top=1)
     s = concert_of(m.L)
     assert np.allclose(s, [1.0, 4 / 7, 3.0 / 963.0])
@@ -1650,6 +1685,17 @@ def check_leaders():
     f = [c for c in out if isinstance(c, Scale) and c.term == "employees"][0].factor
     h = [c for c in out if isinstance(c, SetComponent) and c.name == SIZE][0].values
     assert (f > 0).all() and (f[h > 1] < 1).all() and (f[h <= 1] == 1).all()
+    # With trail_falls on in a 25 per cent fall, a firm of standing 1 has 1 / (1 + 4 x 0.25) = half the markup of
+    # a firm of standing 0, and loses no employees.
+    tf = Leaders(lead=4.0, trail_falls=True)
+    mt = Model(Ledger(employees=[900.0, 60.0, 3.0], epe=0.15, industry=[0, 0, 0], sector_of_industry=[0]), [tf], top=1)
+    mt.L.add_attribute(CONCERT, [1.0, 4 / 7, 0.0], 0.0)
+    tf.propose(mt.L, rng)
+    tf.last_price = tf.last_price / 0.75
+    out_t = tf.propose(mt.L, rng)
+    ht = [c for c in out_t if isinstance(c, SetComponent) and c.name == SIZE][0].values
+    ft = [c for c in out_t if isinstance(c, Scale) and c.term == "employees"][0].factor
+    assert np.isclose(ht[0] / ht[2], 0.5 ** (s[0] - s[2])) and np.allclose(ft, 1.0)
     print(f"21. Price leaders: when an industry's price rises by half in a year, the markup of the firm that sets its "
           f"price with its whole industry becomes 3 times that of a firm of standing 0, and {p[0] / p[2]:.3f} times the small firm's ({p[0]:.3f} and {p[2]:.3f} of their own markups), the industry earns what it "
           f"earned, and when the price rises fourfold the ratio is 13 and the smallest firm keeps {q[2]:.3f} of its markup. When the price falls by 80 per cent, the "
@@ -1758,26 +1804,30 @@ def check_markups_near_nothing():
             pass
     # 3. Stagflation. The firm that received a millionth of its earnings gets the same gain from a price rise as the
     #    firm that received them all, and not a million times as much.
-    def lead_factor(resistance):
+    def lead_factor(resistance, by_concert=False):
         L = Ledger(employees=[1000.0, 100.0, 100.0], epe=0.10, industry=[0, 0, 0], sector_of_industry=[0])
         L.components["base"][2] = 0.1               # the third firm's markup is 0.01
         L.refresh()
         L.add_component("short", "s", group="short", unpriced=True, values=[1.0, 1e-6, 1.0])
-        s = Stagflation()
+        s = Stagflation(by_concert=by_concert, wage_catch_up=0.65 if by_concert else 0.0)
         s.start(L)
         L.accounts.update(stagflation_intensity=1.0, unemployment=0.05, resistance=resistance)
         changes = Model(L, [])._amounts_to_ratios(s.propose(L, np.random.default_rng(0)))   # the core's reckoning of the amount
         return [c for c in changes if isinstance(c, ScaleComponent) and c.name == LEAD][0].factor
-    f = lead_factor(0.0)
-    # In the first year of a period a firm alone obtains 0.63 of the rise of a firm that sets its price with its whole
-    # industry, and a firm with a twelfth of its industry and no body a twelfth of the rest as well.
+    f = lead_factor(0.0, by_concert=False)
+    # With by_concert off, in the first year a firm alone obtains 0.63 of the rise in concert, and a firm with a twelfth
+    # of its industry and no body a twelfth of the rest as well.
     small = 1 + 0.10 * (0.63 + 0.37 * 100.0 / 1200.0)
     assert np.isclose(f[1], ((1 + 0.10) * small / 1.05 - 1) / 0.10)
-    # Under full resistance wages rise by the whole of the rise in concert and the small firms obtain less: the firm
-    # with a markup of 0.01 keeps part of it, where the subtraction would leave it below zero.
-    g = lead_factor(1.0)
+    g = lead_factor(1.0, by_concert=False)
     left = 0.01 * g[2]
     assert (1 + 0.01) * small / 1.10 - 1 < 0 < left < 0.01
+    # With by_concert on (the default), the firm that received a millionth of its earnings still gets the exact gain of
+    # its concert on its priced markup, and under full resistance wages match the rise in concert so markups stay put.
+    fc = lead_factor(0.0, by_concert=True)
+    c_twelfth = 100.0 / 1200.0
+    assert np.isclose(fc[1], ((1 + 0.10) * (1.10 / 1.05) ** c_twelfth - 1) / 0.10)
+    assert np.allclose(lead_factor(1.0, by_concert=True), 1.0)
     # 4. Wants. A firm far behind its industry's hold on buyers keeps a part of its markup, and the industry earns
     #    what it earned.
     L = Ledger(employees=[1000.0, 1000.0, 10.0], epe=0.10, industry=[0, 0, 0], sector_of_industry=[0])
@@ -2469,10 +2519,48 @@ def check_own_markups():
     # industry's largest seller holds: the large firm in industry 0, and a tenth in industry 1.
     assert np.allclose(off[:10], 0.10 + held * hold * gap, rtol=1e-9)
     assert np.allclose(off[10:], 0.10 + 0.1 * hold * gap, rtol=1e-9)
+
+    # When hiring fell short of workforce growth (outgrown = -0.05), an unorganised firm below the normal markup
+    # recovers only up to the normal markup (0.07 -> 0.10), and one already above it (0.12) gains nothing from part 2.
+    class Short:
+        name, supplies = "short", ("industry_growth", "industry_sought")
+
+        def start(self, L):
+            return {"industry_sought": np.full(L.sector_of.size, L.shared["workforce_growth"] - 0.05)}
+
+        def propose(self, L, rng):
+            return []
+
+    def short_year(to_normal):
+        L = Ledger(employees=[100.0] * 10, epe=[0.07] * 5 + [0.12] * 5, industry=[0] * 10,
+                   sector_of_industry=[0], shared={"workforce": 1000.0 / 0.95, "workforce_growth": 0.02})
+        Model(L, [Sabotage(hold=0.0, dues=np.inf, undercut_to_normal=to_normal), Short()], seed=0).step()
+        return L.markup()
+
+    capped, uncapped = short_year(True), short_year(False)
+    assert np.allclose(capped[:5], 0.10, rtol=1e-9) and np.allclose(capped[5:], 0.12, rtol=1e-9)
+    assert np.allclose(uncapped[:5], 0.07 + 0.9 * 0.05, rtol=1e-9) and np.allclose(uncapped[5:], 0.12 + 0.9 * 0.05, rtol=1e-9)
+
+    # When unemployment weakens wages (u = 0.11, gain > 0), press_rises_by_margin moves two firms of markups 0.10 and
+    # 0.25 in the same proportion, keeping their 2.5 ratio and conserving the industry's share move.
+    def slump_year(rises_by_margin):
+        L = Ledger(employees=[500.0, 500.0], epe=[0.10, 0.25], industry=[0, 0], sector_of_industry=[0],
+                   shared={"workforce": 1000.0 / 0.89, "workforce_growth": 0.0})
+        Model(L, [Sabotage(hold=0.0, dues=np.inf, press_rises_by_margin=rises_by_margin), Steady()], seed=0).step()
+        return L.markup()
+
+    prop, flat = slump_year(True), slump_year(False)
+    avg_m = 0.175
+    expected_avg = avg_m + (Sabotage().share_gain * 0.06 / 3.0) * (1 + avg_m) ** 2
+    assert np.isclose(prop[1] / prop[0], 2.5, rtol=1e-9) and np.isclose(prop.mean(), expected_avg, rtol=1e-9)
+    assert flat[1] / flat[0] < 2.4
+
     print(f"32. Own markups: with each firm moving its own markup, the one large firm of an industry goes from 0.1000 "
           f"to {on[0]:.4f}, a small firm beside it to {on[1]:.4f}, and a firm with a tenth of an industry of equal "
           f"firms to {on[10]:.4f}. With every firm following its industry, all ten firms of the first industry go to "
-          f"{off[0]:.4f} and the second industry to {off[10]:.4f}.")
+          f"{off[0]:.4f} and the second industry to {off[10]:.4f}. After a 5-point shortfall in hiring, firms at 0.07 "
+          f"and 0.12 end at {capped[0]:.2f} and {capped[5]:.2f}; at 11 per cent unemployment, markups of 0.10 and 0.25 "
+          f"keep their {prop[1] / prop[0]:.2f} ratio.")
 
 
 def check_public_debt_holders():
@@ -4300,6 +4388,86 @@ def check_lenders():
           f"pays itself. The holders of the public debt press by what each firm holds above what it held at first.")
 
 
+def check_inflation_catch_up():
+    """In a price rise, each firm passes on the wage rise and gets the part of the remaining rise in concert that
+    matches its concert. Wages recover 0.65 of the remaining gap each later year, so the gain holds only while
+    inflation continues and is given back as wages catch up, leaving firms in concert trailing firms alone when
+    inflation slows or ends."""
+    from modules.stagflation import Stagflation, AHEAD
+
+    class Driver:
+        name = "driver"
+        supplies = ("stagflation_intensity", "resistance")
+
+        def __init__(self, plan):
+            self.plan, self.t = plan, 0
+
+        def start(self, L):
+            return {"stagflation_intensity": 0.0, "resistance": 0.0}
+
+        def propose(self, L, rng):
+            x = self.plan[self.t] if self.t < len(self.plan) else 0.0
+            self.t += 1
+            return [Publish("stagflation_intensity", x, self.name)]
+
+    # Five firms in three industries: concert 1.0 (ind 0), 0.5 (ind 1, two equal firms), and near 0 (ind 2, 1 vs 1e6).
+    L = Ledger(employees=[1000.0, 500.0, 1.0, 500.0, 1e6], epe=[0.20, 0.15, 0.10, 0.15, 0.20],
+               industry=[0, 1, 2, 1, 2], sector_of_industry=[0, 0, 0])
+    L.shared["workforce"] = L.n.sum() / 0.95
+    L.add_attribute(CONCERT, [1.0, 0.5, 0.0, 0.5, 1.0], 0.0)
+    # 5 years at full intensity (10% concerted rise), then 22 years at 0 so wages finish catching up.
+    # Published numbers are read the next year, so Driver publishes 1.0 in step 1 and Stagflation acts in step 2.
+    m = Model(L, [Driver([1.0] * 5 + [0.0] * 22), Stagflation()], seed=0)
+    m.step()                                        # year 1: intensity 0 read, Driver publishes 1.0
+    m.step()                                        # year 2: first year of full intensity
+    m1 = m.L.markup()
+    # Year 2: concerted firm raises price 10%, wages rise 5%, firm alone passes on 5% and keeps 0.10.
+    assert np.isclose(m.L.shared["wage"], 1.05)
+    assert np.isclose(m1[0], 1.20 * 1.10 / 1.05 - 1)
+    assert np.isclose(m1[1], 1.15 * (1.10 / 1.05) ** 0.5 - 1)
+    assert np.isclose(m1[2], 0.10, atol=1e-6)
+    # Four more years at full intensity: concerted firm's price rises 10% every year while wages catch up toward 10%.
+    for _ in range(4):
+        p_prev = m.L.p.copy()
+        m.step()
+        assert np.isclose(m.L.p[0] / p_prev[0] - 1, 0.10)
+    peak = m.L.markup().copy()
+    assert peak[0] > m1[0] and np.isclose(peak[2], 0.10, atol=1e-5)
+    # First year after the bout ends (intensity 0): wages and the firm alone rise 4.7 per cent to catch up, while the
+    # concerted firm's markup falls from 0.289 to 0.236 (squeeze leaves a 0.5 per cent price rise), trailing the firm alone.
+    p_before_stop, w_before_stop = m.L.p.copy(), m.L.shared["wage"]
+    m.step()
+    m_after = m.L.markup()
+    assert m.L.shared["wage"] > w_before_stop and (m.L.p[0] / p_before_stop[0] - 1) < (m.L.p[2] / p_before_stop[2] - 1) / 5
+    assert m_after[0] < peak[0] - 0.05 and np.isclose(m_after[2], 0.10, atol=1e-5)
+    # After catch-up completes, wages equal 1.10^5, the firm alone is at 0.10, and the concerted firm has given back
+    # all of its gain apart from what core.squeeze leaves on a fall (0.207, against 0.520 without catch-up).
+    for _ in range(21):
+        m.step()
+    assert 0.20 < m.L.markup()[0] < 0.21 and np.isclose(m.L.markup()[2], 0.10, atol=1e-5)
+    assert np.isclose(m.L.shared["wage"], 1.10 ** 5, rtol=1e-6)
+
+    # Membership change mid-bout: a firm that joins a body after the bout ends loses nothing for rises it never took,
+    # and a firm that leaves a body still gives back the windfall it took while inside.
+    L3 = Ledger(employees=[1.0, 1e6, 1.0, 1e6], epe=[0.20, 0.20, 0.10, 0.20],
+                industry=[0, 0, 1, 1], sector_of_industry=[0, 0])
+    L3.shared["workforce"] = L3.n.sum() / 0.95
+    L3.add_attribute(CONCERT, [1.0, 1.0, 0.0, 1.0], 0.0)
+    m3 = Model(L3, [Driver([0.0] * 25), Stagflation()], seed=0)
+    m3.L.accounts["stagflation_intensity"] = 1.0
+    m3.step()                                        # firm 0 was in concert (1.0), firm 2 was alone (~1e-6)
+    assert m3.L.markup()[0] > 0.25 and np.isclose(m3.L.markup()[2], 0.10, atol=1e-5)
+    m3.L.extra[CONCERT][:] = [0.0, 1.0, 1.0, 1.0]   # firm 0 leaves, firm 2 joins as intensity drops to 0
+    for _ in range(22):
+        m3.step()
+    assert 0.20 < m3.L.markup()[0] < 0.205 and np.isclose(m3.L.markup()[2], 0.10, atol=1e-5)
+    print(f"53. Inflation catch-up: at full intensity a firm in concert with its whole industry raises its price 10 "
+          f"per cent, wages rise 5 per cent and a firm alone keeps its markup of 0.100; after 5 years the concerted "
+          f"firm reaches a markup of {peak[0]:.3f}, falls to {m_after[0]:.3f} in the first quiet year as wages catch "
+          f"up, and returns to {m.L.markup()[0]:.3f} while wages reach {m.L.shared['wage']:.3f} ({1.10 ** 5:.3f}). "
+          f"Firms that join or leave a body mid-period end at {m3.L.markup()[0]:.3f} and {m3.L.markup()[2]:.3f}.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -4354,4 +4522,5 @@ if __name__ == "__main__":
     check_sovereign_fund()
     check_owners_saved()
     check_lenders()
-    print("All fifty-three checks passed.")
+    check_inflation_catch_up()
+    print("All fifty-four checks passed.")
