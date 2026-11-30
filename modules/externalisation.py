@@ -16,9 +16,11 @@ units of the yearly wage.
      popular resistance. Employees are weak in the same proportion, times unemployment
      divided by a setting, and never more than 1. Later years are always fully weak, because
      nobody speaks for them.
-  3. The power of a firm to shift. The power of a firm is its capitalization divided by
-     the average capitalization of the hundred largest firms, and never more than 1. A part
-     of the power to shift is open to every firm. The rest is in proportion to that power.
+  3. The power of a firm to shift. The power of a firm is its concert (core.concert_of): the
+     part of its industry with which it acts, through a body of its industry that presses the
+     state, or alone with its own share. It runs from 0 to 1. A part of the power to shift is
+     open to every firm. The rest is in proportion to that power. A firm's worth does not
+     enter, so no firm shifts more because it is large or ranks high.
   4. Shifting. Each year each firm shifts onto each bearer a yearly attempt, times the
      weakness of the bearer, times the firm's power to shift, times the room left under a
      ceiling. Shifting a burden raises the firm's earnings per employee by the amount
@@ -158,7 +160,7 @@ and the sabotage module does not read them as markup. The content of the talk be
 abstract is not used.
 """
 import numpy as np
-from core import Scale, SetComponent, Publish, Transfer, top_positions, WAGE_EARNERS
+from core import Scale, SetComponent, Publish, Transfer, top_positions, concert_of, WAGE_EARNERS
 
 INCOME = "burdens off the books"   # an income component: what a firm gains for each employee from burdens shifted onto later years
 PAID = "burdens paid by wage earners"   # an income component that the core sets: what a firm gains from burdens on employees and communities
@@ -208,7 +210,7 @@ class Externalisation:
         self.calm = calm                        # part of the risk added by this module that fades each year; Cochrane (2020) reports a partial recovery within weeks, the number has no source
         self.deepest_cut = deepest_cut          # the largest part of a firm's earnings per employee that returns can take away in one year; this model's own choice, which keeps earnings positive
         self.grievance = grievance              # rise in popular resistance per unit of burden borne by employees and communities, per member of the working population, in units of the wage; no source
-        self.top = top                          # the number of largest firms counted as dominant capital
+        self.top = top                          # for the readouts of the 100 largest firms only
 
     def start(self, L):
         for name in list(ON.values()) + [STOCK, MARK]:
@@ -230,8 +232,11 @@ class Externalisation:
 
         # Part 3: the power of each firm to shift.
         K = L.cap()
-        top = top_positions(K, np.arange(count), self.top)
-        strength = np.minimum(1.0, K / K[top].mean())
+        top = top_positions(K, np.arange(count), self.top)      # readouts only
+        # A firm shifts costs onto others as far as it acts in concert (core.concert_of): the part of its industry with
+        # which it acts, through a body that presses the state or alone. Its worth does not enter, so no firm shifts
+        # more because it is large or ranks high.
+        strength = concert_of(L)
         power = self.open_to_all + (1.0 - self.open_to_all) * strength
 
         # Part 2: how weak each bearer is.
