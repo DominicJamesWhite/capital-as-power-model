@@ -274,8 +274,8 @@ class Externalisation:
         # Part 4a: wage earners pay, in money, for the burdens that employees and communities bear. What
         # falls on later years is paid by nobody yet: it stays an entry in the firm's accounts.
         borne = (new_x["employees"] + new_x["communities"]) * wage
-        paid = np.where(whole > 0, borne * income / np.maximum(whole, 1e-300), 0.0)
-        income = income - paid
+        paid = np.minimum(np.where(whole > 0, borne * income / np.maximum(whole, 1e-300), 0.0), income)
+        income = np.maximum(income - paid, 0.0)
 
         # Parts 5 to 7: risk.
         new_mark = 1.0 + (mark - 1.0) * (1.0 - self.calm)

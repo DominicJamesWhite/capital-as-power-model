@@ -225,7 +225,7 @@ class Wants:
         # Firms that exist at the start are established sellers: their hold is what their outlay supports.
         # A firm founded later starts with a hold that is nil for every purpose (it must be above 0 to be scaled).
         L.add_attribute(HOLD, self.persuasion(L, part), 1e-12)
-        L.add_component(PREMIUM, self.name, group=HOLD_ON_BUYERS)
+        L.add_component(PREMIUM, self.name, group=HOLD_ON_BUYERS, zero_sum=True)
         if self.fade < 1:            # for comparisons only: remember each firm's difference from year to year
             L.add_attribute(KEPT, 1.0, 1.0)
         return {"wants_outlay_part": self.customary, "wants_outlay_small": self.customary,

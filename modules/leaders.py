@@ -123,7 +123,7 @@ class Leaders:
         self.last_price = None          # average price of each industry a year ago
 
     def start(self, L):
-        L.add_component(SIZE, self.name, group=HOLD_ON_BUYERS)
+        L.add_component(SIZE, self.name, group=HOLD_ON_BUYERS, zero_sum=True)
         return {"leader_premium": 0.0}
 
     def standing(self, L):

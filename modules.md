@@ -1550,6 +1550,10 @@ The base, the stagflation lead, the cost-cutting edge and the cost difference be
 
 The result of the group then multiplies with the part of the markup that any firm can have. To set the part for a run, add `--overlap 0.5` or `--overlap 1` to the command.
 
+**Keeping each industry's earnings unchanged across the group.** *Capital as Power* (chapter 12, "Immaterial assets") distinguishes legally sanctioned intellectual property rights, such as patents, copyrights and exclusive licences enforced by government agencies (`protections`), from unsanctioned "goodwill", such as shaping consumer wants (`wants`) and collusive price leadership (`leaders`), while Nitzan (*Inflation as Restructuring*, 1992, chapter 9) notes that direct firm-to-firm redistribution does not alter the labour share of income. In the group, `protections` sets each firm's baseline. `leaders` and `wants` mark their parts `zero_sum`: they move earnings between the open firms of an industry and add nothing to the industry's total priced markup. When a winner's brand or size premium is partly or wholly covered by a protection (or by the other premium), its net gain above the baseline is smaller than the discounts proposed for its rivals, and without an adjustment earnings would vanish with nobody receiving them. After the year's scalings and component changes, the core trims the `zero_sum` discounts on the losing firms of each industry (or, under higher `--overlap` settings where gains exceed losses, trims the `zero_sum` premiums) so that the open firms of each industry earn the exact same total from their priced markups as they would from `protections` alone.
+
+**An example.** Three open firms in one industry employ 100 people each and have a stacking markup of 0.20. The first firm holds a protection of 1.20 and a wants premium of 1.50 (a net gain of 0.30 above its protection when only the largest premium counts). The second firm stands at 1.00 in all three parts. The third firm has a wants discount of 0.50 and a size discount of 0.80, which multiply to 0.40 (a raw loss of 0.60). Left unadjusted, 0.30 of markup would disappear. The core softens the third firm's combined discount from 0.40 to 0.70 (a loss of 0.30) and leaves the second firm at 1.00. The industry earns 100 × 0.20 × (1.50 + 1.00 + 0.70) = 64 from its priced markups, matching what `protections` alone gives: 100 × 0.20 × (1.20 + 1.00 + 1.00) = 64. Check 61 of `checks.py` tests this. The book gives no rule for combining holds on buyers or for a small firm squeezed in two ways, so this balancing rule is this model's own choice. The switch `balance_zero_sum` on `Ledger` (on by default) turns it off for comparisons.
+
 **Moves by an amount are added before ratios multiply.** A module moves its part of the markup in one of two ways:
 
 - by an amount added to the markup that the firm's price asks. The sabotage module (step 7), the stagflation module, the coalitions module and the cost cutting module's drift back do this, because each of their rules works out a number of points of markup, or a change that must add to those points.
@@ -1601,9 +1605,8 @@ The rules for the three premiums make seven choices. Each was tried against an a
 
 In every run, with every switch, the year's gain divided among the modules with nothing left over.
 
-Four things are still doubtful.
+Three things are still doubtful.
 
-- **The group takes more from an industry's firms than it gives.** The price leaders rule and the wants rule each take from some firms of an industry exactly what they give to others. Inside the group, a firm's gains overlap and its losses do not. With both modules on, the group lowered the markup of the average employee's firm by up to 1.6 per cent.
 - **The part of a smaller premium that counts has no source.** The book gives no ground for 0, for 1 or for anything between. It is a choice for whoever uses the model.
 - **A protected firm pays for a hold on wants that adds nothing to its markup.** The wants module does not know whether its premium counts.
 - **Most comparisons used one set of random numbers.** The differences found after the first period of stagflation need several before they can be relied on.
@@ -1853,7 +1856,7 @@ A firm that closes takes with it the debts it is owed, as it takes the debt it o
 
 When a check fails, the core stops the run. The message gives the year, what does not balance, the module that caused it and the gap. The core allows a gap only as large as rounding by the computer: one part in a thousand million of the amounts compared. For a sum over firms the amounts are never taken as less than all income in the year. For example, in a year with an income of 100,000, a debt repaid in full may leave 0.0001 owed, and no more.
 
-**The checks.** `checks.py` runs sixty tests of the bookkeeping. All must pass. The table lists some of them.
+**The checks.** `checks.py` runs sixty-one tests of the bookkeeping. All must pass. The table lists some of them.
 
 | Check | What it tests |
 |---|---|
@@ -1890,6 +1893,7 @@ When a check fails, the core stops the run. The message gives the year, what doe
 | 57. Bought and closed in one year | When a buyer or a target closes in the same year, the core drops the purchase from mergers, whole-firm sales, forced barrier spin-offs and cross-border acquisitions or sell-backs, so no closing firm's employees or debt are both closed and kept alive, nobody pays for a firm that closes, and closed foreign holdings are not counted as local absorptions. |
 | 59. Same-year receipts and post-change taxes | Firms lend public-debt interest and wage-earner payments received in the same year, corporate taxes apply to realized pre-tax profit after the year's changes and pre-tax business charges with zero shortfall, extreme government insolvency settles in closed form, and full-model runs pass with zero government or corporate-tax shortfalls. |
 | 60. Workforce count and hiring rate | When unemployment exceeds `sufficient_reserve`, people leaving the working population lower `workforce_growth` and the workforce count while `hiring_growth` stays at natural increase, so firms at the normal markup keep hiring, regular public services keep growing and the policy-rate benchmark does not jump; below `sufficient_reserve` both rates include the people drawn in. |
+| 61. Hold-on-buyers earnings conservation | Combining `leaders`, `protections` and `wants` keeps each industry's open-firm priced markup earnings equal to what `protections` alone gives across `--overlap` 0, 0.5 and 1 and `--discounts-overlap`, leaves bystanders at 1, and divides the year's gain among modules with nothing left over. |
 
 ---
 

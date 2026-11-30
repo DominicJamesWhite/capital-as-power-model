@@ -48,6 +48,12 @@ How markup components combine. A module says how when it registers a component:
     its excess over 1. The part is a setting and is 0 unless changed.
   - A value below 1 is a discount, and a discount always counts in full. A switch for
     comparisons, `discounts_overlap`, lets the discounts of a group overlap as its premiums do.
+  - A group member marked `zero_sum` moves earnings between the open firms of an industry and
+    adds nothing to the industry's total markup. After the year's changes, the core trims the
+    `zero_sum` discounts (or, if gains exceed losses, the `zero_sum` premiums) in each industry
+    so that the open firms of the industry earn the same total from their priced markups as they
+    would from the group's non-`zero_sum` members alone (a rule made for this model; the book
+    gives no rule for combining holds on buyers; see Model._balance_overlap_groups).
 
 How moves of a markup in one year combine. A module moves its component either by a ratio
 (ScaleComponent) or by an amount added to the markup (MoveMarkup):
@@ -665,6 +671,8 @@ class Component:
                                     # while their price stays as it was (see Ledger.priced_markup)
     wages: bool = False             # cost component only: what the firm pays its own employees above the wage
                                     # (below it if negative); it is part of the wage bill (see Ledger.wage_bill)
+    zero_sum: bool = False          # markup component in an overlap group only: moves earnings between the firms of an
+                                    # industry and leaves each industry's total priced markup unchanged (see Model._balance_overlap_groups)
 
 
 def group_value(values, part, discounts_overlap=False):
@@ -724,6 +732,7 @@ class Ledger:
         self.money = None        # the stocks of money that firms and parties hold in the sales account (see add_money)
         self.same_year_receipts = True   # firms may pay taxes and lend the government out of income received in the same year
         self.post_change_taxes = True    # statutory rates on firms' earnings apply to earnings after the year's changes
+        self.balance_zero_sum = True     # zero_sum members of an overlap group leave each industry's total priced markup unchanged
         # Components of earnings per employee. At the start the whole markup is the base markup.
         base = np.broadcast_to(np.asarray(epe, dtype=float), size) / self.shared["wage"]
         self.components = {BASE: base.copy()}
@@ -894,7 +903,8 @@ class Ledger:
     # ---- components
 
     def add_component(self, name, owner, kind="markup", group=None, default=None, values=None,
-                      paid_from_wages=False, transfers=False, bought_from_firms=False, unpriced=False, wages=False):
+                      paid_from_wages=False, transfers=False, bought_from_firms=False, unpriced=False, wages=False,
+                      zero_sum=False):
         """Register a component of earnings per employee. A module calls this in its start().
 
         kind    "markup" (neutral value 1), "income" (neutral value 0, in money per employee) or
@@ -916,6 +926,8 @@ class Ledger:
         wages   cost component only: what the firm pays its own employees above the wage, counted in
                 wages (below it if negative). It is in the price like any cost, and it is part of the
                 wage bill, so wage earners receive it (wage_bill, own_pay).
+        zero_sum  priced markup component in an overlap group only: moves earnings between the open
+                firms of an industry and leaves each industry's total priced markup unchanged.
         The base markup exists from the start; registering it gives it its owner."""
         if kind not in ("markup", "income", "cost"):
             raise LedgerError(f"component '{name}': kind must be 'markup', 'income' or 'cost'")
@@ -938,9 +950,11 @@ class Ledger:
             raise LedgerError(f"component '{name}': only a markup component in an overlap group of its own can be unpriced")
         if wages and (kind != "cost" or bought_from_firms):
             raise LedgerError(f"component '{name}': only a cost component that is not laid out on what firms sell can be pay")
+        if zero_sum and (kind != "markup" or group is None or unpriced):
+            raise LedgerError(f"component '{name}': only a priced markup component in an overlap group can be zero_sum")
         self.info[name] = Component(kind, owner, neutral, neutral if default is None else float(default),
                                     group, bool(paid_from_wages), bool(transfers), bool(bought_from_firms),
-                                    bool(unpriced), bool(wages))
+                                    bool(unpriced), bool(wages), bool(zero_sum))
         start = neutral if values is None else values
         self.components[name] = np.broadcast_to(np.asarray(start, dtype=float), self.n.size).copy()
         if group is not None:
@@ -1304,7 +1318,9 @@ def readouts(L, top=100, mask=None, group=None):
 def _logmean(a, b):
     # Close is judged by the ratio alone: earnings per employee near 0 (a firm that paid out all it had)
     # can be far apart in ratio although both are tiny, and then only the true log mean divides exactly.
-    out = np.where(np.isclose(a, b, atol=0.0), a, (a - b) / (np.log(a) - np.log(b) + (a == b)))
+    with np.errstate(divide="ignore", invalid="ignore"):
+        diff_ln = np.log(a) - np.log(b)
+        out = np.where(np.isclose(a, b, atol=0.0) | (diff_ln == 0.0), a, (a - b) / np.where(diff_ln == 0.0, 1.0, diff_ln))
     return out
 
 
@@ -2032,7 +2048,10 @@ class Model:
             if name in L.extra:
                 L.extra[name] = np.zeros(count)
         self.exchanges = self._settle_exchanges(exchanges, closing)
-        if comp_changes or wage_sets or recording or transfers or gaps:
+        active_zero_sum = L.balance_zero_sum and any(
+            c.zero_sum and not np.all(L.components[name] == 1.0) for name, c in L.info.items()
+        )
+        if comp_changes or wage_sets or recording or transfers or gaps or active_zero_sum:
             w0, e0, m0 = L.shared["wage"], L.e.copy(), L.markup().copy()
             old = {name: L.components[name].copy() for name in {c.name for c in comp_changes} | set(recording)}
             for c in comp_changes:
@@ -2042,6 +2061,8 @@ class Model:
                     L.components[c.name] = v.copy()
                 else:
                     L.components[c.name] = L.components[c.name] * v
+            if L.balance_zero_sum:
+                self._balance_overlap_groups(closing, old)
             for c in wage_sets:
                 L.shared["wage"] = c.value
             w1 = L.shared["wage"]
@@ -3102,6 +3123,115 @@ class Model:
                  }
         return {"transfers": record, "parties": parties, "lent_by_firm": lent_by_firm, "lent_by_party": lent_by_party,
                 "loans": loans, "check": check}
+
+    def _balance_overlap_groups(self, closing, old):
+        """Keep each industry's total priced markup unchanged across the `zero_sum` members of an overlap group.
+
+        A rule made for this model; the book gives no rule for combining holds on buyers. Non-`zero_sum`
+        members of the group (such as legal protections) set each firm's institutional baseline P_i.
+        When `zero_sum` members (such as price leadership and persuasion) overlap with P_i or with each
+        other, a winner's smaller premium is clipped while every rival's discount counts in full, or under
+        higher overlap settings premiums reinforce more than discounts. In each industry, whichever side
+        of (raw_i - P_i) exceeds the other across open firms is trimmed back so that open firms earn the
+        same total from their priced markups as they would from P_i alone."""
+        L = self.L
+        count, k, ind = len(L), L.sector_of.size, L.ind
+        zs_groups = sorted({c.group for c in L.info.values() if c.zero_sum and c.group is not None})
+        if not zs_groups:
+            return
+        for g in zs_groups:
+            members = sorted(name for name, c in L.info.items() if c.group == g)
+            if any(not np.all(np.isfinite(L.components[m]) & (L.components[m] > 0)) for m in members):
+                continue
+            zs_names = [m for m in members if L.info[m].zero_sum]
+            fixed_names = [m for m in members if not L.info[m].zero_sum]
+            part = L.overlap[g]
+            do = g in L.discounts_overlap
+            other_comps = {name: v for name, v in L.components.items()
+                           if not L.info[name].unpriced and L.info[name].group != g}
+            r = L.markup_from(other_comps)
+            w = np.where(closing, 0.0, np.maximum(L.n * r, 0.0))
+            pos = w > 0.0
+            fixed_vals = [L.components[m] for m in fixed_names]
+            zs_vals = [L.components[m] for m in zs_names]
+            P = group_value(fixed_vals, part, do) if fixed_vals else np.ones(count)
+            raw = group_value(fixed_vals + zs_vals, part, do)
+            G = np.bincount(ind, np.where(pos, w * np.maximum(raw - P, 0.0), 0.0), k)
+            D = np.bincount(ind, np.where(pos, w * np.maximum(P - raw, 0.0), 0.0), k)
+            Gi, Di = G[ind], D[ind]
+
+            trim_loss = pos & (Di > Gi * (1.0 + 1e-15)) & (raw < P)
+            if trim_loss.any():
+                idx = np.flatnonzero(trim_loss)
+                target = P[idx] - (Gi[idx] / Di[idx]) * (P[idx] - raw[idx])
+                f_sub = [v[idx] for v in fixed_vals]
+                z_sub = [v[idx].copy() for v in zs_vals]
+                ceil_g = group_value(f_sub + [np.maximum(zv, 1.0) for zv in z_sub], part, do)
+                if not do:
+                    with np.errstate(divide="ignore", invalid="ignore"):
+                        num = np.log(target / ceil_g)
+                        den = np.log(raw[idx] / ceil_g)
+                        alpha = np.where(den < 0.0, np.clip(num / den, 0.0, 1.0), 1.0)
+                else:
+                    lo, hi = np.zeros(idx.size), np.ones(idx.size)
+                    for _ in range(56):
+                        mid = 0.5 * (lo + hi)
+                        cur = group_value(f_sub + [np.where(zv < 1.0, zv ** mid, zv) for zv in z_sub], part, True)
+                        lo = np.where(cur > target, mid, lo)
+                        hi = np.where(cur > target, hi, mid)
+                    alpha = 0.5 * (lo + hi)
+                for m, zv in zip(zs_names, z_sub):
+                    upd = np.where(zv < 1.0, zv ** alpha, zv)
+                    if not np.array_equal(upd, zv):
+                        if m not in old:
+                            old[m] = L.components[m].copy()
+                        L.components[m][idx] = upd
+
+            trim_gain = pos & (Gi > Di * (1.0 + 1e-15)) & (raw > P)
+            if trim_gain.any():
+                idx = np.flatnonzero(trim_gain)
+                target = P[idx] + (Di[idx] / Gi[idx]) * (raw[idx] - P[idx])
+                f_sub = [v[idx] for v in fixed_vals]
+                z_sub = [L.components[m][idx].copy() for m in zs_names]
+                if part == 1.0:
+                    floor_g = group_value(f_sub + [np.minimum(zv, 1.0) for zv in z_sub], part, do)
+                    with np.errstate(divide="ignore", invalid="ignore"):
+                        num = np.log(target / floor_g)
+                        den = np.log(raw[idx] / floor_g)
+                        beta = np.where(den > 0.0, np.clip(num / den, 0.0, 1.0), 1.0)
+                    for m, zv in zip(zs_names, z_sub):
+                        upd = np.where(zv > 1.0, zv ** beta, zv)
+                        if not np.array_equal(upd, zv):
+                            if m not in old:
+                                old[m] = L.components[m].copy()
+                            L.components[m][idx] = upd
+                elif part == 0.0:
+                    floor_g = group_value(f_sub + [np.minimum(zv, 1.0) for zv in z_sub], 0.0, do)
+                    f_up = np.maximum(np.stack(f_sub), 1.0).max(axis=0) if f_sub else np.ones(idx.size)
+                    d_part = floor_g / f_up
+                    z_max = np.maximum(np.stack(z_sub), 1.0).max(axis=0)
+                    with np.errstate(divide="ignore", invalid="ignore"):
+                        beta = np.where(z_max > 1.0, np.clip((target / d_part - 1.0) / (z_max - 1.0), 0.0, 1.0), 1.0)
+                    for m, zv in zip(zs_names, z_sub):
+                        upd = np.where(zv > 1.0, 1.0 + beta * (zv - 1.0), zv)
+                        if not np.array_equal(upd, zv):
+                            if m not in old:
+                                old[m] = L.components[m].copy()
+                            L.components[m][idx] = upd
+                else:
+                    lo, hi = np.zeros(idx.size), np.ones(idx.size)
+                    for _ in range(56):
+                        mid = 0.5 * (lo + hi)
+                        cur = group_value(f_sub + [np.where(zv > 1.0, 1.0 + mid * (zv - 1.0), zv) for zv in z_sub], part, do)
+                        lo = np.where(cur < target, mid, lo)
+                        hi = np.where(cur < target, hi, mid)
+                    beta = 0.5 * (lo + hi)
+                    for m, zv in zip(zs_names, z_sub):
+                        upd = np.where(zv > 1.0, 1.0 + beta * (zv - 1.0), zv)
+                        if not np.array_equal(upd, zv):
+                            if m not in old:
+                                old[m] = L.components[m].copy()
+                            L.components[m][idx] = upd
 
     def _group_shares(self, g, changed, old):
         """Divide the change in the logarithm of a group's combined premium among the owners of

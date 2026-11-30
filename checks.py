@@ -5173,6 +5173,119 @@ def check_hiring_and_workforce_growth():
           f"{ends[False]:.2f} to {ends[True]:.2f} of the start.")
 
 
+def check_hold_on_buyers_conservation():
+    """Combining `leaders`, `protections` and `wants` keeps each industry's priced markup earnings equal to what
+    `protections` alone gives, leaves bystanders at 1, and divides the year's gain among modules with nothing left over."""
+    import registry
+    from stage2 import starting_ledger
+    from modules.leaders import Leaders
+    from modules.protections import Protections, PREMIUM as PROT_PREM
+    from modules.wants import Wants
+
+    # 1. Only a priced markup component in an overlap group may be registered with zero_sum=True.
+    L_bad = Ledger(employees=[10.0, 10.0], epe=0.10, industry=[0, 0], sector_of_industry=[0])
+    for kw in ({"kind": "income"}, {"group": None}, {"group": "u", "unpriced": True}):
+        try:
+            L_bad.add_component("bad_zs", "s", zero_sum=True, **kw)
+            raise AssertionError("accepted invalid zero_sum component")
+        except LedgerError:
+            pass
+
+    # 2. Hand-worked 3-firm industry: firm 0 holds a protection of 1.20 and a wants premium of 1.50 (gain +0.30 above
+    #    1.20 under overlap=0), firm 1 is a neutral bystander (1.00), and firm 2 carries a wants discount of 0.50 and
+    #    a leaders discount of 0.80 (combined raw 0.40, loss -0.60). Conservation trims firm 2's combined discount to
+    #    0.70 (-0.30), leaves bystander firm 1 at 1.00, and is independent of module order across every overlap setting.
+    def make_hand(part, do, balance=True, order=("prot", "wants", "lead")):
+        Lh = Ledger(employees=[100.0, 100.0, 100.0], epe=0.20, industry=[0, 0, 0], sector_of_industry=[0])
+        Lh.balance_zero_sum = balance
+        defs = {
+            "prot": (lambda L: L.add_component("prot", "prot", group=HOLD_ON_BUYERS),
+                     lambda L: [SetComponent("prot", [1.20, 1.00, 1.00], "prot")]),
+            "wants": (lambda L: L.add_component("wants_p", "wants", group=HOLD_ON_BUYERS, zero_sum=True),
+                      lambda L: [SetComponent("wants_p", [1.50, 1.00, 0.50], "wants")]),
+            "lead": (lambda L: L.add_component("lead_p", "lead", group=HOLD_ON_BUYERS, zero_sum=True),
+                     lambda L: [SetComponent("lead_p", [1.10, 1.00, 0.80], "lead")]),
+        }
+        mods = [Fixed(n, defs[n][1], defs[n][0]) for n in order]
+        mh = Model(Lh, mods, top=1, overlap={HOLD_ON_BUYERS: part},
+                   discounts_overlap=(HOLD_ON_BUYERS,) if do else ())
+        rh = mh.step()
+        return mh, rh
+
+    m_off, _ = make_hand(0.0, False, balance=False)
+    # Without balancing: firm 0 gets 1.50 (+0.30 over 1.20), firm 2 gets 0.50 * 0.80 = 0.40 (-0.60), losing 0.30 / 3.20 = 9.375%.
+    raw_sum_off = float((m_off.L.n * m_off.L.priced_markup()).sum())
+    prot_base = 100.0 * 0.20 * (1.20 + 1.00 + 1.00)
+    assert np.isclose(raw_sum_off, 100.0 * 0.20 * (1.50 + 1.00 + 0.40))
+    assert raw_sum_off < prot_base * 0.91
+
+    for part in (0.0, 0.5, 1.0):
+        for do in (False, True):
+            m_a, r_a = make_hand(part, do, balance=True, order=("prot", "wants", "lead"))
+            m_b, r_b = make_hand(part, do, balance=True, order=("lead", "prot", "wants"))
+            tot_a = float((m_a.L.n * m_a.L.priced_markup()).sum())
+            assert np.isclose(tot_a, prot_base, rtol=1e-14), (part, do, tot_a, prot_base)
+            # Bystander firm 1 stays at neutral 1.00 in both zero_sum components.
+            assert m_a.L.components["wants_p"][1] == 1.0 and m_a.L.components["lead_p"][1] == 1.0
+            # Exact attribution and module-order invariance.
+            assert np.isclose(sum(r_a["attribution"].values()), r_a["da"], atol=1e-13)
+            assert np.isclose(r_a["dk"], r_b["dk"], rtol=1e-14)
+            for k in r_a["attribution"]:
+                assert np.isclose(r_a["attribution"][k], r_b["attribution"][k], atol=1e-14), k
+    m_zero, _ = make_hand(0.0, False, balance=True)
+    firm2_g = m_zero.L.priced_markup()[2] / 0.20
+    assert np.isclose(firm2_g, 0.70, rtol=1e-14)
+
+    # 3. Full multi-industry runs over 40 steps with all nine main modules (including mergers, closures and foundings):
+    #    check industry-by-industry conservation on open firms in every year, confirm `leaders(0, 0)` gets 0 attribution,
+    #    and verify the unadjusted `(leaders + wants)` and `(leaders + protections + wants)` losses disappear.
+    def worst_industry_gap(balance, with_prot, part=0.0, do=False, lead_val=4.0, hold_val=1.0):
+        mods = registry.basic() + [Leaders(lead=lead_val, hold=hold_val), Wants()]
+        if with_prot:
+            mods.append(Protections())
+        L = starting_ledger(0, 2000)
+        L.balance_zero_sum = balance
+        M = Model(L, mods, seed=0, overlap={HOLD_ON_BUYERS: part},
+                  discounts_overlap=(HOLD_ON_BUYERS,) if do else ())
+        worst = [0.0, 0.0]
+        orig_check = M._check_loans
+
+        def wrap_check(changes, closing):
+            k = L.sector_of.size
+            other = {nm: v for nm, v in L.components.items() if not L.info[nm].unpriced and L.info[nm].group != HOLD_ON_BUYERS}
+            stk = L.markup_from(other)
+            P = L.components[PROT_PREM] if with_prot else np.ones(len(L))
+            op = ~closing
+            base_j = np.bincount(L.ind[op], (L.n * stk * P)[op], k)
+            got_j = np.bincount(L.ind[op], (L.n * L.priced_markup())[op], k)
+            worst[0] = max(worst[0], float(np.max(np.abs(got_j - base_j) / np.maximum(base_j, 1e-300))))
+            worst[1] = max(worst[1], abs(float(got_j.sum() - base_j.sum())) / max(float(base_j.sum()), 1e-300))
+            return orig_check(changes, closing)
+
+        M._check_loans = wrap_check
+        for _ in range(40):
+            r = M.step()
+            assert np.isclose(sum(r["attribution"].values()), r["da"], atol=1e-11)
+            if lead_val == 0.0 and hold_val == 0.0:
+                assert abs(r["attribution"].get("leaders", 0.0)) < 1e-15
+        return worst[0], worst[1]
+
+    _, loss_lw_off = worst_industry_gap(balance=False, with_prot=False)
+    _, loss_lpw_off = worst_industry_gap(balance=False, with_prot=True)
+    ind_lw, tot_lw = worst_industry_gap(balance=True, with_prot=False)
+    ind_lpw, tot_lpw = worst_industry_gap(balance=True, with_prot=True)
+    ind_ov5, _ = worst_industry_gap(balance=True, with_prot=True, part=0.5, do=True)
+    ind_ov1, _ = worst_industry_gap(balance=True, with_prot=True, part=1.0)
+    ind_noop, _ = worst_industry_gap(balance=True, with_prot=True, lead_val=0.0, hold_val=0.0)
+    assert loss_lw_off > 0.015 and loss_lpw_off > 0.025
+    assert max(ind_lw, tot_lw, ind_lpw, tot_lpw, ind_ov5, ind_ov1, ind_noop) < 1e-13
+    print(f"61. Hold-on-buyers earnings conservation: with a protection of 1.20 and a wants premium of 1.50 (+0.30 net gain), "
+          f"a doubly discounted rival keeps {firm2_g:.2f} (against 0.40 unadjusted, which lost {(1 - raw_sum_off / prot_base):.1%} "
+          f"of industry markup) and a bystander stays at 1.00; over 40 steps unadjusted leaders + wants and three-module runs "
+          f"lose up to {loss_lw_off:.2%} and {loss_lpw_off:.2%} of aggregate markup while balancing holds every industry to "
+          f"{max(ind_lw, ind_lpw, ind_ov5, ind_ov1):.1e} across overlap 0, 0.5 and 1.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -5234,4 +5347,5 @@ if __name__ == "__main__":
     check_orthodox()
     check_same_year_and_post_change_taxes()
     check_hiring_and_workforce_growth()
-    print("All sixty checks passed.")
+    check_hold_on_buyers_conservation()
+    print("All sixty-one checks passed.")
