@@ -84,7 +84,7 @@ class Sabotage:
 
     def __init__(self, normal_markup=0.10, target_markup=0.30, erosion=1.0, response=0.5,
                  hold=0.1, share_gain=0.75, labour_gain=2.6, gain_years=3.0, labour_holds_at=0.05, volume_cost=0.5,
-                 own_markups=True, undercut_by_margin=True, dues=DUES_YEARS):
+                 own_markups=True, undercut_by_margin=True, dues=DUES_YEARS, press_by_margin=True):
         self.normal_markup = normal_markup    # the markup at which small firms neither expand nor cut back
         self.target_markup = target_markup    # the markup dominant capital holds an industry toward
         self.erosion = erosion                # fall in the markup per unit of capacity growth beyond the growth of the working population (part 2)
@@ -98,6 +98,8 @@ class Sabotage:
         self.labour_holds_at = labour_holds_at  # unemployment at which wages keep pace with prices: the strength of labour
         self.resistance_shift = 0.05          # rise in that level of unemployment at full resistance
         self.dues = dues                      # yearly cost of belonging to a body, in years of a US employee's pay (DUES_YEARS)
+        self.press_by_margin = press_by_margin  # True: with own_markups, when wage earners press (part 5), each firm's margin falls in
+                                              # proportion to its own markup against its industry's. False: every firm by the same amount.
         self.census_per_firm = None           # employees of the average US firm (Census), read when first needed
         self.bodies = []                      # this year's changes to the bodies, returned with the year's other changes
         self.own_markups = own_markups        # True: each firm moves its own markup from its own position (part 6).
@@ -295,7 +297,15 @@ class Sabotage:
         safe = np.maximum(n, 1e-12)
         m = L.priced_markup()                                        # each firm's markup, as its price asks it
         group = acts_in_concert(L, member)                           # acts_with: the part of its industry a firm sets its price with
-        wages = at(gain) * (1 + m) ** 2 + at(L.accounts.get("currency_markup", 0.0))   # part 5, at the firm's own markup
+        pressed_share = at(gain) * (1 + m) ** 2                                       # part 5, at the firm's own markup
+        if self.press_by_margin:
+            # Wage earners take back only what owners still hold: when they press, each firm's margin falls by the same
+            # part, in proportion to its own markup against its industry's average weighted by employees. A firm with
+            # almost no margin left gives up almost nothing, where an equal fall would square its markup every year.
+            average_m = np.bincount(ind, L.n * m, k) / safe
+            ratio = np.where(at(average_m) > 0, m / np.where(at(average_m) > 0, at(average_m), 1.0), 1.0)
+            pressed_share = np.where(pressed_share < 0, pressed_share * ratio, pressed_share)
+        wages = pressed_share + at(L.accounts.get("currency_markup", 0.0))
         undercut = -(1 - acts_with) * self.erosion * at(outgrown)                      # part 2
         if self.undercut_by_margin:
             # Undercutting wears every seller's margin down by the same part: a firm is undercut in proportion to its
@@ -311,8 +321,8 @@ class Sabotage:
         # firm's fall that the squeeze left untaken and that wage earners pressed for stays in the share's gain
         # of the firm's industry, as an average over its firms weighted by employees.
         untaken = np.maximum(new - (m + change), 0.0)
-        share_fall = np.minimum(at(gain) * (1 + m) ** 2, 0.0)
-        falls = share_fall + np.minimum(wages - at(gain) * (1 + m) ** 2, 0.0) + np.minimum(undercut, 0.0) + np.minimum(held_rise, 0.0)
+        share_fall = np.minimum(pressed_share, 0.0)
+        falls = share_fall + np.minimum(wages - pressed_share, 0.0) + np.minimum(undercut, 0.0) + np.minimum(held_rise, 0.0)
         pressed = np.where(falls < 0, share_fall / np.where(falls < 0, falls, 1.0), 0.0)
         self.standing = self.standing + np.bincount(ind, L.n * pressed * untaken / (1 + m) ** 2, k) / safe
         # The industry's new markup, read by the hiring rates. The firms that act together give up hiring for their

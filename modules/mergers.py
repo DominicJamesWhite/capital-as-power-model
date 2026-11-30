@@ -127,7 +127,8 @@ class Mergers:
                     return -1
             r = int(rng.integers(len(lists[j])))
             t = lists[j][r]
-            if t == a or taken[t] or bought[t] or K[t] >= K[a] or rng.random() >= 1.0 - c[t]:
+            # worth less than the buyer by more than rounding, so that firms of equal worth never buy each other
+            if t == a or taken[t] or bought[t] or K[t] >= K[a] * (1.0 - 1e-9) or rng.random() >= 1.0 - c[t]:
                 return -1
             lists[j][r] = lists[j][-1]
             lists[j].pop()
