@@ -24,10 +24,11 @@ rules produce the crisis, the concentration and the resistance.
      it: its part of the first year's debt, which goes by capitalization, plus what it lent
      since, less what it was repaid (`by_holdings`). So which firms hold the debt is a result
      of the run. The module reports the part that the largest 0.05 per cent of firms hold, to
-     set beside Hager's figures. Dominant capital is the 100 largest firms.
+     set beside Hager's figures, and the part the 100 largest hold, as readouts.
   4. The flight to safety. Only with `by_holdings` off: each firm then holds public debt in
      proportion to its capitalization, and when unemployment is above its usual level, the
-     holdings of the firms of dominant capital count for more in that proportion.
+     holdings of firms count for more in proportion to their concert (the part of its industry
+     with which a firm sets its price, from the bodies of the sabotage module).
      Unemployment 5 points above the usual level counts as a complete crisis.
   5. The tax. A tax in the same year pays the whole interest of the year. The tax is one
      rate on all income: on the wage bill of firms and the pay of public employees, and on each
@@ -38,12 +39,15 @@ rules produce the crisis, the concentration and the resistance.
      range 0.45 to 1.47). A tax on income takes a part of income. So a firm whose earnings
      are below 0 (because it paid other modules more than it now earns) pays none. A firm
      whose capitalization is below 0 holds no debt.
-  6. The tax advantage. Dominant capital pays a lower rate than everyone else. Its rate, as
-     a part of the rate of others, is 1 minus the top 100's part of all capitalization. The
-     advantage shrinks when popular resistance is high. Wage earners and the other firms
-     make up what dominant capital does not pay. When 100 firms or fewer are left, all of
-     them are dominant capital and hold all capitalization. With no resistance they then pay
-     no tax, and wage earners pay all of it.
+  6. The tax advantage. A firm pays a lower rate as far as it acts with others to press the
+     state. Its rate, as a part of the rate in law, is 1 minus its concert (core.concert_of: the
+     part of its industry with which it sets its price, from the bodies firms join and pay for,
+     whose lobbying is one thing they do). The advantage shrinks when popular resistance is
+     high. Wage earners and the other firms make up what such firms do not pay. Hager and Baines
+     (2020) find US listed firms in the largest tenth by revenue paying 0.70 of the federal rate
+     of the rest in 2010 to 2018, and leave the cause open; a study they cite finds that "firms
+     spending more on lobbying face a lower worldwide ETR in the following year". The figure
+     0.70 is a result to compare, not an input. No firm pays less because of its rank.
   7. The payments. The module proposes 6 transfers. The core, the part of the code in
      core.py that keeps the list of firms and does the bookkeeping, settles them (see "The
      record of transfers" in modules.md). Two are the tax:
@@ -169,7 +173,7 @@ WHAT IS MISSING
     no place for that.
 """
 import numpy as np
-from core import Transfer, Publish, dominant_positions, lend_to_government, WAGE_EARNERS, GOVERNMENT, HELD
+from core import Transfer, Publish, top_positions, concert_of, lend_to_government, WAGE_EARNERS, GOVERNMENT, HELD
 
 INCOME = "public debt income"   # this module's part of income: interest received less tax paid, for each employee; the core sets it from the transfers below
 RICH = "richest households"                             # a party that only receives: the richest 1 per cent of households
@@ -218,14 +222,14 @@ class PublicDebt:
         self.firms_part = firms_part          # part of the public debt held by the firms in the list (Hager 2015, note 1: US businesses in the 1950s); holding one decade's average fixed for the whole run is this model's own choice, and the same note gives 23 per cent for 2009 to 2014
         self.household_part = household_part    # part held directly by households (Hager 2015, note 1, the 1950s); holding it fixed for the whole run is this model's own choice, and the note gives 9 per cent for 2009 to 2014
         self.rich_households = rich_households  # part of household holdings that the richest 1 per cent own (Hager 2013, Table 2, for 2010); holding one year's figure fixed for the whole run is this model's own choice, and the table gives 24.6 per cent for 1962
-        self.flight_weight = flight_weight      # in a complete crisis a unit of dominant capital's capitalization holds this many times the debt of any other unit (this model's own choice: Hager 2015 prints no such weight; this module works it out from his report that the largest 2,500 corporations held 77 per cent of the corporate share of the debt in 2006 and 86 per cent in 2010, which is one crisis and a different group from the 100 largest firms)
+        self.flight_weight = flight_weight      # in a complete crisis a unit of capitalization of a firm acting with its whole industry holds this many times the debt of a firm alone (this model's own choice: Hager 2015 prints no such weight; this module works it out from his report that the largest 2,500 corporations held 77 per cent of the corporate share of the debt in 2006 and 86 per cent in 2010, which is one crisis and a different group from the 100 largest firms)
         self.usual_unemployment = usual_unemployment   # unemployment at which there is no flight to safety
         self.crisis_span = crisis_span          # points of unemployment above the usual level that count as a complete crisis
-        self.tax_advantage = tax_advantage      # fall in dominant capital's tax rate, as a part of the rate of others, per unit of the top 100's part of all capitalization
+        self.tax_advantage = tax_advantage      # fall in a firm's tax rate, as a part of the rate in law, per unit of its concert (this model's own choice)
         self.wage_tax = wage_tax                # the rate on wages as a part of the rate on earnings; 1 means one rate on all income. 1: US federal taxes
                                                 # on labour income against those on capital income, 1951 to 2017, median of the yearly ratios (NIPA tables 1.12,
                                                 # 2.1 and 3.2, with personal income tax shared by income; average 0.94, range 0.45 to 1.47)
-        self.top = top
+        self.top = top                          # for the readouts of the 100 largest firms only
         self.rate = None                        # the rate of tax on earnings for interest, set in law in the first year and then changed only when module 2 (debt) asks
         self.wage_rate = None                   # the rate on wages: wage_tax times the rate on earnings when set, then changed when module 2 (debt) asks
 
@@ -257,9 +261,10 @@ class PublicDebt:
         base = np.maximum(E - L.n * L.components[INCOME], 0.0)
         K = np.maximum(K, 0.0)                               # a firm worth less than 0 holds no public debt
         wages = L.wages_taxed()                              # the pay of firms' employees and of public employees
-        top = dominant_positions(L, self.top)
+        top = top_positions(K, np.arange(count), self.top)    # readouts only
         dominant = np.zeros(count, dtype=bool)
         dominant[top] = True
+        concert = concert_of(L)
 
         # parts 1 and 2: the interest of the year, to each group of holders. With the debt module's record, each
         # holder is paid the normal rate of return on what it holds at the start of the year. Without it, the
@@ -287,7 +292,7 @@ class PublicDebt:
         if held is not None and held.sum() > 0:             # what each firm lent and was not repaid
             weight = held
         else:
-            weight = K * np.where(dominant, 1.0 + (self.flight_weight - 1.0) * crisis, 1.0)
+            weight = K * (1.0 + (self.flight_weight - 1.0) * crisis * concert)
         holding = weight / weight.sum()                      # each firm's part of the firms' holdings
         # The largest firms by capitalization, `top_holders` of all firms (at least one), and their part of the
         # firms' holdings. A result, to set beside Hager's count of the largest corporations. It changes nothing.
@@ -295,11 +300,11 @@ class PublicDebt:
         top_holders = float(holding[few].sum()) if count else 0.0
         received = of_firms * holding
 
-        # parts 5 and 6: one rate on all income, less for dominant capital
-        tie = K[top].sum() / K.sum()
+        # parts 5 and 6: one rate on all income, less for firms as far as they act with others
         resistance = min(1.0, A.get("resistance", 0.0))
-        relative = 1.0 - float(np.clip(self.tax_advantage * tie * (1.0 - resistance), 0.0, 1.0))
-        liable = base * np.where(dominant, relative, 1.0)
+        relative_firm = 1.0 - np.clip(self.tax_advantage * concert * (1.0 - resistance), 0.0, 1.0)
+        liable = base * relative_firm
+        relative = float((base * relative_firm)[top].sum() / base[top].sum()) if base[top].sum() > 0 else 1.0   # a readout
         taxable = self.wage_tax * wages + liable.sum()
         if self.rate is not None:               # once in law, the rates change when module 2 (debt) asks after a surplus or a deficit
             self.rate *= A.get("tax_kept_earnings", 1.0)
