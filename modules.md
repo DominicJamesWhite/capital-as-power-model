@@ -3614,7 +3614,7 @@ These sources give no rule and no rate for who obtains a protection, how much it
 
 ### What the module does each year
 
-1. **It works out each firm's tie to government.** The tie is a number between 0 and 1. It is the firm's capitalization divided by the sum of that capitalization and 100 times the capitalization of the average firm. A firm of average size has a tie of about 0.01. A firm 100 times the average has a tie of one half.
+1. **It works out each firm's tie to government.** The tie is a number between 0 and 1: the firm's concert, the part of its industry with which it acts (sabotage module, step 7). A member of a body acts with the part of its industry that the members hold, and a firm alone with its own share. A body presses the state for the patents, licences and standards its members hold. Lobbying, one thing a body does, is "strongly associated with firm size" and "highly persistent" because of its "up-front costs" (Kerr, Lincoln and Mishra 2011), and the cost of belonging is in the sabotage module. The firm's worth does not enter its tie, so no firm wins or keeps a protection because it is large or ranks high.
 2. **It grants protections.** A firm without a protection obtains one with a yearly chance of 0.2 per cent plus 10 per cent times its tie. A protection lasts fifteen years.
 3. **A protection raises the firm's markup.** The module keeps a number for each firm called the protection premium. It is 1.5 for a protected firm and 1 for every other firm. The premium multiplies the firm's own markup, so a markup of 0.10 becomes 0.15. The firm's price rises with its markup, and the wage does not.
 4. **In the year of the grant the firm loses some employees.** A higher price sells less. The firm gives up half a per cent of its employees for each per cent by which its price rises.
@@ -3627,9 +3627,9 @@ When one firm buys another, the merged firm keeps the buyer's protection and its
 
 The protection premium is one of the three parts of the markup that hold the same buyers (size, protection and wants). The price leaders and wants modules own the other two. "How markup components combine" above explains what happens when a firm has more than one.
 
-**An example.** A firm is worth 100 times the average firm, so its tie is 100 ÷ (100 + 100) = 0.5.
+**An example.** A firm belongs to a body whose members hold half its industry, so its tie is 0.5.
 
-- Its chance of obtaining a protection this year is 0.002 + 0.10 × 0.5 = 5.2 per cent. For a firm of average size the chance is 0.3 per cent.
+- Its chance of obtaining a protection this year is 0.002 + 0.10 × 0.5 = 5.2 per cent. For a firm alone with a hundredth of its industry the chance is 0.3 per cent.
 - It obtains one. Popular resistance is 0, so its premium is 1.5 and its markup rises from 0.10 to 0.15. With a wage of 1, its price rises from 1.10 to 1.15, which is 4.5 per cent. It gives up 2.3 per cent of its employees.
 - If popular resistance were 0.2, the premium would be 1 + 0.5 × 0.8 = 1.4.
 - The firm employs a fifth of its industry. The part of the industry that is open is 0.8, so a fifth fewer new firms are founded there.
@@ -3644,11 +3644,10 @@ The protection premium is one of the three parts of the markup that hold the sam
 | `grant_any` | 0.002 | The yearly chance that a firm without a protection obtains one, whatever its tie | This model's own choice |
 | `grant_tied` | 0.10 | The further yearly chance at a tie of 1 | This model's own choice |
 | `renew` | 1.0 | The chance that an ending protection is renewed, at a tie of 1 | This model's own choice |
-| `tie_size` | 100.0 | The capitalization, in multiples of the average firm's, at which a firm's tie is one half | This model's own choice |
 | `bar` | 1.0 | The part of entry that is barred in an industry wholly under protection, under full enforcement | This model's own choice |
 | `volume_cost` | 0.5 | The employees given up for each unit of price rise in the year of the grant | This model's own choice, the same figure as in the sabotage module |
 | `against` | "own" | What the premium multiplies. "own" is the rule: the firm's own markup. "neighbours" is kept for comparisons only: the premium is then set so that the firm stands at one and a half times the average of the unprotected firms of its industry. | This model's own choice |
-| `top` | 100 | How many firms count as dominant capital in the reports | The book, chapter 14 |
+| `top` | 100 | How many of the largest firms the readouts measure | The book, chapter 14 |
 
 ### What it reads from other modules and what it gives them
 

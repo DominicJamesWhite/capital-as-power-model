@@ -8,9 +8,13 @@ a markup above the markup of its unprotected neighbours, and other firms cannot 
 it. The module holds no knowledge, invention or productivity. It holds only the protection,
 which is what the book says is capitalized.
 
-  1. The tie. Each firm has a tie to government agencies, between 0 and 1. The tie grows with
-     the firm's capitalization measured against the average firm. A firm of average size
-     has a tie near 0.01. A firm 100 times the average has a tie of one half.
+  1. The tie. Each firm has a tie to government agencies, between 0 and 1: its concert, the
+     part of its industry with which it acts (core.concert_of, from the bodies of the sabotage
+     module that firms join and pay for). A body presses the state for patents, licences and
+     standards for its members; lobbying is "highly persistent" and "strongly associated with
+     firm size" because of its "up-front costs" (Kerr, Lincoln and Mishra 2011), which is the
+     cost of belonging to a body. A firm alone presses with its own share. A firm's worth does
+     not enter its tie, so no firm wins a protection because it is large or ranks high.
   2. Grants. Each year a firm that holds no protection gets one with a small probability.
      The probability has a part that every firm has and a part in proportion to the tie.
      A protection lasts 15 years.
@@ -37,8 +41,8 @@ which is what the book says is capitalized.
      popular resistance.
   7. Readouts. The module publishes:
        - the part of all employees that works for protected firms
-       - the part of the 100 largest firms that hold a protection
-       - the average tie of the 100 largest
+       - the part of the 100 largest firms that hold a protection, as a readout
+       - the average tie of the 100 largest, as a readout
        - the markup of protected firms against their unprotected neighbours, at the start of
          the year
        - the numbers of grants, renewals and lapses
@@ -145,7 +149,7 @@ WHAT IS MISSING
   - Protections do not differ between countries, because the model has one country.
 """
 import numpy as np
-from core import Scale, SetComponent, Publish, top_positions, HOLD_ON_BUYERS
+from core import Scale, SetComponent, Publish, top_positions, concert_of, HOLD_ON_BUYERS
 
 PREMIUM = "protection premium"    # this module's part of the markup; one of the three parts of the markup that hold the same buyers (this model's own choice)
 
@@ -166,18 +170,17 @@ class Protections:
     }
 
     def __init__(self, premium=0.5, term=15, grant_any=0.002, grant_tied=0.10, renew=1.0,
-                 tie_size=100.0, bar=1.0, volume_cost=0.5, top=100, against="own"):
+                 bar=1.0, volume_cost=0.5, top=100, against="own"):
         self.premium = premium        # excess of a protected firm's markup over what its markup would be without the protection, as a fraction
                                       # of that, under full enforcement (0.5 means one and a half times) (this model's own choice)
         self.term = int(term)         # years a protection lasts. The value is this model's own choice: 15 years is the renewal that the Israeli cable companies sought for one licence in Bichler and Nitzan (2002), which is one case, and the literature gives no general term
         self.grant_any = grant_any    # yearly probability that any unprotected firm obtains a protection, whatever its tie (this model's own choice)
         self.grant_tied = grant_tied  # further yearly probability at a complete tie to government agencies (this model's own choice)
         self.renew = renew            # probability that a lapsing protection is renewed, at a complete tie (this model's own choice)
-        self.tie_size = tie_size      # capitalization, in multiples of the average firm's, at which a firm's tie is one half (this model's own choice)
         self.bar = bar                # part of entry that is barred in an industry wholly under protection, under full enforcement (this model's own choice)
         self.volume_cost = volume_cost  # employees given up per unit of price rise in the year of the grant
                                         # (the same figure as the cost of a price rise in the sabotage module) (this model's own choice)
-        self.top = top                # the number of firms counted as dominant capital, as in the book
+        self.top = top                # for the readouts of the 100 largest firms only
         if against not in ("own", "neighbours"):
             raise ValueError("protections: against must be 'own' or 'neighbours'")
         self.against = against        # what the premium is measured against (this model's own choice).
@@ -205,8 +208,8 @@ class Protections:
         holds = years >= 1
         K = L.cap()
 
-        # part 1: the tie grows with size against the average firm
-        tie = K / (K + self.tie_size * K.mean())
+        # part 1: the tie is the part of its industry with which the firm acts, through its body or alone
+        tie = concert_of(L)
         # part 6: popular resistance weakens enforcement
         enforced = 1.0 - min(1.0, max(0.0, A.get("resistance", 0.0)))
 
