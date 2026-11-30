@@ -37,7 +37,7 @@ A firm with 1,000 employees that earns 2 for each of them, with hype of 1, risk 
 
 **Normal rate of return.** The rate of return that owners feel sure they can get. It is one number for the whole economy, 5 per cent, and only the policy rate module (module 22) changes it.
 
-**Dominant capital.** The book's name for the largest firms and the government agencies allied with them: "the leading corporate–government coalitions" (chapter 14, "Dominant capital"). The book measures it with "the top 100 corporations", which it uses "as a proxy for dominant capital" (chapter 14). The model does the same. In this file, dominant capital means the 100 firms with the highest capitalization in that year, and "small firms" means all the others. The list of 100 is drawn up afresh every year. The book uses the top 100 to measure the winners after the fact: "those who beat the average rise in the ranking" (chapter 14, "Dominant capital"). Many rules of the model instead give the top 100 things that other firms do not get. "Where rules use the rank of the top 100" below lists them and says what that does to the results.
+**Dominant capital.** The book's name for the largest firms and the government agencies allied with them: "the leading corporate–government coalitions" (chapter 14, "Dominant capital"). The book measures it with "the top 100 corporations", which it uses "as a proxy for dominant capital" (chapter 14), to measure the winners after the fact: "those who beat the average rise in the ranking" (chapter 14, "Dominant capital"). The model keeps the top 100, the 100 firms with the highest capitalization in each year, for readouts only, such as differential capitalization. No rule uses the rank or the count of 100. In the rules, a firm takes part in dominant capital as far as it acts in concert: through a body of its industry that it joins and pays for, or alone with its own share (module 1, steps 7 and 8). "How firms gain power in the model" below says what replaced each rule that used the rank.
 
 **Differential capitalization.** The main result of the model. It is the average capitalization of the 100 largest firms divided by the average capitalization of all firms. A figure of 500 means that a typical top-100 firm is worth 500 times a typical firm.
 
@@ -263,7 +263,7 @@ Two entries in such a report are not modules. "Turnover" is the effect of firms 
 
 ### What the core reports about the spread of firms
 
-Differential capitalization is the top 100's part of all capitalization times the number of firms divided by 100. So it grows with the number of firms by arithmetic alone. After 60 years of the default run with seed 0 it is 500 from 100,000 firms and 187 from 30,000. Use it to compare a run with the book's figures, and compare only runs with the same number of firms.
+Differential capitalization is the top 100's part of all capitalization times the number of firms divided by 100. So it grows with the number of firms by arithmetic alone. After 60 years of the default run with seed 0 it is 227 from 100,000 firms and 129 from 30,000. Use it to compare a run with the book's figures, and compare only runs with the same number of firms.
 
 The book uses a count of 100 because full data on firms are rare: "The most elegant solution is to not delineate it all, and instead use an integral index such as Gini or Herfindahl-Hirschman (HH)" (chapter 14, "Dominant capital"). The model has every firm. So the core also reports, every year and for capitalization, earnings and employees:
 
@@ -274,48 +274,57 @@ The book uses a count of 100 because full data on firms are rare: "The most eleg
 | `cap_top_percent`, `earnings_top_percent`, `employees_top_percent` | The part held by the 1 per cent of firms with the most of it |
 | `cap_top_tenth_percent`, `earnings_top_tenth_percent`, `employees_top_tenth_percent` | The part held by the 0.1 per cent of firms with the most of it |
 
-The Gini index and the parts of the largest 1 and 0.1 per cent do not grow with the number of firms by arithmetic, as differential capitalization does. After 60 years of the default run from 30,000 firms, with seeds 0 to 5, the Gini index of capitalization is 0.80 to 0.83. The largest 1 per cent of firms hold 0.45 to 0.51 of all capitalization, and the largest 0.1 per cent 0.22 to 0.27. From 100,000 firms (seed 0) the first two are almost the same: 0.81 and 0.50. The largest 0.1 per cent hold 0.43. That part does change with the number of firms, because about 40 firms make up 0.1 per cent of a run from 30,000 firms and about 120 of a run from 100,000. The rules give their privileges to exactly 100 firms (see the next section), so the largest 0.1 per cent of the larger run hold nearly all of that group.
+The Gini index and the parts of the largest 1 and 0.1 per cent do not grow with the number of firms by arithmetic, as differential capitalization does. After 60 years of the default run from 30,000 firms, with seeds 0 to 5, the Gini index of capitalization is 0.80 to 0.83. The largest 1 per cent of firms hold 0.45 to 0.51 of all capitalization, and the largest 0.1 per cent 0.22 to 0.27. From 100,000 firms (seed 0) the first two are almost the same: 0.81 and 0.50. The largest 0.1 per cent hold 0.43. That part does change with the number of firms, because about 40 firms make up 0.1 per cent of a run from 30,000 firms and about 120 of a run from 100,000. These figures are from before the rules stopped using the rank; the next section gives the figures since.
 
-### Where rules use the rank of the top 100
+### How firms gain power in the model
 
-A firm should gain power from what it does or holds, and grow from that. Its size is a result. Many rules instead give the 100 largest firms by capitalization something that other firms do not get. The firms that rank highest then gain most, and rise further.
+A firm gains power from what it does or holds, through processes the model runs, and its size follows. No rule uses a firm's rank by worth or the count of 100. The top 100 remain only in readouts, such as differential capitalization, breadth and depth, which measure the winners after the fact, as the book does: "those who beat the average rise in the ranking" (chapter 14, "Dominant capital"). Those readouts depend on the number of firms (see the section before).
 
-**What the rank gives.** These rules treat the 100 largest firms of the year differently from the rest:
+Most rules read one measure that each firm has: its **concert**, the part of its industry's employees with which it sets its price (core.py, `concert_of`). A firm that belongs to the body of its industry acts with the part its members hold; any other firm acts with its own share. Each firm decides each year whether to belong, and a member pays for it (module 1, step 8). So concert is built by joining, hiring and buying, and lost when a firm shrinks, its industry fragments or resistance weakens the hold.
 
-| Module | What the top 100 get, or lose, that other firms do not |
-|---|---|
-| Sabotage (1) | A top-100 firm sets its price with the whole part of its industry that the top 100 hold, so it is little undercut and holds its markup towards 0.30 against 0.10. That part also bars entry to the industry. |
-| Green-field growth (3) | The top 100 hire at their own rate. Only other firms' hiring founds new firms. |
-| Mergers (4) and the second country (35) | Only the top 100 buy firms. Each purchase cuts the buyer's risk. A top-100 firm of the first country buys the second country's largest firms. |
-| Cross-border ownership (36) | Only the first country's top 100 and the second country's 5 largest firms buy across the border. |
-| Stagflation (6) | The top 100 raise prices by the full rise, other firms by 0.6 of it. Their risk rises with it. |
-| Resistance (8) | Resistance raises the risk of the top 100 alone. |
-| Failure (10) | Lenders restructure a top-100 firm that owes more than it is worth. They close any other firm. |
-| Sales (11) | A top-100 firm keeps its price when goods go unsold and holds back production. Other firms cut their price. |
-| Boundary contest (14) | When a boundary opens, the top 100 alone lose some markup to new rivals. The sway over government agencies is the top 100's part of the public debt (debt module, 2). |
-| Coalitions (16) | Top-100 firms in oil and arms gain a premium in war. |
-| Organised force (17) | Arms makers in the top 100 receive military orders first. |
-| Investors' hype (19) | The top 100 get a rise in hype from their purchases, and insiders trade only their shares. |
-| Risk shaping (20) | Routine protection and bailouts cut the risk of the top 100 alone, by more as their part of all capitalization grows. |
-| Public debt (21) | The tax advantage of the top 100 grows with their part of all capitalization. |
-| Privatisation (24) and idle equipment (12) | The top 100 take over public services, with their employees and equipment. |
-| Barriers (25) | The top 100 alone must sell holdings outside their line. |
-| Labour (27) | Unions are weaker where the top 100 hold the industry. |
-| Household debt (28) | With `finance_holds` off, interest goes more to industries that the top 100 hold. By default finance firms hold the debt and the top 100 only appear in a readout. |
-
-Other rules use size itself rather than the group: price leaders (13) rank firms in size groups scaled to the smallest top-100 firm; protections (23) give a larger firm a stronger tie to government agencies, so a better chance of a grant and a renewal; costs shifted onto others (33) go with a firm's capitalization against the top 100's average; and owners (18) let funds buy only the largest firms. The fear module (40) and the policy rate module (22) read an index of the top 100's capitalization, and several modules read the top 100's part of all employees (`concentration`).
-
-Readouts that only measure the top 100, such as differential capitalization, breadth and depth, change nothing in a run.
-
-**How much of the lead the rank builds in.** A test hands every privilege in the first table to another group of 100 firms, and leaves the rules that use size as they are. Readouts still measure the 100 largest firms of each year. `python full.py 30000 60 0 --privileges random` picks the group at random at the start. `--privileges first_year` holds the 100 largest firms of the first year. A firm keeps its place in such a group while it exists. A firm it buys does not bring one, and a new firm has none. Six seeds of the default run from 30,000 firms give:
-
-| Firms given the privileges | Differential capitalization of the top 100 after 60 years | Differential capitalization of the group after 60 years | Firms of the group among the top 100 after 60 years |
+| Module | What the 100 largest got | What replaced it | Based on |
 |---|---|---|---|
-| The 100 largest of each year (default) | 149 to 187 | the same | 100 |
-| The 100 largest of the first year | 175 to 247 | 188 to 265 | 80 to 91 |
-| 100 picked at random | 174 to 242 | 150 to 207 | 77 to 89 |
+| Sabotage (1) | Set prices with the whole part of their industry the top 100 held, and barred entry by it | Members of a body set prices with the part the members hold; entry is barred by the part the industry's largest seller holds, a body counting as one | The book, chapters 12 and 14 ("distributional coalitions", "ever-shifting alliances"); Kerr, Lincoln and Mishra (2011) for the cost of taking part; Levenstein and Suslow (2011): cartels include "all major firms" |
+| Green-field growth (3) | Hired at their own rate; only other firms founded new firms | Firms that act in concert hire at that rate; the others found new firms | As for module 1 |
+| Stagflation (6) | The full price rise and a rise in risk; others 0.6 of it | Each firm the small firms' part plus the rest times its concert, and risk by concert | Chapter 14: dominant capital gains "to the extent that it acts in concert" |
+| Resistance (8) | A rise in risk | Each firm's risk by its concert | Chapter 16, "The politics of inflation" |
+| Sales (11) | Kept their price and held back production when goods went unsold | Each firm keeps its price and holds back as far as its concert | Means's finding on concentrated industries (chapter 12) |
+| Price leaders (13) | Standing in size groups cut at the 100th firm's worth | Standing is concert | Nitzan (1992): smaller firms' gains depend "on the inflation consensus among the large firms" |
+| Cohesion (7, 15), privatisation's door (24), redistribution (44), coalitions' spark (16), household lending (28) | The top 100's part of all employees | The employees' average concert: each industry's Herfindahl-Hirschman index with each body counted as one seller | Chapter 15, note: consolidation "makes it easier for firms to collude"; chapter 14 prefers such an index to a count |
+| Coalitions (16) | The oil and arms coalition measured within the top 100 | Each firm weighted by concert | As for module 1 |
+| Mergers (4), second country (35), cross-border (36) | Only the top 100 (and the second country's 5 largest) bought | Every firm seeks to buy times its concert, and only firms worth less than itself; a target is taken with the chance it acts alone | Chapter 14, Proposition 3, and chapter 12; Moeller, Schlingemann and Stulz (2004): small firms made 46 per cent of acquisitions, and target size follows buyer size |
+| Failure (10) | Restructured, where others closed | Lenders restructure any refused firm whose kept debt is more than the cost of a case | Bris, Welch and Zhu (2006): Chapter 11 fees averaged $166,627 and fall with size against assets; liquidation "dissipates substantially all" assets |
+| Risk shaping (20) | Routine protection and bailouts, by their part of all worth | Each firm by its tie: the larger of its share of its industry and its part of all lending | GAO (1984) grounds for rescue; FDIC on Continental Illinois |
+| Public debt (21) | A tax advantage by their part of all worth; no tax with 100 firms left | Each firm's rate falls by its concert | Hager and Baines (2020), on lobbying and lower effective tax rates |
+| Protections (23) | A tie to government that grew with worth | The tie is concert | Kerr, Lincoln and Mishra (2011) |
+| Privatisation (24) and idle equipment (12) | Took over public services | Members of bodies, by employees times concert | Chapter 17 and chapter 15 on fusing with government organs |
+| Boundary contest (14), debt (2) | Sway by the top 100's public debt; markup lost to new rivals | Debt held times concert; markup lost times concert | Hager (2016) on lobbying and debt ownership |
+| Organised force (17) | Arms makers in the top 100 got orders first | Every arms maker by its concert | Nitzan and Bichler (1995), the "Weapondollar" core |
+| Investors' hype (19) | The push from mergers; insiders traded only their shares | The push by concert; insiders trade members' shares | As for module 4 |
+| Barriers (25) | Only the top 100 had to sell holdings outside their line | Every firm that holds parts outside its line | The Brodet Report bound all banks (Bichler and Nitzan 2002) |
+| Labour (27) | Unions weaker where the top 100 held the industry | Where firms acting in concert hold it | This model's own choice, as before |
+| Costs shifted onto others (33) | Power by worth against the top 100's average | Power by concert | No evidence on which firms; this model's own choice |
+| Owners (18) | Funds bought only the largest 1 firm in 500, at least 100 | Every first-year firm is listed; a firm that pays in its own shares comes to be listed | Dessaint, Eckbo and Golubov (2024); Moeller, Schlingemann and Stulz (2004) |
+| Fear (40) | The power index of the top 100, which tempers hype | The index weighted by concert | Bichler and Nitzan's index is a readout of the largest firms |
 
-The 100 firms picked at random start as average firms, with a differential capitalization of about 1. After 60 years 77 to 89 of them are among the 100 largest, and as a group they lead the average firm by as much as the default top 100 do. So in the model the privileges make dominant capital, whatever firms receive them. The lead of the top 100 tells nothing about whether power produces it. Each privilege needs a cause that the firm wins through a process the model runs and can lose, such as its share of its industry, the firms it has bought, the public debt it holds, the government's orders or the protections it has won.
+**Rules that evidence does not settle.** Three replacements are this model's own choice, because no source on disk gives a measure: the power to shift costs onto others (module 33), the strength of unions against owners who act together (module 27) and the weighting of public debt by concert for the sway over government (module 14). None of them needs the rank to keep the books.
+
+**Whether a lead still arises, and from what.** The test `python full.py 30000 60 0 --privileges random` marks 100 firms picked at random at the start; `--privileges first_year` marks the 100 largest of the first year. No rule reads the mark (check 45). Six seeds of the default run from 30,000 firms:
+
+| | Before the rank rules were replaced | After |
+|---|---|---|
+| Firms of the random group among the 100 largest after 60 years | 75 to 76 (three seeds) | 0 or 1 |
+| The random group's worth against the average firm after 60 years | 124 to 152 (three seeds) | 1.3 to 2.5 |
+| Firms of the first year's 100 largest still among the 100 largest (seed 0) | 80 to 91 | 36 |
+| Differential capitalization of the 100 largest, year 60 | 144 to 166 | 104 to 148 |
+| Gini index of capitalization, year 60 | 0.81 to 0.84 | 0.83 to 0.88 |
+| Part of all capitalization held by the largest 1 per cent of firms, year 60 | 0.41 to 0.47 | 0.38 to 0.49 |
+
+So a lead still arises, as large as before by the measures over all firms, and no group is handed it. In seed 0 the 100 largest firms of year 60 hold a median of 23 per cent of their own industry's employees, against 0.1 per cent for all firms; their average concert is 0.47, against 0.009; 46 per cent of them hold a protection, against 4 per cent of all firms; 20 of them belong to a body. They grew by buying and hiring as far as they acted in concert, and won protections and tax cuts by the same measure. A firm that is large at the start keeps part of its lead, because its share of its industry gives it concert: 36 of the first year's 100 largest are still among the 100 largest.
+
+**What moved.** Unemployment over the last 20 years fell from 5.2 to 5.6 per cent to 2.5 to 3.0 per cent, and the number of firms at the end rose from 39,000 to 43,000 to 47,000 to 60,000 (six seeds). Runs of each commit with seed 0 show where: most of the fall comes with cohesion read from concert (4.7 to 3.9 per cent) and with buying by concert (3.9 to 2.7 per cent). Firms now buy 0.37 per cent of all employees a year against 0.84 per cent, and seek less by buying in place of building, so more of the year's growth goes to green-field hiring and new firms. Cohesion averages 0.03 against 0.12, and stagflation almost never starts. The government repays debt over the last 20 years (what it borrows is −0.02 to −0.11 of owners' income, against 0.03 to 0.05; US data 0.26). Firms that close in a year rose from 0.9 to 1.3 per cent to 1.7 to 3.1 per cent (US data: 8.9 per cent). US unemployment was typically 5.7 per cent, so the run now lies further from it. These are results, not inputs, and no source says the model should match them.
+
+**Results still depend on the number of firms.** From 100,000 firms (seed 0) unemployment over the last 20 years is 3.4 per cent and differential capitalization 227, but the run ends with 203,580 firms, the Gini index of capitalization is 0.77 and the largest 1 per cent hold 0.26 of all capitalization, against 0.83 to 0.88 and 0.38 to 0.49 from 30,000. The model keeps 400 industries whatever the number of firms, so a firm's share of its industry, and with it its concert, is smaller in a larger run. Closures are 2,143 a year (2,986 before), so the doubling of #124 is smaller but not gone.
 
 ---
 
