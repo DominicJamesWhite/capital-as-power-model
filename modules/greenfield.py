@@ -1,7 +1,8 @@
 """Module 3: green-field growth (Capital as Power, chapters 14 and 15).
 
 Firms hire at the rates that the sabotage module supplies for their industry: one rate for
-dominant firms and one for the rest. Part of the hiring by small firms goes to newly founded
+the firms that set their price together (members of their industry's body, core.acts_in_concert)
+and one for the rest. Part of the hiring by small firms goes to newly founded
 firms, each much smaller than the average, and less of it where entry to the industry is
 barred. The average size of a firm therefore falls as the economy grows.
 
@@ -31,7 +32,7 @@ firm has no source when census_sizes is off.
 import csv
 from pathlib import Path
 import numpy as np
-from core import Scale, Found, Set, Publish, dominant_positions
+from core import Scale, Found, Set, Publish, acts_in_concert
 from modules.sales import held_back
 
 DATA = Path(__file__).resolve().parent.parent / "data"
@@ -67,17 +68,16 @@ class Greenfield:
         "jobs_created": ("Jobs created", "number", "Employees added by the firms that grew, before the cutbacks of other firms are taken off."),
     }
 
-    def __init__(self, new_firm_share=0.35, new_firm_size=0.15, taken_on=1.0, taken_by_top=True, floor=0.005, top=100,
+    def __init__(self, new_firm_share=0.35, new_firm_size=0.15, taken_on=1.0, taken_by_top=True, floor=0.005,
                  census_sizes=True):
         self.census_sizes = census_sizes       # True: each new firm's size is drawn from the Census table of new firms; False: every new firm has new_firm_size
         if census_sizes:
             self.class_part, self.class_size, self.census_per_firm = census_new_firms()
         self.new_firm_share = new_firm_share   # part of small firms' new employment that goes to new firms
         self.taken_on = taken_on               # part of the buyers of firms that closed whom the firms left in the industry serve, and hire for, the year after
-        self.taken_by_top = taken_by_top       # True: the top 100 take on their part too, in proportion to size; False: only the other firms do
+        self.taken_by_top = taken_by_top       # True: the firms that act together take on their part too, in proportion to size; False: only the other firms do
         self.new_firm_size = new_firm_size     # size of a new firm with census_sizes off, as a fraction of the working population for each firm (the average firm if everybody had work)
         self.floor = floor                       # unemployment cannot fall below this
-        self.top = top
         self.founded = 0      # new firms founded so far in this run
         self.withheld = 0     # new firms that the rounding asked for and the year's hiring could not staff
 
@@ -89,8 +89,9 @@ class Greenfield:
         employed = n.sum()
         workforce = L.shared["workforce"] * (1 + L.shared["workforce_growth"])
         workforce = workforce + L.accounts.get("public_workforce_change", 0.0)   # people entering from, or leaving for, publicly run employment (another module); 0 without it
-        dominant = np.zeros(len(L), dtype=bool)
-        dominant[dominant_positions(L, self.top)] = True
+        # The firms that set their price together (the sabotage module's bodies) hire at the rate of that group; every
+        # other firm hires at the rate of small firms, and only their hiring founds new firms.
+        dominant = acts_in_concert(L)
         A = L.accounts
         rate = np.where(dominant, A["hire_dominant"][ind], A["hire_small"][ind])
         # The buyers of a firm that closed last year turn to the firms that are left in its industry, and those

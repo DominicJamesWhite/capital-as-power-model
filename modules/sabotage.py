@@ -13,8 +13,8 @@ The rule has six parts, each tied to a passage of the book (see modules.md):
      counted is the hiring that firms set out to do, so the markup also wears down when
      firms seek more people than there are and bid against each other for them.
   3. Small firms expand while the markup is above the normal level and cut back below it.
-  4. Where dominant capital holds an industry, entry is barred and the markup is held toward
-     a target. Raising the markup costs the dominant firms some volume.
+  4. Where firms that act together hold an industry, entry is barred and the markup is held toward
+     a target. Raising the markup costs those firms some volume.
   5. Unemployment weakens wages against prices. Each level of unemployment has a level of the
      capitalist share of income that goes with it, and markups move toward that level over
      some years. The authors measure a delay for the United States ("Can Capitalists Afford
@@ -25,9 +25,9 @@ The rule has six parts, each tied to a passage of the book (see modules.md):
      each point of unemployment, close to the authors' own 0.8 in the same paper; below it wage
      earners can press for more, and the level falls 2.6 for each point.
   6. With the setting own_markups on (the default), each firm moves its own markup. Parts 2, 4 and 5 are worked out
-     from the firm's own markup and from the part of its industry with which it sets its price: for a
-     firm of the group that holds the industry, the part the group holds; for any other firm, its own
-     share. The book: "Dominant capital, to the extent that it acts in concert, can benefit from higher
+     from the firm's own markup and from the part of its industry with which it sets its price (its
+     concert): for a member of its industry's body (part 7), the part the members hold; for any other
+     firm, its own share. The book: "Dominant capital, to the extent that it acts in concert, can benefit from higher
      prices ... But small companies have little political leverage and usually are unable to collude"
      (chapter 14, "Regimes of differential accumulation"); for Kalecki the markup is "a measure of
      power ... the higher the markup and its associated rate of return, the greater the implied power of
@@ -42,21 +42,49 @@ The rule has six parts, each tied to a passage of the book (see modules.md):
      the same firm (MoveMarkup in core.py). With the setting own_markups off, every firm of an industry
      follows the industry's markup.
 
+  7. Firms act together through a body of their industry that they join and pay for (#93). The book:
+     exclusion "requires relentless formation and reformation of 'distributional coalitions'", which
+     "has to be dynamically recreated through ever-shifting alliances" (chapter 14, "Differential
+     accumulation and dominant capital"), and "collaboration is usually difficult and often impossible
+     in large groups" (chapter 12). Each year a firm belongs when a year of the premium the body holds,
+     on its own employees and for the part of the industry the members hold beyond its own share, is
+     at least what belonging costs it. The cost is a fixed sum: lobbying, one thing such a body does,
+     has "up-front costs" and is "strongly associated with firm size" (Kerr, Lincoln and Mishra 2011);
+     cartels mostly include "all major firms" of their industry (Levenstein and Suslow 2011). The sum
+     is DUES_YEARS. A member pays it each year to the body, which pays its staff (wage earners). So a
+     body grows as its members grow, and loses members when its industry fragments, when resistance
+     weakens its grip, or when a member shrinks. No firm acts with others because of its rank.
+
 Every other rate below is this model's own choice, with no source.
 """
 import numpy as np
-from core import ScaleComponent, MoveMarkup, Publish, dominant_positions, squeeze, BASE
+from core import (ScaleComponent, MoveMarkup, Publish, SetAttribute, Transfer, acts_in_concert, squeeze, BASE, MEMBER,
+                  CONCERT, WAGE_EARNERS)
+
+DUES = "dues to industry bodies"   # this module's part of income: what each member pays its industry's body
+
+# The yearly cost to a firm of taking part in a body that acts for its members: the median yearly lobbying spending of
+# the US listed firms that lobby, 1998 to 2006, $164,000 in dollars of 1998 (Kerr, Lincoln and Mishra, "The dynamics of
+# firm lobbying", NBER working paper 17577, 2011, Table 1), against wages and salaries of $35,038 for each full-time
+# employee of private industries in 1998 (BEA, national accounts table 6.6D): 4.7 years of an employee's pay. Lobbying
+# is one of the things such a body does (#93); the source gives no figure for trade association dues or for the cost of
+# keeping prices up together, and none for the one-time cost of starting to lobby, which it finds larger.
+DUES_YEARS = 4.7
 
 
 class Sabotage:
     name = "sabotage"
     reads = ("unemployment", "industry_growth", "industry_sought")
-    supplies = ("hire_small", "hire_dominant", "entry_open")
-    figures = {}           # nothing it supplies is a single yearly figure
+    supplies = ("hire_small", "hire_dominant", "entry_open", "body_share", "members_part", "members", "in_concert")
+    figures = {                   # what the workbench calls each published number: label, unit, note
+        "members_part": ("Employees of members of bodies", "share", "Part of all employees who work for firms that belong to their industry's body."),
+        "members": ("Members of bodies", "number", "Firms that belong to their industry's body and pay for it."),
+        "in_concert": ("Concert", "share", "Each industry's Herfindahl-Hirschman index with each body counted as one seller, averaged over industries by employees."),
+    }
 
     def __init__(self, normal_markup=0.10, target_markup=0.30, erosion=1.0, response=0.5,
                  hold=0.1, share_gain=0.75, labour_gain=2.6, gain_years=3.0, labour_holds_at=0.05, volume_cost=0.5,
-                 top=100, own_markups=True, undercut_by_margin=True):
+                 own_markups=True, undercut_by_margin=True, dues=DUES_YEARS):
         self.normal_markup = normal_markup    # the markup at which small firms neither expand nor cut back
         self.target_markup = target_markup    # the markup dominant capital holds an industry toward
         self.erosion = erosion                # fall in the markup per unit of capacity growth beyond the growth of the working population (part 2)
@@ -69,19 +97,29 @@ class Sabotage:
         self.standing = 0.0                   # the gain in the share that unemployment has brought so far, by industry
         self.labour_holds_at = labour_holds_at  # unemployment at which wages keep pace with prices: the strength of labour
         self.resistance_shift = 0.05          # rise in that level of unemployment at full resistance
-        self.top = top
+        self.dues = dues                      # yearly cost of belonging to a body, in years of a US employee's pay (DUES_YEARS)
+        self.census_per_firm = None           # employees of the average US firm (Census), read when first needed
+        self.bodies = []                      # this year's changes to the bodies, returned with the year's other changes
         self.own_markups = own_markups        # True: each firm moves its own markup from its own position (part 6).
                                               # False: every firm of an industry follows the industry's markup.
         self.undercut_by_margin = undercut_by_margin  # True: with own_markups, part 2 undercuts each firm in proportion to its
                                               # markup against its industry's. False: every firm by the same amount.
 
-    def industry_state(self, L):
-        """Employees, share held by dominant capital, and markup, for each industry."""
+    def industry_state(self, L, member=None):
+        """Employees, the part held by the largest seller, and markup, for each industry.
+
+        A seller is a body with its members (`member`, default: the record MEMBER) or a firm that belongs to none, so
+        the part held is the larger of the part the members of the industry's body hold and the largest share of a
+        firm outside it. It is raised to the part held by a second country's own group and by dominant capital
+        across a border."""
         k = L.sector_of.size
-        dominant = np.zeros(len(L), dtype=bool)
-        dominant[dominant_positions(L, self.top)] = True
+        if member is None:
+            member = (L.extra[MEMBER] > 0.5) if MEMBER in L.extra else np.zeros(len(L), dtype=bool)
         n = np.bincount(L.ind, L.n, k)
-        held = np.bincount(L.ind[dominant], L.n[dominant], k)
+        held = np.bincount(L.ind[member], L.n[member], k)
+        alone = np.zeros(k)
+        np.maximum.at(alone, L.ind[~member], L.n[~member])
+        held = np.maximum(held, alone)
         priced = L.markup_earnings()          # earnings from the markup alone: interest and other income are left out
         # The rule works on the markup that firms price for. Where goods were unsold (another module), each
         # firm's earnings are divided by the part of them that it received; without that module the division is by 1.
@@ -106,30 +144,90 @@ class Sabotage:
         dominant = min(g, pack) - self.volume_cost * held_rise / (1 + (markup if dominant_markup is None else dominant_markup))
         return small, dominant
 
-    def in_concert(self, L):
-        """True for each firm that sets its price together with the group that holds its industry: the 100
-        largest firms, a firm that dominant capital across a border owns (the cross_border module) and a
-        firm of a second country's dominant group (the second_country module). Without those modules only
-        the 100 largest count."""
-        group = np.zeros(len(L), dtype=bool)
-        group[dominant_positions(L, self.top)] = True
-        if "owned_abroad" in L.extra:
-            group |= L.extra["owned_abroad"] > 1.5
-        if "second_country_group" in L.extra:
-            group |= L.extra["second_country_group"] > 0.5
-        return group
+    def staff(self, L):
+        """Model employees for one US employee: the working population for each firm of the model against the
+        employees of the average US firm (Census), as the green-field module measures new firms."""
+        if self.census_per_firm is None:
+            from modules.greenfield import census_new_firms
+            self.census_per_firm = census_new_firms()[2]
+        return L.shared["workforce"] / max(len(L), 1) / self.census_per_firm
+
+    def join(self, L, member, grip):
+        """Part 7: who belongs to the body of each industry this year.
+
+        A firm belongs when what it gains by setting its price with the members is at least what belonging costs
+        it. What it gains is a year of the premium that the body holds over the normal markup (`target_markup`
+        less `normal_markup`, times the grip that resistance leaves), on its own employees, for the part of its
+        industry that the members hold beyond its own share, with itself among them. What it costs is `dues` years
+        of a US employee's pay, counted in model employees (staff). A firm whose earnings at the start of the year
+        do not cover that cost cannot pay it, and does not belong. Each firm decides on last year's members, so a
+        body grows and shrinks from year to year. Returns who belongs."""
+        k = L.sector_of.size
+        n_j = np.maximum(np.bincount(L.ind, L.n, k), 1e-300)
+        share = L.n / n_j[L.ind]
+        held = np.bincount(L.ind[member], share[member], k)
+        with_it = held[L.ind] + np.where(member, 0.0, share)
+        gain = L.shared["wage"] * L.n * (self.target_markup - self.normal_markup) * grip * (with_it - share)
+        dues = self.dues * self.staff(L) * L.shared["wage"]
+        return (gain >= dues) & (L.earnings() >= dues)
+
+    def acting_with(self, L, n, held, member):
+        """The part of its industry with which each firm sets its price (CONCERT): for a firm that acts in concert
+        (core.acts_in_concert), the part the members of its industry's body hold, raised to the part held by a second
+        country's own group and by dominant capital across a border; its own share for any other firm."""
+        k = L.sector_of.size
+        safe = np.maximum(n, 1e-12)
+        own = L.n / safe[L.ind]
+        group = np.bincount(L.ind[member], L.n[member], k) / safe
+        group = np.maximum(group, L.accounts.get("second_country_held", 0.0))
+        group = np.minimum(1.0, group + L.accounts.get("foreign_held", 0.0))
+        return np.where(acts_in_concert(L, member), np.maximum(group[L.ind], own), own)
+
+    def readouts(self, L, n, held, member, acts_with):
+        """The bodies' readouts: the part of each industry that the firms acting together hold, the part of all
+        employees who work for members of a body, the number of members, and the employees' average concert. For
+        each industry that average is the Herfindahl-Hirschman index with each body counted as one seller; the
+        readout averages it over industries by their employees."""
+        total = max(float(L.n.sum()), 1e-300)
+        return {"body_share": held, "members_part": float(L.n[member].sum() / total),
+                "members": float(member.sum()), "in_concert": float((L.n * acts_with).sum() / total)}
 
     def start(self, L):
         # This module owns the base markup. The base is a level: the markup a firm would have if no
         # gain or loss made by another rule stood on top of it. It multiplies with the other components.
         L.add_component(BASE, self.name)
-        n, held, markup = self.industry_state(L)
+        # Part 7: the bodies. Before the first year every firm is taken to belong, and firms leave until each that
+        # stays gains at least what belonging costs it. In a merger the buyer keeps its own place; a new firm belongs
+        # to nothing until it decides to join.
+        L.add_component(DUES, self.name, kind="income", transfers=True)
+        member = np.ones(len(L), dtype=bool)
+        for _ in range(len(L) + 1):
+            stays = self.join(L, member, 1.0)
+            if np.array_equal(stays, member):
+                break
+            member = stays
+        L.add_attribute(MEMBER, member.astype(float), 0.0, owner=self.name)
+        n, held, markup = self.industry_state(L, member)
+        acts_with = self.acting_with(L, n, held, member)
+        L.add_attribute(CONCERT, acts_with, 0.0, owner=self.name)
         small, dominant = self.hiring(L, held, markup, np.zeros_like(markup))
         return {"hire_small": small, "hire_dominant": dominant, "entry_open": 1 - held,
-                "industry_growth": np.full(markup.size, L.shared["workforce_growth"])}
+                "industry_growth": np.full(markup.size, L.shared["workforce_growth"]),
+                **self.readouts(L, n, held, member, acts_with)}
 
     def propose(self, L, rng):
-        n, held, markup = self.industry_state(L)
+        grip = 1 - min(1.0, L.accounts.get("resistance", 0.0))                    # coordination weakens under resistance
+        grip = grip * (1 - L.accounts.get("eruption_frees_markups", 0.0))         # an eruption suspends the hold (another module); 0 without it
+        # Part 7: each firm decides whether to belong to its industry's body this year, and each member pays its dues
+        # to the body, which pays them to its staff.
+        member = self.join(L, L.extra[MEMBER] > 0.5, grip)
+        dues = np.where(member, self.dues * self.staff(L) * L.shared["wage"], 0.0)
+        n, held, markup = self.industry_state(L, member)
+        acts_with = self.acting_with(L, n, held, member)
+        self.bodies = [SetAttribute(MEMBER, member.astype(float), self.name), SetAttribute(CONCERT, acts_with, self.name)]
+        self.bodies += [Publish(key, value, self.name) for key, value in self.readouts(L, n, held, member, acts_with).items()]
+        if dues.sum() > 0:
+            self.bodies.append(Transfer(DUES, payer=dues, receiver=WAGE_EARNERS, source=self.name))
         g, u = L.shared["workforce_growth"], L.accounts["unemployment"]
         # Part 2 works on the hiring that firms set out to do. In a year when they sought more people than the
         # working population held, they hired fewer than they sought, and they bid against each other for them.
@@ -154,11 +252,9 @@ class Sabotage:
         wages = gain * (1 + markup) ** 2          # a share s is a markup of s / (1 - s), so a small rise ds of the share is ds (1 + markup)^2 of markup
         wages = wages + L.accounts.get("currency_markup", 0.0)                    # a devaluation raises prices against wages (the currencies module); 0 without it
         undercut = -(1 - held) * self.erosion * (growth - g)                     # part 2
-        grip = 1 - min(1.0, L.accounts.get("resistance", 0.0))                    # coordination weakens under resistance
-        grip = grip * (1 - L.accounts.get("eruption_frees_markups", 0.0))         # an eruption suspends the hold (another module); 0 without it
         held_rise = held * self.hold * (self.target_markup * grip + self.normal_markup * (1 - grip) - markup)   # part 4
         if self.own_markups:
-            return self.firm_by_firm(L, n, held, gain, growth - g, grip)
+            return self.firm_by_firm(L, n, held, gain, growth - g, grip, acts_with, member) + self.bodies
         # Part 4 adds the three changes. A rise is added; a fall is taken out of the margin as a part of what
         # is left, so it can take the markup close to nothing but never through it (squeeze in core.py).
         change = wages + undercut + held_rise
@@ -182,14 +278,14 @@ class Sabotage:
         return [ScaleComponent(BASE, (new / markup)[L.ind], self.name),   # the price follows: the core works it out
                 Publish("hire_small", small, self.name),
                 Publish("hire_dominant", dominant, self.name),
-                Publish("entry_open", 1 - held, self.name)]
+                Publish("entry_open", 1 - held, self.name)] + self.bodies
 
-    def firm_by_firm(self, L, n, held, gain, outgrown, grip):
+    def firm_by_firm(self, L, n, held, gain, outgrown, grip, acts_with, member):
         """Part 6: each firm moves its own markup, from its own position in its industry.
 
         The three changes of parts 2, 4 and 5 are worked out for each firm from its own markup and from the
         part of its industry with which it sets its price. For a firm that sets its price together with the
-        group that holds its industry (in_concert), that part is the part the group holds. For any other
+        group that holds its industry (core.acts_in_concert), that part is the part the group holds. For any other
         firm it is the firm's own share of its industry's employees. So a firm with a large share, or one
         that acts with others, holds its markup towards the target and is little undercut. A small firm on
         its own is undercut in full and holds almost nothing. The industry's markup is the average of its
@@ -198,8 +294,7 @@ class Sabotage:
         at = lambda x: x[ind] if np.ndim(x) else x          # an industry's number, for each of its firms
         safe = np.maximum(n, 1e-12)
         m = L.priced_markup()                                        # each firm's markup, as its price asks it
-        group = self.in_concert(L)
-        acts_with = np.where(group, at(held), L.n / safe[ind])      # the part of its industry a firm sets its price with
+        group = acts_in_concert(L, member)                           # acts_with: the part of its industry a firm sets its price with
         wages = at(gain) * (1 + m) ** 2 + at(L.accounts.get("currency_markup", 0.0))   # part 5, at the firm's own markup
         undercut = -(1 - acts_with) * self.erosion * at(outgrown)                      # part 2
         if self.undercut_by_margin:
@@ -220,10 +315,10 @@ class Sabotage:
         falls = share_fall + np.minimum(wages - at(gain) * (1 + m) ** 2, 0.0) + np.minimum(undercut, 0.0) + np.minimum(held_rise, 0.0)
         pressed = np.where(falls < 0, share_fall / np.where(falls < 0, falls, 1.0), 0.0)
         self.standing = self.standing + np.bincount(ind, L.n * pressed * untaken / (1 + m) ** 2, k) / safe
-        # The industry's new markup, read by the hiring rates. The top 100 give up hiring for their own rise.
+        # The industry's new markup, read by the hiring rates. The firms that act together give up hiring for their
+        # own rise.
         markup = np.where(n > 0, np.bincount(ind, L.n * new, k) / safe, self.normal_markup)
-        top = np.zeros(len(L), dtype=bool)
-        top[dominant_positions(L, self.top)] = True
+        top = group
         n_top = np.bincount(ind[top], L.n[top], k)
         top_safe = np.maximum(n_top, 1e-12)
         top_rise = np.bincount(ind[top], L.n[top] * np.maximum(held_rise[top], 0.0), k) / top_safe

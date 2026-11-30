@@ -330,6 +330,11 @@ HOLD_ON_BUYERS = "hold on buyers"  # the group of premiums that come from a hold
 GROUP = "in the group given privileges"   # an added attribute, kept only for a test of how much of the top 100's lead is
                                    # built in (Model, `privileges`): 1 for a firm of the group fixed at the start, 0 otherwise
 GROUP_SIZE = "size of the group given privileges"   # a shared number kept with GROUP: the count the group stands for
+MEMBER = "member of its industry's body"   # an added attribute, kept by the sabotage module: 1 for a firm that belongs to the body
+                                   # through which the firms of its industry act together, and pays for it; 0 otherwise
+CONCERT = "concert"                # an added attribute, kept by the sabotage module: the part of its industry's employees with
+                                   # which a firm sets its price. For a member of its industry's body, the part the members hold;
+                                   # for any other firm, its own share (see concert_of)
 
 
 class LedgerError(RuntimeError):
@@ -1063,6 +1068,35 @@ def dominant_positions(L, top=100):
     group stands for. Other counts, such as the 5 largest firms of a second country, keep the rank."""
     group = in_group(L, top)
     return top_positions(L.cap(), np.arange(len(L)), top) if group is None else group
+
+
+def concert_of(L):
+    """Each firm's concert: the part of its industry's employees with which it sets its price, from 0 to 1.
+
+    The sabotage module keeps it (CONCERT) from the bodies firms join and pay for: a member of its industry's body
+    acts with the part of the industry that the members hold, and any other firm with its own share. A rule that
+    gives a firm power from acting with others reads this, and never the firm's rank. Without the sabotage module,
+    or for a firm founded this year, it is the firm's own share of its industry's employees."""
+    k = L.sector_of.size
+    own = L.n / np.maximum(np.bincount(L.ind, L.n, k), 1e-300)[L.ind]
+    if CONCERT not in L.extra:
+        return own
+    return np.maximum(L.extra[CONCERT], own)
+
+
+def acts_in_concert(L, member=None):
+    """True for each firm that sets its price together with others: a member of its industry's body (MEMBER), a firm
+    that dominant capital across a border owns (the cross_border module) and a firm of a second country's own group
+    of firms that act together (the second_country module). All False without those modules. `member` gives the
+    members in place of the record MEMBER."""
+    if member is None:
+        member = (L.extra[MEMBER] > 0.5) if MEMBER in L.extra else np.zeros(len(L), dtype=bool)
+    group = np.asarray(member, dtype=bool)
+    if "owned_abroad" in L.extra:
+        group = group | (L.extra["owned_abroad"] > 1.5)
+    if "second_country_group" in L.extra:
+        group = group | (L.extra["second_country_group"] > 0.5)
+    return group
 
 
 def in_group(L, top, members=None):

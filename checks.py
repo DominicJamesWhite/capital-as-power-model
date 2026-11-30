@@ -76,7 +76,7 @@ Run from the folder that holds this file:
 import numpy as np
 from core import (Ledger, Model, Scale, SetComponent, ScaleComponent, MoveMarkup, Merge, Found, Set, Publish, Transfer, LedgerError,
                   readouts, top_positions, group_value, squeeze, lend_to_government, HOLD_ON_BUYERS, BASE, WAGE_EARNERS, GOVERNMENT,
-                  LENT, REPAID, WriteOff, OWNERS, dominant_positions)
+                  LENT, REPAID, WriteOff, OWNERS, dominant_positions, MEMBER)
 
 
 def make_ledger(count=3000, seed=1):
@@ -412,6 +412,9 @@ def founding_once(Greenfield, Sabotage, RoundUp, census):
                                                    values=np.where(np.arange(count) % 2 == 0, 1.5, 1.0)))
     green = Greenfield(census_sizes=census)
     m = Model(L, [Sabotage(), green, holder])
+    # Entry is open in every industry, so that the check tests the founding itself. (The sabotage module bars entry by
+    # the part of an industry that its largest seller holds, and the one firm of industry 0 holds all of it.)
+    m.L.accounts["entry_open"] = np.ones(L.sector_of.size)
     changes = green.propose(m.L, RoundUp())
     scale = [c for c in changes if isinstance(c, Scale) and c.term == "employees"][0]
     found = [c for c in changes if isinstance(c, Found)][0]
@@ -1378,7 +1381,7 @@ def check_unemployment_level():
     for u in 0.05, 0.15, 0.04:
         L = starting_ledger(0, 3000)
         L.shared["workforce"] = L.n.sum() / (1 - u)        # nobody is hired, so unemployment stays at this level
-        m = Model(L, [Sabotage(hold=0.0), Steady()], seed=0)   # with no holding toward a target, only unemployment moves a markup
+        m = Model(L, [Sabotage(hold=0.0, dues=np.inf), Steady()], seed=0)   # with no holding toward a target and no bodies, only unemployment moves a markup
         shares[u] = [m.step()["capital_share"] for _ in range(40)]
     still, slump = shares[0.05], shares[0.15]
     # At the level where wages keep pace with prices, nothing moves.
@@ -1569,6 +1572,7 @@ def check_no_earnings():
     #    want of sales. It keeps 0.5 x 0.1 = 0.05 of its employees.
     L = Ledger(employees=[600.0, 400.0], epe=0.15, industry=[0, 0], sector_of_industry=[0],
                shared={"workforce": 2000.0, "workforce_growth": 0.0})
+    L.add_attribute(MEMBER, [1.0, 0.0], 0.0)      # the top firm belongs to its industry's body and sets its price with it
     class Rates:
         name, supplies = "rates", ("hire_small", "hire_dominant", "entry_open", "sales_cut")
 
@@ -1579,7 +1583,7 @@ def check_no_earnings():
         def propose(self, L, rng):
             return []
 
-    green = Greenfield(top=1)
+    green = Greenfield()
     m = Model(L, [Rates(), green], top=1)
     scale = [c for c in green.propose(m.L, np.random.default_rng(0)) if isinstance(c, Scale) and c.term == "employees"][0]
     assert np.allclose(scale.factor, [0.05, 1.0])
@@ -1732,16 +1736,18 @@ def check_markups_near_nothing():
         L.components["base"][2] = 0.1               # the third firm's markup is 0.01
         L.refresh()
         L.add_component("short", "s", group="short", unpriced=True, values=[1.0, 1e-6, 1.0])
-        s = Stagflation(top=1)
+        s = Stagflation()
         s.start(L)
         L.accounts.update(stagflation_intensity=1.0, unemployment=0.05, resistance=resistance)
         changes = Model(L, [])._amounts_to_ratios(s.propose(L, np.random.default_rng(0)))   # the core's reckoning of the amount
         return [c for c in changes if isinstance(c, ScaleComponent) and c.name == LEAD][0].factor
     f = lead_factor(0.0)
-    small = 1 + 0.10 * (0.6 + 0.03)                # in the first year of a period, small firms obtain 0.63 of the top 100's price rise
+    # In the first year of a period a firm alone obtains 0.63 of the rise of a firm that sets its price with its whole
+    # industry, and a firm with a twelfth of its industry and no body a twelfth of the rest as well.
+    small = 1 + 0.10 * (0.63 + 0.37 * 100.0 / 1200.0)
     assert np.isclose(f[1], ((1 + 0.10) * small / 1.05 - 1) / 0.10)
-    # Under full resistance wages rise by the whole of the top 100's price rise and small firms obtain 0.6 of it: the
-    # firm with a markup of 0.01 keeps part of it, where the subtraction would leave it below zero.
+    # Under full resistance wages rise by the whole of the rise in concert and the small firms obtain less: the firm
+    # with a markup of 0.01 keeps part of it, where the subtraction would leave it below zero.
     g = lead_factor(1.0)
     left = 0.01 * g[2]
     assert (1 + 0.01) * small / 1.10 - 1 < 0 < left < 0.01
@@ -2338,10 +2344,61 @@ def check_sales_by_buyer():
           f"smaller firm alone, it sells all it offers and its rival bears the whole 100 unsold.")
 
 
+def check_bodies():
+    """53. Bodies: firms act together through a body of their industry that they join and pay for, and never by rank.
+    One industry of four firms of 600, 300, 50 and 50 employees. A firm belongs when a year of the premium that the body
+    holds over the normal markup, on its own employees, for the part of the industry the members hold beyond its own
+    share, is at least what belonging costs. The two large firms belong, set their prices with 0.9 of the industry and
+    pay their dues to wage earners; the two small firms do not. When the second firm shrinks to 100 employees, the
+    gain falls below the cost for both large firms and the body is left with no members."""
+    from modules.sabotage import Sabotage, DUES
+    from core import CONCERT
+
+    class Steady:
+        name, supplies = "steady", ("industry_growth", "industry_sought")
+
+        def start(self, L):
+            return {"industry_sought": np.full(L.sector_of.size, L.shared["workforce_growth"])}
+
+        def propose(self, L, rng):
+            return []
+
+    employees = np.array([600.0, 300.0, 50.0, 50.0])
+    L = Ledger(employees=employees.copy(), epe=0.10, industry=[0, 0, 0, 0], sector_of_industry=[0],
+               shared={"workforce": employees.sum() / 0.95, "workforce_growth": 0.0})
+    s = Sabotage(dues=2.0)
+    m = Model(L, [s, Steady()], seed=0)
+    cost = 2.0 * s.staff(m.L) * m.L.shared["wage"]
+    gain = lambda n, held, share: n * (s.target_markup - s.normal_markup) * (held - share)
+    # Before the first year: with all four in, the small firms gain 50 x 0.2 x 0.95 = 9.5, below the cost; with the two
+    # large firms alone, each still gains at least the cost.
+    assert gain(50.0, 1.0, 0.05) < cost <= min(gain(600.0, 0.9, 0.6), gain(300.0, 0.9, 0.3))
+    assert np.array_equal(m.L.extra[MEMBER], [1.0, 1.0, 0.0, 0.0])
+    assert np.allclose(m.L.extra[CONCERT], [0.9, 0.9, 0.05, 0.05], rtol=1e-12)
+    r = m.step()
+    dues = [t for t in r["transfers"] if t["label"] == DUES]
+    assert len(dues) == 1 and dues[0]["receiver"] == WAGE_EARNERS
+    assert np.isclose(dues[0]["asked"], 2 * cost, rtol=1e-12) and np.isclose(dues[0]["paid"], 2 * cost, rtol=1e-12)
+    assert np.array_equal(m.L.extra[MEMBER], [1.0, 1.0, 0.0, 0.0])
+    # The second firm shrinks. Each large firm decides on last year's members, who now hold 700 of 850.
+    m.L.n[1] = 100.0
+    m.L.refresh()
+    assert gain(100.0, 700 / 850, 100 / 850) < cost and gain(600.0, 700 / 850, 600 / 850) < cost
+    m.step()
+    assert not m.L.extra[MEMBER].any()
+    own = m.L.n / m.L.n.sum()
+    assert np.allclose(m.L.extra[CONCERT], own, rtol=1e-9)
+    print(f"53. Bodies: in an industry of firms of 600, 300, 50 and 50 employees, with belonging costing {cost:.1f} "
+          f"wages a year, the two large firms belong, set their prices with 0.9 of the industry and pay their dues of "
+          f"{2 * cost:.1f} to wage earners; the small firms gain at most {gain(50.0, 1.0, 0.05):.1f} by joining and stay "
+          f"out. When the second firm shrinks to 100 employees, both large firms gain less than the cost and leave, and "
+          f"each firm then sets its price with its own share.")
+
+
 def check_own_markups():
     """With `own_markups` on, the sabotage module moves each firm's markup from its own position. Industry 0 holds
-    one firm of 1,000 employees, which is the only firm of dominant capital (top=1), and nine firms of 10. Industry 1
-    holds ten firms of 100. Unemployment stays at the level where wages keep pace with prices, and every industry sets
+    one firm of 1,000 employees and nine firms of 10. Industry 1 holds ten firms of 100. No firm gains enough by joining
+    a body to pay for it, so each sets its price with its own share. Unemployment stays at the level where wages keep pace with prices, and every industry sets
     out to hire as fast as the working population grows, so only the hold towards the target moves a markup."""
     from modules.sabotage import Sabotage
 
@@ -2360,25 +2417,26 @@ def check_own_markups():
     def one_year(own):
         L = Ledger(employees=employees.copy(), epe=0.10, industry=industry, sector_of_industry=np.array([0, 0]),
                    shared={"workforce": employees.sum() / 0.95, "workforce_growth": 0.02})
-        s = Sabotage(top=1, own_markups=own)
+        s = Sabotage(own_markups=own)
         Model(L, [s, Steady()], seed=0).step()
         return L.markup()
 
     on, off = one_year(True), one_year(False)
     hold, gap = Sabotage().hold, Sabotage().target_markup - 0.10
     held = 1000.0 / 1090.0
-    # On: the firm of dominant capital closes the part of the gap that its group holds of the industry; a small firm
-    # alone closes only its own share of it; in industry 1 each firm has a tenth of the industry.
+    # On: the large firm closes the part of the gap that its own share of the industry gives it; a small firm
+    # closes only its own share of it; in industry 1 each firm has a tenth of the industry.
     assert np.isclose(on[0], 0.10 + held * hold * gap, rtol=1e-9)
     assert np.allclose(on[1:10], 0.10 + (10.0 / 1090.0) * hold * gap, rtol=1e-9)
     assert np.allclose(on[10:], 0.10 + 0.1 * hold * gap, rtol=1e-9)
-    # Off: every firm of industry 0 follows the industry's markup, which closes the held part of the gap, and
-    # industry 1, which dominant capital does not hold, does not move.
-    assert np.allclose(off[:10], 0.10 + held * hold * gap, rtol=1e-9) and np.allclose(off[10:], 0.10, rtol=1e-12)
-    print(f"32. Own markups: with each firm moving its own markup, the one firm of dominant capital in an industry "
-          f"goes from 0.1000 to {on[0]:.4f}, a small firm beside it to {on[1]:.4f}, and a firm with a tenth of an "
-          f"industry that dominant capital does not hold to {on[10]:.4f}. With every firm following its industry, all "
-          f"ten firms of the first industry go to {off[0]:.4f} and the second industry stays at {off[10]:.4f}.")
+    # Off: every firm of an industry follows the industry's markup, which closes the part of the gap that the
+    # industry's largest seller holds: the large firm in industry 0, and a tenth in industry 1.
+    assert np.allclose(off[:10], 0.10 + held * hold * gap, rtol=1e-9)
+    assert np.allclose(off[10:], 0.10 + 0.1 * hold * gap, rtol=1e-9)
+    print(f"32. Own markups: with each firm moving its own markup, the one large firm of an industry goes from 0.1000 "
+          f"to {on[0]:.4f}, a small firm beside it to {on[1]:.4f}, and a firm with a tenth of an industry of equal "
+          f"firms to {on[10]:.4f}. With every firm following its industry, all ten firms of the first industry go to "
+          f"{off[0]:.4f} and the second industry to {off[10]:.4f}.")
 
 
 def check_public_debt_holders():
@@ -2655,7 +2713,8 @@ def check_held_by_firm():
         # 575 that the second industry offers, so its two firms each sell 80 per cent of what they offer.
         L = Ledger(employees=[600.0, 400.0, 100.0], epe=0.15, industry=[0, 1, 1], sector_of_industry=[0, 0],
                    shared={"workforce": 2000.0, "workforce_growth": 0.0})
-        green = Greenfield(top=2)
+        L.add_attribute(MEMBER, [1.0, 1.0, 0.0], 0.0)    # the two largest firms set their prices with their bodies
+        green = Greenfield()
         m = Model(L, [Rates(), green], top=2)
         s = Sales(replaced=0.0, top=2, held_by_firm=by_firm)
         s.register(m.L)
@@ -3782,6 +3841,7 @@ def check_sovereign_fund():
     import registry
     from stage2 import starting_ledger
     from modules.sovereign_funds import SovereignFunds, FUND, ATTRIBUTE, VALUED, WORTH, TO_GOVERNMENT, BOUGHT
+    from modules.sabotage import DUES
 
     names = list(registry.BASIC) + ["capacity", "sales", "coalitions"]
 
@@ -3860,7 +3920,10 @@ def check_sovereign_fund():
         m.step()
         sales = next(x for x in m.modules if x.name == "sales")
         due = sum(t["paid"] for t in r["transfers"] if t["receiver"] == FUND and t["payer"] == "firms")
-        return due, sales.account
+        # what members of the industry bodies paid in dues in year 1 (the sabotage module): a firm that pays the fund
+        # its part can have less left for its dues, and what it does not pay stays with its owners
+        dues = sum(t["paid"] for t in r["transfers"] if t["label"] == DUES)
+        return due, dict(sales.account, dues_paid=dues)
 
     _, off = year_one(None)
     _, empty = year_one(SovereignFunds(funded_by="none"))
@@ -3869,9 +3932,13 @@ def check_sovereign_fund():
     for a in (empty, by_default):
         assert a["bought_by_owners"] == off["bought_by_owners"] and a["unsold"] == off["unsold"]
     assert due > 0
-    # Owners lay out on goods less by the fund's part of the payout, as for any payment into a fund, and buy no more.
-    assert np.isclose(on["paid_into_funds"] - off["paid_into_funds"], due, rtol=1e-12) and on["bought_by_owners"] <= off["bought_by_owners"] * (1 + 1e-12)
-    assert np.isclose(off["owners_short"] - on["owners_short"], due, rtol=1e-9)
+    # Owners lay out on goods less by the fund's part of the payout, as for any payment into a fund, and buy no more,
+    # except by what members of the industry bodies did not pay in dues because they paid the fund first.
+    unpaid = off["dues_paid"] - on["dues_paid"]
+    assert unpaid >= 0
+    assert np.isclose(on["paid_into_funds"] - off["paid_into_funds"], due, rtol=1e-12)
+    assert on["bought_by_owners"] <= (off["bought_by_owners"] + unpaid) * (1 + 1e-12)
+    assert np.isclose(off["owners_short"] - on["owners_short"], due + unpaid, rtol=1e-9)
     s, o = found[("surplus", "index")], found[("none", "strategic")]
     print(f"50. The sovereign fund: with each source of money and each mandate, for 10 years from 2,000 firms, what it "
           f"holds is what the core's record shows it received less what it paid, it pays out each year all it held at "
@@ -4220,6 +4287,7 @@ if __name__ == "__main__":
     check_own_pay()
     check_sales_by_buyer()
     check_own_markups()
+    check_bodies()
     check_public_debt_holders()
     check_public_debt_record()
     check_markup_amounts()
@@ -4240,4 +4308,4 @@ if __name__ == "__main__":
     check_sovereign_fund()
     check_owners_saved()
     check_lenders()
-    print("All fifty-two checks passed.")
+    print("All fifty-three checks passed.")

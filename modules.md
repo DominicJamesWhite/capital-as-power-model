@@ -347,24 +347,27 @@ In terms of power: when firms compete for the few people without work, wage earn
 
 ### What the module does each year
 
-The module works industry by industry. For each industry it first measures two things: the industry's average markup, and the part of the industry's employees who work for top-100 firms. This file calls that part "the part held by dominant capital".
+The module works industry by industry. For each industry it first measures two things: the industry's average markup, and the part of the industry's employees who work for its largest seller. A seller is the industry's body with its members (step 8), or a firm that belongs to no body. This file calls that part "the part held".
 
 1. **Unemployment weakens wages.** Each level of unemployment has a level of the capitalist share that goes with it. For each point of unemployment above 5 per cent, the share stands 0.75 points higher. For each point below, it stands 2.6 points lower, because when few people are without work, wage earners can press for higher wages. The share does not move there at once: each year the module closes one third of what is still missing, so the share follows unemployment about three years behind. If unemployment then stays where it is, markups stop moving. Popular resistance, which the resistance module publishes as a number between 0 and 1, raises the 5 per cent level by up to 5 points.
-2. **Small firms undercut each other.** In the part of an industry that dominant capital does not hold, the markup falls when the industry's firms set out last year to hire faster than the working population grew. It rises when they set out to hire more slowly. The hiring counted is what firms sought. In a year when firms seek more people than there are, they hire fewer than they sought and bid against each other for them, and the markup falls all the same. Employees of firms that closed last year count as hiring that did not happen, and the hiring by which the firms that are left take on the closed firms' buyers counts as hiring that did. So the markup moves after a wave of failures only by the part of the buyers that nobody takes on.
-3. **Dominant capital holds its markup towards a target.** In the part of an industry that dominant capital holds, the markup moves each year one tenth of the way towards a target of 0.30. Popular resistance weakens this: at full resistance the target is no higher than the normal markup of 0.10.
+2. **Small firms undercut each other.** In the part of an industry that is not held, the markup falls when the industry's firms set out last year to hire faster than the working population grew. It rises when they set out to hire more slowly. The hiring counted is what firms sought. In a year when firms seek more people than there are, they hire fewer than they sought and bid against each other for them, and the markup falls all the same. Employees of firms that closed last year count as hiring that did not happen, and the hiring by which the firms that are left take on the closed firms' buyers counts as hiring that did. So the markup moves after a wave of failures only by the part of the buyers that nobody takes on.
+3. **Firms that act together hold their markup towards a target.** In the part of an industry that is held, the markup moves each year one tenth of the way towards a target of 0.30. Popular resistance weakens this: at full resistance the target is no higher than the normal markup of 0.10.
 4. **The new markup is the old one plus these three changes.** A rise is added. A fall is taken out of the margin as a part of it: the new markup is the square root of the markup squared plus the fall squared, less the fall. A small fall comes to almost the same as subtracting it (a fall of 0.01 from 0.10 leaves 0.0905), a fall as large as the markup leaves 41 per cent of it, and no fall takes it through nothing. The book says that sellers do not go on selling below a normal return: "produce only if you expect to earn at least the normal rate of return. Otherwise, shut down" (chapter 12, "Is free competition free of power?"). A firm left with almost no markup earns almost nothing from it, and its owners and lenders decide whether it goes on (module 10). Where a fall is not all taken, the part that wage earners pressed for in step 1 is not counted as taken back: they take back only what owners still hold. With step 7 off, every firm in the industry has its markup raised or lowered in the same proportion.
-5. **Small firms hire more where the markup is high.** Small firms hire at the rate the working population grows, plus half of the gap between the industry's markup and the normal markup of 0.10. Where dominant capital holds part of an industry, that extra hiring is cut in proportion, because entry is barred. When the markup is below normal, small firms hire less, whoever holds the industry.
-6. **Top-100 firms never lead the hiring.** They hire no faster than the working population grows and no faster than small firms across the economy. They also give up some hiring when they raise their markup.
+5. **Small firms hire more where the markup is high.** Small firms hire at the rate the working population grows, plus half of the gap between the industry's markup and the normal markup of 0.10. Where part of an industry is held, that extra hiring is cut in proportion, because entry is barred. When the markup is below normal, small firms hire less, whoever holds the industry.
+6. **Firms that act together never lead the hiring.** Members of a body hire no faster than the working population grows and no faster than small firms across the economy. They also give up some hiring when they raise their markup.
 7. **Each firm moves its own markup.** This step is on by default (setting `own_markups`). Steps 1 to 3 are worked out for each firm, from the firm's own markup and from the part of its industry with which it sets its price:
-   - A firm of the group that holds the industry sets its price with that group. Its part is the part the group holds. The group is the top 100, firms that dominant capital across a border owns (module 36) and the second country's five largest firms (module 35).
+   - A member of its industry's body sets its price with the body. Its part is the part the members hold. So does a firm that dominant capital across a border owns (module 36) and a firm of the second country's own group (module 35), with the part their group holds. This part is the firm's concert, which other modules read (`concert` in the list of firms).
    - Any other firm sets its price alone. Its part is its own share of the industry's employees.
    - Step 1 moves each firm's share of its own income by the same amount, so a firm's markup rises by that amount times one plus its own markup, squared.
-   - Step 2 undercuts a firm by one minus its part, times its own markup divided by its industry's average markup (setting `undercut_by_margin`). A small firm on its own is undercut in full. A firm of the group is undercut as much as the part the group does not hold. So undercutting wears every seller's margin down by the same part, as it does with step 7 off. A firm at its industry's average markup is undercut by the whole amount of step 2, a firm at twice the average by twice that, and a firm with almost no margin left by almost nothing.
+   - Step 2 undercuts a firm by one minus its part, times its own markup divided by its industry's average markup (setting `undercut_by_margin`). A small firm on its own is undercut in full. A member is undercut as much as the part the members do not hold. So undercutting wears every seller's margin down by the same part, as it does with step 7 off. A firm at its industry's average markup is undercut by the whole amount of step 2, a firm at twice the average by twice that, and a firm with almost no margin left by almost nothing.
    - Step 3 moves a firm one tenth of the way to the target, times its part. A firm with a tenth of an industry that nobody holds closes a hundredth of the gap each year.
    - The industry's markup is then the average of its firms' markups, weighted by employees. Steps 5 and 6 read it.
    - The module proposes each firm's change as an amount. The core adds it to the amounts that the stagflation and coalitions modules propose for the same firm in the year, and takes a fall out of the margin once, from the sum (see "How markup components combine").
 
-   An example. An industry holds one top-100 firm of 1,000 employees and nine small firms of 10. Every markup is 0.10, and unemployment and hiring move nothing. The top-100 firm's part is 1,000 ÷ 1,090 = 0.92, so its markup rises by 0.92 × 0.1 × (0.30 − 0.10) = 0.018, to 0.118. Each small firm's part is 10 ÷ 1,090, so its markup rises to 0.1002. With the step off, all ten firms go to 0.118.
+   An example. An industry holds one firm of 1,000 employees and nine small firms of 10, and none belongs to a body. Every markup is 0.10, and unemployment and hiring move nothing. The large firm's part is its own share, 1,000 ÷ 1,090 = 0.92, so its markup rises by 0.92 × 0.1 × (0.30 − 0.10) = 0.018, to 0.118. Each small firm's part is 10 ÷ 1,090, so its markup rises to 0.1002. With the step off, all ten firms go to 0.118, because the industry's largest seller holds 0.92 of it.
+8. **Firms decide whether to belong to their industry's body, and pay for it.** Each year a firm belongs when what it gains by setting its price with the members is at least what belonging costs it. What it gains is a year of the premium the body holds over the normal markup (0.30 less 0.10, times what popular resistance leaves of the hold), on its own employees, for the part of the industry that the members hold beyond its own share, with itself counted among them. What it costs is 4.7 years of a US employee's pay (`dues`), counted in the model's employees for one US employee, as the green-field module counts new firms. A firm whose earnings do not cover that cost does not belong. Each member pays the cost to its body, which pays its staff: a payment from the firm to wage earners, "dues to industry bodies". Each firm decides on last year's members, so a body grows as its members grow and loses them when its industry fragments, when resistance weakens the hold, or when a member shrinks. Before the first year every firm is counted as a member, and firms leave until every one that stays gains enough. A new firm belongs to nothing until it decides to join. In a merger the buyer keeps its own place. No firm acts with others because of its rank.
+
+   An example. An industry has 10,000 employees. Its body's members employ 4,000. A firm of 1,000 employees outside it would act with 5,000, half the industry, against its own tenth. It gains 1,000 × 0.20 × (0.5 − 0.1) = 80 wages a year. One US employee counts as 6.5 of the model's employees, so belonging costs 4.7 × 6.5 = 31 wages. It joins. A firm of 100 employees would gain 100 × 0.20 × (0.41 − 0.01) = 8 wages, and stays out.
 
 **An example.** An industry has a markup of 0.12. Dominant capital holds 40 per cent of it. Unemployment has just risen from 5 to 7 per cent, there is no popular resistance, the industry's firms set out to hire 2.7 per cent more people last year, and the working population grows 1.7 per cent a year.
 
@@ -386,12 +389,12 @@ With only markups as income, the capitalist share of income is the average marku
 | `erosion` | 1.0 | How much the markup falls for each point by which an industry's hiring outruns the working population (step 2) | No source |
 | `response` | 0.5 | Extra hiring by small firms for each point of markup above normal (step 5) | No source |
 | `hold` | 0.1 | The part of the gap to the target that a fully held industry closes each year (step 3) | No source |
-| `volume_cost` | 0.5 | Hiring that top-100 firms give up for each point by which they raise their markup (step 6) | No source |
+| `volume_cost` | 0.5 | Hiring that members of a body give up for each point by which they raise their markup (step 6) | No source |
 | `share_gain` | 0.75 | The rise in the capitalist share that goes with each point of unemployment above the level in the row after next (step 1) | United States national accounts, 1948 to 2019, in the same fit as `labour_gain` (see "What the theory says"); the range the fit allows is about 0.04 to 1.05. The authors measure 0.8 against unemployment three years earlier, both as five-year trailing averages, 1947 to 2013 ("Can Capitalists Afford Recovery?", 2014, Figure 16). Before the war they measure a negative slope ("Nonlinearities of the Sabotage-Redistribution Process", 2014), which this setting does not model. |
 | `gain_years` | 3 | The years by which the share follows unemployment. Each year the module closes one part in `gain_years` of what is missing. | This model's own reading of a source. "Can Capitalists Afford Recovery?" (2014) sets the share against unemployment three years earlier, 1947 to 2013. There the three years are a fixed delay between two five-year averages. Here they set how fast a gap closes: after three years about 70 per cent of it is closed. This model's own fit (see "What the theory says") has the share close 0.27 of the gap a year, which is one part in about 3.7. |
 | `labour_gain` | 2.6 | The fall in the capitalist share that goes with each point of unemployment below the level in the next row (step 1). It measures the strength of wage earners when few people are without work. | United States national accounts, 1948 to 2019 (see "What the theory says"). With the break at 4 or 6 per cent in place of 5, the figure is 3.2 or 2.0; the range the fit allows is about 1.7 to 5.5. Set equal to `share_gain`, the rule is the same on both sides. |
 | `labour_holds_at` | 0.05 | The level of unemployment at which wages keep pace with prices. It measures the strength of labour. | This model's own choice, inside the range the same fit allows when it chooses the break itself (4.5 to 6.3 per cent, best at 5.5). In the same accounts the share neither rose nor fell on average at 5.6 per cent unemployment. |
-| `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
+| `dues` | 4.7 | What belonging to a body costs a firm each year, in years of a US employee's pay (step 8) | Kerr, Lincoln and Mishra, "The dynamics of firm lobbying" (NBER working paper 17577, 2011), Table 1: the median yearly lobbying spending of the US listed firms that lobby, 1998 to 2006, was $164,000 in dollars of 1998. BEA national accounts table 6.6D: wages and salaries were $35,038 for each full-time employee of private industries in 1998. They find that "lobbying status is strongly associated with firm size" and "highly persistent", and explain both by "up-front costs". Lobbying is one thing a body does; the sources give no figure for trade association dues or for the cost of keeping prices up together, and no size for the up-front cost. |
 | `undercut_by_margin` | on | With step 7 on, whether step 2 undercuts each firm in proportion to its own markup against its industry's average. Off, every firm is undercut by the same amount, times one minus its part. Off, a fall larger than a firm's markup leaves about m² ÷ 2F of a markup m each year, so a small firm's markup can square each year until it falls below what the computer can hold. | This model's own choice. It makes step 7 undercut as step 2 does with step 7 off, where every firm of an industry falls in the same proportion |
 | `own_markups` | on | Whether each firm moves its own markup (step 7). Off, every firm of an industry follows the industry's markup. | Chapter 14, "Regimes of differential accumulation": "Dominant capital, to the extent that it acts in concert, can benefit from higher prices ... But small companies have little political leverage and usually are unable to collude". Chapter 12, "The markup and the target rate of return", on Kalecki: "the higher the markup and its associated rate of return, the greater the implied power of those who set it". That markups rise with a firm's share inside an industry comes from US data. De Loecker, Eeckhout and Unger (2020) write of listed firms that "within narrowly defined industries ... we confirm the positive relationship between markups and firm size". Hottman, Redding and Weinstein (2014) find for consumer goods that most firms are close to constant markups, but "the largest firms that account for most of aggregate sales depart substantially from this benchmark". Traina (2018), also on listed firms, finds the opposite: his findings are consistent with markups that "are equal within industries". Using the share itself as a firm's part is this model's own choice. |
 
@@ -409,8 +412,10 @@ It reads:
 It gives the green-field module three numbers for each industry:
 
 - `hire_small`: the hiring rate of small firms
-- `hire_dominant`: the hiring rate of top-100 firms
-- `entry_open`: the part of the industry that dominant capital does not hold
+- `hire_dominant`: the hiring rate of members of a body
+- `entry_open`: the part of the industry that is not held
+
+It keeps two marks on each firm in the list of firms: `member of its industry's body` (1 or 0) and `concert`, the part of its industry with which the firm sets its price (step 7). Many modules read the concert in place of the rank by worth (core.py, `concert_of` and `acts_in_concert`). It also publishes `body_share`, the part of each industry that its largest seller holds; `members_part`, the part of all employees who work for members; `members`, their number; and `in_concert`, the employees' average concert. For one industry the average concert is the Herfindahl-Hirschman index with each body counted as one seller. Several modules read `in_concert` in place of the top 100's part of all employees.
 
 It owns the part of each firm's markup that the code calls the base. "How modules share a quantity" explains what that means.
 
@@ -574,9 +579,9 @@ The book gives no figure for how much hiring goes to new firms, how large a new 
 ### What the module does each year
 
 1. **The working population grows** by 1.7 per cent.
-2. **Each firm gets a hiring rate.** It is the rate that the sabotage module published for the firm's industry: one rate for top-100 firms and one for small firms. To it the module adds the buyers of firms that closed the year before. The failure module publishes, for each industry, the part of its employees whose firms closed. The firms left in the industry take on those buyers and hire for them, each in proportion to its size (`taken_on`). The book says that "the number of firms in operation" is bounded "by what can be sold at a 'reasonable' profit" (chapter 12): a firm that closes takes a seller away, not what can be sold. If the stagflation module has published a cut in hiring, which this file calls the crisis, the module takes it off every firm's rate. A rate below zero means the firm lets people go. If the sales module has recorded that a top-100 firm left part of its own goods unsold, the firm holds back that part of the employees it would otherwise have. For example, a firm whose rate is −0.5 and that holds back 0.9 keeps 0.5 × 0.1 = 0.05 of its employees. So no firm can be left with fewer than nobody.
+2. **Each firm gets a hiring rate.** It is the rate that the sabotage module published for the firm's industry: one rate for firms that set their price with others (members of their industry's body, and firms of the groups of modules 35 and 36) and one for every other firm. To it the module adds the buyers of firms that closed the year before. The failure module publishes, for each industry, the part of its employees whose firms closed. The firms left in the industry take on those buyers and hire for them, each in proportion to its size (`taken_on`). The book says that "the number of firms in operation" is bounded "by what can be sold at a 'reasonable' profit" (chapter 12): a firm that closes takes a seller away, not what can be sold. If the stagflation module has published a cut in hiring, which this file calls the crisis, the module takes it off every firm's rate. A rate below zero means the firm lets people go. If the sales module has recorded that a firm left part of its own goods unsold and holds back for it, the firm holds back that part of the employees it would otherwise have. For example, a firm whose rate is −0.5 and that holds back 0.9 keeps 0.5 × 0.1 = 0.05 of its employees. So no firm can be left with fewer than nobody.
 3. **Hiring cannot outrun the working population.** If the firms together want more people than are available, every firm's hiring is cut in the same proportion. Unemployment cannot fall below 0.5 per cent.
-4. **Part of small firms' hiring founds new firms.** In each industry, 35 per cent of the hiring by small firms goes to new firms. Where dominant capital holds part of the industry, less does: the 35 per cent is multiplied by the part that dominant capital does not hold.
+4. **Part of small firms' hiring founds new firms.** In each industry, 35 per cent of the hiring by firms that act alone goes to new firms. Where part of the industry is held, less does: the 35 per cent is multiplied by the part that is not held (`entry_open`, sabotage module).
 5. **New firms differ in size as new US firms do** (`census_sizes`, on by default). The Census Bureau counts the firms in their first year by size class (`data/new_firm_sizes.csv`). Summed over 1978 to 2023:
    - 75 per cent of new firms have 1 to 4 employees, with 1.8 on average
    - 14 per cent have 5 to 9, and 7 per cent have 10 to 19
@@ -597,9 +602,8 @@ The book gives no figure for how much hiring goes to new firms, how large a new 
 | `census_sizes` | on | Each new firm's size is drawn from the Census table of new firms, as above. Off, every new firm has `new_firm_size` | Census Bureau, Business Dynamics Statistics, 2023 release, firms aged 0 by size in their first year (`data/new_firm_sizes.csv`), and firms of every age by size (`data/firm_sizes.csv`), both 1978 to 2023. Cells the Census hides, 45 of 460, are left out |
 | `new_firm_size` | 0.15 | The size of a new firm with `census_sizes` off, as a part of the working population for each firm | This model's own choice. The book says only that new firms are smaller than the average |
 | `taken_on` | 1.0 | The part of the buyers of firms that closed whom the firms left in the industry serve and hire for, the year after | This model's own choice, from the passage in step 2: all of them. No measurement was found. At 0 the module hires for none of them |
-| `taken_by_top` | on | Whether top-100 firms take on their part of those buyers. Off, only the other firms of the industry do | The book, chapter 15, "Running with the pack": large firms grow with the rest, "letting employment expand in tandem with the business sector as a whole". |
+| `taken_by_top` | on | Whether firms that act together take on their part of those buyers. Off, only the other firms of the industry do | The book, chapter 15, "Running with the pack": large firms grow with the rest, "letting employment expand in tandem with the business sector as a whole". |
 | `floor` | 0.005 | The lowest unemployment the module allows | A plain limit with no source |
-| `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
 
 The growth of the working population, 1.7 per cent, belongs to the starting position.
 
@@ -847,7 +851,7 @@ Name in the model: `stagflation`
 
 ### What it is about
 
-Stagflation means rising prices together with unemployment. In this module the top-100 firms raise their prices together. Small firms follow, but not all the way, and wages follow less still. Whoever raises prices fastest gains at the expense of the rest. Picture a year in which the big energy and food companies raise prices 10 per cent, corner shops manage 6 per cent, and pay rises 5 per cent. The big companies have gained on both the shops and the workers. The module also cuts hiring while this goes on, and that cut is the crisis.
+Stagflation means rising prices together with unemployment. In this module firms raise their prices as far as they act in concert. Firms that set their prices with most of their industry raise them most. Firms alone follow, but not all the way, and wages follow less still. Whoever raises prices fastest gains at the expense of the rest. Picture a year in which the big energy and food companies raise prices 10 per cent, corner shops manage 6 per cent, and pay rises 5 per cent. The big companies have gained on both the shops and the workers. The module also cuts hiring while this goes on, and that cut is the crisis.
 
 ### What the theory says
 
@@ -867,20 +871,20 @@ Crisis in the model is therefore the routine sabotage of module 1 made more inte
 
 Module 7, or the module that takes its place, publishes an intensity between 0 and 1. At 0 this module does nothing.
 
-1. **The top-100 firms raise their prices** by 10 per cent times the intensity.
-2. **Small firms raise their prices by part of the top 100's price rise.** The part is 60 per cent, plus 3 points for each year the period of stagflation has lasted, up to the whole rise. A period of stagflation is an unbroken run of years with an intensity above 0.
-3. **Wages rise by part of the top 100's price rise.** The part starts at 50 per cent. Popular resistance raises it: at full resistance wages rise as much as the top 100's prices. Unemployment lowers it, by 2 points for each point of unemployment above 5 per cent.
+1. **A firm that sets its price with the whole of its industry raises it** by 10 per cent times the intensity. This file calls that the rise in concert.
+2. **Every other firm raises its price by part of the rise in concert.** A firm alone, with a small share of its industry, gets the small firms' part: 60 per cent, plus 3 points for each year the period of stagflation has lasted, up to the whole rise. A period of stagflation is an unbroken run of years with an intensity above 0. A firm gets that part plus the rest of the rise times its concert: the part of its industry with which it sets its price (sabotage module, step 7). The book: "Dominant capital, to the extent that it acts in concert, can benefit from higher prices ... But small companies have little political leverage and usually are unable to collude" (chapter 14, "Regimes of differential accumulation"). No firm gets the rise because of its rank.
+3. **Wages rise by part of the rise in concert.** The part starts at 50 per cent. Popular resistance raises it: at full resistance wages rise as much as the rise in concert. Unemployment lowers it, by 2 points for each point of unemployment above 5 per cent.
 4. **Each firm's markup changes** so that its wage cost and its markup together have risen by exactly its price rise. A firm whose price rose faster than the wage ends with a higher markup. Where the wage rose faster, the firm's margin bears the difference, and the fall is taken out of the margin as in the sabotage module's step 4, so no markup goes below nothing. The module proposes the change as an amount. The core adds it to the amounts that the sabotage and coalitions modules propose for the same firm, and takes a fall out of the margin once, from the sum. The rule works on the markup that the firm's price asks: with the sales module on, a firm may have received less than that in a year, and the part it did not receive is no part of its price.
 5. **Every hiring rate is cut** by 6 points times the intensity. The green-field module applies the cut next year.
-6. **The risk of each top-100 firm rises** by half of its price rise.
+6. **The risk of each firm rises** by half of the rise in concert times its concert.
 
-**An example.** The intensity is 0.5, so the top 100 raise their prices 5 per cent. It is the third year of the period, unemployment is 7 per cent and popular resistance is 0.2.
+**An example.** The intensity is 0.5, so the rise in concert is 5 per cent. It is the third year of the period, unemployment is 7 per cent and popular resistance is 0.2.
 
 - Small firms raise prices by 5 × (0.60 + 0.09) = 3.45 per cent.
 - Wages get 0.50 + 0.50 × 0.2 − 2 × 0.02 = 56 per cent of that rise, so they rise 2.8 per cent.
-- A top-100 firm with a markup of 0.20 ends with 1.20 × 1.05 ÷ 1.028 − 1 = 0.226. Its earnings for each employee rise 16 per cent.
+- A member of a body whose members hold the whole industry, with a markup of 0.20, ends with 1.20 × 1.05 ÷ 1.028 − 1 = 0.226. Its earnings for each employee rise 16 per cent. A member of a body that holds half its industry raises its price by 5 × (0.69 + 0.31 × 0.5) = 4.2 per cent.
 - A small firm with a markup of 0.10 ends with 1.10 × 1.0345 ÷ 1.028 − 1 = 0.107. Its earnings for each employee rise 10 per cent.
-- Every hiring rate is cut by 3 points, and the risk of each top-100 firm rises 2.5 per cent.
+- Every hiring rate is cut by 3 points, and the risk of a firm that acts with its whole industry rises 2.5 per cent.
 
 The price level that the model reports is the average of all firms' prices, weighted by employees. No module sets it.
 
@@ -888,15 +892,14 @@ The price level that the model reports is the average of all firms' prices, weig
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `max_rise` | 0.10 | The yearly price rise of top-100 firms at full intensity | No source |
-| `small_part` | 0.6 | The part of that rise that small firms obtain at the start of a period of stagflation | No source |
+| `max_rise` | 0.10 | The yearly price rise, at full intensity, of a firm that sets its price with its whole industry | No source |
+| `small_part` | 0.6 | The part of that rise that a firm alone obtains at the start of a period of stagflation | No source |
 | `catch_up` | 0.03 | How much that part grows for each year a period of stagflation lasts | No source |
 | `wage_part` | 0.5 | The part that wages obtain with no resistance and usual unemployment | No source |
 | `slack` | 2.0 | The fall in the wage part for each point of unemployment above usual | No source |
 | `usual_unemployment` | 0.05 | The usual level of unemployment | No source |
 | `crisis` | 0.06 | The cut in every hiring rate at full intensity | No source |
-| `risk_rise` | 0.5 | The rise in a top-100 firm's risk for each unit of its price rise | No source |
-| `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
+| `risk_rise` | 0.5 | The rise in the risk of a firm that acts with its whole industry, for each unit of the rise in concert; a firm with less concert, in proportion | No source |
 
 ### What it reads from other modules and what it gives them
 
@@ -909,7 +912,7 @@ It reads:
 It publishes:
 
 - `crisis`, the cut in hiring, read by the green-field module
-- `inflation_push`, the price rise of the top 100, read by the resistance module
+- `inflation_push`, the rise in concert, read by the resistance module
 
 It sets the wage. It owns a part of each firm's markup called the stagflation lead (see "How modules share a quantity").
 
@@ -926,7 +929,7 @@ Left out of the default run from 30,000 firms over 60 years, seeds 0 to 5, it ch
 - inflation 0.00 per cent a year against 0.12 per cent a year
 - years of stagflation 15 against 13
 
-Its own figures, averaged over the last 20 years and the six seeds: price rise by the top 100 0.06 per cent.
+Its own figures, averaged over the last 20 years and the six seeds, before the rise followed concert: price rise by the top 100 0.06 per cent.
 
 "What each module changes in the default run", near the start of this file, says how these figures were measured.
 
@@ -939,7 +942,7 @@ Its own figures, averaged over the last 20 years and the six seeds: price rise b
 - **Where wages outrun a firm's price, how the fall is taken out of its margin has no source** (see the sabotage module's step 4).
 - **The rule has not been read against the book line by line.**
 
-What should happen: while a period of stagflation lasts, the top 100 gain on small firms and owners gain on wage earners. When the intensity falls, the gain stops and is then worn away. Where wages keep pace with prices, only the gain on small firms remains.
+What should happen: while a period of stagflation lasts, firms that act together gain on firms alone and owners gain on wage earners. When the intensity falls, the gain stops and is then worn away. Where wages keep pace with prices, only the gain on small firms remains.
 
 ---
 
