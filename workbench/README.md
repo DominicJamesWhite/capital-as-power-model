@@ -49,12 +49,12 @@ A run saved before the scorecard existed has no scorecard. Run it again to score
 
 Select "+ New".
 
-- **New run** sets up one run. It starts from the baseline of the experiment you last used, or from any run you pick under "Start from". Choose the number of firms and years, the seed, and the conditions of the first year. Then make one of three kinds of change:
-  - **Change a setting** of any module.
-  - **Replace a module.** Select "Replace a module" to run a module in place of another, for example `envelope`, the basic set's boundary module, in place of `boundary_contest`.
-  - **Switch a module off.** Select "Switch off" on its card. This is a test of what the module adds. The model is meant to run with every module.
+- **New run** sets up one run, starting from the model's defaults (or from an existing run when opened from its ⋯ menu with "New run with these settings"). Choose the number of firms and years, the conditions of the first year, and optionally a seed, experiment and name (left blank, a run is named after what changed). Browse or search the modules on the left to make any of three kinds of change:
+  - **Change a setting** of any module. Non-default values are marked and can be reset individually or all at once.
+  - **Replace a module.** On the modules that have an alternative (`Second country`, `Price consensus` and `Merger boundaries`), choose which module runs under "Which module runs"—for example `Boundaries` (`envelope`) in place of `Merger boundaries` (`boundary_contest`).
+  - **Switch a module off.** Select "Switch off" on the module. This is a test of what the module adds. The model is meant to run with every module.
 
-  Select "Map" to see your changes on the map before you start.
+  Select "Map" to see uncommitted changes on the map before starting the run.
 - **New experiment** sets up several runs as a table. Each row is one run. Add a column for each setting you want to vary, or for a module to switch on or off. Then use "Fill column" and "Repeat for seeds" to fill the table.
 
 The conditions of the first year are those the model states for itself, those of the United States in 1950, or those of the United States now (the means of 2021 to 2025). Only the first year comes from the data. Every later year is made by the modules. With the model's own conditions you can also take the unemployment, the growth of the working population and the organised part of employees from a random year of US data, picked by the seed. `starts.py` in the model says more.

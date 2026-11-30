@@ -152,7 +152,6 @@ const keyOf = mid => mid.replace(/^(core|opt):/, "");
 const midOf = name => (MODS[name] && MODS[name].core ? "core:" : "opt:") + name;
 const modName = n => { const k = keyOf(n), m = MODS[k] || {}; return n === HUB ? "List of firms" : SHORT[k] || SHORT[m.key] || m.title || human(k); };
 const modLine = n => { const k = keyOf(n), m = MODS[k] || {}; return LINE[k] || LINE[m.key] || ""; };
-const optGroup = m => (m.replaces && m.replaces.length) ? "instead" : (/\breadout\b|changes nothing|changes no term/i.test(m.doc_note || "") ? "measure" : "rule");
 function defaultOf(mid, name) { const m = MODS[keyOf(mid)]; const st = m && m.settings.find(x => x.name === name); return st ? st.default : undefined; }
 function valueIn(spec, mid, name) { const v = ((spec.settings || {})[mid] || {})[name]; return v !== undefined ? v : defaultOf(mid, name); }
 const same = (a, b) => String(a) === String(b) || (isFinite(+a) && isFinite(+b) && String(a) !== "" && String(b) !== "" && Math.abs(+a - +b) < 1e-12);
@@ -182,7 +181,10 @@ function colLabel(c) { return c.kind === "module" ? `${modName(c.name)} on or of
 function colBase(c, baseRun) { return c.kind === "module" ? isOn(baseRun, c.name) : valueIn(baseRun, c.mod, c.name); }
 let DEFAULT_BASE = null;
 const baseOf = id => byId(id) || DEFAULT_BASE;
-function startFromOptions(selId) { return runs.some(hasData) ? runOptions(() => true, selId) : [el("option", { value: "__default", text: DEFAULT_BASE.name })]; }
+function startFromOptions(selId) {
+  const def = el("option", { value: "__default", text: DEFAULT_BASE.name, selected: selId === "__default" || null });
+  return runs.some(hasData) ? [def, ...runOptions(() => true, selId)] : [def];
+}
 const startBtn = () => el("button", { class: "btn primary", type: "button", text: "Start a run", onclick: () => openSetup(null, null) });
 function emptyState(text, withStart) { return el("div", { class: "empty" }, el("p", { text }), withStart ? startBtn() : null); }
 const noRuns = () => !runs.length;
@@ -443,7 +445,7 @@ function openFolderMenu(g, anchor, focus) {
   openPop(anchor, [
     mi("Open in Experiment tab", () => { closePop(); openFolderInTab(g); }),
     mi("Edit as table", () => { closePop(); openExpSetup(g); }),
-    mi("Add a run", () => { closePop(); openSetup(byId(g.base) || ms.find(hasData) || null, g.id); }),
+    mi("Add a run", () => { closePop(); openSetup(null, g.id); }),
     mi("Rename", () => { closePop(); state.renaming = "g:" + g.id; renderRuns(); }),
     ms.some(hasData) ? mi("Download CSV (all runs)", () => { closePop(); download(`/api/experiments/${g.id}/csv`); }) : null,
     anyBusy ? mi("Stop all runs", () => { closePop(); act(`/api/experiments/${g.id}/stop`); }) : null,
@@ -1062,7 +1064,10 @@ function drawInspector() {
     const input = el("input", { type: "text", id, value: Array.isArray(v) ? v.join(", ") : String(v ?? ""), inputmode: "decimal", class: same(v, baseV) ? null : "changed" });
     input.addEventListener("change", () => {
       const t = input.value.trim(), num = Number(t);
-      openSetup(A, A.group); setDraft(mid, st.name, t !== "" && isFinite(num) ? num : t); renderSetup();
+      openSetup(A, A.group, n);
+      setDraft(mid, st.name, st.kind === "bool" ? /^(true|yes|on|1)$/i.test(t) : t !== "" && isFinite(num) ? num : t);
+      form.dirty = true;
+      renderSetup();
     });
     const note = st.note ? firmify(st.note.charAt(0).toUpperCase() + st.note.slice(1)) + "." : "";
     kids.push(el("div", { class: "mp-set" }, el("label", { for: id, text: setLabel(st.name) }), input,
@@ -1274,15 +1279,40 @@ function renderExpSummary(g, cols, byRun) {
 }
 
 
-// ================================================ set-up: new run (modal, with a card for each module)
+// ================================================ set-up: new run (module browser)
 let form = null;
-function newRunForm(from, folder) {
-  const src = from && hasData(from) ? from : (byId(baseIdOf(gById(folder || state.recent))) || DEFAULT_BASE);
-  form = { kind: "run", name: "", claims: src.claims, years: src.years, seed: src.seed, basedOn: src.id,
-    optional: new Set((src.optional || []).filter(k => MODS[k] && !MODS[k].core)), settings: JSON.parse(JSON.stringify(src.settings || {})),
-    without: new Set((src.without || []).filter(isCore)), start: src.start || "stated", draws: !!src.draws,
-    folder: folder && gById(folder) ? folder : gById(state.recent) ? state.recent : groups.length ? groups[groups.length - 1].id : "__new",
-    newFolder: "", view: "cards", mapSel: null, pick: new Set(), errors: [] };
+const replacementsOf = coreName => CAT.optional.filter(o => !o.error && (o.replaces || []).includes(coreName)).map(o => o.name);
+function slotOf(name) {
+  const k = keyOf(name);
+  if (CORE_ORDER.includes(k)) return k;
+  const m = MODS[k];
+  const r = m && (m.replaces || []).find(x => CORE_ORDER.includes(x));
+  return r || CORE_ORDER[0];
+}
+const activeInSlot = (coreName, optSet = form && form.optional) => [...(optSet || [])].find(o => (MODS[o] && MODS[o].replaces || []).includes(coreName)) || coreName;
+const isMeasureOnly = m => /\bonly measures\b|changes nothing/i.test(m.doc_note || "");
+function shownSettings(m, mid) {
+  const spec = form ? formSpec() : DEFAULT_BASE;
+  return m.settings.filter(st => {
+    if (!same(valueIn(spec, mid, st.name), st.default)) return true;
+    if (/no rule uses it/i.test(st.note || "")) return false;
+    if (m.name === "failure" && st.name === "on") return false;
+    if (st.name === "top" && st.default === 100 && m.name !== "concentration_measures") return false;
+    return true;
+  });
+}
+function newRunForm(from, folder, selMod) {
+  const src = from || DEFAULT_BASE;
+  form = { kind: "run", name: "", copiedFrom: from ? runLabel(from) : null, dirty: false,
+    claims: src.claims, claimsOther: false, years: src.years, seed: src.seed,
+    optional: new Set((src.optional || []).filter(k => MODS[k] && !MODS[k].core)),
+    settings: JSON.parse(JSON.stringify(src.settings || {})),
+    without: new Set((src.without || []).filter(isCore)),
+    start: src.start || "stated", draws: !!src.draws,
+    folder: folder && gById(folder) ? folder : gById(state.recent) ? state.recent : groups.length ? groups[groups.length - 1].id : "__default",
+    newFolder: "", view: "modules", sel: selMod ? slotOf(selMod) : CORE_ORDER[0], mapSel: null,
+    q: "", onlyChanged: false, bad: new Map(), errors: [] };
+  if (from && !selMod) form.sel = changedSlots()[0] || CORE_ORDER[0];
 }
 function formSpec() { return { optional: [...form.optional], without: [...form.without], start: form.start, draws: form.draws, settings: form.settings, seed: form.seed }; }
 function setDraft(mid, name, v) {
@@ -1290,69 +1320,223 @@ function setDraft(mid, name, v) {
   if (same(v, defaultOf(mid, name))) delete ms[name]; else ms[name] = v;
   if (!Object.keys(ms).length) delete form.settings[mid];
 }
+const fmtDefault = v => Array.isArray(v) ? v.join(", ") : v === true ? "Yes" : v === false ? "No" : v == null ? "none"
+  : (typeof v === "number" && !Number.isInteger(v) && String(v).length > 8 ? String(+v.toPrecision(4)) : String(v));
 function draftDiffs() {
   if (!form || form.kind !== "run") return [];
-  const base = baseOf(form.basedOn), spec = formSpec(), out = [];
-  for (const k of new Set([...base.optional, ...form.optional, ...(base.without || []), ...form.without])) {
-    const a = isOn(base, k), b = isOn(spec, k);
-    if (a !== b) out.push({ label: modName(k), a: a ? "On" : "Off", b: b ? "On" : "Off", mod: k, optional: b ? "added" : "removed" });
+  const spec = formSpec(), out = [];
+  for (const slot of CORE_ORDER) {
+    if (form.without.has(slot)) {
+      out.push({ kind: "off", mod: slot, slot, optional: "removed", label: `${modName(slot)} switched off` });
+      continue;
+    }
+    const act = activeInSlot(slot), mid = midOf(act);
+    if (act !== slot) out.push({ kind: "replace", mod: act, slot, optional: "added", label: `${modName(act)} in place of ${modName(slot)}` });
+    for (const st of MODS[act].settings) {
+      const val = valueIn(spec, mid, st.name);
+      if (!same(val, st.default)) out.push({ kind: "setting", mod: act, slot, setting: st.name, a: st.default, b: val,
+        label: `${modName(act)} › ${setLabel(st.name)}: ${fmtDefault(val)}`, shortSetting: `${setLabel(st.name).toLowerCase()} ${fmtDefault(val)}` });
+    }
   }
-  if (startText(spec) !== startText(base)) out.push({ label: "Start", a: startText(base), b: startText(spec) });
-  for (const mid of new Set([...Object.keys(spec.settings), ...Object.keys(base.settings || {})])) {
-    const names = new Set([...Object.keys(spec.settings[mid] || {}), ...Object.keys((base.settings || {})[mid] || {})]);
-    for (const n of names) { const a = valueIn(base, mid, n), b = valueIn(spec, mid, n); if (!same(a, b)) out.push({ label: `${modName(mid)} › ${setLabel(n)}`, a, b, mod: keyOf(mid) }); }
-  }
-  if (!same(form.seed, base.seed)) out.push({ label: "Seed", a: base.seed, b: form.seed });
   return out;
 }
-const numeric = st => (st.kind === "float" || st.kind === "int") && typeof st.default === "number";
-function replacedBy() { const out = {}; for (const o of form.optional) for (const r of (MODS[o] && MODS[o].replaces) || []) out[r] = o; return out; }
-function moduleCard(m) {
-  const mid = midOf(m.name), base = baseOf(form.basedOn);
-  const rep = m.core ? replacedBy()[m.name] : null;
-  const changedHere = () => m.settings.filter(st => !same(valueIn(base, mid, st.name), valueIn(formSpec(), mid, st.name))).length;
-  const badge = el("span", { class: "badge" });
-  const card = el("article", { class: "mcard" + (m.core ? "" : " optional") + (rep ? " replaced" : ""), id: "card-" + m.name.replace(/\W/g, "-") });
-  const refresh = () => { const n = changedHere(); badge.hidden = !n; badge.textContent = `${n} changed`; card.classList.toggle("changed", !!n); updateFoot(); };
-  card.append(el("div", { class: "mcard-top" },
-    m.image ? el("img", { src: m.image, alt: "", loading: "lazy", onerror: e => e.target.remove() }) : null,
-    el("div", {}, el("h4", {}, el("button", { class: "modlink", type: "button", "data-tip": "Show on the map", onclick: () => { form.view = "map"; form.mapSel = m.name; renderSetup(); } }, modName(m.name)), badge), el("div", { class: "kind", text: m.core ? "Runs by default" : `Runs in place of ${(m.replaces || []).filter(r => MODS[r] && MODS[r].core).map(r => modName(r).toLowerCase()).join(", ") || "another module"}` }))),
-    ...(m.core ? [] : [el("button", { class: "x", type: "button", "aria-label": `Remove ${modName(m.name)}`, "data-tip": "Remove this module", text: "×", onclick: () => { form.optional.delete(m.name); afterDraftChange(); } })]),
-    el("p", { class: "what", text: modLine(m.name) }));
-  if (rep) { card.append(el("p", { class: "replaced-note", text: `Replaced by ${modName(rep)}.` })); refreshLater(refresh); return card; }
-  if (m.core) {
-    const off = form.without.has(m.name);
-    card.append(el("p", { class: "small" }, off ? el("span", { class: "muted", text: "Switched off. The run leaves this module out, to show what it adds. " }) : null,
-      el("button", { class: "link", type: "button", "data-tip": off ? null : "Leave this module out of the run, to test what it adds. The model is meant to run with every module.",
-        text: off ? "Switch on" : "Switch off", onclick: () => { off ? form.without.delete(m.name) : form.without.add(m.name); afterDraftChange(); } })));
-    if (off) { card.classList.add("replaced"); refreshLater(refresh); return card; }
+function slotSettingChanges(slot) {
+  if (form.without.has(slot)) return 0;
+  const act = activeInSlot(slot), mid = midOf(act), spec = formSpec();
+  return MODS[act].settings.filter(st => !same(valueIn(spec, mid, st.name), st.default) || form.bad.has(mid + "|" + st.name)).length;
+}
+const slotHasChanges = slot => form.without.has(slot) || activeInSlot(slot) !== slot || slotSettingChanges(slot) > 0;
+const changedSlots = () => CORE_ORDER.filter(slotHasChanges);
+function autoRunName() {
+  const diffs = draftDiffs(), bySlot = new Map();
+  for (const d of diffs) {
+    if (!bySlot.has(d.slot)) bySlot.set(d.slot, []);
+    bySlot.get(d.slot).push(d);
   }
-  const tip = st => st.note ? firmify(st.note.charAt(0).toUpperCase() + st.note.slice(1)) + "." : null;
-  for (const st of m.settings) {
-    const name = st.name, id = `lv-${m.name.replace(/\W/g, "-")}-${name}`;
-    const baseV = valueIn(base, mid, name), val = valueIn(formSpec(), mid, name);
-    const reset = el("button", { class: "link reset", type: "button" });
-    let row, setShown;
+  const parts = [];
+  for (const [slot, ds] of bySlot) {
+    if (ds.some(d => d.kind === "off")) { parts.push(`Without ${modName(slot)}`); continue; }
+    const act = activeInSlot(slot), sets = ds.filter(d => d.kind === "setting").map(d => d.shortSetting);
+    if (act !== slot && sets.length) parts.push(`${modName(act)} (${sets.slice(0, 2).join(", ")}${sets.length > 2 ? ", …" : ""})`);
+    else if (act !== slot) parts.push(modName(act));
+    else if (sets.length === 1) parts.push(`${modName(act)}: ${sets[0]}`);
+    else if (sets.length > 1) parts.push(`${modName(act)} (${sets[0]} + ${sets.length - 1} more)`);
+  }
+  const startBit = form.start === "1950" ? "from 1950" : form.start === "present" ? "from now" : form.draws ? "random US year" : "";
+  let base = parts.length === 0 ? "" : parts.length <= 2 ? parts.join(", ") : `${parts[0]} + ${parts.length - 1} more`;
+  if (base && startBit) base += ` (${startBit})`;
+  else if (!base && startBit) base = form.start === "1950" ? "From 1950" : form.start === "present" ? "From the present" : `Random US year, seed ${form.seed}`;
+  else if (!base) base = +form.seed !== 0 ? `Every module, seed ${form.seed}` : "Every module";
+  return base.slice(0, 120);
+}
+function resetAllModules(andBasics) {
+  form.optional.clear(); form.without.clear(); form.settings = {}; form.bad.clear(); form.onlyChanged = false; form.dirty = true;
+  if (andBasics) {
+    form.claims = DEFAULT_BASE.claims; form.claimsOther = false; form.years = DEFAULT_BASE.years;
+    form.seed = DEFAULT_BASE.seed; form.start = "stated"; form.draws = false; form.copiedFrom = null;
+  }
+  renderSetup();
+}
+const numeric = st => (st.kind === "float" || st.kind === "int") && typeof st.default === "number";
+const settingText = st => `${st.name} ${setLabel(st.name)} ${firmify(st.note || "")}`.toLowerCase();
+function modMatches(name, q) {
+  const m = MODS[name]; if (!m) return false;
+  if (`${m.name} ${m.key || ""} ${modName(name)} ${modLine(name)} ${m.summary || ""}`.toLowerCase().includes(q)) return true;
+  return shownSettings(m, midOf(name)).some(st => settingText(st).includes(q));
+}
+function slotMatches(slot, rawQ) {
+  const q = (rawQ || "").trim().toLowerCase();
+  if (!q) return true;
+  const act = activeInSlot(slot);
+  return modMatches(act, q) || (act !== slot && modMatches(slot, q)) || replacementsOf(slot).some(r => modMatches(r, q));
+}
+function visibleSlots() {
+  return CORE_ORDER.filter(slot => (!form.onlyChanged || slotHasChanges(slot)) && slotMatches(slot, form.q));
+}
+function modPicture(m, cls) {
+  if (!m.image) return null;
+  const pic = el("picture", {}, m.image_dark ? el("source", { srcset: m.image_dark, media: "(prefers-color-scheme: dark)" }) : null, el("img", { src: m.image, alt: "", loading: "lazy" }));
+  const wrap = el("div", { class: cls }, pic);
+  pic.querySelector("img").addEventListener("error", () => wrap.remove());
+  return wrap;
+}
+function syncBrowserCounts() {
+  const allBtn = $("mb-tab-all"), chBtn = $("mb-tab-ch");
+  if (allBtn) { allBtn.textContent = `All (${CORE_ORDER.length})`; allBtn.setAttribute("aria-pressed", String(!form.onlyChanged)); }
+  if (chBtn) { const k = changedSlots().length; chBtn.textContent = `Changed (${k})`; chBtn.setAttribute("aria-pressed", String(form.onlyChanged)); }
+}
+function renderBrowserList() {
+  const list = $("mb-list"); if (!list || !form) return;
+  syncBrowserCounts();
+  const keep = list.scrollTop, q = form.q.trim().toLowerCase();
+  const slots = visibleSlots();
+  if (slots.length && !slots.includes(form.sel)) form.sel = slots[0];
+  if (!slots.length) {
+    list.replaceChildren(el("p", { class: "mb-empty muted", text: form.onlyChanged && !q ? "No modules differ from their defaults yet." : "No module or setting matches." }));
+    return;
+  }
+  list.replaceChildren(...slots.map((slot, idx) => {
+    const off = form.without.has(slot), act = activeInSlot(slot), m = MODS[act];
+    const nSet = slotSettingChanges(slot), changed = slotHasChanges(slot), isSel = form.sel === slot;
+    const matchRep = q && !modMatches(act, q) ? replacementsOf(slot).find(r => modMatches(r, q)) : null;
+    const sub = off ? "Switched off" : act !== slot ? `In place of ${modName(slot)}` : matchRep ? `Includes ${modName(matchRep)}` : isMeasureOnly(m) ? "Measures only" : "";
+    return el("button", { type: "button", class: "mb-item" + (isSel ? " active" : "") + (off ? " is-off" : ""), "data-slot": slot, "aria-current": isSel ? "true" : null,
+      onclick: () => { if (form.sel === slot) return; form.sel = slot; renderBrowserList(); renderBrowserPane(true); },
+      onkeydown: e => {
+        if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+        e.preventDefault();
+        const next = slots[(idx + (e.key === "ArrowDown" ? 1 : slots.length - 1)) % slots.length];
+        form.sel = next; renderBrowserList(); renderBrowserPane(true);
+        const btn = list.querySelector(`.mb-item[data-slot="${CSS.escape(next)}"]`); if (btn) btn.focus();
+      } },
+      el("span", { class: "mb-dot" + (changed ? " on" : ""), "aria-hidden": "true", text: off ? "○" : changed ? "●" : "" }),
+      el("span", { class: "mb-main" },
+        el("span", { class: "mb-name", text: modName(off ? slot : act) }),
+        sub ? el("span", { class: "mb-sub", text: sub }) : null),
+      nSet ? el("span", { class: "mb-cnt", text: String(nSet) }) : null);
+  }));
+  list.scrollTop = keep;
+}
+function startOverrideNote(modKey, setName) {
+  if (modKey === "labour" && setName === "start" && (form.start !== "stated" || form.draws)) return "Overwritten in the first year by the chosen US data.";
+  if (modKey === "redistribution" && setName === "strength" && form.start !== "stated") return "Overwritten in the first year by the chosen US data.";
+  return "";
+}
+function renderBrowserPane(scrollTop) {
+  const pane = $("mb-pane"); if (!pane || !form) return;
+  const slots = visibleSlots();
+  if (!slots.length) { pane.replaceChildren(el("p", { class: "mb-pane-empty muted", text: "Select All or clear the search to see every module." })); return; }
+  const slot = form.sel || CORE_ORDER[0], off = form.without.has(slot), act = off ? slot : activeInSlot(slot), m = MODS[act], mid = midOf(act);
+  const reps = replacementsOf(slot), q = form.q.trim().toLowerCase();
+  const statusText = off ? "Switched off for this run." : act !== slot ? `Runs in place of ${modName(slot)}.` : isMeasureOnly(m) ? "Measures only. Changes nothing about any firm." : "";
+  const switchBtn = el("button", { class: "btn sm", type: "button",
+    "data-tip": off ? null : "Leaves this module out of the run, to test what it adds. The model is meant to run with every module.",
+    text: off ? "Switch on" : "Switch off",
+    onclick: () => {
+      form.dirty = true;
+      if (off) form.without.delete(slot);
+      else { for (const r of reps) form.optional.delete(r); form.without.add(slot); }
+      renderBrowserList(); renderBrowserPane(false); updateFoot();
+    } });
+  const mapBtn = el("button", { class: "btn sm", type: "button", text: "Show on the map",
+    onclick: () => { form.view = "map"; form.mapSel = act; renderSetup(); } });
+  const kids = [
+    el("div", { class: "mb-head" },
+      modPicture(m, "mb-pic"),
+      el("div", { class: "mb-title" },
+        el("h3", { text: modName(act) }),
+        statusText ? el("p", { class: "mb-kind", text: statusText }) : null,
+        el("p", { class: "mb-sum", text: modLine(act) })),
+      el("div", { class: "mb-actions" }, mapBtn, switchBtn)),
+  ];
+  if (reps.length) {
+    const whichSel = el("select", { class: "select", id: "mb-which", onchange: e => {
+      form.dirty = true;
+      for (const r of reps) form.optional.delete(r);
+      if (e.target.value !== slot) form.optional.add(e.target.value);
+      form.without.delete(slot);
+      renderBrowserList(); renderBrowserPane(true); updateFoot();
+    } },
+      el("option", { value: slot, text: `${modName(slot)} (default)`, selected: !off && act === slot || null }),
+      reps.map(r => el("option", { value: r, text: modName(r), selected: !off && act === r || null })));
+    kids.push(el("div", { class: "mb-which" },
+      el("label", { class: "lbl", for: "mb-which", text: "Which module runs" }),
+      whichSel,
+      el("p", { class: "small muted", text: "Only one module for this job runs at a time." })));
+  }
+  if (off) {
+    kids.push(el("div", { class: "mb-off-box" },
+      el("p", { text: `Switched off. This run leaves ${modName(slot)} out, to test what it adds. The model is meant to run with every module.` })));
+    pane.replaceChildren(...kids);
+    if (scrollTop) pane.scrollTop = 0;
+    return;
+  }
+  const sts = shownSettings(m, mid);
+  const resetModBtn = el("button", { class: "link small", type: "button", text: "Reset module", onclick: () => {
+    form.dirty = true;
+    delete form.settings[mid];
+    for (const k of [...form.bad.keys()]) if (k.startsWith(mid + "|")) form.bad.delete(k);
+    renderBrowserList(); renderBrowserPane(false); updateFoot();
+  } });
+  const syncModHead = () => { resetModBtn.hidden = slotSettingChanges(slot) === 0; };
+  kids.push(el("div", { class: "mb-sec-head" }, el("h4", { text: `Settings (${sts.length})` }), resetModBtn));
+  const listWrap = el("div", { class: "mb-settings" });
+  for (const st of sts) {
+    const name = st.name, id = `lv-${act.replace(/\W/g, "-")}-${name}`, badKey = mid + "|" + name;
+    const defV = st.default, curV = valueIn(formSpec(), mid, name), badEntry = form.bad.get(badKey);
+    const reset = el("button", { class: "link small", type: "button", text: `Reset to ${fmtDefault(defV)}` });
+    const defSpan = el("span", { class: "mb-def", text: `Default ${fmtDefault(defV)}.` });
+    const noteText = st.note ? firmify(st.note.charAt(0).toUpperCase() + st.note.slice(1)).replace(/\.?$/, ".") : "";
+    const overText = startOverrideNote(act, name);
+    const isMatch = q && settingText(st).includes(q);
+    let ctrl, setShown;
+    const afterFieldEdit = () => {
+      form.dirty = true;
+      mark(); syncModHead(); renderBrowserList(); updateFoot();
+    };
     if (numeric(st)) {
-      const box = el("input", { class: "box", id, type: "text", inputmode: "decimal", value: String(val), "aria-label": setLabel(name), "data-kind": st.kind });
-      row = el("div", { class: "lev plain" }, el("label", { for: id, "data-tip": tip(st), text: setLabel(name) }), box, reset);
-      setShown = v => { box.value = v; };
+      const box = el("input", { class: "box" + (badEntry ? " bad" : ""), id, type: "text", inputmode: "decimal",
+        value: badEntry ? badEntry.raw : String(curV), "aria-label": setLabel(name), "data-kind": st.kind });
+      ctrl = box;
+      setShown = v => { box.value = String(v); box.classList.remove("bad"); };
       box.addEventListener("input", () => {
         const t = box.value.trim(), v = Number(t);
         const ok = t !== "" && isFinite(v) && (st.kind !== "int" || Number.isInteger(v));
         box.classList.toggle("bad", !ok);
-        if (ok) { setDraft(mid, name, v); mark(); }
+        if (ok) { form.bad.delete(badKey); setDraft(mid, name, v); }
+        else form.bad.set(badKey, { slot, mod: act, mid, name, raw: box.value, kind: st.kind, id });
+        afterFieldEdit();
       });
     } else if (st.kind === "bool") {
       const sel = el("select", { class: "select box", id }, el("option", { value: "true", text: "Yes" }), el("option", { value: "false", text: "No" }));
-      sel.value = String(!!val);
-      row = el("div", { class: "lev plain" }, el("label", { for: id, "data-tip": tip(st), text: setLabel(name) }), sel, reset);
+      sel.value = String(!!curV);
+      ctrl = sel;
       setShown = v => { sel.value = String(!!v); };
-      sel.addEventListener("change", () => { setDraft(mid, name, sel.value === "true"); mark(); });
+      sel.addEventListener("change", () => { setDraft(mid, name, sel.value === "true"); afterFieldEdit(); });
     } else {
       const shown = v => Array.isArray(v) ? v.join(", ") : v == null ? "" : String(v);
-      const box = el("input", { class: "box wide", id, type: "text", value: shown(val), "aria-label": setLabel(name) });
-      row = el("div", { class: "lev plain" }, el("label", { for: id, "data-tip": tip(st), text: setLabel(name) }), box, reset);
+      const box = el("input", { class: "box wide", id, type: "text", value: shown(curV), "aria-label": setLabel(name) });
+      ctrl = box;
       setShown = v => { box.value = shown(v); };
       box.addEventListener("input", () => {
         const t = box.value.trim();
@@ -1361,20 +1545,30 @@ function moduleCard(m) {
         else if (st.kind === "codes") { v = t ? t.split(",").map(x => x.trim()).filter(Boolean) : []; }
         else if (st.kind === "none" && t === "") v = null;
         else if (t !== "" && isFinite(Number(t))) v = Number(t);
-        setDraft(mid, name, v); mark();
+        setDraft(mid, name, v); afterFieldEdit();
       });
     }
-    const mark = () => { const ch = !same(valueIn(formSpec(), mid, name), baseV); row.classList.toggle("is-changed", ch); reset.hidden = !ch; reset.textContent = `Reset to ${Array.isArray(baseV) ? baseV.join(", ") : baseV}`; refresh(); };
-    reset.addEventListener("click", () => { setDraft(mid, name, baseV); setShown(baseV); mark(); });
-    refreshLater(mark);
-    card.append(row);
+    const row = el("div", { class: "mb-set" + (isMatch ? " is-match" : "") },
+      el("div", { class: "mb-set-top" }, el("label", { for: id, text: setLabel(name) }), ctrl),
+      el("div", { class: "mb-set-meta" },
+        noteText ? el("span", { text: noteText + " " }) : null,
+        overText ? el("span", { class: "mb-over", text: overText + " " }) : null,
+        defSpan, reset));
+    const mark = () => {
+      const ch = !same(valueIn(formSpec(), mid, name), defV) || form.bad.has(badKey);
+      row.classList.toggle("is-changed", ch);
+      reset.hidden = !ch;
+    };
+    reset.addEventListener("click", () => { form.bad.delete(badKey); setDraft(mid, name, defV); setShown(defV); afterFieldEdit(); });
+    mark();
+    listWrap.append(row);
   }
-  refreshLater(refresh);
-  return card;
+  syncModHead();
+  kids.push(listWrap);
+  pane.replaceChildren(...kids);
+  if (scrollTop) pane.scrollTop = 0;
 }
-const later = [];
-const refreshLater = fn => later.push(fn);
-function afterDraftChange() { if (!form) return; form.kind === "run" ? renderSetup() : renderExpSetup(); }
+function afterDraftChange() { if (!form) return; form.dirty = true; form.kind === "run" ? renderSetup() : renderExpSetup(); }
 // Time for one run, from the number of firms and years. The server runs 3 at once.
 function runSeconds(claims, years) {
   const c = +claims || 30000;
@@ -1395,14 +1589,20 @@ function firmsField(p) {
     FIRM_OPTIONS.map(([v, t]) => el("option", { value: v, text: t, selected: !other && v === form.claims || null })),
     el("option", { value: "other", text: "Another number", selected: other || null }));
   return el("span", { class: "firms" }, sel, other ? el("input", { class: "input num", id: p + "-claims-n", value: form.claims, inputmode: "numeric", "aria-label": "Number of firms",
-    oninput: e => { form.claims = +e.target.value.replace(/[, ]/g, "") || 0; updateFoot(); } }) : null);
+    oninput: e => { form.dirty = true; form.claims = +e.target.value.replace(/[, ]/g, "") || 0; updateFoot(); } }) : null);
 }
 const FIRM_OPTIONS = [[30000, "30,000 (about 10 seconds)"], [100000, "100,000 (about 1 minute)"], [300000, "300,000 (about 10 minutes)"]];
 function updateFoot() {
   const f = $("setup-summary"), b = $("start-btn"); if (!f || !form) return;
   if (form.kind === "run") {
-    const n = draftDiffs().length, base = baseOf(form.basedOn);
-    f.textContent = `${form.claims.toLocaleString("en-GB")} firms · ${form.years} years · seed ${form.seed} · ${n === 0 ? `No changes from ${fullName(base)}` : n === 1 ? `1 change from ${fullName(base)}` : `${n} changes from ${fullName(base)}`}` + (aboutTime(runSeconds(form.claims, form.years)) ? ` · ${aboutTime(runSeconds(form.claims, form.years))}` : "");
+    const nameIn = $("f-name"); if (nameIn) nameIn.placeholder = `Optional — ${autoRunName()}`;
+    const n = draftDiffs().length + form.bad.size;
+    const est = aboutTime(runSeconds(form.claims, form.years));
+    const facts = `${(+form.claims || 0).toLocaleString("en-GB")} firms · ${form.years} years` + (+form.seed !== 0 ? ` · seed ${form.seed}` : "") + (est ? ` · ${est}` : "");
+    f.replaceChildren(
+      n === 0 ? el("span", { text: `Default module settings · ${facts}` })
+        : el("span", {}, el("b", { text: `${n} change${n === 1 ? "" : "s"} from defaults` }), " · ",
+            el("button", { class: "link", type: "button", text: "Reset all", onclick: () => resetAllModules(false) }), ` · ${facts}`));
     b.textContent = "Start run";
   } else {
     const n = form.rows.length;
@@ -1418,95 +1618,117 @@ function showErrors(list) {
   const old = body.querySelector(".error-summary"); if (old) old.remove();
   if (!list.length) return;
   const box = el("div", { class: "error-summary", role: "alert", tabindex: "-1", "aria-labelledby": "err-title" },
-    el("h2", { id: "err-title", text: "There is a problem" }), el("ul", {}, list.map(([text, target]) => el("li", {}, target
-      ? el("a", { href: "#" + target, onclick: e => { e.preventDefault(); const t = $(target); if (t) t.focus(); } }, text) : text))));
+    el("h2", { id: "err-title", text: "There is a problem" }), el("ul", {}, list.map(([text, target, go]) => el("li", {}, target || go
+      ? el("a", { href: "#" + (target || ""), onclick: e => { e.preventDefault(); if (go) go(); const t = target && $(target); if (t) t.focus(); } }, text) : text))));
   body.prepend(box); body.scrollTop = 0; box.focus();
 }
-function setupShell(title, body, startLabel, onStart) {
+function setupShell(title, body, startLabel, onStart, headExtra) {
   const box = $("setup"); box.hidden = false;
   box.replaceChildren(
-    el("div", { class: "setup-head" }, el("p", { class: "app-name", text: "Capital as power workbench" }), el("h2", { id: "setup-title", text: title })),
-    el("div", { class: "setup-body", id: "setup-body" }, body),
-    el("div", { class: "setup-foot" }, el("p", { class: "summary", id: "setup-summary" }),
+    el("div", { class: "setup-head" + (headExtra ? " with-extra" : "") },
+      el("div", {}, el("p", { class: "app-name", text: "Capital as power workbench" }), el("h2", { id: "setup-title", text: title })),
+      headExtra || null),
+    el("div", { class: "setup-body" + (headExtra ? " is-run" : ""), id: "setup-body" }, body),
+    el("div", { class: "setup-foot" }, el("div", { class: "summary", id: "setup-summary" }),
       el("button", { class: "btn", type: "button", text: "Cancel", onclick: requestCancel }),
       el("button", { class: "btn primary", id: "start-btn", type: "button", text: startLabel, onclick: onStart })));
   box.setAttribute("aria-labelledby", "setup-title");
 }
-function openSetup(from, folder) { newRunForm(from, folder); if (from) form.name = `${runLabel(from)} (copy)`; renderSetup(); }
+function openSetup(from, folder, selMod) { newRunForm(from, folder, selMod); renderSetup(); }
 function folderFields() {
-  const sel = el("select", { class: "select", id: "f-folder", onchange: e => { form.folder = e.target.value; renderSetup(); if (form.folder === "__new") setTimeout(() => $("f-newfolder") && $("f-newfolder").focus()); } },
-    groups.map(g => el("option", { value: g.id, text: g.name, selected: form.folder === g.id || null })),
+  const opts = groups.length
+    ? groups.map(g => el("option", { value: g.id, text: g.name, selected: form.folder === g.id || null }))
+    : [el("option", { value: "__default", text: "Runs", selected: form.folder === "__default" || null })];
+  const sel = el("select", { class: "select", id: "f-folder", onchange: e => { form.dirty = true; form.folder = e.target.value; renderSetup(); if (form.folder === "__new") setTimeout(() => $("f-newfolder") && $("f-newfolder").focus()); } },
+    ...opts,
     el("option", { value: "__new", text: "New experiment…", selected: form.folder === "__new" || null }));
-  return [el("div", {}, el("label", { class: "lbl", for: "f-folder", text: "Experiment" }), sel),
-    form.folder === "__new" ? el("div", {}, el("label", { class: "lbl", for: "f-newfolder", text: "Name of the new experiment" }),
-      el("input", { class: "input", id: "f-newfolder", value: form.newFolder, placeholder: "For example: Labour tests", style: "width:15rem", oninput: e => form.newFolder = e.target.value })) : null];
+  return [el("div", { class: "rb-field" }, el("label", { class: "lbl", for: "f-folder", text: "Experiment" }), sel),
+    form.folder === "__new" ? el("div", { class: "rb-field" }, el("label", { class: "lbl", for: "f-newfolder", text: "Name of the new experiment" }),
+      el("input", { class: "input", id: "f-newfolder", value: form.newFolder, placeholder: "For example: Labour tests", style: "width:14rem", oninput: e => { form.dirty = true; form.newFolder = e.target.value; } })) : null];
 }
 // The conditions of the first year: stated by the model, or US data. Only the first year comes from the data.
 function startFields() {
-  const sel = el("select", { class: "select", id: "f-start", onchange: e => { form.start = e.target.value; if (form.start !== "stated") form.draws = false; renderSetup(); } },
+  const sel = el("select", { class: "select", id: "f-start", onchange: e => { form.dirty = true; form.start = e.target.value; if (form.start !== "stated") form.draws = false; renderSetup(); } },
     (CAT.starts || [{ name: "stated", label: "Stated by the model" }]).map(x => el("option", { value: x.name, text: x.label, selected: form.start === x.name || null })));
-  const box = el("input", { type: "checkbox", id: "f-draws", onchange: e => { form.draws = e.target.checked; updateFoot(); } });
+  const box = el("input", { type: "checkbox", id: "f-draws", onchange: e => { form.dirty = true; form.draws = e.target.checked; renderBrowserPane(false); updateFoot(); } });
   box.checked = form.draws;
-  return [el("div", {}, el("label", { class: "lbl", for: "f-start", "data-tip": "Only the first year comes from the data. Every later year is made by the modules." }, "Conditions in the first year"), sel,
-    form.start === "stated" ? el("label", { class: "small", for: "f-draws", style: "display:block;margin-top:6px" }, box, " Take them from a random year of US data, picked by the seed") : null)];
+  return [el("div", { class: "rb-field rb-start" },
+    el("label", { class: "lbl", for: "f-start", "data-tip": "Only the first year comes from the data. Every later year is made by the modules." }, "Conditions in the first year"),
+    el("div", { class: "rb-start-row" }, sel,
+      form.start === "stated" ? el("label", { class: "small rb-draws", for: "f-draws",
+        "data-tip": "Take unemployment, growth of the working population and union membership in the first year from a random year of US data, picked by the seed." },
+        box, " Random year of US data") : null))];
 }
 function setupCtx() {
-  const b = baseOf(form.basedOn);
-  return { E: $("su-edges"), N: $("su-nodes"), legend: $("su-legend"), run: b.rows.length ? b : null, vs: null, measure: "run", year: 1920, blankLine: "Gains show once the start run has results.",
-    sel: form.mapSel, hiFig: null, marks: draftMarks(), prefix: "su-", onSelect: jumpToCard, tipSuffix: "Select it to go to its card." };
+  return { E: $("su-edges"), N: $("su-nodes"), legend: $("su-legend"), run: null, vs: null, measure: "run", year: 1920,
+    blankLine: "Dashed rings mark changes from defaults. Select a module to open its settings.",
+    sel: form.mapSel, hiFig: null, marks: draftMarks(), prefix: "su-", onSelect: jumpToModule, tipSuffix: "Select to open its settings." };
 }
-const SU_MAP = `<svg id="su-svg" viewBox="0 0 1000 640" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of modules with changes not run yet">
+const SU_MAP = `<svg id="su-svg" viewBox="0 0 1000 660" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of modules with changes not run yet">
   <defs>
     <marker id="su-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="var(--edge)"/></marker>
     <marker id="su-arr-core" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="var(--edge-core)"/></marker>
     <marker id="su-arr-hi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="var(--accent)"/></marker>
   </defs><g id="su-edges"></g><g id="su-nodes"></g></svg><div class="mp-legend" id="su-legend"></div>`;
 function renderSetup() {
-  const keep = $("setup-body") ? $("setup-body").scrollTop : 0;
-  later.length = 0;
-  const basedSel = el("select", { class: "select", id: "f-based", onchange: e => { const f = form.folder, nf = form.newFolder; newRunForm(byId(e.target.value), f); form.newFolder = nf; renderSetup(); } },
-    startFromOptions(form.basedOn));
-  const firms = firmsField("f");
   const view = form.view;
   const seg = el("div", { class: "seg", role: "group", "aria-label": "Show modules as" },
-    [["cards", "Cards"], ["map", "Map"]].map(([v, l]) => el("button", { type: "button", "aria-pressed": String(view === v), text: l, onclick: () => { form.view = v; if (v === "cards") form.mapSel = null; renderSetup(); } })));
-  const nOpt = form.optional.size, nOff = form.without.size;
+    [["modules", "Modules"], ["map", "Map"]].map(([v, l]) => el("button", { type: "button", "aria-pressed": String(view === v), text: l,
+      onclick: () => { form.view = v; if (v === "modules") form.mapSel = null; renderSetup(); } })));
   let content;
-  if (view === "cards") {
-    content = el("div", { class: "mcards" }, CORE_ORDER.map(n => moduleCard(MODS[n])), [...form.optional].map(n => moduleCard(MODS[n])),
-      el("button", { class: "addcard", type: "button", onclick: openPicker }, el("b", { text: "+" }), "Replace a module", el("span", { class: "small", text: `${CAT.optional.length - nOpt} replacements` })));
-  } else { content = el("div", { class: "su-map" }); content.innerHTML = SU_MAP; }
-  const body = el("div", {},
-    el("div", { class: "basics" }, ...folderFields(),
-      el("div", {}, el("label", { class: "lbl", for: "f-name", text: "Name" }), el("input", { class: "input", id: "f-name", value: form.name, placeholder: "For example: Labour on", style: "width:15rem", oninput: e => form.name = e.target.value })),
-      el("div", {}, el("label", { class: "lbl", for: "f-based", text: "Start from" }), basedSel),
-      el("div", {}, el("label", { class: "lbl", for: "f-claims", text: "Firms at the start" }), firms),
-      el("div", {}, el("label", { class: "lbl", for: "f-years", text: "Years" }), el("input", { class: "input num", id: "f-years", value: form.years, inputmode: "numeric", oninput: e => { form.years = e.target.value.trim(); updateFoot(); } })),
-      el("div", {}, el("label", { class: "lbl", for: "f-seed" }, term("seed", "Seed")), el("input", { class: "input num", id: "f-seed", value: form.seed, inputmode: "numeric", oninput: e => { form.seed = e.target.value.trim(); updateFoot(); } })),
-      ...startFields()),
-    el("div", { class: "su-sec-head" }, el("h3", { text: "Modules" }), seg, el("span", { class: "spacer" }),
-      view === "map" ? el("button", { class: "btn sm", type: "button", text: "+ Replace a module", onclick: openPicker }) : null),
-    el("p", { class: "sub", text: view === "cards"
-      ? `Every module runs unless you switch it off. ${nOpt} replacement${nOpt === 1 ? " runs" : "s run"} in place of a module. ${nOff} module${nOff === 1 ? " is" : "s are"} switched off. Select a module's name to see it on the map.`
-      : "Dashed rings mark changes that have not run yet. Select a module to go to its card." }),
+  if (view === "modules") {
+    const qInput = el("input", { class: "input mb-q", id: "mb-q", type: "search", value: form.q, placeholder: "Find a module or setting", "aria-label": "Find a module or setting",
+      oninput: e => { form.q = e.target.value; renderBrowserList(); renderBrowserPane(true); } });
+    const tabs = el("div", { class: "mb-tabs", role: "group", "aria-label": "Filter modules" },
+      el("button", { type: "button", id: "mb-tab-all", onclick: () => { form.onlyChanged = false; renderBrowserList(); renderBrowserPane(true); } }),
+      el("button", { type: "button", id: "mb-tab-ch", onclick: () => { form.onlyChanged = true; renderBrowserList(); renderBrowserPane(true); } }));
+    content = el("div", { class: "mb" },
+      el("aside", { class: "mb-side", "aria-label": "Modules" }, el("div", { class: "mb-search" }, qInput, tabs), el("div", { class: "mb-list", id: "mb-list" })),
+      el("section", { class: "mb-pane", id: "mb-pane", "aria-label": "Selected module" }));
+  } else {
+    content = el("div", { class: "su-map" });
+    content.innerHTML = SU_MAP;
+  }
+  const copiedBar = form.copiedFrom ? el("div", { class: "copied-bar" },
+    el("span", { text: `Copied settings from ${form.copiedFrom}. Non-default settings are marked below.` }),
+    el("button", { class: "link", type: "button", text: "Reset all to defaults", onclick: () => resetAllModules(true) })) : null;
+  const body = el("div", { class: "run-setup" },
+    copiedBar,
+    el("div", { class: "run-bars" },
+      el("div", { class: "run-bar" },
+        el("div", { class: "rb-field" }, el("label", { class: "lbl", for: "f-claims", text: "Firms" }), firmsField("f")),
+        el("div", { class: "rb-field" }, el("label", { class: "lbl", for: "f-years", text: "Years" }),
+          el("input", { class: "input num", id: "f-years", value: form.years, inputmode: "numeric", style: "width:5rem", oninput: e => { form.dirty = true; form.years = e.target.value.trim(); updateFoot(); } })),
+        ...startFields(),
+        el("div", { class: "rb-field" }, el("label", { class: "lbl", for: "f-seed" }, term("seed", "Seed")),
+          el("input", { class: "input num", id: "f-seed", value: form.seed, inputmode: "numeric", style: "width:4.5rem", oninput: e => { form.dirty = true; form.seed = e.target.value.trim(); updateFoot(); } }))),
+      el("div", { class: "run-bar" },
+        ...folderFields(),
+        el("div", { class: "rb-field rb-name" }, el("label", { class: "lbl", for: "f-name", text: "Name" }),
+          el("input", { class: "input", id: "f-name", value: form.name, placeholder: `Optional — ${autoRunName()}`, oninput: e => { form.dirty = true; form.name = e.target.value; } })))),
     content);
-  setupShell("New run", body, "Start run", startRun);
-  for (const fn of later) fn();
-  if (view === "map") drawMap(setupCtx());
+  setupShell("New run", body, "Start run", startRun, seg);
+  if (view === "modules") {
+    renderBrowserList();
+    renderBrowserPane(false);
+    const activeRow = $("mb-list") && $("mb-list").querySelector(".mb-item.active");
+    if (activeRow) activeRow.scrollIntoView({ block: "nearest" });
+  } else {
+    drawMap(setupCtx());
+  }
   updateFoot();
-  $("setup-body").scrollTop = view === "map" ? 0 : keep;
 }
-const flash = c => c.animate([{ boxShadow: "0 0 0 3px var(--accent)" }, { boxShadow: "0 0 0 0 transparent" }], { duration: 1400 });
-function jumpToCard(n) {
+function jumpToModule(n) {
   if (n === HUB) { toast("The list of firms is part of the model. It has no settings."); return; }
-  form.view = "cards"; form.mapSel = null; renderSetup();
-  const c = $("card-" + n.replace(/\W/g, "-"));
-  if (!c) { toast(`${modName(n)} is not on. Choose it with Replace a module.`); return; }
-  c.scrollIntoView({ block: "center" }); flash(c);
+  const slot = slotOf(n);
+  form.view = "modules"; form.sel = slot; form.mapSel = null;
+  if (form.onlyChanged && !slotHasChanges(slot)) form.onlyChanged = false;
+  if (form.q && !slotMatches(slot, form.q)) form.q = "";
+  renderSetup();
 }
 function pendingCount() {
   if (!form) return 0;
-  if (form.kind === "run") return draftDiffs().length;
+  if (form.kind === "run") return form.dirty ? Math.max(1, draftDiffs().length + form.bad.size) : 0;
   return form.cols.length || form.rows.length > 1 ? form.rows.length : 0;
 }
 function requestCancel() {
@@ -1514,14 +1736,15 @@ function requestCancel() {
   if (!n) { closeForm(); return; }
   const isRun = form.kind === "run", c = $("confirm");
   const keepBtn = el("button", { class: "btn", type: "button", text: "Keep editing", onclick: () => { c.hidden = true; } });
+  const chN = isRun ? draftDiffs().length + form.bad.size : n;
   c.replaceChildren(el("div", { class: "dialog", role: "alertdialog", "aria-modal": "true", "aria-labelledby": "cf-t", "aria-describedby": "cf-d" },
     el("h2", { id: "cf-t", text: isRun ? "Cancel this run?" : "Cancel this experiment?" }),
-    el("p", { id: "cf-d", text: isRun ? `Your ${n} change${n === 1 ? "" : "s"} will be lost.` : `Your table of ${n} run${n === 1 ? "" : "s"} will be lost.` }),
+    el("p", { id: "cf-d", text: isRun ? (chN ? `Your ${chN} change${chN === 1 ? "" : "s"} will be lost.` : "Your edits to this run will be lost.") : `Your table of ${n} run${n === 1 ? "" : "s"} will be lost.` }),
     el("div", { class: "qa" }, el("button", { class: "btn danger", type: "button", text: isRun ? "Cancel run" : "Cancel experiment", onclick: () => { c.hidden = true; closeForm(); } }), keepBtn)));
   c.hidden = false;
   setTimeout(() => keepBtn.focus());
 }
-function closeForm() { form = null; const b = $("setup"); b.hidden = true; b.replaceChildren(); closePicker(); renderAll(); }
+function closeForm() { form = null; const b = $("setup"); b.hidden = true; b.replaceChildren(); renderAll(); }
 function checkBasics(f) {
   const errs = [];
   if (!(Number.isInteger(+f.claims) && +f.claims >= 1000 && +f.claims <= 3000000)) errs.push(["Enter the number of firms as a whole number from 1,000 to 3,000,000", (f.kind === "run" ? "f" : "x") + "-claims-n"]);
@@ -1530,117 +1753,36 @@ function checkBasics(f) {
   if (f.kind === "run" && f.folder === "__new" && !(f.newFolder || "").trim()) errs.push(["Enter a name for the new experiment", "f-newfolder"]);
   return errs;
 }
-function settingsBody(spec) {
+function settingsBody(spec, activeOnly) {
+  const allow = activeOnly ? new Set(CORE_ORDER.filter(s => !(spec.without || []).includes(s)).map(s => midOf(activeInSlot(s, spec.optional)))) : null;
   const out = {};
-  for (const [mid, vals] of Object.entries(spec.settings || {})) for (const [n, v] of Object.entries(vals)) if (!same(v, defaultOf(mid, n))) (out[mid] || (out[mid] = {}))[n] = v;
+  for (const [mid, vals] of Object.entries(spec.settings || {})) {
+    if (allow && !allow.has(mid)) continue;
+    for (const [n, v] of Object.entries(vals)) if (!same(v, defaultOf(mid, n))) (out[mid] || (out[mid] = {}))[n] = v;
+  }
   return out;
 }
 async function startRun() {
   const errs = checkBasics(form);
-  for (const box of document.querySelectorAll("#setup input.box.bad")) {
-    const label = document.querySelector(`label[for="${box.id}"]`), card = box.closest(".mcard");
-    const mod = card ? card.querySelector("h4 .modlink").textContent : "";
-    errs.push([`${mod ? mod + " › " : ""}${label ? label.textContent : "Setting"}: enter a ${box.dataset.kind === "int" ? "whole number" : "number"}`, box.id]);
+  const activeMids = new Set(CORE_ORDER.filter(s => !form.without.has(s)).map(s => midOf(activeInSlot(s))));
+  for (const b of form.bad.values()) {
+    if (!activeMids.has(b.mid)) continue;
+    errs.push([`${modName(b.mod)} › ${setLabel(b.name)}: enter a ${b.kind === "int" ? "whole number" : "number"}`, b.id, () => jumpToModule(b.mod)]);
   }
   if (errs.length) { showErrors(errs); return; }
   const b = $("start-btn"); b.disabled = true;
-  const body = { name: form.name.trim() || `Run ${runs.length + 1}`, claims: form.claims, years: +form.years, seed: +form.seed, optional: [...form.optional],
-    without: [...form.without], start: form.start, draws: form.draws, settings: settingsBody(formSpec()) };
-  if (form.folder === "__new" || !gById(form.folder)) body.new_experiment = form.newFolder.trim() || `Experiment ${groups.length + 1}`; else body.experiment = form.folder;
+  const body = { name: form.name.trim() || autoRunName(), claims: form.claims, years: +form.years, seed: +form.seed, optional: [...form.optional],
+    without: [...form.without], start: form.start, draws: form.draws, settings: settingsBody(formSpec(), true) };
+  if (form.folder === "__new") body.new_experiment = form.newFolder.trim() || `Experiment ${groups.length + 1}`;
+  else if (gById(form.folder)) body.experiment = form.folder;
   try {
     const d = await api("/api/runs", "POST", body);
     tick(d.id); state.recent = d.experiment || state.recent; if (d.experiment) { state.open.add(d.experiment); state.closed.delete(d.experiment); }
     saveView();
-    form = null; $("setup").hidden = true; $("setup").replaceChildren(); closePicker();
+    form = null; $("setup").hidden = true; $("setup").replaceChildren();
     setTab("charts");
     await refresh(true);
   } catch (e) { b.disabled = false; showErrors([[e.message]]); }
-}
-
-// ================================================ picker: choose modules to run in place of others
-function openPicker() {
-  const back = $("picker"); back.hidden = false;
-  const errs = {};
-  const q = el("input", { class: "input", type: "search", placeholder: "Find a module, for example debt", style: "width:18rem", "aria-label": "Find a module" });
-  const body = el("div", { class: "modal-body" });
-  const count = el("p", { class: "summary", "aria-live": "polite" });
-  const addBtn = el("button", { class: "btn primary", type: "button", onclick: addPicked });
-  const allBtn = el("button", { class: "btn", type: "button" });
-  const note = el("p", { class: "summary muted", "aria-live": "polite" });
-  const matches = () => { const t = q.value.trim().toLowerCase(); return CAT.optional.filter(m => !m.error && (!t || (m.name + " " + modName(m.name) + " " + modLine(m.name)).toLowerCase().includes(t))); };
-  const free = () => matches().filter(m => !form.optional.has(m.name));
-  // Two modules that run in place of the same module cannot run together, so Select all
-  // keeps the first of them and leaves the others out.
-  const clashes = (m, names) => (m.replaces || []).length && names.find(o => o !== m.name && (MODS[o].replaces || []).some(r => m.replaces.includes(r)));
-  const allPicked = ms => ms.some(m => form.pick.has(m.name)) && ms.every(m => form.pick.has(m.name) || clashes(m, [...form.pick, ...form.optional]));
-  allBtn.addEventListener("click", () => {
-    const ms = free();
-    if (allPicked(ms)) { for (const m of ms) form.pick.delete(m.name); note.textContent = ""; draw(); return; }
-    const left = [];
-    for (const m of ms) {
-      if (form.pick.has(m.name)) continue;
-      const other = clashes(m, [...form.pick, ...form.optional]);
-      if (other) left.push(modName(m.name)); else form.pick.add(m.name);
-    }
-    note.textContent = left.length ? `${left.length} left out because another module already runs in place of the same module: ${left.join(", ")}.` : "";
-    draw();
-  });
-  const draw = focusId => {
-    const keep = body.scrollTop, t = q.value.trim().toLowerCase();
-    const grpTitles = [["instead", "Run in place of a module"], ["rule", "Add a rule"], ["measure", "Measure only. Changes no results."]];
-    body.replaceChildren(...grpTitles.flatMap(([gk, title]) => {
-      const ms = CAT.optional.filter(m => optGroup(m) === gk && (!t || (m.name + " " + modName(m.name) + " " + modLine(m.name)).toLowerCase().includes(t)));
-      if (!ms.length) return [];
-      return [el("h3", { text: `${title} (${ms.length})` }), el("div", { class: "ptiles" }, ms.map(m => {
-        const on = form.optional.has(m.name), picked = form.pick.has(m.name), id = "pk-" + m.name;
-        const box = el("input", { type: "checkbox", class: "tick", id, disabled: on || null, "aria-describedby": errs[m.name] ? id + "-err" : null,
-          onchange: e => {
-            delete errs[m.name];
-            if (e.target.checked) {
-              const conflict = (m.replaces || []).length && [...form.pick].find(o => (MODS[o].replaces || []).some(r => m.replaces.includes(r)));
-              if (conflict) { errs[m.name] = `${modName(conflict)} already runs in place of ${modName(m.replaces[0])}. Untick it first.`; }
-              else form.pick.add(m.name);
-            } else form.pick.delete(m.name);
-            draw(id);
-          } });
-        box.checked = picked || on;
-        return el("label", { class: "ptile" + (picked ? " picked" : "") + (on ? " added" : "") + (errs[m.name] ? " has-err" : ""), for: id },
-          el("div", { class: "img" }, m.image ? el("img", { src: m.image, alt: "", loading: "lazy", onerror: e => e.target.remove() }) : null), box,
-          el("div", { class: "t" }, modName(m.name), on ? el("span", { class: "on", text: " · Added" }) : null),
-          el("div", { class: "l", text: modLine(m.name) }),
-          errs[m.name] ? el("p", { class: "err", id: id + "-err", text: errs[m.name] }) : null);
-      }))];
-    }));
-    if (!body.children.length) body.append(el("p", { class: "muted", style: "padding:1rem 0", text: "No module matches." }));
-    const n = form.pick.size;
-    count.textContent = n ? `${n} selected` : "None selected";
-    addBtn.textContent = n === 1 ? "Add 1 module" : `Add ${n} modules`; addBtn.disabled = !n;
-    const ms = free();
-    allBtn.textContent = allPicked(ms) ? "Clear selection" : t ? `Select all ${ms.length} shown` : "Select all";
-    allBtn.disabled = !ms.length;
-    body.scrollTop = keep;
-    if (focusId && $(focusId)) $(focusId).focus({ preventScroll: true });
-  };
-  q.addEventListener("input", () => { note.textContent = ""; draw(); });
-  back.replaceChildren(el("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "Replace a module" },
-    el("div", { class: "modal-head" }, el("h2", { text: "Replace a module" }), el("div", { class: "pick-tools" }, q, allBtn)),
-    body,
-    el("div", { class: "modal-foot" }, el("div", { class: "pick-count" }, count, note), el("button", { class: "btn", type: "button", text: "Close", onclick: closePicker }), addBtn)));
-  draw(); setTimeout(() => q.focus());
-}
-function closePicker() { $("picker").hidden = true; }
-$("picker").addEventListener("click", e => { if (e.target === $("picker")) closePicker(); });
-function addPicked() {
-  const names = [...form.pick];
-  for (const name of names) {
-    const m = MODS[name];
-    for (const o of [...form.optional]) if ((MODS[o].replaces || []).some(r => (m.replaces || []).includes(r))) form.optional.delete(o);
-    form.optional.add(name);
-  }
-  form.pick.clear(); closePicker(); form.view = "cards"; renderSetup();
-  const cards = names.map(n => $("card-" + n.replace(/\W/g, "-"))).filter(Boolean);
-  if (cards[0]) cards[0].scrollIntoView({ block: "center" });
-  cards.forEach(flash);
 }
 
 
@@ -1784,7 +1926,7 @@ async function startExperiment() {
     store("exp:" + expId, { base: byId(base.id) ? base.id : null, cols: form.cols });
     setTicks(d.ids || []); state.recent = expId; state.open.add(expId);
     saveView();
-    form = null; $("setup").hidden = true; $("setup").replaceChildren(); closePicker();
+    form = null; $("setup").hidden = true; $("setup").replaceChildren();
     setTab("experiment");
     await refresh(true);
   } catch (e) {
@@ -1848,7 +1990,6 @@ document.addEventListener("keydown", e => {
     $("tip").hidden = true;
     if (!$("confirm").hidden) $("confirm").hidden = true;
     else if (!pop.hidden) closePop();
-    else if (!$("picker").hidden) closePicker();
     else if (!$("setup").hidden) requestCancel();
     else if (MS.fig) { MS.fig = null; renderMap(); }
     return;
