@@ -179,7 +179,8 @@ def starting_ledger(seed=0, count=None, industries=None, sectors=None, start=Non
     arms = ind_table.draw_arms(tab, ind, np.random.default_rng([seed, 117]))
     sab = Sabotage()
     shared = {"workforce": employees.sum() / (1 - start["unemployment"]),
-              "workforce_growth": start["growth"], "perm_sector": 0.0, "perm_nation": 0.0,
+              "workforce_growth": start["growth"], "hiring_growth": start["growth"],
+              "perm_sector": 0.0, "perm_nation": 0.0,
               "us_employee": 1.0}         # the sizes are counts of Census employees (greenfield.us_employee)
     sector_of = np.arange(industries) % int(sectors) if sectors is not None else tab.sector_of
     return Ledger(employees=employees, epe=sab.normal_markup, risk=2.0,

@@ -5091,6 +5091,88 @@ def check_same_year_and_post_change_taxes():
           f"shortfalls (finance holds {fin_share:.1%} of corporate public debt).")
 
 
+def check_hiring_and_workforce_growth():
+    """Unemployed people leaving the working population lower `workforce_growth` and the workforce count without
+    lowering `hiring_growth`, firms' hiring rates, regular public services or the policy-rate benchmark."""
+    import registry
+    from stage2 import starting_ledger
+    from modules.sabotage import Sabotage
+    from modules.greenfield import Greenfield
+    from modules.proletarianization import Proletarianization
+    from modules.policy_rate import PolicyRate
+    from modules.privatisation import Privatisation
+
+    # 1. Above `sufficient_reserve` (u = 0.18 > 0.08): `workforce_growth` turns negative while `hiring_growth` stays
+    #    at `natural_increase` (0.01), so firms at the normal markup hire at +1%, `PolicyRate` stays at customary nrr,
+    #    and regular public employment grows by +1%.
+    class Quiet:
+        name, supplies = "quiet", ("resistance", "cohesion")
+        start = lambda self, L: {"resistance": 0.0, "cohesion": 0.0}
+        propose = lambda self, L, rng: []
+
+    def run_slump(separate):
+        W0 = 1_000.0 / 0.82
+        L = Ledger(employees=[500.0, 500.0], epe=0.10, industry=[0, 0], sector_of_industry=[0],
+                   shared={"workforce": W0, "workforce_growth": 0.01, "hiring_growth": 0.01})
+        sab = Sabotage(hold=0.0, share_gain=0.0, labour_gain=0.0, dues=np.inf)
+        gf = Greenfield(new_firm_share=0.0, census_sizes=False)
+        prol = Proletarianization(natural_increase=0.01, falls_back=0.20, sufficient_reserve=0.08,
+                                  separate_hiring_growth=separate)
+        pol = PolicyRate(established_at=-1.0, materialize=1.0, lag=0, window=1)
+        priv = Privatisation(start_part=0.10, absorb=0.0, build=0.0, release=1.0, go_on_buying=False)
+        m = Model(L, [Quiet(), sab, gf, prol, pol, priv], top=1)
+        m.step()                                        # year 1 sets next year's rates from u = 0.18
+        wg1, hg1 = L.shared["workforce_growth"], L.shared["hiring_growth"]
+        w1, pool1 = L.shared["workforce"], priv.pool
+        m.step()                                        # year 2 updates workforce, pool, policy_rate and publishes hire_small
+        w2, pool2, nrr2 = L.shared["workforce"], priv.pool, L.shared["nrr"]
+        m.step()                                        # year 3 hires at that published rate
+        return wg1, hg1, w1, w2, pool1, pool2, L.n.sum(), nrr2, L.markup().mean()
+
+    wg_on, hg_on, w1_on, w2_on, p1_on, p2_on, emp_on, nrr_on, mk_on = run_slump(True)
+    wg_off, hg_off, _, _, p1_off, p2_off, emp_off, nrr_off, _ = run_slump(False)
+    assert wg_on < -0.009 and np.isclose(hg_on, 0.01, rtol=1e-12)
+    assert np.isclose(w2_on, w1_on * (1.0 + wg_on), rtol=1e-12)
+    assert np.isclose(p2_on, p1_on * 1.01, rtol=1e-12) and p2_off < p1_off
+    assert np.isclose(emp_on, 1_000.0 * 1.01 ** 3, rtol=1e-12) and emp_off < 1_000.0 * 1.01 ** 2
+    assert np.isclose(nrr_on, 0.05, rtol=1e-12) and nrr_off > 0.05
+    assert np.isclose(mk_on, 0.10, rtol=1e-12)
+
+    # 2. Below `sufficient_reserve` (u = 0.04 < 0.08): `back == 0` and `draw > 0`, so both rates equal `b + draw / W_next`.
+    L_low = Ledger(employees=[480.0, 480.0], epe=0.10, industry=[0, 0], sector_of_industry=[0],
+                   shared={"workforce": 1_000.0, "workforce_growth": 0.01})
+    assert L_low.shared["hiring_growth"] == 0.01
+    prol_low = Proletarianization(natural_increase=0.01, draw_rate=0.02, sufficient_reserve=0.08)
+    sab_low = Sabotage(hold=0.0, share_gain=0.0, labour_gain=0.0, dues=np.inf)
+    gf_low = Greenfield(new_firm_share=0.0, census_sizes=False)
+    m_low = Model(L_low, [sab_low, gf_low, prol_low], top=1)
+    m_low.step()
+    assert L_low.shared["hiring_growth"] > 0.015
+    assert np.isclose(L_low.shared["hiring_growth"], L_low.shared["workforce_growth"], rtol=1e-12)
+
+    # 3. In the basic + sales + proletarianization slump test, `hiring_growth` never goes negative and end employment is higher.
+    ends = {}
+    min_hg = {}
+    for separate in (True, False):
+        mods = registry.basic() + registry.make(["sales", "proletarianization"])
+        next(x for x in mods if x.name == "proletarianization").separate_hiring_growth = separate
+        m3 = Model(starting_ledger(0, 2000), mods, seed=0)
+        start_emp = float(m3.L.n.sum())
+        hgs = []
+        for _ in range(40):
+            m3.step()
+            hgs.append(m3.L.shared["hiring_growth"])
+        ends[separate] = float(m3.L.n.sum()) / start_emp
+        min_hg[separate] = min(hgs)
+    assert min_hg[True] >= 0.01 - 1e-12 and min_hg[False] < 0.0
+    assert ends[True] > ends[False] * 1.15
+    print(f"60. Workforce count and hiring rate: at 18% unemployment `workforce_growth` falls to {wg_on:+.2%} while "
+          f"`hiring_growth` stays at {hg_on:+.2%}, so firms hire at +1.0% (employment {emp_on:,.1f} against {emp_off:,.1f} "
+          f"when coupled), regular public jobs grow +1.0% and nrr stays {nrr_on:.3f} (against {nrr_off:.3f}); at 4% "
+          f"unemployment both equal {L_low.shared['hiring_growth']:+.2%}; over 40 slump years end employment rises from "
+          f"{ends[False]:.2f} to {ends[True]:.2f} of the start.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -5151,4 +5233,5 @@ if __name__ == "__main__":
     check_bought_and_closed()
     check_orthodox()
     check_same_year_and_post_change_taxes()
-    print("All fifty-nine checks passed.")
+    check_hiring_and_workforce_growth()
+    print("All sixty checks passed.")

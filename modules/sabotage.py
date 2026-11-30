@@ -8,12 +8,12 @@ own conditions, and unemployment and the capitalist share of income are totals t
 
 The rule has six parts, each tied to a passage of the book (see modules.md):
   1. Earnings come from a markup.
-  2. Where an industry is not concentrated, growth of capacity beyond the growth of the
-     working population wears the markup down (sellers undercut each other). The growth
-     counted is the hiring that firms set out to do, so the markup also wears down when
-     firms seek more people than there are and bid against each other for them. Where hiring
-     falls short of the growth of the working population, unorganised sellers recover only up
-     to the normal markup (setting undercut_to_normal, on; chapter 12, "Is free competition
+  2. Where an industry is not concentrated, growth of capacity beyond the normal pace of hiring
+     (`hiring_growth`: natural increase plus people drawn into wage work) wears the markup down
+     (sellers undercut each other). The growth counted is the hiring that firms set out to do, so
+     the markup also wears down when firms seek more people than there are and bid against each
+     other for them. Where hiring falls short of `hiring_growth`, unorganised sellers recover only
+     up to the normal markup (setting undercut_to_normal, on; chapter 12, "Is free competition
      free of power?").
   3. Small firms expand while the markup is above the normal level and cut back below it.
   4. Where firms that act together hold an industry, the other firms' extra hiring is barred and the
@@ -155,7 +155,7 @@ class Sabotage:
         return n, held, markup
 
     def hiring(self, L, held, markup, held_rise, dominant_markup=None):
-        g = L.shared["workforce_growth"]
+        g = L.shared["hiring_growth"]
         # the normal markup moves with the normal rate of return (another module); the number is 1 without it
         excess = markup - self.normal_markup * L.accounts.get("policy_rate_markup", 1.0)
         unbarred = L.accounts.get("protection_open", 1.0)   # part of each industry not under a protection (another module); 1 without it
@@ -245,7 +245,7 @@ class Sabotage:
         L.add_attribute(CONCERT, acts_with, 0.0, owner=self.name)
         small, dominant = self.hiring(L, held, markup, np.zeros_like(markup))
         return {"hire_small": small, "hire_dominant": dominant, "entry_open": 1 - held,
-                "industry_growth": np.full(markup.size, L.shared["workforce_growth"]),
+                "industry_growth": np.full(markup.size, L.shared["hiring_growth"]),
                 **self.readouts(L, n, held, member, acts_with)}
 
     def propose(self, L, rng):
@@ -261,7 +261,7 @@ class Sabotage:
         self.bodies += [Publish(key, value, self.name) for key, value in self.readouts(L, n, held, member, acts_with).items()]
         if dues.sum() > 0:
             self.bodies.append(Transfer(DUES, payer=dues, receiver=WAGE_EARNERS, source=self.name))
-        g, u = L.shared["workforce_growth"], L.accounts["unemployment"]
+        g, u = L.shared["hiring_growth"], L.accounts["unemployment"]
         # Part 2 works on the hiring that firms set out to do. In a year when they sought more people than the
         # working population held, they hired fewer than they sought, and they bid against each other for them.
         growth = L.accounts.get("industry_sought", L.accounts["industry_growth"])

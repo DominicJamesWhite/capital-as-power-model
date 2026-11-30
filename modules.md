@@ -1853,7 +1853,7 @@ A firm that closes takes with it the debts it is owed, as it takes the debt it o
 
 When a check fails, the core stops the run. The message gives the year, what does not balance, the module that caused it and the gap. The core allows a gap only as large as rounding by the computer: one part in a thousand million of the amounts compared. For a sum over firms the amounts are never taken as less than all income in the year. For example, in a year with an income of 100,000, a debt repaid in full may leave 0.0001 owed, and no more.
 
-**The checks.** `checks.py` runs fifty-nine tests of the bookkeeping. All must pass. The table lists some of them.
+**The checks.** `checks.py` runs sixty tests of the bookkeeping. All must pass. The table lists some of them.
 
 | Check | What it tests |
 |---|---|
@@ -1889,6 +1889,7 @@ When a check fails, the core stops the run. The message gives the year, what doe
 | 56. Money stocks and bank credit | Over 25 years with every module from 3,000 firms, total money across firms, wage earners, non-bank owners and parties changes each year only by bank deposits created less bank deposits extinguished by cash repayments, while corporate write-offs leave open lenders' deposit funding intact. Doubling sales alone adds no debt; a bank credit stop cuts its borrower's bank equipment loan to zero and leaves jobs unpaid; non-bank household loans create no deposits; and the core stops unbacked scaling or founding of money. |
 | 57. Bought and closed in one year | When a buyer or a target closes in the same year, the core drops the purchase from mergers, whole-firm sales, forced barrier spin-offs and cross-border acquisitions or sell-backs, so no closing firm's employees or debt are both closed and kept alive, nobody pays for a firm that closes, and closed foreign holdings are not counted as local absorptions. |
 | 59. Same-year receipts and post-change taxes | Firms lend public-debt interest and wage-earner payments received in the same year, corporate taxes apply to realized pre-tax profit after the year's changes and pre-tax business charges with zero shortfall, extreme government insolvency settles in closed form, and full-model runs pass with zero government or corporate-tax shortfalls. |
+| 60. Workforce count and hiring rate | When unemployment exceeds `sufficient_reserve`, people leaving the working population lower `workforce_growth` and the workforce count while `hiring_growth` stays at natural increase, so firms at the normal markup keep hiring, regular public services keep growing and the policy-rate benchmark does not jump; below `sufficient_reserve` both rates include the people drawn in. |
 
 ---
 
@@ -4183,19 +4184,19 @@ These sources give no rule for how fast people are drawn in, and no rates.
 4. **Popular resistance holds back the drawing.** Popular resistance is a number between 0 and 1 for how strongly the population pushes back. The resistance module publishes it. The part of the drawing held back is twice that number, and never more than 1.
 5. **It plans how many people to draw in next year.** The plan is 2 per cent of the people outside wage work, times the number of step 3, times one minus the part held back in step 4.
 6. **People leave wage work when unemployment is high.** When unemployment is above 8 per cent, the module plans for a fifth of the people out of work beyond that level to leave the working population next year. They join the people outside wage work and can be drawn in again.
-7. **It sets next year's growth of the working population.** The rate is the natural increase, plus the planned drawing, minus the planned leaving, each measured as a part of the working population. In the first year of a run the starting rate of 1.7 per cent still applies. The module counts the people that rate adds beyond natural increase as drawn from outside wage work.
+7. **It sets two shared rates for next year.** `workforce_growth` is the natural increase, plus the planned drawing, minus the planned leaving, each measured as a part of the working population; the green-field and armed-forces modules read it to update the count of people in the working population. `hiring_growth` is the natural increase plus the planned drawing, without subtracting the people leaving; the sabotage, policy-rate and privatisation modules read it as the normal pace at which firms hire and regular public services grow, so unemployed people leaving the working population do not make operating firms dismiss employees or undercut prices. In the first year of a run the starting rate of 1.7 per cent still applies to both, and the module counts the people that rate adds beyond natural increase as drawn from outside wage work.
 8. **Drawing people in weakens the largest firms' ability to act together.** Module 7, which chooses between buying firms and raising prices, keeps a number called cohesion for how far the top 100 firms are able to act together. This module publishes a number that module 7 multiplies into cohesion. It is 1 divided by the sum of 1 and 40 times the planned drawing, where the drawing is measured as a part of the working population. It is 1 when nobody is drawn in.
 9. **It reports** the numbers listed below.
 
-The module adds no firm and changes no firm. It acts only through the growth rate of the working population and through cohesion.
+The module adds no firm and changes no firm. It acts only through `workforce_growth`, `hiring_growth` and cohesion.
 
 **An example.** The working population is 30 million, and 30 million people live outside wage work. Unemployment is 5 per cent and popular resistance is 0.
 
 - The number of step 3 is 1 − 5 ÷ 8 = 0.375.
 - The plan is 0.02 × 0.375 × 30 million = 225,000 people, which is about 0.75 per cent of the working population.
-- Next year's growth of the working population is about 1 + 0.75 = 1.75 per cent.
+- Next year's growth of the working population and pace of hiring are both about 1 + 0.75 = 1.75 per cent.
 - The number for cohesion is about 1 ÷ (1 + 40 × 0.0075) = 0.77, so cohesion is about a quarter lower than it would otherwise be.
-- If unemployment were 12 per cent, nobody would be drawn in, and 0.2 × (12 − 8) = 0.8 per cent of the working population would leave wage work.
+- If unemployment were 12 per cent, nobody would be drawn in, and 0.2 × (12 − 8) = 0.8 per cent of the working population would leave wage work: `workforce_growth` would be 1 − 0.8 = 0.2 per cent while `hiring_growth` stayed at 1 per cent.
 
 ### Settings
 
@@ -4208,12 +4209,13 @@ The module adds no firm and changes no firm. It acts only through the growth rat
 | `stall` | 2.0 | The part of the drawing held back for each unit of popular resistance | This model's own choice |
 | `falls_back` | 0.2 | The part of the people out of work beyond `sufficient_reserve` who leave the working population in a year. 0 switches this off. | This model's own choice |
 | `loosen` | 40.0 | How strongly the drawing lowers cohesion. 0 switches this off. | This model's own choice |
+| `separate_hiring_growth` | `True` | Keep `hiring_growth` at natural increase plus drawing in (`False` couples it to `workforce_growth`, for comparisons) | This model's own choice |
 
 ### What it reads from other modules and what it gives them
 
 It reads `unemployment`, which the core publishes, and `resistance` from the resistance module (module 8). The core is the part of the code in `core.py` that keeps the list of firms and does the bookkeeping.
 
-It sets the growth rate of the working population, which is one number shared by the whole model. Every module that uses that rate then uses the rate this module has set.
+It sets `workforce_growth` (for the count of people in the working population) and `hiring_growth` (for the pace at which firms hire and regular public services grow), both shared through `L.shared`.
 
 It publishes seven numbers.
 

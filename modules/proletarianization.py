@@ -29,11 +29,17 @@ inside the model: the people left to be drawn in.
   6. Falling back. When unemployment is above the threshold, a part of the people out of work
      beyond the threshold is planned to leave the working population in the following year and
      live outside wage work. They can be drawn in again later.
-  7. The rate. The module sets the growth rate of the working population for the following
-     year. It is the natural increase, plus the planned drawing in, minus the planned falling
-     back, both as parts of the working population. The other modules read that rate exactly as
-     they read the typed-in setting. In the first year of a run the typed-in rate still applies,
-     and the module counts the people it adds as drawn from outside wage work.
+  7. Two rates. The module sets two shared rates for the following year:
+       - `workforce_growth` is the natural increase, plus the planned drawing in, minus the
+         planned falling back, both as parts of the working population. The green-field and
+         armed-forces modules read it to update the count of people in the working population.
+       - `hiring_growth` is the natural increase plus the planned drawing in, without subtracting
+         the people falling back. The sabotage, policy-rate and privatisation modules read it as
+         the normal pace at which employment and regular public services expand, so unemployed
+         people leaving the working population do not make operating firms dismiss workers or
+         undercut prices.
+     In the first year of a run the starting rate still applies to both, and the module counts
+     the people it adds beyond natural increase as drawn from outside wage work.
   8. Loosening. The module publishes a number that module 7 (the module that chooses between
      buying firms and raising prices) multiplies into the cohesion of dominant capital (the 100
      largest firms). The number is 1 divided by (1 plus a weight times the year's planned
@@ -163,7 +169,7 @@ class Proletarianization:
     }
 
     def __init__(self, start_outside=1.0, natural_increase=0.010, draw_rate=0.02, sufficient_reserve=0.08,
-                 stall=2.0, falls_back=0.2, loosen=40.0):
+                 stall=2.0, falls_back=0.2, loosen=40.0, separate_hiring_growth=True):
         self.start_outside = start_outside            # people outside wage work at the start, for each person in the working population (this model's own choice; "half" is taken from two sentences about the world and South Africa near 2000, which say nothing about the country or the starting year of a run)
         self.natural_increase = natural_increase      # yearly growth of both populations by births over deaths, used only without the ages module (no source)
         self.draw_rate = draw_rate                    # part of the people outside wage work drawn in during a year when nobody is out of work and nothing slows the drawing (no source)
@@ -171,6 +177,7 @@ class Proletarianization:
         self.stall = stall                            # part of the drawing stopped per unit of popular resistance (no source)
         self.falls_back = falls_back                  # part of the people out of work beyond `sufficient_reserve` who leave the working population in a year (no source); 0 switches falling back off
         self.loosen = loosen                          # fall in the cohesion of dominant capital per unit of yearly drawing, measured as a part of the working population (no source); 0 switches the loosening off
+        self.separate_hiring_growth = separate_hiring_growth  # True: `hiring_growth` keeps natural increase plus drawing in (`b + draw / W_next`); False: legacy `workforce_growth` for both
         self.outside = 0.0                            # people outside wage work, counted in employees
         self.first = 0.0                              # people outside wage work at the start, grown by natural increase: what it would be had nobody been drawn in
 
@@ -203,6 +210,7 @@ class Proletarianization:
         draw = self.draw_rate * drive * (1 - barrier) * self.outside
         back = self.falls_back * max(0.0, u - self.sufficient_reserve) * W
         rate = b + (draw - back) / W_next                                             # part 7
+        hiring_rate = b + draw / W_next if self.separate_hiring_growth else rate
 
         out = {"outside_population": self.outside / (self.outside + W_next),            # part 9
                "proletarianization_drive": drive,
@@ -211,5 +219,6 @@ class Proletarianization:
                "falling_back_rate": back / W_next,
                "workforce_growth_made": rate,
                "breadth_cohesion": 1.0 / (1.0 + self.loosen * draw / W_next)}           # part 8
-        return [Set("workforce_growth", float(rate), self.name)] + \
+        return [Set("workforce_growth", float(rate), self.name),
+                Set("hiring_growth", float(hiring_rate), self.name)] + \
                [Publish(key, float(value), self.name) for key, value in out.items()]

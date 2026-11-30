@@ -188,7 +188,7 @@ class PolicyRate:
         self.customary = L.shared["nrr"]
         index = self.power_index(L, self.customary)
         return {"policy_rate": self.customary, "policy_rate_force": 0.0,
-                "policy_rate_employment_growth": L.shared["workforce_growth"], "policy_rate_markup": 1.0,
+                "policy_rate_employment_growth": L.shared["hiring_growth"], "policy_rate_markup": 1.0,
                 "policy_rate_power_index": index, "policy_rate_power_index_customary": index}
 
     def propose(self, L, rng):
@@ -206,7 +206,7 @@ class PolicyRate:
             self.force = min(1.0, self.force + 1.0 / self.materialize)
 
         # part 3: the rate follows the growth of employment of five years earlier
-        usual = L.shared["workforce_growth"]
+        usual = L.shared["hiring_growth"]
         past = self.growth[:-self.lag] if self.lag else self.growth
         lagged = float(np.mean(past)) if past else usual
         rate = float(np.clip(self.customary + self.slope * self.force * (lagged - usual),

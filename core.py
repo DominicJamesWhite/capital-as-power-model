@@ -709,9 +709,11 @@ class Ledger:
             sector_of_industry = industries.sector_of
         self.sector_of = np.array(sector_of_industry, dtype=int)
         self.shared = {"nrr": 0.05, "wage": 1.0, "workforce": float(self.n.sum()),
-                       "workforce_growth": 0.0}
+                       "workforce_growth": 0.0, "hiring_growth": 0.0}
         if shared:
             self.shared.update(shared)
+            if "hiring_growth" not in shared and "workforce_growth" in shared:
+                self.shared["hiring_growth"] = self.shared["workforce_growth"]
         self.accounts = {}
         self.extra = {}          # added per-firm attributes, by name
         self.extra_default = {}
@@ -1199,6 +1201,7 @@ CORE_FIGURES = {
     "wage": ("Wage", "number", "The wage at the start is 1."),
     "workforce": ("Working population", "number", ""),
     "workforce_growth": ("Growth of the working population", "rate", ""),
+    "hiring_growth": ("Pace of hiring", "rate", "Natural increase of the working population plus people drawn into wage work."),
     "nrr": ("Normal rate of return", "rate", ""),
     "perm_sector": ("Opening of the sector boundary", "index", "How freely the top 100 can buy outside their industry but inside their sector."),
     "perm_nation": ("Opening of the national boundary", "index", "How freely the top 100 can buy anywhere in the country."),
@@ -1206,8 +1209,8 @@ CORE_FIGURES = {
 # Numbers in CORE_FIGURES that are not readouts: where each comes from.
 CORE_FIGURES_ELSEWHERE = {"inflation": "workbench", "mergers_against_hiring": "workbench", "da": "accounts",
                           "concentration": "accounts", "wage_earners_net": "accounts", "wage": "shared",
-                          "workforce": "shared", "workforce_growth": "shared", "nrr": "shared",
-                          "perm_sector": "shared", "perm_nation": "shared"}
+                          "workforce": "shared", "workforce_growth": "shared", "hiring_growth": "shared",
+                          "nrr": "shared", "perm_sector": "shared", "perm_nation": "shared"}
 FIGURE_UNITS = ("share", "rate", "times", "index", "number")
 
 

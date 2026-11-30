@@ -347,7 +347,7 @@ class Privatisation:
 
     def propose(self, L, rng):
         A = L.accounts
-        W, g = L.shared["workforce"], L.shared["workforce_growth"]
+        W, g = L.shared["workforce"], L.shared["hiring_growth"]
         K = L.cap()
         weight = takers(L)
         employed, held = L.n.sum(), float(weight.sum())
