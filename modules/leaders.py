@@ -2,32 +2,32 @@
 
 THE RULE IN PLAIN WORDS
 
-Without this module every firm in an industry has the same markup. This module sorts the
-firms into 8 groups by size and lets the markups of the groups differ inside each industry.
+Without this module every firm in an industry has the same markup. This module gives each
+firm a standing by how far it sets its price with others, and lets the markups of firms of
+different standing differ inside each industry.
 It never changes the earnings of an industry as a whole. It only moves earnings between the
 large and the small firms of the same industry.
 
-  1. Eight size groups. The top group is dominant capital, the 100 largest firms by
-     capitalization. Dominant capital is the book's name for the largest firms, whose owners
-     hold most of the power. The 7 groups below are cut off at fixed fractions of the
-     capitalization of the smallest firm in the top group. Each firm has a standing: 0 in the
-     bottom group, 1 in the top group, and even steps between.
+  1. Standing. Each firm's standing is its concert, from 0 to 1: the part of its industry with
+     which it sets its price (core.concert_of, from the bodies of the sabotage module). A member
+     of a body that holds the whole industry stands at 1; a small firm alone stands near 0. No
+     firm stands higher because of its rank or its size against other firms.
   2. Leading a rise. When the average price of an industry rose over the last year, the module
-     treats the larger firms as having led the rise and the smaller firms as having followed
-     late and in part. It sets how much higher a top-group firm's markup is than a bottom-group
-     firm's, in proportion to the rate at which the industry's price rose. This is the book's
+     treats the firms that act together as having led the rise and the firms alone as having
+     followed late and in part. It sets how much higher the markup of a firm of standing 1 is
+     than that of a firm of standing 0, in proportion to the rate at which the industry's price rose. This is the book's
      differential markup: one markup divided by another. Each step of standing multiplies the
      markup by the same factor, so every firm keeps a part of its own markup however fast prices
      rise. The difference lasts only while the price goes on rising. When the rise slows, the
      difference shrinks and the large firms give back what they gained.
   3. Holding against a fall. When the average price of an industry fell over the last year,
-     the module treats the larger firms as keeping their prices and the smaller firms as cutting
-     theirs. It sets the difference between the price of a top-group firm and the price of a
-     bottom-group firm equal to a part of the fall. A firm that keeps its price above the
+     the module treats the firms that act together as keeping their prices and the firms alone as
+     cutting theirs. It sets the difference between the price of a firm of standing 1 and the
+     price of a firm of standing 0 equal to a part of the fall. A firm that keeps its price above the
      falling price of its industry loses employees that year, in proportion to how far it
      keeps its price up.
 
-The module reads prices, markups, employees and capitalization from the list of firms. It
+The module reads prices, markups, employees and each firm's concert from the list of firms. It
 remembers the average price of each industry from the year before. It reads no number that
 another module publishes.
 
@@ -73,18 +73,21 @@ WHAT IT IS BASED ON
     income". The module moves earnings between firms and leaves the total of each industry
     unchanged.
 
+  - Nitzan (1992, chapter 9) also says that the gains of smaller firms "are derived gains, crucially
+    dependent on the inflation consensus among the large firms", and Means's administered prices are
+    "typical of concentrated industries". The module reads both as a matter of acting together: the
+    standing is the firm's concert. The thesis ranked firms by assets, after the fact.
+
 RULES MADE FOR THIS MODEL
 
 The literature gives the direction of each effect and no rates. It does not say how much of
 the differential markup of large firms comes from inside industries and how much from the
-industries they are in. Every number below is this model's own choice, except one: the
-cut-offs of the 8 groups keep the proportions of the thesis (5, 10, 25, 50, 100 and 250
-million dollars against 1 billion). The book gives no rule for these:
+industries they are in. Every number below is this model's own choice. The book gives no rule
+for these:
 
   - The large firms of an industry get no advantage when prices are still, because no passage
     supports a figure for one.
-  - The top group is the 100 largest firms.
-  - The groups are even steps of standing apart, and each step multiplies the markup by the
+  - The standing is the firm's concert, and each unit of standing multiplies the markup by the
     same factor.
   - The rule uses the price of each industry. The thesis compared markups with the general rate
     of inflation in manufacturing.
@@ -103,12 +106,12 @@ for. The premium is above 1 for a firm that stands above the average of its indu
 The size premium is one of the three parts of the markup that hold the same buyers. The other
 two are the premiums of the protections and wants modules. The markup counts only the largest
 of the three, so they do not add up (see "How modules share a quantity" in modules.md). The
-module does not measure or remove the differences that other modules leave between the size
-groups of an industry. For example, the lead that the stagflation module gives the 100 largest
-firms stays in place beside this module's premium.
+module does not measure or remove the differences that other modules leave between the firms
+of an industry. For example, the lead that the stagflation module gives firms that act in concert
+stays in place beside this module's premium.
 """
 import numpy as np
-from core import Scale, SetComponent, Publish, top_positions, HOLD_ON_BUYERS
+from core import Scale, SetComponent, Publish, concert_of, HOLD_ON_BUYERS
 
 SIZE = "size premium"    # this module's part of the markup. It is one of the three parts that hold the same buyers ("hold on buyers"), a rule made for this model
 
@@ -118,28 +121,20 @@ class Leaders:
     reads = ()
     supplies = ("leader_premium",)
     figures = {                   # what the workbench calls each published number: label, unit, note
-        'leader_premium': ('Markup gap by firm size', 'share', "Gap between the markups of the largest and smallest firms of an industry, as a part of the industry's markup."),
+        'leader_premium': ('Markup gap by concert', 'share', "Gap between the markups of firms of standing 1 and 0 in an industry, as a part of the industry's markup."),
     }
 
-    # The cut-offs of the eight size groups in Nitzan (1992, chapter 9), each as a fraction of
-    # the cut-off of the top group: 5, 10, 25, 50, 100 and 250 million dollars against 1 billion.
-    # Their use here is a rule made for this model. The thesis reports them as the asset classes, in dollars,
-    # of one statistical report on manufacturing firms from 1973 to 1988. It does not give them as proportions
-    # of the size of the 100th largest firm, and the rule measures size by capitalization.
-    CUTOFFS = np.array([0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 1.0])
-
-    def __init__(self, lead=4.0, hold=1.0, volume_cost=0.5, top=100, levels_others=False):
-        self.lead = lead                # how much higher a top-group firm's markup is than a bottom-group firm's, per unit of
+    def __init__(self, lead=4.0, hold=1.0, volume_cost=0.5, levels_others=False):
+        self.lead = lead                # how much higher the markup of a firm of standing 1 is than of a firm of standing 0, per unit of
                                         # yearly rise in the industry's price (4 means 40 per cent higher when its price
                                         # rises 10 per cent a year)
-        self.hold = hold                # part of a fall in the industry's price that a top-group firm does not follow
+        self.hold = hold                # part of a fall in the industry's price that a firm of standing 1 does not follow
         self.volume_cost = volume_cost  # employees lost per unit of price kept above the industry's falling price
                                         # for a small gap (the same figure as the cost of a price rise in the sabotage module)
-        self.top = top                  # the top group is this many of the largest firms
         self.levels_others = levels_others   # a switch for comparisons, off unless a run asks for it.
                                         # Off: the module sets its own difference and leaves alone the differences that other
-                                        # modules left between the size groups of an industry. On: the premium also cancels
-                                        # the difference by size in the parts of the markup that multiply together.
+                                        # modules left between the firms of an industry. On: the premium also cancels
+                                        # the difference by standing in the parts of the markup that multiply together.
         self.last_price = None          # average price of each industry a year ago
 
     def start(self, L):
@@ -147,10 +142,8 @@ class Leaders:
         return {"leader_premium": 0.0}
 
     def standing(self, L):
-        """0 for the bottom size group, 1 for the top group, in seven even steps."""
-        K = L.cap()
-        threshold = K[top_positions(K, np.arange(len(L)), self.top)].min()
-        return np.searchsorted(self.CUTOFFS * threshold, K, side="right") / float(self.CUTOFFS.size)
+        """Each firm's concert, from 0 to 1: the part of its industry with which it sets its price."""
+        return concert_of(L)
 
     def propose(self, L, rng):
         k, ind, n = L.sector_of.size, L.ind, L.n
@@ -170,17 +163,17 @@ class Leaders:
         s_mean = np.bincount(ind, n * s, k) / safe
         ds = s - s_mean[ind]                                     # standing against the industry's average
         spread = np.bincount(ind, n * ds * ds, k)
-        mixed = spread > 1e-9 * safe                             # industries that hold more than one size group
+        mixed = spread > 1e-9 * safe                             # industries whose firms differ in standing
 
-        # The rule sets the differential markup of the book: the markup of a top-group firm divided by the
-        # markup of a bottom-group firm, less 1. Leading a rise and holding against a fall each add to it.
+        # The rule sets the differential markup of the book: the markup of a firm of standing 1 divided by the
+        # markup of a firm of standing 0, less 1. Leading a rise and holding against a fall each add to it.
         led = self.lead * np.maximum(rise, 0.0)
         held = self.hold * np.maximum(-rise, 0.0) * (1 + M) / M
         want = np.where(mixed, led + held, 0.0)
         held = np.where(mixed, held, 0.0)
 
         # The module sets its own part of the markup and nothing else. Each step of standing multiplies the
-        # markup by the same factor, so a top-group firm's markup is (1 + want) times a bottom-group firm's.
+        # markup by the same factor, so a firm of standing 1 has (1 + want) times the markup of a firm of standing 0.
         # The module then scales the premiums so that the industry's earnings do not change. The firms above
         # the industry's average gain what the firms below it lose. Every firm keeps a part of its own markup.
         log_ratio = np.log1p(want)

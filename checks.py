@@ -1600,26 +1600,31 @@ def check_no_earnings():
 
 
 def check_leaders():
-    """The price leaders module sets the ratio of a top-group firm's markup to a bottom-group firm's, keeps
-    the industry's earnings unchanged, and leaves every firm a part of its markup however fast prices rise."""
+    """The price leaders module sets the ratio of the markup of a firm of standing 1 to that of a firm of standing 0,
+    keeps the industry's earnings unchanged, and leaves every firm a part of its markup however fast prices rise. A
+    firm's standing is its concert."""
     from modules.leaders import Leaders, SIZE
-    from core import SetComponent
-    # One industry: a top firm of 900 employees, one of 60 (standing 4 in 7) and one of 3 (the bottom group).
-    # The industry's price rose by half in a year, so the top firm's markup is 1 + 4 x 0.5 = 3 times the bottom's.
+    from core import SetComponent, concert_of
+    # One industry: a firm of 900 employees that sets its price with the whole industry (standing 1), one of 60 that
+    # sets it with 4 parts in 7, and one of 3 alone, whose standing is its own share. The industry's price rose by half
+    # in a year, so a firm of standing 1 has 1 + 4 x 0.5 = 3 times the markup of a firm of standing 0.
     L = Ledger(employees=[900.0, 60.0, 3.0], epe=0.15, industry=[0, 0, 0], sector_of_industry=[0])
-    lead = Leaders(top=1)
+    L.add_attribute(CONCERT, [1.0, 4 / 7, 0.0], 0.0)
+    lead = Leaders()
     m = Model(L, [lead], top=1)
+    s = concert_of(m.L)
+    assert np.allclose(s, [1.0, 4 / 7, 3.0 / 963.0])
     rng = np.random.default_rng(0)
     lead.propose(m.L, rng)                       # the first year only remembers the price
     lead.last_price = lead.last_price / 1.5
     p = [c for c in lead.propose(m.L, rng) if isinstance(c, SetComponent) and c.name == SIZE][0].values
     r, n = m.L.stacking_markup(), m.L.n
-    assert np.isclose(p[0] / p[2], 3.0) and np.isclose(p[1] / p[2], 3.0 ** (4 / 7))
+    assert np.isclose(p[0] / p[2], 3.0 ** (s[0] - s[2])) and np.isclose(p[1] / p[2], 3.0 ** (s[1] - s[2]))
     assert np.isclose((n * r * p).sum(), (n * r).sum(), rtol=1e-12) and (p > 0).all()
     # A rise of 300 per cent in a year: the ratio is 13, and the bottom firm still keeps a part of its markup.
     lead.last_price = lead.last_price / 4.0      # the proposal was not applied, so the price is still what it was
     q = [c for c in lead.propose(m.L, rng) if isinstance(c, SetComponent) and c.name == SIZE][0].values
-    assert np.isclose(q[0] / q[2], 13.0) and q[2] > 0 and np.isclose((n * r * q).sum(), (n * r).sum(), rtol=1e-12)
+    assert np.isclose(q[0] / q[2], 13.0 ** (s[0] - s[2])) and q[2] > 0 and np.isclose((n * r * q).sum(), (n * r).sum(), rtol=1e-12)
     # A fall of 80 per cent: the firms above the industry's average standing hold their price and lose employees,
     # the others lose none, and every firm keeps some.
     lead.last_price = lead.last_price * 4.0 * 5.0
@@ -1627,8 +1632,8 @@ def check_leaders():
     f = [c for c in out if isinstance(c, Scale) and c.term == "employees"][0].factor
     h = [c for c in out if isinstance(c, SetComponent) and c.name == SIZE][0].values
     assert (f > 0).all() and (f[h > 1] < 1).all() and (f[h <= 1] == 1).all()
-    print(f"21. Price leaders: when an industry's price rises by half in a year, the top firm's markup becomes "
-          f"3 times the smallest firm's ({p[0]:.3f} and {p[2]:.3f} of their own markups), the industry earns what it "
+    print(f"21. Price leaders: when an industry's price rises by half in a year, the markup of the firm that sets its "
+          f"price with its whole industry becomes 3 times that of a firm of standing 0, and {p[0] / p[2]:.3f} times the small firm's ({p[0]:.3f} and {p[2]:.3f} of their own markups), the industry earns what it "
           f"earned, and when the price rises fourfold the ratio is 13 and the smallest firm keeps {q[2]:.3f} of its markup. When the price falls by 80 per cent, the "
           f"firms that hold their price keep {f.min():.3f} or more of their employees.")
 
