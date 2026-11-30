@@ -10,9 +10,9 @@ moves money into and out of the funds, and shares between the funds and the dire
 
   1. The listed firms are the largest by capitalization: 1 firm in every 500, and never fewer
      than the top 100. Funds buy only listed firms. A new firm is held wholly by its owners.
-  2. At the start each pension fund holds what US private plans of its kind held against the wage
-     bill, in shares (directly and through mutual funds) and in the public debt, as they held it; it
-     holds no money. Its part of the public debt comes out of what firms hold of it, so the debt keeps
+  2. At the start each fund holds the part of all firms' worth that US funds of its kind held of US
+     corporate equities, and each pension fund the part of the public debt that US plans of its kind
+     held of the marketable Treasury debt; it holds no money. Its part of the public debt comes out of what firms hold of it, so the debt keeps
      its size, and the public debt module pays it interest. Owners' funds hold the part of all
      firms' worth that US mutual funds held of all US corporate equities. Each fund's shares are the
      same part of every firm.
@@ -96,25 +96,15 @@ payroll employment (0.849, BLS, 2018): $10.4 trillion.
     retirement accounts are not in the model.
   - `dc_start_retired`: the part of the accounts that belongs to retired people at the start. No
     source was found. It is set to retired people's part of all people of 20 and over at the start.
-  - `start_db`, 0.280, and `start_dc`, 0.776: what private defined benefit and defined contribution plans
-    held at the end of 2022 ($2.92 trillion and $8.08 trillion), against the wage bill.
-  - `db_shares`, 0.352, and `dc_shares`, 0.770: the parts of those holdings in corporate equities and
-    mutual fund shares at the end of 2019 (Federal Reserve, Financial Accounts of the United States,
-    release of 11 September 2026, tables L.118.b and L.118.c: 0.253 and 0.099 of private defined benefit
-    plans' assets, and 0.243 and 0.527 of private defined contribution plans').
-  - `db_bonds`, 0.111, and `dc_bonds`, 0.036: the parts in Treasury and agency securities (the same
-    tables: 0.074 and 0.037, and 0.024 and 0.013). These start as holdings of the public debt. Corporate
-    bonds (0.186 and 0.026) and other assets have no counterpart that a fund could hold in the model,
-    and are left out.
-  - `of_in`, 0.265, and `of_out`, 0.261: what owners pay into owners' funds and take out of them in a
-    year, each as a part of what the funds held at the end of the year before. They are new sales
-    and regular redemptions of US long-term mutual funds against total net assets, averaged over
-    2010 to 2019 (Investment Company Institute, 2026 Fact Book, data tables 17, 22 and 24). The net
-    flow over those years was 0.3 per cent of holdings a year; in a run it is a result.
-  - `start_of`, 0.128: what mutual funds held of all US corporate equities in the second quarter of
-    2025 (0.167, Financial Accounts, table L.224), less the mutual fund shares that private defined
-    contribution plans held ($3.85 trillion of $98.2 trillion at the end of 2022), which are counted
-    with those plans.
+  - `start_db`, 0.0172, `start_dc`, 0.0328, and `start_of`, 0.2238: the parts of all US corporate equities
+    ($53.3 trillion) that private defined benefit plans, private defined contribution plans and mutual
+    funds held directly at the end of 2019 (Federal Reserve, Financial Accounts of the United States,
+    release of 11 September 2026, tables L.118.b, L.118.c and L.224). Individual retirement accounts hold
+    shares mostly through mutual funds, so they are in the mutual funds' part, and so are the mutual fund
+    shares of the pension plans.
+  - `db_bonds`, 0.0162, and `dc_bonds`, 0.0102: the parts of all marketable Treasury securities ($16.6
+    trillion, table L.210) that the same plans held at the end of 2019 (tables L.118.b and L.118.c). Each
+    starts as that part of all the public debt held in the model. Other bonds are left out.
 
 The flows in and out are results to set against the data. In 2022 private defined benefit plans paid
 out $207 billion more than they took in, and defined contribution plans about $5 billion more. The share
@@ -248,8 +238,7 @@ class Owners:
 
     def __init__(self, listed_one_in=500, sell_rate=0.05, control_block=0.10, db_in=0.0077, db_firms_part=0.970,
                  db_pension=0.0645, db_years=7.0, dc_in=0.0613, dc_draw=0.0886, dc_start_retired=None, of_in=0.265,
-                 of_out=0.261, start_db=0.280, db_shares=0.352, db_bonds=0.111, start_dc=0.776, dc_shares=0.770,
-                 dc_bonds=0.036, start_of=0.128,
+                 of_out=0.261, start_db=0.0172, start_dc=0.0328, start_of=0.2238, db_bonds=0.0162, dc_bonds=0.0102,
                  db_access=(0.06, 0.13, 0.36), rich_direct=0.513, rich_wage_funds=0.153, rich_profit_funds=0.47, top=100):
         self.db_access = db_access           # part of private workers with a defined benefit plan in establishments of under 100, 100 to 499 and 500 or more workers (BLS, March 2025)
         self.census_per_firm = census_new_firms()[2]   # employees of the average US firm, 1978 to 2023 (Census), as the green-field module uses it
@@ -265,12 +254,10 @@ class Owners:
         self.dc_start_retired = dc_start_retired   # part of the accounts held by retired people at the start (no source; None: their part of all people)
         self.of_in = of_in                   # what owners pay into owners' funds, as a part of their holdings (ICI, 2010 to 2019)
         self.of_out = of_out                 # what owners take out, as a part of their holdings (ICI, 2010 to 2019)
-        # what each pension fund holds at the start, as a part of the wage bill (Form 5500, 2022): the part of it in shares,
-        # directly or through mutual funds, and the part in US government and agency debt (Financial Accounts, 2019). The
-        # rest, mostly corporate bonds, has no counterpart in the model and is left out. Funds start with no money.
-        self.start_wage_shares = {DB: start_db * db_shares, DC: start_dc * dc_shares}
-        self.start_wage_bonds = {DB: start_db * db_bonds, DC: start_dc * dc_bonds}
-        self.start_parts = {DB: 0.0, DC: 0.0, OF: start_of}
+        # what each fund holds at the start: a part of every firm's worth, and the pension funds a part of the public debt
+        # held (Financial Accounts, end of 2019). Funds start with no money.
+        self.start_parts = {DB: start_db, DC: start_dc, OF: start_of}
+        self.start_bonds = {DB: db_bonds, DC: dc_bonds}
         self.rich_direct = rich_direct              # part of directly held shares that the richest 1 per cent own (Hager 2013, Table 2, corporate stocks, 2010); holding it fixed is this model's own choice
         self.rich_wage_funds = rich_wage_funds      # part of pension assets that the richest 1 per cent own (Hager 2013, Table 2, 2010)
         self.rich_profit_funds = rich_profit_funds  # part of mutual fund assets that the richest 1 per cent own (Hager 2015, for 2010)
@@ -304,10 +291,7 @@ class Owners:
 
     def start(self, L):
         K = L.cap()
-        # part 2: the funds' holdings at the start, the same part of every firm, and the pension funds' money
-        bill = L.wage_bill()
-        for f, v in self.start_wage_shares.items():
-            self.start_parts[f] = v * bill / K.sum() if K.sum() > 0 else 0.0
+        # part 2: the funds' holdings at the start, the same part of every firm, and the pension funds' part of the public debt
         d = np.full(len(L), 1.0 - sum(self.start_parts.values()))
         L.add_attribute(ATTRIBUTE, d, 1.0)       # a new firm is wholly held by its own owners
         L.add_attribute(INSIDER, 0.0, 0.0, owner=self.name)
@@ -317,7 +301,8 @@ class Owners:
             L.add_party(party, holds=True)
         # the pension funds' part of the public debt: the core takes it from what firms hold, so the debt keeps its size
         if HELD in L.extra and L.extra[HELD].sum() > 0:
-            L.hand_public_debt({f: v * bill / float(L.extra[HELD].sum()) for f, v in self.start_wage_bonds.items()})
+            whole = float(L.extra[HELD].sum()) + sum(L.public_debt_of_parties.values())    # all the public debt held
+            L.hand_public_debt({f: v * whole / float(L.extra[HELD].sum()) for f, v in self.start_bonds.items()})
         L.add_stakes(self.name, self.stakes)
         L.add_component(FIRMS_PAY, self.name, kind="income", transfers=True)
         R, W = float(L.accounts.get("retired", 0.0)), L.shared["workforce"]
