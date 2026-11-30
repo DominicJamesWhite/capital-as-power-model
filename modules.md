@@ -108,9 +108,9 @@ The default run gives these figures, averaged over the six seeds:
 
 Seven modules cannot be left out, because another module reads a number they publish: `sabotage`, `debt`, `greenfield`, `resistance`, `boundary_contest`, `regime_consensus` and `second_country`. For the last three, the section gives the changes when the module that can take its place runs instead.
 
-Nine modules change nothing. Without any one of them the run is the same in every year and every seed:
+Ten modules change nothing. Without any one of them the run is the same in every year and every seed:
 
-- `synchronisation`, `plant` and `concentration_measures` are readouts.
+- `synchronisation`, `plant`, `concentration_measures` and `orthodox` are readouts.
 - `sovereign_funds` receives and holds nothing by default (`surplus_part` 0).
 - `owners` records who owns the firms and changes no firm's terms.
 - `policy_rate` and `eruptions` act only when popular resistance reaches 0.3 and 0.4. It never passes 0.23 in these runs.
@@ -6742,3 +6742,76 @@ People of 65 and over were 0.246 of the US labour force in 2000, 0.263 in 2010 a
 - **Death rates are those of 2019 for the whole run.**
 - **Retired people do not work, borrow or save.**
 - **The benefit includes disability benefits,** so it is a rough figure.
+
+---
+
+## 46. Orthodox measures of the economy
+
+Name in the model: `orthodox`
+
+It only measures. No module reads its numbers, and a run with it gives the exact figures of a run without it. To print its table every five years, run `python modules/orthodox.py 30000 60 0`.
+
+### What it is about
+
+Mainstream economics describes an economy through totals and averages: gross domestic product (GDP), "real" growth after dividing by a price index, output per worker, total factor productivity, the trade-off between inflation and unemployment, the velocity of money and benchmark policy interest rates.
+
+The model uses none of these in its rules. No firm in the model makes physical units, maximizes utility or prices from marginal cost. Placing the standard orthodox gauges over a run lets a reader see how textbook indicators behave — and where their assumptions break down — inside an economy driven by capitalization, markups, mergers and strategic sabotage.
+
+### What the theory says
+
+The module pairs standard definitions from neoclassical and Keynesian macroeconomics with the critique in *Capital as Power* (2009):
+
+- **National accounts and real GDP.** Following Simon Kuznets (1934) and the US National Income and Product Accounts, final expenditure is $Y = C + I + G$: private consumption, gross private fixed investment, and government purchases and public payroll, divided by a price index to obtain "real GDP". Chapter 8 of *Capital as Power* ("Accumulation of what?") argues that outside competitive equilibrium qualitatively changing goods have no common physical unit, so statements about "real GDP" mix pricing power with production.
+- **Solow growth accounting and total factor productivity.** John Bates Clark (*The Distribution of Wealth*, 1899) treated capital and labour as physical factors paid their marginal products, and Robert Solow (1957) split real output growth into factor-share-weighted growth of capital and labour plus a residual called "technical change" or total factor productivity (TFP). Chapter 5 ("Neoclassical parables") notes the circularity identified in the Cambridge capital controversy and quotes Moses Abramovitz calling the residual "a measure of ignorance". Because the model has no technology variable, every move of TFP here comes from markups, unsold goods, hierarchy pay and idle equipment.
+- **The Phillips curve, Okun's law and the natural rate of unemployment.** A. W. Phillips (1958) and Milton Friedman (1968) framed inflation around an inverse short-run trade-off with unemployment and a "natural rate of unemployment", while Arthur Okun (1962) linked rising unemployment to output falling below "potential". Chapter 12 ("The normal rate of return and the natural rate of unemployment") argues that average historical unemployment is the footprint of business-as-usual industrial sabotage, and Chapter 16 ("Depth") shows that dominant capital raises prices *during* stagnation, flipping the Phillips correlation positive in stagflation waves.
+- **Velocity of money, real interest rates and the Taylor rule.** Irving Fisher (1911, 1930) wrote the equation of exchange $MV = PY$ and the real rate $r = i - \pi$, while John Taylor (1993) benchmarked central-bank policy as $i_{\text{Taylor}} = r^* + \pi + 0.5(\pi - \pi^*) + 0.5\,\text{gap}$. In this model the normal rate of return (`nrr`) either stays fixed or, with `policy_rate` on, follows lagged employment growth rather than steering inflation.
+
+### What the module does each year
+
+Every reading describes the year just settled at the start of each step (from step 2 onward), so the sales account, public payroll, paid-for equipment and firm prices all refer to the same year.
+
+1. **It adds up nominal and real GDP ($Y = C + I + G$).** With the `sales` module on, consumption $C$ is spending by wage earners, retired people and owners on consumer goods; gross investment $I$ is paid-for new equipment plus replacement of worn equipment; and government spending $G$ is government purchases from firms plus the pay of public employees. Private business value added $Y_{\text{bus}}$ leaves out public payroll. Dividing $Y$ and $Y_{\text{bus}}$ by that year's employee-weighted price level $P$ gives real GDP and real private output. Real GDP, output per worker ($Q_{\text{bus}} \div L$) and the real wage (average firm pay divided by $P$) are each set to 100 in the first year measured. Without the `sales` module, firms sell all they offer, and the $C$, $I$ and $G$ shares are left blank.
+2. **It runs Solow growth accounting.** Paid-for equipment $K$ comes from `capacity` (both job equipment and cost-cutting equipment), or from a fallback running total when `capacity` is off. Using the two-year average capitalist share $\bar{\alpha}$, yearly log growth of real private output splits into $\bar{\alpha}\,\Delta \ln K$ (capital contribution), $(1 - \bar{\alpha})\,\Delta \ln L$ (labour contribution), and $\Delta \ln A$ (the Solow residual), which sum to real private output growth. Cumulative TFP starts at 100.
+3. **It computes natural unemployment, the output gap, and Phillips and Okun statistics.** The natural rate $u^*$ is the trailing mean of unemployment over up to `window` years. Once `least_years` readings exist, trend log TFP is taken from a straight line fitted to the trailing `window` years, giving the Cobb-Douglas output gap $(1 - \alpha)\ln((1 - u) \div (1 - u^*)) + (\ln A - \ln A^*)$, along with the trailing correlation between inflation and unemployment (Phillips curve), the trailing correlation and slope of real GDP growth on changes in unemployment (Okun's law), and the misery index $u + \pi$.
+4. **It computes real rates, the Taylor rule and velocity.** With yearly log inflation $\pi$, the real interest rate is $\text{nrr} - \pi$, the Taylor-rule rate follows Taylor (1993), and when `sales` carries money balances, money stock $M$ is all deposits held by firms, wage earners, non-bank owners and government buyers, with velocity $Y \div M$.
+
+**An example.** Private consumption is 160,000, gross equipment spending is 20,000 and government purchases and public pay are 20,000, so nominal GDP is 200,000 ($C/Y = 80\%$, $I/Y = 10\%$, $G/Y = 10\%$). Over the next year real private output grows by 2.0 per cent, paid-for equipment grows by 3.0 per cent, firm employment grows by 1.0 per cent and the average capitalist share $\bar{\alpha}$ is 0.10. Capital's Solow contribution is $0.10 \times 3.0\% = 0.30\%$, labour's is $0.90 \times 1.0\% = 0.90\%$, and the remaining $0.80\%$ is booked to the Solow residual.
+
+### Settings
+
+| Name in the code | Default | What it means | Where the figure comes from |
+|---|---|---|---|
+| `window` | 20 | Years in the trailing window for natural unemployment, trend TFP, Phillips correlation and Okun regressions | No source; this model's own choice |
+| `least_years` | 10 | Readings required before reporting correlations, the output gap and the Taylor rule | No source; this model's own choice |
+| `wear` | 0.08 | Yearly wear of idle equipment when the `capacity` module is switched off | BEA private nonresidential fixed assets, 1951 to 2019 (same as `capacity`) |
+| `taylor_real_rate` | 0.02 | Equilibrium real interest rate $r^*$ in the Taylor rule | Taylor (1993) |
+| `taylor_target_inflation` | 0.02 | Target inflation rate $\pi^*$ in the Taylor rule | Taylor (1993) |
+| `taylor_inflation_weight` | 0.5 | Weight on inflation above target in the Taylor rule | Taylor (1993) |
+| `taylor_output_weight` | 0.5 | Weight on the output gap in the Taylor rule | Taylor (1993) |
+
+### What it reads from other modules and what it gives them
+
+It declares `unemployment` and `capital_share` from the core, and when active in the run it also inspects `sales_account`, `money_stocks_on`, `transfers`, `new_hires` and the equipment attributes of `capacity`.
+
+It publishes twenty-five numbers for display in the workbench under "+ Add a chart". No module reads any of them:
+
+| Name in the code | What it is |
+|---|---|
+| `orth_nominal_gdp`, `orth_real_gdp`, `orth_real_gdp_growth` | Nominal GDP ($C + I + G$), real GDP (first year = 100) and yearly log real GDP growth |
+| `orth_consumption_share`, `orth_investment_share`, `orth_government_share` | Shares of $C$, $I$ and $G$ in nominal GDP |
+| `orth_labour_productivity`, `orth_real_wage` | Real private output per worker and real average firm pay (each 100 in the first year) |
+| `orth_tfp`, `orth_tfp_growth`, `orth_capital_contrib`, `orth_labour_contrib`, `orth_capital_per_worker` | Cumulative Solow TFP (first year = 100), yearly Solow residual, capital and labour growth contributions, and equipment per worker |
+| `orth_natural_unemployment`, `orth_unemployment_gap`, `orth_output_gap` | Trailing average unemployment, unemployment minus that average, and Cobb-Douglas output gap |
+| `orth_phillips_corr`, `orth_okun_corr`, `orth_okun_slope`, `orth_misery_index` | Trailing Phillips correlation, Okun correlation and slope, and unemployment plus inflation |
+| `orth_real_rate`, `orth_taylor_rate`, `orth_taylor_gap` | Ex-post real interest rate, Taylor-rule benchmark rate, and `nrr` minus the Taylor rate |
+| `orth_money_stock`, `orth_money_velocity` | Total deposit balances and income velocity of money ($Y \div M$) |
+
+### What it changes in the default run
+
+Leaving it out gives the same run in every year and every seed. It is a readout.
+
+### What is known to be wrong or untested
+
+- **Deflation uses a single firm price index.** All expenditure components, including public payroll, are deflated by the employee-weighted price level of firms rather than separate consumption, investment and government deflators.
+- **No net exports ($NX = 0$).** The second-country and cross-border modules track cross-border ownership and profit rather than shipments of goods across borders.
+- **Trailing filters replace full-sample filters.** Official statistical offices often smooth potential output and NAIRU with two-sided filters such as Hodrick-Prescott that look into future years; here every figure uses only past and current years of the run.

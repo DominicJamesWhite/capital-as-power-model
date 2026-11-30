@@ -68,6 +68,7 @@ MODULES["synchronisation"] = ("modules.synchronisation", "Synchronisation")   # 
 MODULES["fear"] = ("modules.fear", "Fear")   # a readout; it also weakens upward pushes on hype
 MODULES["plant"] = ("modules.plant", "Plant")   # a readout of capitalization against equipment; it changes nothing and no module reads it
 MODULES["concentration_measures"] = ("modules.concentration_measures", "ConcentrationMeasures")   # a readout
+MODULES["orthodox"] = ("modules.orthodox", "Orthodox")   # a readout of orthodox macroeconomic measures; it changes nothing and no module reads it
 MODULES["capacity"] = ("modules.capacity", "Capacity")   # the sales module reads how much equipment each firm holds
 
 REPLACEMENTS = {}

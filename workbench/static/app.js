@@ -81,7 +81,8 @@ const SHORT = { sabotage: "Sabotage", debt: "Debt", greenfield: "Green-field gro
   concentration_measures: "Concentration", proletarianization: "Proletarianization", labour: "Organised labour", force: "Armed forces",
   sales: "Sales", leaders: "Price leaders", coalitions: "Coalitions", owners: "Owners", hype: "Hype", protections: "Protections",
   privatisation: "Privatisation", barriers: "Barriers", hierarchy: "Hierarchy", wants: "Wants", eruptions: "Eruptions", energy: "Energy",
-  externalisation: "Externalisation", nature: "Nature", currencies: "Currencies", synchronisation: "Synchronisation", fear: "Fear", plant: "Equipment" };
+  externalisation: "Externalisation", nature: "Nature", currencies: "Currencies", synchronisation: "Synchronisation", fear: "Fear", plant: "Equipment",
+  orthodox: "Orthodox measures" };
 const LINE = {
   sabotage: "Sets each firm's markup. Firms in industries that a few large firms control add more.",
   debt: "Records lending to the government, firms and households.",
@@ -125,6 +126,7 @@ const LINE = {
   fear: "Measures the power index and systemic fear.",
   plant: "Compares capitalization with the value of buildings and equipment.",
   concentration_measures: "Measures concentration in 18 other ways.",
+  orthodox: "Translates the run into GDP, Solow productivity, Phillips and Okun relations, velocity and the Taylor rule.",
 };
 const SETTING_LABEL = { new_claim_share: "Share to new firms", new_claim_size: "New firm size", base_rate: "Base rate", max_rise: "Maximum price rise",
   government_part: "Government share", from_mergers: "From mergers", from_inflation: "From inflation",
@@ -806,7 +808,8 @@ const POS = {
 };
 const SLOTS = [[170, 520], [830, 520], [55, 220], [945, 220], [55, 420], [945, 420], [280, 220], [500, 220], [720, 220],
   [280, 420], [500, 420], [720, 420], [55, 600], [945, 600], [280, 605], [500, 605], [720, 605], [55, 40], [945, 40],
-  [280, 30], [500, 30], [720, 30], [170, 600], [830, 600], [170, 30], [830, 30], [390, 605], [610, 605], [390, 30], [610, 30]];
+  [280, 30], [500, 30], [720, 30], [170, 600], [830, 600], [170, 30], [830, 30], [390, 605], [610, 605], [390, 30], [610, 30],
+  [55, 120], [945, 120], [55, 320], [945, 320], [55, 520], [945, 520]];
 // Changes in the set-up screen that have not run yet, as the map shows them.
 function draftMarks() {
   const out = { changed: new Map(), added: new Set(), removed: new Set() };
