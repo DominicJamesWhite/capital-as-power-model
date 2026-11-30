@@ -18,7 +18,8 @@ rule pulls a price toward a value or names a level at which hype turns.
 THE TWO GROUPS OF OWNERS
 
 Insiders are the owners who know what is about to happen to the multiple of a firm of
-dominant capital (the 100 largest firms), and who can shape it. Outsiders are all other
+dominant capital (the firms that act together through the bodies of their industries), and who can
+shape it. Outsiders are all other
 owners. The module does not count how much of each firm the insiders usually hold. It counts
 only how far they move from that: the part of a firm they have bought from outsiders beyond
 their usual part, or have sold to outsiders. A sale can go beyond what they hold, which is a
@@ -36,15 +37,16 @@ THE RULE IN PLAIN WORDS
      year late.
   3. Each firm. The module also corrects a single firm's multiple, more slowly, for the
      amount by which its own revealed error differs from the common one.
-  4. Mergers. The firms of dominant capital receive an upward push in proportion to the
-     employees that dominant capital bought in the year before, measured against its own
-     employees. The push ends when the buying ends.
+  4. Mergers. Firms receive an upward push in proportion to the employees bought in the year
+     before, measured against the employees of all firms weighted by concert, times their own
+     concert (core.concert_of), because firms buy as far as they act in concert. The push ends
+     when the buying ends.
   5. Insiders trade. Insiders know the reported earnings, the habits of the forecasters and
      the mergers under way. So they know the change that parts 2, 3 and 4 are about to bring
-     to the multiple of each firm of dominant capital. They buy a firm in proportion to the
+     to the multiple of each firm that belongs to a body of its industry. They buy a firm in proportion to the
      rise that is coming and sell it in proportion to the fall that is coming. Their
      position in a firm cannot exceed a fixed part of the firm in either direction. They
-     close their position in a firm that has dropped out of dominant capital.
+     close their position in a firm that has left its body.
      Every trade is paid for in the year, at the firm's worth at the start of the year.
      Insiders are a party that holds money. They pay outsiders for the shares they buy, and
      outsiders pay them for the shares they sell. The core books one payment a year, the
@@ -216,7 +218,8 @@ The forms are this model's own choices as well:
   - Insiders know the coming change exactly. The book says only that they know more than
     others.
   - Their push is tied to cohesion.
-  - Insiders trade only the firms of dominant capital.
+  - Insiders trade only the firms that belong to a body of their industry (core.acts_in_concert), and the
+    push from mergers goes to each firm by its concert. Neither goes by rank.
   - Part 7 uses differential hype. A buyer pays with firms that are dear against what it
     buys, and the passages speak of hype in general.
   - Forecasters forecast earnings per employee, so they foresee the employees a firm gains
@@ -252,7 +255,7 @@ WHAT THE RULE LEAVES OUT ON PURPOSE
     and systemic fear measures that.
 """
 import numpy as np
-from core import Scale, SetAttribute, Publish, Transfer, dominant_positions, OWNERS
+from core import Scale, SetAttribute, Publish, Transfer, top_positions, concert_of, acts_in_concert, OWNERS
 
 SEEN = "hype_epe_seen"        # earnings per employee of each firm a year ago; negative means "none yet"
 BOOK = "hype_insider_book"    # one plus the part of a firm that insiders hold beyond their usual part (below one: sold, or sold short)
@@ -268,7 +271,7 @@ class Hype:
                 "hype_insiders_money")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "hype_average": ("Average hype", "times", "Expected earnings divided by earnings, for all firms."),
-        "hype_dominant": ("Hype of the top 100", "times", "Expected earnings divided by earnings, for the top 100."),
+        "hype_dominant": ("Hype of firms acting in concert", "times", "Expected earnings divided by earnings, over all firms weighted by concert."),
         "hype_revealed": ("Hype revealed", "times", ""),
         "hype_insiders": ("Position of insiders", "number", ""),
         "merger_hype": ("Buying push from hype", "times", "Multiplies what the top 100 seek to buy when their firms are hyped above the rest."),
@@ -289,7 +292,7 @@ class Hype:
         self.lever = lever         # yearly push on a firm's multiple when insiders hold their largest position in it and dominant capital acts fully together (this model's own choice)
         self.goodwill = goodwill   # push on the multiples of dominant capital per unit of employees it bought last year, as a part of its own (this model's own choice)
         self.takeover = takeover   # per cent change in what buyers seek for each per cent by which the hype of dominant capital exceeds the hype of all firms (this model's own choice)
-        self.top = top
+        self.top = top             # for the readouts of the 100 largest firms only
         self.passed = 0.0          # running sum of the yearly parts of all capitalization that passed from outsiders to insiders
         self.passed_dominant = 0.0  # the same, with each year measured against the capitalization of dominant capital
         self.talk_insiders = 0.0   # running sum of the insiders' part of the change in capitalization that their talk brought
@@ -325,9 +328,9 @@ class Hype:
         E, h, e, n, seen = L.earnings(), L.h, L.e, L.n, L.extra[SEEN]
         held = L.extra[BOOK] - 1.0
         K = L.cap()
-        top = dominant_positions(L, self.top)
-        dominant = np.zeros(len(L), dtype=bool)
-        dominant[top] = True
+        top = top_positions(K, np.arange(len(L)), self.top)   # readouts only
+        conc = concert_of(L)                 # how far each firm acts in concert
+        dominant = acts_in_concert(L)        # the firms whose shares insiders trade: members of a body of their industry
 
         # part 1: what was expected a year ago over what arrived
         known = seen > 0
@@ -338,11 +341,12 @@ class Hype:
         # part 2: forecasters remove part of the common error; part 3: and, more slowly, part of each firm's own
         change = -self.herd * herd_err - self.own * (err - herd_err)
 
-        # part 4: mergers of the year before raise the multiples of dominant capital
+        # part 4: mergers of the year before raise the multiples of firms as far as they act in concert, the firms that buy
         # (systemic fear from the eruptions module weakens upward pushes; 0, no effect, when that module is off)
         fear = float(np.clip(A.get("systemic_fear", 0.0), 0.0, 1.0))
-        merged = self.goodwill * A["merger_volume"] * n.sum() / n[top].sum() * (1 - fear)
-        change = change + np.where(dominant, merged, 0.0)
+        weight = float((n * conc).sum())
+        merged = self.goodwill * A["merger_volume"] * n.sum() / weight * (1 - fear) if weight > 0 else 0.0
+        change = change + merged * conc
         # (the link to the module on the power index and systemic fear: near the ceiling of the power index, owners hold the
         # multiple of current earnings still, so every change of the year is multiplied by 1 minus "power_fear"; 0, no effect, without that module)
         hold = 1.0 - float(np.clip(A.get("power_fear", 0.0), 0.0, 1.0))
@@ -378,7 +382,7 @@ class Hype:
         talk_year = float(talk.sum() / K.sum())
         self.talk_insiders += float((position * talk).sum() / K.sum())
 
-        hype_dominant = float((E[top] * h[top]).sum() / E[top].sum())
+        hype_dominant = float((E * h * conc).sum() / (E * conc).sum()) if (E * conc).sum() > 0 else 1.0
         hype_average = float((E * h).sum() / E.sum())
         changes = [Scale("hype", factor, self.name),
                    Scale(SEEN, e / seen, self.name),                 # remember this year's earnings per employee
