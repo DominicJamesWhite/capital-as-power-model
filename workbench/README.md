@@ -84,5 +84,7 @@ Reload the page to see a changed module. A run always uses the model's code as i
 | `static/` | The page: `index.html`, `app.js` and `style.css`. The charts are drawn on the page, with no outside library. |
 | `static/fonts/` | `switzer.css`, which loads the Switzer typeface from this folder. The font files are not in the repository. Download Switzer from [Fontshare](https://www.fontshare.com/fonts/switzer), and save the WOFF2 files for weights 400, 500, 600 and 700 here as `switzer-400.woff2` and so on. Without them the page uses your computer's own font. |
 | `static/module_images/` | One image for each module, `<module>.png` and `<module>-dark.png`. A module with no image shows none. |
+| `make_images.py` | Makes the light and dark images for any module that does not have one yet, using `imprint/`. Needs `numpy` and `Pillow`. |
+| `imprint/` | The deterministic image generator that `make_images.py` calls. |
 | `runs/` | Saved runs and experiments. It is made the first time the workbench starts. |
 | `start_workbench.bat` | Starts the workbench on Windows. |
