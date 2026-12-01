@@ -132,17 +132,29 @@ the business sector and, in sustained or intense bouts, for dominant capital its
     rose 68 per cent (`7,661` to `12,853`) while top-100 differential capitalization rose less than
     3 per cent (`24.4` to `25.1`), an implied 63 per cent rise in differential risk over hype across
     0.41 log points of cumulative consumer price inflation (`CPIAUCNS`).
-  - Unwinding in disinflation (`calm_risk`, 0.15): each firm carries in `INFLATION_RISK` the
-    inflation-risk multiplier above 1 accumulated under this module (inherited on splits, and set to
-    the economy-wide average on newly founded firms to match `greenfield`). Each year `calm_risk`
-    (0.15, a half-life of about 4.3 years) of `mark - 1` subsides before any new inflationary push
-    is applied. Above roughly 4 per cent concerted inflation, risk compounds upward (more than
-    doubling over a 1973–1981-length wave, matching the 2.1 to 2.5 times rise of the S&P 500
-    earnings yield from 5.5 per cent in 1965 to 13.6 per cent in 1979 and 11.7 per cent in 1981 in
-    `sources/bn_archives/casp_model_2016.xlsx`); once inflation slows or stops, the accumulated
-    inflation risk unwinds over the following decade, matching the 1982 to 1991 normalization of
-    US earnings yields. Setting `general_risk=0.0, risk_rise=0.5, calm_risk=0.0` restores the
-    one-way concerted-only risk step.
+    - Unwinding in disinflation (`calm_risk`, 0.15): each firm carries in `INFLATION_RISK` the
+      inflation-risk multiplier above 1 accumulated under this module (inherited on splits, and set to
+      the economy-wide average on newly founded firms to match `greenfield`). Each year `calm_risk`
+      (0.15, a half-life of about 4.3 years) of `mark - 1` subsides before any new inflationary push
+      is applied. Above roughly 4 per cent concerted inflation, risk compounds upward (more than
+      doubling over a 1973–1981-length wave, matching the 2.1 to 2.5 times rise of the S&P 500
+      earnings yield from 5.5 per cent in 1965 to 13.6 per cent in 1979 and 11.7 per cent in 1981 in
+      `sources/bn_archives/casp_model_2016.xlsx`); once inflation slows or stops, the accumulated
+      inflation risk unwinds over the following decade, matching the 1982 to 1991 normalization of
+      US earnings yields. Setting `general_risk=0.0, risk_rise=0.5, calm_risk=0.0` restores the
+      one-way concerted-only risk step.
+
+EXCESSIVE SABOTAGE DAMPING (settings excessive_at, 0.10, and excessive_damp, 10.0)
+
+In chapter 12 ("Business as usual", Figures 12.1 and 12.2) and Bichler and Nitzan ("Nonlinearities
+of the Sabotage-Redistribution Process", 2014), concerted inflation requires an economy still within
+the postwar strategic-sabotage band. Across more than a century of US consumer price records (BLS
+`CPIAUCNS`, 1913 to 2025), sustained concerted inflation never persisted once unemployment crossed
+10 per cent: the 1979-1982 disinflation broke concerted price rises at 9.7 per cent unemployment in
+1982, and every year above 10 per cent unemployment (1931 to 1940, 14.3 to 24.9 per cent) saw near-zero
+inflation or outright deflation. Above `excessive_at` (0.10), `push` fades by `excessive_damp` (10.0)
+per point of excess unemployment, reaching zero at 20 per cent (`excessive_damp = 0.0` switches this
+damping off).
 
 With no source in the book: the size of the price rises and falls, `glut_floor`, `glut_fall`,
 `slump_fall`, `deflation_risk`, the same-year part obtained by wages, and the cut in hiring. With
@@ -180,7 +192,8 @@ class Stagflation:
     def __init__(self, max_rise=0.10, small_part=0.6, wage_part=0.5, crisis=0.06, risk_rise=4.0,
                  catch_up=0.03, slack=2.0, usual_unemployment=0.05, by_concert=True, wage_catch_up=0.65,
                  deflation=True, max_fall=0.10, glut_fall=0.5, glut_floor=0.015, slump_fall=0.5,
-                 deflation_wage_part=0.35, deflation_risk=1.0, general_risk=2.5, calm_risk=0.15):
+                 deflation_wage_part=0.35, deflation_risk=1.0, general_risk=2.5, calm_risk=0.15,
+                 excessive_at=0.10, excessive_damp=10.0):
         self.max_rise = max_rise            # yearly price rise, at full intensity, of a firm that sets its price with its whole industry
         self.small_part = small_part        # with by_concert off: part of that rise that a firm alone obtains at the start of a period
         self.wage_part = wage_part          # part of this year's rise in concert that wages obtain in the same year; near 1 where labour is strong
@@ -200,6 +213,8 @@ class Stagflation:
         self.slump_fall = slump_fall        # downward price pull per unit of employment contraction when power_fear is positive
         self.deflation_wage_part = deflation_wage_part  # baseline share of a deflationary price fall passed into nominal wages in the same year (downward nominal wage stickiness, Grigsby, Hurst and Yildirmaz 2021)
         self.deflation_risk = deflation_risk            # rise in firm risk per unit of deflationary price fall, scaled by concert (postscript: "the rulers' confidence fizzles")
+        self.excessive_at = excessive_at                # unemployment beyond which excessive sabotage weakens concerted price rises (Bichler and Nitzan 2014)
+        self.excessive_damp = excessive_damp            # fall in concerted price push per unit of unemployment above excessive_at (reaches 0 at 0.20; 0 switches damping off)
         self.years = 0                      # how long the present period of stagflation has lasted
         self.wage_lag = 0.0                 # remaining log gap between past concerted price rises and wages
         self.employment = None              # total employment at the start of last year, for measuring contraction
@@ -215,7 +230,9 @@ class Stagflation:
     def propose(self, L, rng):
         x = max(L.accounts["stagflation_intensity"], L.accounts.get("conflict_spark", 0.0))   # a coalition's spark (another module)
         x = x * (1 - L.accounts.get("eruption_stops_price_rises", 0.0))   # an eruption suspends concerted price rises (another module); 0 without it
-        push = self.max_rise * x
+        damp = (max(0.0, 1.0 - self.excessive_damp * max(0.0, float(L.accounts["unemployment"]) - self.excessive_at))
+                if self.excessive_damp > 0 else 1.0)
+        push = self.max_rise * x * damp
         if self.deflation:
             now = float(L.n.sum())
             emp_growth = 0.0 if self.employment is None or self.employment <= 0 else now / self.employment - 1.0

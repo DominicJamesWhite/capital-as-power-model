@@ -19,15 +19,24 @@ The rule has six parts, each tied to a passage of the book (see modules.md):
   4. Where firms that act together hold an industry, the other firms' extra hiring is barred and the
      markup is held toward a target. Raising the markup costs those firms some volume. The founding of
      new firms is not barred by bodies (the green-field module's entry_by_bodies).
-  5. Unemployment weakens wages against prices. Each level of unemployment has a level of the
-     capitalist share of income that goes with it, and markups move toward that level over
-     some years. The authors measure a delay for the United States ("Can Capitalists Afford
-     Recovery?", 2014: the share follows unemployment three years earlier, as five-year averages).
-     Closing one part in three of the gap each year is this model's own reading of that delay.
-     Both slopes come from one fit to the United States national accounts in the form of this
-     rule: above the unemployment at which wages keep pace with prices the level rises 0.75 for
-     each point of unemployment, close to the authors' own 0.8 in the same paper; below it wage
-     earners can press for more, and the level falls 2.6 for each point.
+  5. Unemployment weakens wages against prices up to the point where production is restricted too far,
+     beyond which excessive sabotage lowers owners' share of income (chapter 12, "Business as usual",
+     Figures 12.1 and 12.2; Bichler and Nitzan, "Nonlinearities of the Sabotage-Redistribution Process",
+     2014). Each level of unemployment has a level of the capitalist share of income that goes with it,
+     and markups move toward that level over some years. The authors measure a delay for the United
+     States ("Can Capitalists Afford Recovery?", 2014: the share follows unemployment three years
+     earlier, as five-year averages). Closing one part in three of the gap each year is this model's
+     own reading of that delay. From the postwar United States national accounts (1948 to 2019, where
+     annual unemployment stayed below 10 per cent, peaking at 9.7 per cent in 1982 and 9.6 per cent in
+     2010), above the unemployment at which wages keep pace with prices the level rises 0.75 for each
+     point of unemployment, close to the authors' own 0.8; below it wage earners can press for more,
+     and the level falls 2.6 for each point. Above `excessive_at` (0.10, separating postwar strategic
+     sabotage from the 1931 to 1940 Great Depression years of 14.3 to 24.9 per cent unemployment in
+     Bichler and Nitzan 2014, Figures 1 to 3), each point of unemployment lowers the target share by
+     `excessive_loss` (0.63, from the 1930 to 2019 United States national accounts error-correction and
+     trailing-average fits on `data/capitalist_share.csv`, down to the normal-return share) and weakens
+     bodies' pricing grip in proportion, taking the fall out of above-normal margins so unconcerted
+     sellers at or below the normal markup are not pushed below it.
   6. With the setting own_markups on (the default), each firm moves its own markup. Parts 2, 4 and 5 are worked out
      from the firm's own markup and from the part of its industry with which it sets its price (its
      concert): for a member of its industry's body (part 7), the part the members hold; for any other
@@ -123,15 +132,18 @@ class Sabotage:
     def __init__(self, normal_markup=0.10, target_markup=0.30, erosion=1.0, response=0.5,
                  hold=0.1, share_gain=0.75, labour_gain=2.6, gain_years=3.0, labour_holds_at=0.05, volume_cost=0.5,
                  own_markups=True, undercut_by_margin=True, dues=DUES_YEARS, press_by_margin=True,
-                 press_rises_by_margin=True, undercut_to_normal=True, respect_advantages=True, own_hiring=True):
+                 press_rises_by_margin=True, undercut_to_normal=True, respect_advantages=True, own_hiring=True,
+                 excessive_at=0.10, excessive_loss=0.63):
         self.normal_markup = normal_markup    # the markup at which small firms neither expand nor cut back
         self.target_markup = target_markup    # the markup dominant capital holds an industry toward
         self.erosion = erosion                # fall in the markup per unit of capacity growth beyond the growth of the working population (part 2)
         self.response = response              # extra hiring by small firms per unit of markup above normal (part 3)
         self.hold = hold                      # yearly speed at which a fully held industry approaches the target (part 4)
         self.volume_cost = volume_cost        # employment given up by dominant firms per unit of price rise (part 4)
-        self.share_gain = share_gain          # rise in the capitalist share that goes with each unit of unemployment above the level below (part 5)
+        self.share_gain = share_gain          # rise in the capitalist share that goes with each unit of unemployment between labour_holds_at and excessive_at (part 5)
         self.labour_gain = labour_gain        # fall in that level for each unit of unemployment below the level below: the strength of wage earners when few are without work (part 5)
+        self.excessive_at = excessive_at      # unemployment beyond which restricting production further turns from strategic to excessive sabotage (Bichler and Nitzan 2014)
+        self.excessive_loss = excessive_loss  # fall in the capitalist share's target level per unit of unemployment above excessive_at (1930-2019 US national accounts; 0 switches excessive sabotage off)
         self.gain_years = gain_years          # years that the share lags behind unemployment: each year 1 / gain_years of the gap is closed
         self.standing = 0.0                   # the gain in the share that unemployment has brought so far, by industry
         self.labour_holds_at = labour_holds_at  # unemployment at which wages keep pace with prices: the strength of labour
@@ -299,6 +311,9 @@ class Sabotage:
     def propose(self, L, rng):
         grip = 1 - min(1.0, L.accounts.get("resistance", 0.0))                    # coordination weakens under resistance
         grip = grip * (1 - L.accounts.get("eruption_frees_markups", 0.0))         # an eruption suspends the hold (another module); 0 without it
+        if self.excessive_loss > 0:
+            exc_u = max(0.0, float(L.accounts["unemployment"]) - max(self.labour_holds_at, self.excessive_at))
+            grip = grip * max(0.0, 1.0 - (self.excessive_loss / max(self.target_markup - self.normal_markup, 1e-6)) * exc_u)
         # Part 7: each firm decides whether to belong to its industry's body this year, and each member pays its dues
         # to the body, which pays them to its staff.
         member = self.bodies_formed(L, grip)
@@ -326,8 +341,21 @@ class Sabotage:
         # been gained so far is remembered, so a year of unchanged unemployment adds only what is still missing.
         # When fewer people are without work than at that level, employers compete for them and wage earners press
         # for higher wages; each point of unemployment below the level then lowers the share by labour_gain.
-        gap = u - holds_at
-        level = np.where(gap > 0, self.share_gain * gap, self.labour_gain * gap)
+        # Beyond excessive_at, restricting output further cuts into owners' share by excessive_loss down to the
+        # normal-return share (chapter 12, Figures 12.1 and 12.2; Bichler and Nitzan 2014).
+        if self.excessive_loss > 0:
+            peak_at = np.maximum(holds_at, self.excessive_at)
+            strat = np.minimum(u, peak_at) - holds_at
+            exc = np.maximum(u - peak_at, 0.0)
+            level = np.where(strat > 0, self.share_gain * strat, self.labour_gain * strat) - self.excessive_loss * exc
+            norm_m = self.normal_markup * L.accounts.get("policy_rate_markup", 1.0)
+            norm_s = norm_m / (1.0 + norm_m)
+            cur_s = markup / (1.0 + markup)
+            level = np.where(exc > 0, np.maximum(level, self.standing - np.maximum(cur_s - norm_s, 0.0)), level)
+        else:
+            exc = np.zeros_like(holds_at)
+            gap = u - holds_at
+            level = np.where(gap > 0, self.share_gain * gap, self.labour_gain * gap)
         gain = (level - self.standing) / self.gain_years
         self.standing = self.standing + gain
         wages = gain * (1 + markup) ** 2          # a share s is a markup of s / (1 - s), so a small rise ds of the share is ds (1 + markup)^2 of markup
@@ -338,7 +366,7 @@ class Sabotage:
             undercut = np.where(undercut > 0, np.minimum(undercut, np.maximum(normal - markup, 0.0)), undercut)
         held_rise = held * self.hold * (self.target_markup * grip + self.normal_markup * (1 - grip) - markup)   # part 4
         if self.own_markups:
-            return self.firm_by_firm(L, n, held, gain, growth - g, grip, acts_with, member) + self.bodies
+            return self.firm_by_firm(L, n, held, gain, growth - g, grip, acts_with, member, exc) + self.bodies
         # Part 4 adds the three changes. A rise is added; a fall is taken out of the margin as a part of what
         # is left, so it can take the markup close to nothing but never through it (squeeze in core.py).
         change = wages + undercut + held_rise
@@ -351,7 +379,9 @@ class Sabotage:
                  + np.minimum(held_rise, 0.0))
         pressed = np.where(falls < 0, share_fall / np.where(falls < 0, falls, 1.0), 0.0)
         self.standing = self.standing + pressed * untaken / (1 + markup) ** 2
-        small, dominant = self.hiring(L, held, new, np.maximum(held_rise, 0.0))
+        eff_held = (np.minimum(np.maximum(held_rise, 0.0), np.maximum(new - markup, 0.0))
+                    if self.excessive_loss > 0 else np.maximum(held_rise, 0.0))
+        small, dominant = self.hiring(L, held, new, eff_held)
         # The rule moves the markup of the industry as a whole. The change is proposed to the base
         # markup of every firm in the industry, in proportion. At the end of the year the core sets
         # the movement against what stands in the firm's other components that multiply with the base: a fall
@@ -364,7 +394,7 @@ class Sabotage:
                 Publish("hire_dominant", dominant, self.name),
                 Publish("entry_open", 1 - held, self.name)] + self.bodies
 
-    def firm_by_firm(self, L, n, held, gain, outgrown, grip, acts_with, member):
+    def firm_by_firm(self, L, n, held, gain, outgrown, grip, acts_with, member, exc=0.0):
         """Part 6: each firm moves its own markup, from its own position in its industry.
 
         The three changes of parts 2, 4 and 5 are worked out for each firm from its own markup and from the
@@ -380,6 +410,8 @@ class Sabotage:
         m = L.priced_markup()                                        # each firm's markup, as its price asks it
         group = acts_in_concert(L, member)                           # acts_with: the part of its industry a firm sets its price with
         pressed_share = at(gain) * (1 + m) ** 2                                       # part 5, at the firm's own markup
+        clipped = np.zeros(len(L))
+        exc_down = (self.excessive_loss > 0) & np.asarray((exc > 0) & (gain < 0))
         if self.press_by_margin:
             # Wage earners take back only what owners still hold: when they press, each firm's margin falls by the same
             # part, in proportion to its own markup against its industry's average weighted by employees. A firm with
@@ -393,6 +425,21 @@ class Sabotage:
                 pressed_share = at(gain * (1 + average_m) ** 2) * ratio
             else:
                 pressed_share = np.where(pressed_share < 0, pressed_share * ratio, pressed_share)
+            if np.any(exc_down):
+                norm_f = self.normal_markup * at(L.accounts.get("policy_rate_markup", 1.0))
+                above = np.maximum(m - norm_f, 0.0)
+                above_avg = np.bincount(ind, L.n * above, k) / safe
+                above_ratio = np.where(at(above_avg) > 0, above / np.where(at(above_avg) > 0, at(above_avg), 1.0), 0.0)
+                raw_exc = at(gain * (1 + average_m) ** 2) * above_ratio
+                exc_fall = np.maximum(raw_exc, -above)
+                clipped = np.where(at(exc_down), exc_fall - raw_exc, 0.0)
+                pressed_share = np.where(at(exc_down), exc_fall, pressed_share)
+        elif np.any(exc_down):
+            norm_f = self.normal_markup * at(L.accounts.get("policy_rate_markup", 1.0))
+            above = np.maximum(m - norm_f, 0.0)
+            exc_fall = np.maximum(pressed_share, -above)
+            clipped = np.where(at(exc_down), exc_fall - pressed_share, 0.0)
+            pressed_share = np.where(at(exc_down), exc_fall, pressed_share)
         wages = pressed_share + at(L.accounts.get("currency_markup", 0.0))
         undercut = -(1 - acts_with) * self.erosion * at(outgrown)                      # part 2
         if self.undercut_by_margin:
@@ -440,14 +487,16 @@ class Sabotage:
         share_fall = np.minimum(pressed_share, 0.0)
         falls = share_fall + np.minimum(wages - pressed_share, 0.0) + np.minimum(undercut, 0.0) + np.minimum(held_rise, 0.0)
         pressed = np.where(falls < 0, share_fall / np.where(falls < 0, falls, 1.0), 0.0)
-        self.standing = self.standing + np.bincount(ind, L.n * pressed * untaken / (1 + m) ** 2, k) / safe
+        self.standing = self.standing + np.bincount(ind, L.n * (pressed * untaken + clipped) / (1 + m) ** 2, k) / safe
         # The industry's new markup, read by the hiring rates. The firms that act together give up hiring for their
         # own rise.
         markup = np.where(n > 0, np.bincount(ind, L.n * new, k) / safe, self.normal_markup)
         top = group
         n_top = np.bincount(ind[top], L.n[top], k)
         top_safe = np.maximum(n_top, 1e-12)
-        top_rise = np.bincount(ind[top], L.n[top] * np.maximum(held_rise[top], 0.0), k) / top_safe
+        eff_held = (np.minimum(np.maximum(held_rise[top], 0.0), np.maximum((new - m)[top], 0.0))
+                    if self.excessive_loss > 0 else np.maximum(held_rise[top], 0.0))
+        top_rise = np.bincount(ind[top], L.n[top] * eff_held, k) / top_safe
         top_markup = np.where(n_top > 0, np.bincount(ind[top], L.n[top] * new[top], k) / top_safe, markup)
         extra = []
         if self.own_hiring and HIRE_JOBS in L.extra:
