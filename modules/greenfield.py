@@ -55,6 +55,7 @@ from functools import lru_cache
 from pathlib import Path
 import numpy as np
 from core import BASE, Scale, Found, Set, Publish, acts_in_concert
+from modules.capacity import max_hiring_room
 from modules.sabotage import own_hiring_rate
 from modules.sales import held_back
 
@@ -221,6 +222,11 @@ class Greenfield:
         self.founded += int(count.sum())
         back = np.where(given > 0, founded / np.maximum(given, 1e-12), 0.0)   # rounding returns the remainder
         kept = jobs - to_new * back[ind]
+        room_cap = max_hiring_room(L)
+        if room_cap is not None:
+            kept = np.where(kept > 0, np.minimum(kept, room_cap), kept)
+            jobs = kept + to_new * back[ind]
+            up = jobs > 0
 
         changes = [Set("workforce", workforce, self.name),
                    Publish("new_hires", float(jobs.sum()), self.name),

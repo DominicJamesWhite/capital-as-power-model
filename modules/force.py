@@ -284,12 +284,31 @@ class Force:
                 Publish("force_tax", self.rate, self.name),
                 Publish("force_orders", self.orders_part, self.name)]
 
+    def arriving_jobs(self, L):
+        """Positive military hires carried out in this step for each firm, read by `capacity` so wartime surge hires
+        draw on existing idle defence capacity and government-furnished equipment rather than private equipment orders."""
+        planned_pos = float(L.accounts.get("force_hires", 0.0))
+        if planned_pos <= 0.0 or len(L) == 0:
+            return None
+        arms_idx, w, _ = self.contractors(L)
+        held = float((L.n[arms_idx] * w).sum()) if arms_idx.size else 0.0
+        if not arms_idx.size or held <= 0.0:
+            return None
+        workforce = L.shared["workforce"] * (1.0 + L.shared["workforce_growth"])
+        done = min(planned_pos, max(workforce * (1.0 - self.floor) - float(L.n.sum()), 0.0))
+        if done <= 0.0:
+            return None
+        out = np.zeros(len(L))
+        out[arms_idx] = L.n[arms_idx] * (done * w / held)
+        return out
+
     def start(self, L):
         # The core records in this part of income what each firm pays in tax for military orders.
         L.add_component(TAX, self.name, kind="income", transfers=True)
         # The armed forces spend the whole tax on the orders, in the same year, with the firms that hold the orders.
         L.add_attribute(ORDERED, 0.0, 0.0, adds=True, owner=self.name)
         L.add_party(ARMED_FORCES, buys=True, orders=ORDERED)
+        L._military_hires_fn = self.arriving_jobs
         return {c.key: c.value for c in self.readouts(L)}
 
     def propose(self, L, rng):

@@ -2506,7 +2506,7 @@ def check_bodies():
     pay their dues to wage earners; the two small firms do not. When the second firm shrinks to 100 employees, the
     gain falls below the cost for both large firms and the body is left with no members."""
     from modules.sabotage import Sabotage, DUES
-    from core import CONCERT
+    from core import CONCERT, SetAttribute
 
     class Steady:
         name, supplies = "steady", ("industry_growth", "industry_sought")
@@ -6352,6 +6352,119 @@ def check_credit_leads_investment():
           f"idle {100*max_idle:.2f}%) in either module order.")
 
 
+def check_capacity_parts():
+    """73. Capacity module parts (issue #14):
+      - Military contractor hires (`force` + `capacity`, `military_plant=True`) draw first on existing idle defence
+        capacity and arrive with government-furnished defence capacity beyond it, ordering zero private equipment in
+        either module order (unlike `military_plant=False`).
+      - Active cost-cutting equipment (`replace_cuts=True` in `sales`) is replaced inside firm prices (`REPLACED`) and
+        preserved without unreplaced wear while active, whereas idle job and cost-cutting equipment depreciate at
+        `Capacity.wear = 0.067`.
+      - Starting idle capacity (`starts.py`) sets `0.034` (`3.4%`) for the present start, `0.0` for 1950 and the stated
+        start, and historical idle shares for drawn years."""
+    import starts
+    from core import CONCERT, SetAttribute
+    from modules.capacity import Capacity, PLANT, ORDERED, DEEP, plant_held, cuts_held
+    from modules.costcutting import CUT
+    from modules.force import Force
+    from modules.sales import Sales, REPLACED
+
+    # 1. Military hiring orders zero private equipment in either module order, and re-uses idle defence capacity first.
+    def run_mil(mil_plant, reverse=False, start_idle=0.0):
+        L = Ledger(employees=[200.0, 200.0], epe=0.20, industry=[0, 2], sector_of_industry=[0, 0, 2, 2],
+                   shared={"workforce": 600.0, "workforce_growth": 0.0, "hiring_growth": 0.0, "wage": 1.0})
+        L.add_attribute(CONCERT, np.array([1.0, 0.0]), 0.0)
+
+        class StagSignal:
+            name, supplies = "sig", ("stagflation_intensity", "jobs_created")
+
+            def start(self, L):
+                return {"stagflation_intensity": 1.0, "jobs_created": 0.0}
+
+            def propose(self, L, rng):
+                return [Publish("stagflation_intensity", 1.0, self.name), Publish("jobs_created", 0.0, self.name)]
+
+        fo = Force(arms_sectors=[0], top=1)
+        cap = Capacity(military_plant=mil_plant, start_idle=start_idle)
+        sa = Sales(top=1, money_stocks=False, benefit=0.0, benefit_limit=False)
+        mods = [StagSignal()] + ([sa, cap, fo] if reverse else [fo, cap, sa])
+        m = Model(L, mods, top=1, seed=0)
+        with np.errstate(divide="ignore"):
+            m.step()          # plans military hires
+            m.step()          # executes military hires on Firm 0
+            r3 = m.step()     # capacity & sales reckon Firm 0's expanded workforce
+        return m, r3
+
+    m_mil_on, r3_mil_on = run_mil(True, reverse=False)
+    m_mil_rev, r3_mil_rev = run_mil(True, reverse=True)
+    m_mil_off, r3_mil_off = run_mil(False, reverse=False)
+    assert m_mil_on.L.n[0] > 210.0 and np.isclose(m_mil_on.L.n[0], m_mil_rev.L.n[0], rtol=1e-12)
+    assert np.isclose(m_mil_on.L.extra[ORDERED].sum(), 0.0, atol=1e-12)
+    assert np.isclose(m_mil_rev.L.extra[ORDERED].sum(), 0.0, atol=1e-12)
+    assert np.isclose(r3_mil_on["published"]["sales_account"]["building_ordered"], 0.0, atol=1e-12)
+    assert m_mil_off.L.extra[ORDERED][0] > 10.0 and r3_mil_off["published"]["sales_account"]["building_ordered"] > 15.0
+    # When the contractor starts with 25% idle capacity (`plant0 = 266.67` for 200 workers), military hires (`~25` jobs)
+    # draw on that existing idle capacity rather than adding another 25 of duplicate plant.
+    m_idle_mil, _ = run_mil(True, start_idle=0.25)
+    assert m_idle_mil.L.extra[PLANT][0] < 266.7 and np.isclose(m_idle_mil.L.extra[ORDERED][0], 0.0, atol=1e-12)
+
+    # 2. Active cost-cutting equipment (`replace_cuts=True`) is maintained via `REPLACED`, while idle equipment wears at `0.067`.
+    assert np.isclose(Capacity().wear, 0.067, rtol=1e-12)
+    Lc = Ledger(employees=[100.0, 50.0], epe=0.25, industry=[0, 0], sector_of_industry=[0],
+                shared={"workforce": 200.0, "wage": 1.0})
+
+    class CutOnce:
+        name, supplies = "cut1", ("jobs_created",)
+
+        def __init__(self):
+            self.step_no = 0
+
+        def start(self, L):
+            L.add_attribute(CUT, np.array([20.0, 0.0]), 0.0, adds=True, owner=self.name)
+            return {"jobs_created": 0.0}
+
+        def propose(self, L, rng):
+            self.step_no += 1
+            out = [SetAttribute(CUT, np.zeros(len(L)), self.name), Publish("jobs_created", 0.0, self.name)]
+            if self.step_no == 2:
+                # Firm 1 lays off half its workers so half of its job equipment stands idle.
+                out.append(Scale("employees", np.array([1.0, 0.5]), self.name))
+            return out
+
+    mc = Model(Lc, [CutOnce(), Capacity(), Sales(top=1, money_stocks=False, paid_out=0.0, payout_follows=1.0,
+                                                 benefit=0.0, benefit_limit=False)], top=1, seed=0)
+    with np.errstate(divide="ignore"):
+        mc.step()     # orders 20 of DEEP on Firm 0
+        mc.step()     # pays for 20 of DEEP; Firm 1 scales to 25 employees (25 idle)
+        rc3 = mc.step()
+    # Firm 0 stays at 100% active use, so all 20 of its paid cost-cutting equipment stays intact (`20.0`) and its
+    # `REPLACED` component equals `0.08 * 1.6 * (1 + 20 / 100) = 0.1536`, while Firm 1's 25 idle jobs wore by `0.067`.
+    assert np.isclose(cuts_held(mc.L)[0], 20.0, rtol=1e-9)
+    assert np.isclose(mc.L.components[REPLACED][0], 0.08 * 1.6 * 1.2, rtol=1e-9)
+    assert np.isclose(plant_held(mc.L)[1], 25.0 + 25.0 * (1.0 - 0.067), rtol=1e-9)
+    assert np.isclose(rc3["published"]["sales_account"]["net_building"], -0.067 * 1.6 * 25.0, rtol=1e-9)
+
+    # 3. Starting idle capacity in `starts.py`.
+    c_stated = starts.conditions("stated")
+    c_1950 = starts.conditions("1950")
+    c_pres = starts.conditions("present")
+    cap_mod = Capacity()
+    starts.apply(c_pres, [cap_mod])
+    idle_pres = cap_mod.start_idle
+    assert 0.03 < idle_pres < 0.04
+    starts.apply(c_stated, [cap_mod])
+    assert cap_mod.start_idle == idle_pres          # stated start leaves `start_idle` unchanged
+    starts.apply(c_1950, [cap_mod])
+    assert cap_mod.start_idle == 0.0
+    drawn_idles = [starts.conditions("stated", s, draws=True)["idle"] for s in range(12)]
+    assert any(x > 0.01 for x in drawn_idles)
+
+    print(f"73. Capacity parts: military hires ({m_mil_on.L.n[0] - 200.0:.1f} jobs) order 0.0 private equipment "
+          f"(vs {m_mil_off.L.extra[ORDERED][0]:.1f} when off) in either module order; active cost-cutting equipment stays "
+          f"at {cuts_held(mc.L)[0]:.1f}/20.0 via REPLACED={mc.L.components[REPLACED][0]:.4f} while idle equipment wears "
+          f"at {Capacity().wear:.3f}; present start begins at {100*idle_pres:.2f}% idle capacity.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -6425,4 +6538,5 @@ if __name__ == "__main__":
     check_wage_earners_income_loss()
     check_benefit_time_limit()
     check_credit_leads_investment()
-    print("All seventy-two checks passed.")
+    check_capacity_parts()
+    print("All seventy-three checks passed.")

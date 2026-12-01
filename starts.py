@@ -55,12 +55,15 @@ def organised():
 
 
 def us_conditions():
-    """Unemployment, growth of the labour force and the part of employees in a union, by year, as parts of 1."""
+    """Unemployment, growth of the labour force, union share and idle capacity above standard use, by year, as parts of 1."""
     u = series("unemployment", "unemployment_pct")
     g = series("labour_force", "growth_pct")
     o = organised()
-    return {y: {"unemployment": u[y] / 100, "growth": g[y] / 100, "organised": o[y] / 100}
-            for y in sorted(set(u) & set(g) & set(o)) if y >= 1950}
+    cap = series("capacity_utilisation", "manufacturing_utilisation_pct")
+    mean_cap = float(np.mean(list(cap.values())))
+    return {y: {"unemployment": u[y] / 100, "growth": g[y] / 100, "organised": o[y] / 100,
+                "idle": max(1.0 - cap[y] / mean_cap, 0.0)}
+            for y in sorted(set(u) & set(g) & set(o) & set(cap)) if y >= 1950}
 
 
 def size_classes(year=SIZES_YEAR):
@@ -150,7 +153,7 @@ def conditions(name="stated", seed=0, draws=False):
     sab = Sabotage()
     if name == "stated":
         c = {"name": name, "year": 0, "unemployment": sab.labour_holds_at, "growth": 0.017,
-             "organised": None, "taxed_excess": None, "sizes": SIZES_FIRST, "drawn_from": None}
+             "organised": None, "idle": None, "taxed_excess": None, "sizes": SIZES_FIRST, "drawn_from": None}
         if draws:
             us = us_conditions()
             year = sorted(us)[np.random.default_rng([seed, 57]).integers(len(us))]
@@ -161,6 +164,10 @@ def conditions(name="stated", seed=0, draws=False):
         return {"name": name, "year": 1950, **us[1950], "taxed_excess": taxed_excess(range(1950, 1951)),
                 "sizes": SIZES_FIRST, "drawn_from": None}
     mean = {k: float(np.mean([us[y][k] for y in PRESENT])) for k in ("unemployment", "growth", "organised")}
+    cap = series("capacity_utilisation", "manufacturing_utilisation_pct")
+    mean_cap = float(np.mean(list(cap.values())))
+    pres_cap = float(np.mean([cap[y] for y in PRESENT]))
+    mean["idle"] = max(1.0 - pres_cap / mean_cap, 0.0)
     return {"name": name, "year": PRESENT[-1], **mean, "taxed_excess": taxed_excess(TAXES_PRESENT),
             "sizes": SIZES_YEAR, "drawn_from": None}
 
@@ -208,6 +215,8 @@ def apply(start, modules):
         name = getattr(m, "name", None)
         if name == "labour" and start.get("organised") is not None:
             m.start_level = start["organised"]
+        if name == "capacity" and start.get("idle") is not None:
+            m.start_idle = start["idle"]
         if name == "redistribution" and start.get("taxed_excess") is not None:
             m.strength = law_strength(start["taxed_excess"], m.full_rate)
 

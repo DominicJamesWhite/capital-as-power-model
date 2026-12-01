@@ -466,7 +466,7 @@ from core import (ScaleComponent, SetComponent, SetAttribute, Publish, Transfer,
                   WAGE_EARNERS, GOVERNMENT, OWNERS, RETIRED, ROUNDING, PAID_AS_PRICE, PAID_FOR_FIRMS,
                   FIRM_NET_CASH, PAID_TO_OWNERS, HELD)
 from industries import buyer_mix, finance_industries
-from modules.capacity import plant_held, cuts_held, cuts_ordered, startup_jobs_ordered
+from modules.capacity import plant_held, cuts_held, cuts_ordered, startup_jobs_ordered, idle_wear_rate
 
 # The part of a firm's markup given up by cutting its price for want of sales, as far as no later
 # rise has restored it. A later rise of the firm's markup, from any rule, restores this component
@@ -593,7 +593,8 @@ class Sales:
                  startup_job_cost=0.66, startup_external=True, equity_for_losses=0.179,
                  benefit_limit=True, benefit_share=0.37, benefit_replacement=0.46, benefit_weeks=26.0,
                  extended_weeks=20.0, extended_trigger=0.065, extended_high_trigger=0.080, job_separation=0.20,
-                 credit_leads_investment=True):
+                 credit_leads_investment=True, replace_cuts=True):
+        self.replace_cuts = replace_cuts                    # True: active cost-cutting equipment is replaced in firm prices alongside job equipment (BEA fixed assets consumption of fixed capital)
         self.credit_leads_investment = credit_leads_investment  # True: firms finance equipment on credit and internal cash before payouts and buy equipment first out of goods (Kalecki 1954, ch. 3; McLeay, Radia and Thomas 2014)
         self.benefit_limit = benefit_limit          # True: unemployment pay runs out after benefit_weeks (plus statutory extended_weeks); False: pays `benefit * wage` indefinitely
         self.benefit_share = benefit_share          # share of in-window unemployed who receive regular UI (US DOL UI Chartbook, Series A-13, 1990-2007 mean: 0.37)
@@ -685,6 +686,7 @@ class Sales:
                 L.add_attribute(name, 0.0, 0.0, adds=True, owner=self.name)
         # Registered before any module starts, so that every module's first reading of prices includes it.
         each = self.replaced * self.job_cost
+        L._cuts_replaced = bool(self.replace_cuts and self.replaced > 0)
         L.add_component(REPLACED, self.name, kind="cost", values=each, default=each, bought_from_firms=True)
 
     def cash_for_sales(self, L):
@@ -868,10 +870,17 @@ class Sales:
             # Firms keep their payout and delay building: what owners had no money for is equipment not bought,
             # and its jobs stay on order for next year.
             building = min(building, max(by_owners - min(on_goods, by_owners), 0.0))
-        # Equipment bought for cuts wears out too and is not replaced (capacity module).
+        # Idle equipment (and unreplaced cost-cutting equipment when `replace_cuts` is off) wears out at `Capacity.wear`.
         cut_plant = cuts_held(L)
-        worn = idle + (0.0 if cut_plant is None else float(cut_plant.sum()))
-        net_building = building - self.replaced * self.job_cost * wage * worn
+        if cut_plant is None:
+            unreplaced_cuts = 0.0
+        elif getattr(L, "_cuts_replaced", False) and held is not None:
+            act_sh = np.where(held > 0, np.minimum(1.0, L.n / np.where(held > 0, held, 1.0)), 1.0)
+            unreplaced_cuts = float((cut_plant * (1.0 - act_sh)).sum())
+        else:
+            unreplaced_cuts = float(cut_plant.sum())
+        worn = idle + unreplaced_cuts
+        net_building = building - idle_wear_rate(L, self.replaced) * self.job_cost * wage * worn
         # What each firm sold, and the part of its loss beyond the earnings it priced for: its lenders lend it that.
         plant = min(building, by_owners)
         # An agency that names the firms it buys from spends with them what it received, in the part it bought.
@@ -1323,8 +1332,15 @@ class Sales:
                                   + m_own_for_plant_end + float(plant_bank.sum()))
 
         cut_plant = cuts_held(L)
-        worn = idle + (0.0 if cut_plant is None else float(cut_plant.sum()))
-        net_building = building - self.replaced * self.job_cost * wage * worn
+        if cut_plant is None:
+            unreplaced_cuts = 0.0
+        elif getattr(L, "_cuts_replaced", False) and held is not None:
+            act_sh = np.where(held > 0, np.minimum(1.0, n / np.where(held > 0, held, 1.0)), 1.0)
+            unreplaced_cuts = float((cut_plant * (1.0 - act_sh)).sum())
+        else:
+            unreplaced_cuts = float(cut_plant.sum())
+        worn = idle + unreplaced_cuts
+        net_building = building - idle_wear_rate(L, self.replaced) * self.job_cost * wage * worn
         beyond = float(self.sold["beyond"].sum())
         if L.allow_losses:
             income = priced - unsold + to_firms + holders
@@ -1541,6 +1557,14 @@ class Sales:
         if self.money_stocks:
             changes += [SetAttribute(MONEY, sm["m_firms"] if sm is not None else np.zeros(len(L)), self.name),
                         SetAttribute(SALES_BANK_LENT, sm["sales_bank_lent"] if sm is not None else np.zeros(len(L)), self.name)]
+        if getattr(L, "_cuts_replaced", False):
+            cp = cuts_held(L)
+            hp = plant_held(L)
+            if cp is not None and hp is not None:
+                act_sh = np.where(hp > 0, np.minimum(1.0, L.n / np.where(hp > 0, hp, 1.0)), 1.0)
+                act_cuts = np.maximum(cp, 0.0) * act_sh
+                cuts_per_emp = np.where(L.n > 0, act_cuts / np.where(L.n > 0, L.n, 1.0), 0.0)
+                changes.append(SetComponent(REPLACED, self.replaced * self.job_cost * (1.0 + cuts_per_emp), self.name))
         if total > 0:
             changes.append(ScaleComponent(PRICE_CUT, 1.0 - price_cut, self.name))
         return changes + holding + by_firm + self.pay_out_of_work(L) + self.pay_owning_parties(L, asked)

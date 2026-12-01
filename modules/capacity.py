@@ -4,19 +4,29 @@ HOW THE MODULE WORKS
 
 Each firm's productive capacity is measured by the number of workers its paid-for equipment
 supports at normal business utilization. At the start of a run, every firm holds paid-for
-capacity matching its initial workforce.
+capacity matching its initial workforce (or `1 / (1 - start_idle)` of it when the starting
+year in `starts.py` had utilization below the 1948–2025 Federal Reserve G.17 mean of 79.8%).
 
   1. Expanding and idle capacity. A firm employing more workers than its paid-for capacity
      orders new equipment for the extra jobs. A firm employing fewer workers has idle capacity
      (unused equipment beyond normal spare capacity).
-  2. Maintenance and depreciation. Active equipment is maintained continuously through routine
-     replacement built into firm prices (sales module). Idle capacity is not maintained and
-     depreciates at annual rate `wear`.
-  3. Mergers, closures, startups, and privatisation. An acquiring firm inherits all of its
-     target's equipment, active or idle. A closing firm's equipment leaves the industry with it
-     (matching the sabotage module's capacity accounting). Newly founded firms must order all of
-     their equipment. Public-sector workers transferred through privatisation arrive with their
-     existing equipment, distributed across acquiring firms by employees times concert.
+  2. Maintenance and depreciation. Active job equipment and active cost-cutting equipment
+     (`replace_cuts` in the sales module) are maintained continuously through routine
+     replacement built into firm prices (`replaced = 0.08`). Idle capacity and idle cost-cutting
+     equipment are not maintained and depreciate at annual rate `wear` (`0.067`, time-based
+     obsolescence and structural aging after removing utilization wear-and-tear).
+  3. Mergers, closures, spin-offs, startups, privatisation, and military hires. An acquiring
+     firm inherits all of its target's equipment, active or idle, and a reorganised firm in the
+     failure module keeps its equipment intact. A liquidated firm's equipment exits the industry
+     with it (matching `sabotage.py`, Capital as Power chapter 15 "Tobin's Q" on firms
+     preferring M&A or new factories over cheap liquidated assets, and low physical asset
+     recoveries in Chapter 7 liquidations; Ramey and Shapiro 2001, Bris, Welch and Zhu 2006,
+     Kermani and Ma 2023), while startups' use of leased and used assets is captured in
+     `startup_job_cost = 0.66`. Forced spin-offs (`barriers`) move equipment and corporate debt
+     proportionally. Public-sector workers transferred through privatisation arrive with their
+     existing equipment, and military contractor hires (`force`, with `military_plant` on) draw
+     first on existing idle defence capacity (chapter 12, endnote 172) and arrive with
+     government-furnished defence capacity for any wartime surge beyond it.
   4. Re-hiring into idle capacity. With this module active, a firm that laid off workers in a
      downturn can re-hire into its remaining idle capacity without buying new capital goods; the
      sales module charges investment outlays only for jobs exceeding paid-for capacity.
@@ -27,13 +37,14 @@ capacity matching its initial workforce.
      `plant_unpaid` when firm-level accounts are off). At the start of the next step,
      `plant_held(L)` subtracts last year's unpaid portion, so unfunded capacity is automatically
      re-ordered while existing employees work the paid-for equipment above normal utilization
-     (`plant_use > 1`) until the backlog is paid for. Because payment outcomes arrive one step
-     later, `plant_use` and `idle_part` report the prior year's utilization and idle share.
+     (`plant_use > 1`) until the backlog is paid for (optional `max_use` caps further hiring on
+     rationed firms). Because payment outcomes arrive one step later, `plant_use` and `idle_part`
+     report the prior year's utilization and idle share.
   6. Cost-cutting equipment. Firms that cut unit costs (cost-cutting module) order dedicated
      equipment (`DEEP`, `DEEP_ORDERED`), measured in job-equivalents of standard equipment and
-     funded alongside job-capacity orders. Because standard prices cover replacement of job
-     equipment only, cost-cutting equipment depreciates at `wear` without automatic replacement
-     and adds no job capacity.
+     funded alongside job-capacity orders. With `replace_cuts` on in the sales module, firm
+     prices include replacement of active cost-cutting equipment (`1 + active_cuts / n`), while
+     any idle portion depreciates at `wear`; cost-cutting equipment adds no job capacity.
 
 Published figures (all based on paid-for equipment):
 
@@ -45,26 +56,34 @@ Published figures (all based on paid-for equipment):
 
 THEORETICAL AND EMPIRICAL BASIS
 
-  - Capital as Power (2009), Chapter 12 ("The pace of industry" and "In sum"): "business can
-    tolerate neither full-capacity utilization nor maximum growth", pricing toward a target
-    return at standard capacity utilization (typically 70–90% of engineering capacity). Because
-    capacity here is normalized to that standard rate, "idle capacity" means capacity unused
-    even relative to normal spare capacity.
-  - Chapter 12 ("Immaterial assets") and Chapter 14 (Proposition 3): mergers create no new
-    capacity ("Mergers and acquisitions alleviate the problem whereas greenfield aggravates it").
-  - `wear = 0.08`: BEA private nonresidential fixed-asset depreciation divided by prior-year net
-    stock (1951–2019 median 0.081, range 0.064–0.092).
+  - Capital as Power (2009), Chapter 12 ("The pace of industry", "In sum", and endnote 172):
+    "business can tolerate neither full-capacity utilization nor maximum growth", pricing toward
+    a target return at standard capacity utilization (typically 70–90% of engineering capacity;
+    US military contractors sometimes operate as low as 10% of capacity). Because capacity here
+    is normalized to that standard rate, "idle capacity" means capacity unused even relative to
+    normal spare capacity.
+  - Chapter 12 ("Immaterial assets"), Chapter 14 (Proposition 3), and Chapter 15 ("Tobin's Q"):
+    mergers create no new capacity ("Mergers and acquisitions alleviate the problem whereas
+    greenfield aggravates it"), and when Tobin's Q falls in slumps expanding firms still prefer
+    new factories over liquidated secondhand assets.
+  - `wear = 0.067`: BEA private nonresidential fixed-asset depreciation (`data/private_investment.csv`)
+    regressed in first differences on Federal Reserve G.17 manufacturing utilization
+    (`data/capacity_utilisation.csv`, 1948–2025: median total depreciation `0.0811` less
+    `0.000178 * 79.8 = 0.0142` utilization wear-and-tear = `0.0669`; compare Fraumeni 1997,
+    Nadiri and Prucha 1996 physical depreciation `0.059`, and Basu and Kimball 1997). Active
+    equipment in use wears out and is replaced at `Sales.replaced = 0.08`.
   - Capacity utilization benchmark (scorecard test, not an input): Federal Reserve G.17
     manufacturing utilization (1948–2025) averaged 79.8%, ranging from 0.82 (2009) to 1.14 (1966)
-    of that mean.
-  - Capital cost per newly equipped job (`job_cost = 1.6` annual wages) lives in the sales module.
+    of that mean; `starts.py` sets `start_idle` from this series when starting in 1950 (`0.0`),
+    the present (`0.034`), or a drawn historical year.
+  - Capital cost per newly equipped job (`job_cost = 1.6` annual wages; `startup_job_cost = 0.66`
+    for de novo startups) lives in the sales module.
 
 MODELLING CHOICES AND LIMITATIONS
 
-  - Counting capacity in job-equivalents, starting with zero idle capacity, scrapping closed
-    firms' equipment rather than reselling it, carrying unpaid equipment orders forward while
-    allowing unbounded above-standard utilization in the interim, and depreciating cost-cutting
-    equipment at `wear` without replacement are modelling choices made for this simulation.
+  - Counting capacity in job-equivalents and treating wartime military surges beyond a
+    contractor's idle capacity as arriving with government-furnished equipment are modelling
+    choices made for this simulation.
 """
 import numpy as np
 from core import Publish, SetAttribute
@@ -115,7 +134,29 @@ def cuts_ordered(L):
     cut = L.extra.get(CUT)
     order = np.zeros(len(L)) if cut is None else cut.copy()
     unpaid = _unpaid(L, UNPAID_CUTS, DEEP_ORDERED)
-    return order if unpaid is None else order + unpaid
+    if unpaid is None:
+        return order
+    unpaid = np.where(L.n > 0, unpaid, 0.0)
+    return order + unpaid
+
+
+def idle_wear_rate(L, default=0.08):
+    """Annual depreciation rate applied to unreplaced idle equipment (`Capacity.wear`), or `default` if inactive."""
+    return float(getattr(L, "_idle_wear", default)) if PLANT in L.extra else float(default)
+
+
+def max_hiring_room(L):
+    """Maximum additional employees each firm can take on when its prior equipment order went unpaid (`UNPAID > 0`),
+    or None if no utilization ceiling is active."""
+    max_use = getattr(L, "_max_use", None)
+    if max_use is None or PLANT not in L.extra:
+        return None
+    unpaid = _unpaid(L, UNPAID, ORDERED)
+    if unpaid is None:
+        return None
+    paid = L.extra[PLANT] - unpaid
+    rationed = unpaid > 1e-12 * np.maximum(L.n, 1.0)
+    return np.where(rationed, np.maximum(max_use * paid - L.n, 0.0), np.inf)
 
 
 def startup_jobs_ordered(L):
@@ -144,18 +185,25 @@ class Capacity:
         "cuts_part": ("Cost-cutting equipment share", "share", "Share of total paid-for equipment acquired for cost-cutting rather than job capacity."),
     }
 
-    def __init__(self, wear=0.08, top=100):
-        self.wear = wear          # annual depreciation rate of idle capacity and cost-cutting equipment (BEA US fixed assets)
-        self.top = top            # kept so that saved runs still load; no rule uses it
+    def __init__(self, wear=0.067, top=100, start_idle=0.0, max_use=None, military_plant=True):
+        self.wear = wear                    # annual depreciation of unreplaced idle capacity (BEA fixed assets & Fed G.17, 1948-2025: 0.0811 - 0.000178 * 79.8 = 0.067; Nadiri and Prucha 1996: 0.059)
+        self.start_idle = start_idle        # starting idle share above standard 79.8% utilization (0.0 for stated/1950; 0.034 for present from Fed G.17)
+        self.max_use = max_use              # optional physical utilization ceiling (e.g. 1.25 = 1 / 0.80) capping further hiring on firms with unpaid equipment orders
+        self.military_plant = military_plant  # True: military contractor hires use existing idle defence capacity and government-furnished equipment rather than ordering private equipment
+        self.top = top                      # kept so that saved runs still load; no rule uses it
 
     def start(self, L):
-        L.add_attribute(PLANT, L.n.copy(), 0.0, adds=True, owner=self.name)
+        idle0 = float(np.clip(self.start_idle, 0.0, 0.95))
+        plant0 = L.n / max(1.0 - idle0, 1e-12)
+        L._idle_wear = float(self.wear)
+        L._max_use = self.max_use
+        L.add_attribute(PLANT, plant0, 0.0, adds=True, owner=self.name)
         L.add_attribute(ORDERED, 0.0, 0.0, adds=True, owner=self.name)
         L.add_attribute(STARTUP_ORDERED, 0.0, 0.0, adds=True, owner=self.name)
         L.add_attribute(DEEP, 0.0, 0.0, adds=True, owner=self.name)
         L.add_attribute(DEEP_ORDERED, 0.0, 0.0, adds=True, owner=self.name)
         L.add_attribute(EMPLOYED, L.n.copy(), 0.0, adds=True, owner=self.name)
-        return {"plant_use": 1.0, "idle_part": 0.0, "places_built": 0.0, "cuts_part": 0.0}
+        return {"plant_use": 1.0 - idle0, "idle_part": idle0, "places_built": 0.0, "cuts_part": 0.0}
 
     def propose(self, L, rng):
         paid_plant = plant_held(L)
@@ -163,11 +211,19 @@ class Capacity:
         new_orders = np.maximum(employees - paid_plant, 0.0)
         startup_orders = startup_jobs_ordered(L)
         idle_plant = np.maximum(paid_plant - employees, 0.0)
-        next_plant = employees + idle_plant * (1.0 - self.wear)
+
+        mil_fn = getattr(L, "_military_hires_fn", None) if self.military_plant else None
+        mil_add = mil_fn(L) if mil_fn is not None else None
+        if mil_add is not None:
+            used_idle = np.minimum(mil_add, idle_plant)
+            next_plant = (employees + mil_add) + (idle_plant - used_idle) * (1.0 - self.wear)
+            counted_employees = employees + mil_add
+        else:
+            next_plant = employees + idle_plant * (1.0 - self.wear)
+            counted_employees = employees.copy()
 
         # Privatised public-sector jobs arrive with their existing equipment (no new capacity is built)
         arriving_public_jobs = float(L.accounts.get("privatisation_jobs", 0.0))
-        counted_employees = employees.copy()
         if arriving_public_jobs > 0:
             from modules.privatisation import takers
             weight = takers(L)
@@ -180,10 +236,16 @@ class Capacity:
         total_job_plant = float(paid_plant.sum())
         total_idle = float(np.maximum(paid_plant - prev_employees, 0.0).sum())
 
-        # Depreciate paid-for cost-cutting equipment and provisionally add this year's cost-cutting orders
+        # Active cost-cutting equipment is maintained in firm prices when `Sales` replaces it; idle share wears at `self.wear`
         paid_cuts = cuts_held(L)
         cut_orders = cuts_ordered(L)
-        next_cuts = paid_cuts * (1.0 - self.wear) + cut_orders
+        if getattr(L, "_cuts_replaced", False):
+            act_sh = np.where(paid_plant > 0, np.minimum(1.0, employees / np.where(paid_plant > 0, paid_plant, 1.0)), 1.0)
+            active_cuts = paid_cuts * act_sh
+            idle_cuts = np.maximum(paid_cuts - active_cuts, 0.0)
+            next_cuts = active_cuts + idle_cuts * (1.0 - self.wear) + cut_orders
+        else:
+            next_cuts = paid_cuts * (1.0 - self.wear) + cut_orders
         total_all_plant = total_job_plant + float(paid_cuts.sum())
 
         return [
