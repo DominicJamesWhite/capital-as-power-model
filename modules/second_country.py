@@ -87,8 +87,15 @@ class _View:
 
     def __init__(self, L, pos, K, shared, accounts):
         self.pos, self.n, self.ind, self._K = pos, L.n[pos], L.ind[pos], K[pos]
+        self.d, self.h = L.d[pos], L.h[pos]
+        self._E = L.earnings()[pos]
+        if "nrr" not in shared and "nrr" in L.shared:
+            shared = dict(shared, nrr=L.shared["nrr"])
         self.sector_of, self.industries, self.shared, self.accounts = L.sector_of, getattr(L, "industries", None), shared, accounts
         self.extra = {name: values[pos] for name, values in L.extra.items()}
+
+    def earnings(self):
+        return self._E
 
     def __len__(self):
         return self.pos.size
@@ -150,6 +157,7 @@ class SecondCountry:
         second = self.industries(L)
         L.add_attribute("country", np.where(second[L.ind], SECOND, HOME), HOME)
         L.add_attribute(GROUP, 0.0, 0.0, owner=self.name)   # the sabotage module reads which firms hold an industry with the five
+        self.local.start(L)
         out = dict(self.home.start(L))
         out.update(second_country_held=np.zeros(second.size), second_country_labour=self.labour_shift * second,
                    border_open=self.permeability, second_conglomerate=0.0, second_roadblocks=0.0,
@@ -217,13 +225,33 @@ class SecondCountry:
         top2 = sec_pos[member[sec_pos]]
 
         # part 5, first half: "a takeover of the latter by the former"
+        val_exp = self.home.valuation
+        depth_crowd = self.home.depth_crowd
+        disc0 = self.home._discount_anchor(L) if val_exp != 0.0 else 1.0
+        nrr = float(L.shared.get("nrr", 0.05))
+        si = float(np.clip(A.get("stagflation_intensity", 0.0), 0.0, 1.0))
+        regime_fit = max(0.0, 1.0 - depth_crowd * si)
+        esb = 1.0 - float(A.get("eruption_stops_buying", 0.0))
+        rb_both = ((1.0 - min(1.0, self.home.counterforce * A.get("roadblocks", 0.0)))
+                   * (1.0 - min(1.0, self.local.counterforce * self.roadblocks)))
+        legacy_cross = (val_exp == 0.0 and depth_crowd == 0.0 and not self.home.fresh_envelopes)
         cross_b, cross_t, absorbed_n = [], [], 0.0
         if p > 0:
-            for t in top2:
-                larger = top1[K[top1] > K[t]]
-                if rng.random() < p * self.takeover and larger.size:
-                    cross_b.append(int(rng.choice(larger))); cross_t.append(int(t))
-                    absorbed_n += n[t]
+            if legacy_cross:
+                for t in top2:
+                    larger = top1[K[top1] > K[t]]
+                    if rng.random() < p * self.takeover and larger.size:
+                        cross_b.append(int(rng.choice(larger))); cross_t.append(int(t))
+                        absorbed_n += n[t]
+            elif esb > 0 and regime_fit > 0 and rb_both > 0:
+                for t in top2:
+                    larger = top1[K[top1] > K[t]]
+                    if larger.size:
+                        b_pick = int(rng.choice(larger))
+                        v_b = min(2.0, (disc0 / max(float(L.d[b_pick]) * nrr, 1e-6)) ** val_exp) if val_exp != 0.0 else 1.0
+                        if rng.random() < p * self.takeover * esb * rb_both * regime_fit * v_b:
+                            cross_b.append(b_pick); cross_t.append(int(t))
+                            absorbed_n += n[t]
         gone = np.zeros(len(L), dtype=bool)
         gone[cross_t] = True
 
@@ -266,20 +294,20 @@ class SecondCountry:
             taken = bought.copy()
             taken[b1] = True; taken[b2] = True; taken[top1] = True; taken[top2] = True
             free1, free2 = home_pos[~taken[home_pos]], sec_pos[~taken[sec_pos]]
-            mood = A.get("merger_hype", 1.0) * (1 - A.get("eruption_stops_buying", 0.0))   # as in the merger module; 1 without those modules
-            # a purchase across the border meets the roadblocks of both countries
-            mood = mood * (1 - min(1.0, self.home.counterforce * A.get("roadblocks", 0.0)))
-            mood = mood * (1 - min(1.0, self.local.counterforce * self.roadblocks))
+            mood = A.get("merger_hype", 1.0) * esb * rb_both * regime_fit   # as in the merger module; 1 without those modules
             # the first country's hundred largest also seek abroad the firms they buy in place of jobs held back
             # for want of sales (the sales module; 0 without it), as the merger rule has them do at home
             own = sought_by_buying(L)          # each buyer's own part, when each firm holds back for itself
-            seek = self.home.base_rate * conc[home_pos] + (A.get("bought_not_built", 0.0) if own is None else own[home_pos])
+            hb1 = (A.get("bought_not_built", 0.0) if own is None else own[home_pos]) * regime_fit
+            val1 = np.minimum(2.0, (disc0 / np.maximum(L.d[home_pos] * nrr, 1e-6)) ** val_exp) if val_exp != 0.0 else 1.0
+            seek = (self.home.base_rate * conc[home_pos] + hb1) * val1
             want1 = seek * n[home_pos] * p * n[free2].sum() / n_second * mood
             able1 = ~bought[home_pos]
             b, t, inward = self._buy(home_pos[able1], want1[able1], free2, n, rng, self.home.max_targets)
             cross_b += [int(x) for x in b]; cross_t += [int(x) for x in t]
             buyers2 = sec_pos[~bought[sec_pos] & ~np.isin(sec_pos, t)]
-            want2 = self.local.base_rate * conc[buyers2] * n[buyers2] * p * n[free1].sum() / n_home * mood
+            val2 = np.minimum(2.0, (disc0 / np.maximum(L.d[buyers2] * nrr, 1e-6)) ** val_exp) if val_exp != 0.0 else 1.0
+            want2 = self.local.base_rate * conc[buyers2] * val2 * n[buyers2] * p * n[free1].sum() / n_home * mood
             free1 = free1[~np.isin(free1, b)]               # a firm that bought across the border is not bought
             ob, ot, outward = self._buy(buyers2, want2, free1, n, rng, self.local.max_targets)
             if ot:
@@ -306,13 +334,23 @@ class SecondCountry:
                         "roadblocks": self.roadblocks}
         self.roadblocks = float(np.clip(self.roadblocks + self.from_mergers * (within + inward) / max(n_second, 1e-12)
                                         - self.fade * self.roadblocks, 0.0, 1.0))
+        home_po = pub1.get("pool_open", 0.0)
+        if self.home.fresh_envelopes and p > 0 and n_second > 0 and n_home > 0:
+            free_sec_cty = float((n[sec_pos] * (1.0 - conc[sec_pos])).sum())
+            held_cross = min(n_second, self.bought_in * self.home.worth_multiple)
+            w_for = p * (n_second / max(n_home, 1e-12))
+            for_po = free_sec_cty / max(free_sec_cty + held_cross, 1e-12)
+            eff_home_po = (home_po + w_for * for_po) / (1.0 + w_for)
+        else:
+            eff_home_po = home_po
         inside = 1.0 - pub2.get("pool_open", 1.0)        # the part of its reach that the second country's dominant group holds
-        outside = 1.0 - pub1.get("pool_open", 1.0)       # the same for the first country's dominant capital
+        outside = 1.0 - eff_home_po                      # the same for the first country's dominant capital
         push_in = inside - self.threshold - self.roadblocks
+        dom_ready = (not self.home.fresh_envelopes) or ("pressure" not in A) or (L.shared.get("perm_nation", 0.0) >= 1.0)
         push_out = outside - self.threshold - self.roadblocks if L.shared.get("perm_nation", 0.0) >= 1.0 else 0.0
         if push_in > 0 and c < 1.0:                      # the nearest closed boundary gives way first: conglomeration
             self.conglomerate = min(1.0, c + self.speed * push_in)
-        elif max(push_in, push_out) > 0:                 # then the border
+        elif dom_ready and max(push_in, push_out) > 0:   # then the border, once domestic envelopes have opened
             self.permeability = min(1.0, p + self.speed * max(push_in, push_out))
         elif self.roadblocks - inside > self.close_margin:   # the roadblocks win: the border closes first
             back = self.speed * (self.roadblocks - inside - self.close_margin)
@@ -337,7 +375,7 @@ class SecondCountry:
                 ("merger_volume", volume),
                 ("second_money_inward", money_in),                    # paid by the first country's buyers for firms of the second
                 ("second_money_outward", money_out),                  # paid by the second country's buyers for firms of the first
-                ("pool_open", pub1.get("pool_open", 0.0)),            # the part of its reach that the first country's top 100 do not yet hold; module 9 moves its boundaries
+                ("pool_open", eff_home_po),                           # the part of its reach that the first country's top 100 do not yet hold; module 9 moves its boundaries
                 ("second_country_held", held),                        # the sabotage module holds these industries toward the target markup
                 ("second_country_labour", self.labour_shift * ind_second),
                 ("border_open", self.permeability),

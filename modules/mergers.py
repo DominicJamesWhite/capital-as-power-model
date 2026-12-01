@@ -25,7 +25,18 @@ employees, a draw of each firm with the same chance made a buyer of 50,000 emplo
 Firms that act in concert are held and harder to take: a drawn firm is taken with the chance that
 it acts alone.
 The volume acquired falls as firms that act in concert come to hold most of what they can reach,
-so a merger wave inside closed boundaries runs out by itself.
+so a merger wave inside closed boundaries runs out by itself. Opening a wider sector or national
+boundary brings in industries whose firms have not yet been absorbed across that boundary (`fresh_envelopes`),
+opening a fresh takeover pool that fills as cross-boundary acquisitions accumulate.
+
+Takeover appetite also moves with capitalization confidence and the wider regime of differential
+accumulation. In chapter 15 ("Tobin's Q", Figure 15.3) and chapter 16 ("Capitalization risk"), high
+valuations cheapen acquisitions while rising risk and benchmark yields (`d * nrr` above the opening
+customary discount rate, `valuation`) choke off amalgamation. In chapter 17 ("Amalgamation versus
+stagflation" and "The pattern of conflict"), "for society as a whole, the power processes that support
+one type of differential accumulation tend to undermine the other", so active societal stagflation
+(`stagflation_intensity`) crowds out merger appetite (`depth_crowd`, calibrated to the 84 per cent drop
+in US buy-to-build from 32.6 per cent in 1968 to 5.3 per cent in 1974 in `data/mergers.csv`).
 
 A merger adds employees and earnings and leaves total capitalization unchanged, then lowers
 the buyer's risk a little. The module publishes which firms were bought and by whom
@@ -62,15 +73,43 @@ class Mergers:
         'pool_open': ('Reach not yet held', 'share', "Part of the reach of firms acting in concert that firms acting in concert do not yet hold, weighted by concert."),
     }
 
-    def __init__(self, base_rate=0.15, risk_cut=0.99, premium=ACQUISITION_PREMIUM, counterforce=1.0, by_size=True):
+    def __init__(self, base_rate=0.15, risk_cut=0.99, premium=ACQUISITION_PREMIUM, counterforce=1.0, by_size=True,
+                 valuation=1.0, depth_crowd=0.85, fresh_envelopes=True, worth_multiple=2.5):
         self.by_size = by_size        # True: a firm is drawn as a target with a chance in proportion to its employees; False: each firm with the same chance
         self.base_rate = base_rate    # employees a firm acting with its whole industry seeks each year, as a fraction of its own, when targets are plentiful
         self.risk_cut = risk_cut      # the buyer's risk is multiplied by this after a merger
         self.premium = premium        # what a buyer pays above the target's worth, as a part of it (core.py, ACQUISITION_PREMIUM)
         self.counterforce = counterforce   # how strongly resistance slows mergers
+        self.valuation = valuation    # elasticity of takeover appetite to customary discount rate over current d * nrr (0 switches off)
+        self.depth_crowd = depth_crowd     # fraction of takeover appetite crowded out at stagflation_intensity = 1 (0 switches off)
+        self.fresh_envelopes = fresh_envelopes   # True: outside envelopes start unabsorbed across boundaries and targets draw from unconcerted weight
+        self.worth_multiple = worth_multiple     # unconcerted employment exhausted per cross-boundary employee acquired (medium/large targets worth owning)
         self.max_targets = 200        # the most firms one buyer can absorb in a year
+        self.customary_discount = None
+        self.cross_sec_held = None
+        self.cross_nat_held = 0.0
+
+    def _discount_anchor(self, L):
+        if self.customary_discount is None:
+            d = getattr(L, "d", None)
+            if d is not None and len(L):
+                d_arr = np.asarray(d, dtype=float)
+                if hasattr(L, "earnings") and hasattr(L, "h"):
+                    eh = np.maximum(L.earnings(), 1e-12) * L.h
+                    d0 = float(eh.sum() / np.maximum((eh / d_arr).sum(), 1e-300))
+                else:
+                    d0 = float(np.mean(d_arr))
+            else:
+                d0 = 2.0
+            self.customary_discount = d0 * float(L.shared.get("nrr", 0.05))
+        return self.customary_discount
 
     def start(self, L):
+        self.customary_discount = None
+        self._discount_anchor(L)
+        n_sec = int(L.sector_of.max()) + 1
+        self.cross_sec_held = np.zeros(n_sec)
+        self.cross_nat_held = 0.0
         return {"merger_volume": 0.0, "pool_open": 1.0}
 
     def propose(self, L, rng, bought=None):
@@ -103,14 +142,35 @@ class Mergers:
         o_sec = open_sector * (1.0 - barred[sec])
         o_nat = open_nation * (1.0 - barred[sec])
         free = free_i[ind] + o_sec * (free_s[sec] - free_i[ind]) + o_nat * (free_n - free_s[sec])
-        held = held_i[ind] + o_sec * (held_s[sec] - held_i[ind]) + o_nat * (held_n - held_s[sec])
+        if self.fresh_envelopes:
+            if self.cross_sec_held is None or self.cross_sec_held.size != n_sec:
+                self.cross_sec_held = np.zeros(n_sec)
+                self.cross_nat_held = 0.0
+            n_s = np.bincount(sec, n, n_sec)
+            sec_extra = np.maximum(0.0, n_s[sec] - (free_i[ind] + held_i[ind]))
+            nat_extra = np.maximum(0.0, float(n.sum()) - n_s[sec])
+            held_sec_cross = np.minimum(sec_extra, self.cross_sec_held[sec])
+            held_nat_cross = min(float(n.sum()), self.cross_nat_held) * (nat_extra / max(float(n.sum()), 1e-12))
+            held = held_i[ind] + o_sec * held_sec_cross + o_nat * held_nat_cross
+        else:
+            held = held_i[ind] + o_sec * (held_s[sec] - held_i[ind]) + o_nat * (held_n - held_s[sec])
         # a free part no larger than rounding of the sums is none, so that rounding never makes a firm a buyer
         part = np.where(free > 1e-12 * (free + held), free / np.maximum(free + held, 1e-300), 0.0)
+        if self.valuation != 0.0:
+            disc0 = self._discount_anchor(L)
+            nrr = float(L.shared.get("nrr", 0.05))
+            d = getattr(L, "d", None)
+            cur_disc = np.maximum((d if d is not None else 2.0) * nrr, 1e-6)
+            val_factor = np.minimum(2.0, (disc0 / cur_disc) ** self.valuation)
+        else:
+            val_factor = 1.0
+        si = float(np.clip(L.accounts.get("stagflation_intensity", 0.0), 0.0, 1.0))
+        regime_fit = max(0.0, 1.0 - self.depth_crowd * si)
         # employees that a buyer seeks by purchase in place of jobs it held back for want of sales, as a fraction
         # of its own (another module); 0 without it
         own = sought_by_buying(L)              # each buyer's own part, when each firm holds back for itself
-        held_back = L.accounts.get("bought_not_built", 0.0) * (c > 0) if own is None else own
-        want = (self.base_rate * c + held_back) * n * part * (1 - slow) * firm_appetite * hyped
+        held_back = (L.accounts.get("bought_not_built", 0.0) * (c > 0) if own is None else own) * regime_fit
+        want = (self.base_rate * c + held_back) * n * part * (1 - slow) * firm_appetite * hyped * val_factor * regime_fit
         want = want * (1 - L.accounts.get("eruption_stops_buying", 0.0))   # an eruption suspends the buying of firms (another module); 0 without it
         weight = n * c
         pool_open = float((weight * part).sum() / weight.sum()) if weight.sum() > 0 else 0.0
@@ -118,14 +178,21 @@ class Mergers:
         # Every firm may be bought. Each industry keeps its firms in a list from which a purchase removes the target.
         lists = [list(x) for x in np.split(np.argsort(ind, kind="stable"), np.cumsum(np.bincount(ind, minlength=n_ind))[:-1])]
         sizes = np.array([len(x) for x in lists], dtype=float)
-        # what each list offers to a draw: its employees when a firm is drawn by its employees, its firms otherwise
-        offer = np.bincount(ind, n, n_ind).astype(float) if self.by_size else sizes.copy()
-        weight_of = (lambda t: n[t]) if self.by_size else (lambda t: 1.0)
-        # the size of the firm a buyer can expect to draw in its industry: employees per firm, or with draws by
-        # employees, the sum of squared employees over employees
-        drawn_n = (np.bincount(ind, n * n, n_ind) if self.by_size else np.bincount(ind, n, n_ind)) / np.maximum(
-            np.bincount(ind, n, n_ind) if self.by_size else sizes, 1e-300)
-        mean_n = np.where(sizes > 0, drawn_n, 0.0)
+        if self.fresh_envelopes:
+            offer = np.bincount(ind, free_w if self.by_size else (1.0 - c), n_ind).astype(float)
+            weight_of = (lambda t: free_w[t]) if self.by_size else (lambda t: 1.0 - c[t])
+            t_num = np.bincount(ind, free_w * n, n_ind) if self.by_size else np.bincount(ind, free_w, n_ind)
+            t_den = np.bincount(ind, free_w, n_ind) if self.by_size else np.bincount(ind, 1.0 - c, n_ind)
+            mean_n = np.where(t_den > 1e-12, t_num / np.maximum(t_den, 1e-300), np.inf)
+        else:
+            # what each list offers to a draw: its employees when a firm is drawn by its employees, its firms otherwise
+            offer = np.bincount(ind, n, n_ind).astype(float) if self.by_size else sizes.copy()
+            weight_of = (lambda t: n[t]) if self.by_size else (lambda t: 1.0)
+            # the size of the firm a buyer can expect to draw in its industry: employees per firm, or with draws by
+            # employees, the sum of squared employees over employees
+            drawn_n = (np.bincount(ind, n * n, n_ind) if self.by_size else np.bincount(ind, n, n_ind)) / np.maximum(
+                np.bincount(ind, n, n_ind) if self.by_size else sizes, 1e-300)
+            mean_n = np.where(sizes > 0, drawn_n, 0.0)
         taken = np.zeros(count, dtype=bool)        # bought this year
         # bought a firm this year (here, or across the border in second_country), so it is not bought itself
         bought = np.zeros(count, dtype=bool) if bought is None else np.asarray(bought, dtype=bool).copy()
@@ -137,7 +204,7 @@ class Mergers:
             acts alone (1 less its concert)."""
             if o_sec[a] == 0.0 and o_nat[a] == 0.0:
                 j = i
-                if not lists[j]:
+                if not lists[j] or (self.fresh_envelopes and offer[j] <= 0):
                     return -1
             else:
                 reach = np.where(L.sector_of == s, o_sec[a], o_nat[a])
@@ -151,18 +218,27 @@ class Mergers:
                 if not lists[j]:
                     return -1
             if self.by_size:
-                here = n[lists[j]]
-                r = min(int(np.searchsorted(np.cumsum(here), rng.random() * here.sum(), side="right")), len(lists[j]) - 1)
+                if self.fresh_envelopes:
+                    here = free_w[lists[j]]
+                    hsum = here.sum()
+                    if hsum <= 0:
+                        return -1
+                    r = min(int(np.searchsorted(np.cumsum(here), rng.random() * hsum, side="right")), len(lists[j]) - 1)
+                else:
+                    here = n[lists[j]]
+                    r = min(int(np.searchsorted(np.cumsum(here), rng.random() * here.sum(), side="right")), len(lists[j]) - 1)
             else:
                 r = int(rng.integers(len(lists[j])))
             t = lists[j][r]
             # worth less than the buyer by more than rounding, so that firms of equal worth never buy each other
-            if t == a or taken[t] or bought[t] or K[t] >= K[a] * (1.0 - 1e-9) or rng.random() >= 1.0 - c[t]:
+            if t == a or taken[t] or bought[t] or K[t] >= K[a] * (1.0 - 1e-9):
+                return -1
+            if (not self.fresh_envelopes or not self.by_size) and rng.random() >= 1.0 - c[t]:
                 return -1
             lists[j][r] = lists[j][-1]
             lists[j].pop()
             sizes[j] -= 1
-            offer[j] -= weight_of(t)
+            offer[j] = max(0.0, offer[j] - weight_of(t)) if self.fresh_envelopes else offer[j] - weight_of(t)
             return t
 
         buyers, targets, acquired = [], [], 0.0
@@ -180,11 +256,13 @@ class Mergers:
                         taken[t] = True; bought[a] = True
                         buyers.append(a); targets.append(t); got = n[t]
             else:
+                misses = 0
                 for _ in range(self.max_targets):
-                    if got >= want[a]:
+                    if got >= want[a] or (self.fresh_envelopes and misses >= 8):
                         break
                     t = draw(a, i, s)
                     if t < 0:
+                        misses += 1
                         continue
                     if got + n[t] > want[a] and rng.random() > (want[a] - got) / n[t]:
                         lists[ind[t]].append(t); sizes[ind[t]] += 1; offer[ind[t]] += weight_of(t)       # put back the firm it did not take
@@ -193,6 +271,15 @@ class Mergers:
                     buyers.append(a); targets.append(t)
                     got += n[t]
             acquired += got
+        if self.fresh_envelopes and targets:
+            b_arr, t_arr = np.asarray(buyers), np.asarray(targets)
+            same_sec_cross_ind = (sec[b_arr] == sec[t_arr]) & (ind[b_arr] != ind[t_arr])
+            cross_sec = sec[b_arr] != sec[t_arr]
+            if same_sec_cross_ind.any():
+                self.cross_sec_held = self.cross_sec_held + np.bincount(
+                    sec[b_arr[same_sec_cross_ind]], n[t_arr[same_sec_cross_ind]] * self.worth_multiple, n_sec)
+            if cross_sec.any():
+                self.cross_nat_held += float(n[t_arr[cross_sec]].sum()) * self.worth_multiple
         volume = acquired / n.sum()
         changes = [Publish("merger_volume", volume, self.name),
                    # the part of the reach of the firms that act in concert that is still free, weighted by their concert

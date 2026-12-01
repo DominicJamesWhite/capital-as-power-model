@@ -6878,9 +6878,13 @@ def check_stagflation_capitalization_risk():
     assert np.isclose(rh_on["published"]["hype_revealed"], 1.0) and np.allclose(mh_on.L.h, 1.0)
     assert rh_off["published"]["hype_revealed"] < 0.90 and mh_off.L.h[0] > 1.05
 
-    # 5. BASIC + plant (5,000 firms, 60 steps): stagflation lowers real capitalization and turns Figure 10.4 strongly negative.
+    # 5. BASIC + plant with closed envelope (5,000 firms, 60 steps): stagflation lowers real capitalization and turns Figure 10.4 strongly negative.
+    from modules.envelope import Envelope
     mods_new = registry.basic() + registry.make(["plant"])
     mods_old = registry.basic() + registry.make(["plant"])
+    for mod in mods_new + mods_old:
+        if isinstance(mod, Envelope):
+            mod.speed = 0.0
     for mod in mods_old:
         if isinstance(mod, Stagflation):
             mod.general_risk, mod.risk_rise, mod.calm_risk = 0.0, 0.5, 0.0
@@ -6912,6 +6916,144 @@ def check_stagflation_capitalization_risk():
           f"{rp_on['published']['policy_rate']:.2%}, holds stagflation bailout relief at 0.0 while paying "
           f"{rr['published']['bailout_paid']:.2%} distress rescue, keeps pure-inflation hype at 1.000 (vs "
           f"{mh_off.L.h[0]:.3f} nominal), and turns BASIC+plant Figure 10.4 correlation {corr_old:+.2f}->{corr_new:+.2f}.")
+
+
+def check_mergers_stagflation_alternation():
+    """Mergers and stagflation alternate across all four regime formulations (#18):
+    1. `Mergers.fresh_envelopes` lifts `pool_open` above 0.50 when sector and national boundaries open across
+       industries holding 60% concert (vs frozen at 0.40 when off), then depletes `pool_open` as cross-boundary
+       acquisitions accumulate.
+    2. Valuation confidence (`valuation=1.0`) and societal stagflation (`depth_crowd=0.85`) slash domestic and
+       cross-border takeover appetite (`Mergers`, `SecondCountry`, `CrossBorder`) during stagflation and lift
+       buying when `d * nrr` falls below the opening discount anchor.
+    3. `BoundaryContest` waits for `1 - pool_open > threshold` (0.5), retains `(1 - hesitation)` push under
+       stagflation so deregulation can break exhausted envelopes, and `SecondCountry` opens the border only
+       after domestic envelopes open (`perm_nation == 1.0`), lifting `pool_open`.
+    4. `AheadRegime` (`buy_to_build_turn=0.11`, `normal_growth_floor=True`) raises stagflation in zero-merger
+       contractions (vs falling under legacy `bought - growth`), and `ConsensusRegime` (`scale_resistance_fall=True`)
+       allows initial slow upward creep under mild resistance.
+    5. Over 60 years from 6,000 firms (`seed=0`), 5-year smoothed `merger_volume` and `stagflation_intensity`
+       correlate negatively (`< -0.35`) under all four regime modules, and boundary openings end stagflation."""
+    from modules.mergers import Mergers
+    from modules.second_country import SecondCountry
+    from modules.cross_border import CrossBorder
+    from modules.boundary_contest import BoundaryContest
+    from modules.regimes import AheadRegime, ConsensusRegime
+    from modules.sabotage import CONCERT, MEMBER
+    import registry, starts
+
+    # 1. Fresh envelopes lift pool_open when sector/national boundaries open, vs frozen at 0.40 when off.
+    def make_env_ledger():
+        # 4 industries across 2 sectors (0,0 and 1,1); each industry has 1 concerted buyer (600) and 40 unconcerted targets (10 each = 400 -> 60% held).
+        emp, ind_arr, conc, mem = [], [], [], []
+        for i in range(4):
+            emp += [600.0] + [10.0] * 40
+            ind_arr += [i] * 41
+            conc += [1.0] + [0.0] * 40
+            mem += [1.0] + [0.0] * 40
+        L = Ledger(employees=emp, epe=0.20, industry=ind_arr, sector_of_industry=[0, 0, 1, 1])
+        L.d[:] = 2.0
+        L.add_attribute(CONCERT, np.array(conc), 0.0)
+        L.add_attribute(MEMBER, np.array(mem), 0.0)
+        return L
+
+    L_on, L_off = make_env_ledger(), make_env_ledger()
+    mg_on = Mergers(fresh_envelopes=True)
+    mg_off = Mergers(valuation=0.0, depth_crowd=0.0, fresh_envelopes=False)
+    mg_on.start(L_on); mg_off.start(L_off)
+    po_closed_on = next(c.value for c in mg_on.propose(L_on, np.random.default_rng(1)) if isinstance(c, Publish) and c.key == "pool_open")
+    L_on.shared["perm_sector"] = L_off.shared["perm_sector"] = 1.0
+    po_sec_on = next(c.value for c in mg_on.propose(L_on, np.random.default_rng(2)) if isinstance(c, Publish) and c.key == "pool_open")
+    po_sec_off = next(c.value for c in mg_off.propose(L_off, np.random.default_rng(2)) if isinstance(c, Publish) and c.key == "pool_open")
+    assert np.isclose(po_closed_on, 0.396, atol=0.01) and po_sec_on > 0.55 and np.isclose(po_sec_off, po_closed_on, atol=1e-9)
+    L_on.shared["perm_nation"] = 1.0
+    po_nat_on = next(c.value for c in mg_on.propose(L_on, np.random.default_rng(3)) if isinstance(c, Publish) and c.key == "pool_open")
+    assert po_nat_on > po_sec_on + 0.10
+
+    # 2. Valuation confidence and depth_crowd govern Mergers and CrossBorder.
+    L_boom, L_stag = make_env_ledger(), make_env_ledger()
+    L_boom.shared["perm_sector"] = L_stag.shared["perm_sector"] = 1.0
+    mb_m, ms_m = Mergers(), Mergers()
+    mb_m.start(L_boom); ms_m.start(L_stag)
+    L_boom.d[:] = 1.4; L_boom.shared["nrr"] = 0.04; L_boom.accounts["stagflation_intensity"] = 0.0
+    L_stag.d[:] = 4.0; L_stag.shared["nrr"] = 0.08; L_stag.accounts["stagflation_intensity"] = 1.0
+    mv_boom = next(c.value for c in mb_m.propose(L_boom, np.random.default_rng(4)) if isinstance(c, Publish) and c.key == "merger_volume")
+    mv_stag = next(c.value for c in ms_m.propose(L_stag, np.random.default_rng(4)) if isinstance(c, Publish) and c.key == "merger_volume")
+    assert mv_boom > 0.03 and mv_stag < 0.05 * mv_boom
+
+    L_cb = make_env_ledger()
+    cb = CrossBorder(sectors=1, rate=0.5, retreat=0.2, open_alone=1.0)
+    cb.start(L_cb)
+    L_cb.d[:] = 4.0; L_cb.shared["nrr"] = 0.08; L_cb.accounts["stagflation_intensity"] = 1.0
+    cb_open_stag = next(c.value for c in cb.propose(L_cb, np.random.default_rng(5)) if isinstance(c, Publish) and c.key == "cb_open")
+    assert cb_open_stag < 0.10
+
+    # 3. BoundaryContest threshold + partial hesitation, and SecondCountry border sequence.
+    L_bc = make_env_ledger()
+    bc = BoundaryContest()
+    bc.start(L_bc)
+    L_bc.accounts.update(pool_open=0.55, in_concert=0.50, stagflation_intensity=0.0, roadblocks=0.0)
+    push_open = next(c.value for c in bc.propose(L_bc, np.random.default_rng(6)) if isinstance(c, Publish) and c.key == "boundary_push")
+    L_bc.accounts.update(pool_open=0.20, stagflation_intensity=1.0)
+    push_stag = next(c.value for c in bc.propose(L_bc, np.random.default_rng(6)) if isinstance(c, Publish) and c.key == "boundary_push")
+    assert push_open == 0.0 and np.isclose(push_stag, 0.60 * 1.0 * 0.70)
+
+    L_sc = make_env_ledger()
+    sc = SecondCountry(sectors=1, threshold=0.5)
+    sc.start(L_sc)
+    L_sc.accounts["pressure"] = 0.60
+    L_sc.shared["perm_nation"] = 0.50
+    pub_closed = {c.key: c.value for c in sc.propose(L_sc, np.random.default_rng(7)) if isinstance(c, Publish)}
+    assert pub_closed["border_open"] == 0.0
+    L_sc.shared["perm_sector"] = L_sc.shared["perm_nation"] = 1.0
+    sc.permeability = 0.80
+    pub_open = {c.key: c.value for c in sc.propose(L_sc, np.random.default_rng(8)) if isinstance(c, Publish)}
+    assert pub_open["pool_open"] > pub_closed["pool_open"]
+
+    # 4. AheadRegime contraction floor and ConsensusRegime scaled resistance fall.
+    L_reg = make_env_ledger()
+    L_reg.shared["workforce"] = float(L_reg.n.sum()) / 0.95
+    L_reg.shared["workforce_growth"] = 0.017
+    L_reg.accounts.update(in_concert=0.50, unemployment=0.06, merger_volume=0.0)
+    ar_on = AheadRegime()
+    ar_off = AheadRegime(buy_to_build_turn=1.0, normal_growth_floor=False)
+    ar_on.start(L_reg); ar_off.start(L_reg)
+    ar_on.propose(L_reg, np.random.default_rng(9)); ar_off.propose(L_reg, np.random.default_rng(9))
+    L_reg.n *= 0.98    # 2% employment contraction with zero mergers
+    p_ar_on = {c.key: c.value for c in ar_on.propose(L_reg, np.random.default_rng(9)) if isinstance(c, Publish)}
+    p_ar_off = {c.key: c.value for c in ar_off.propose(L_reg, np.random.default_rng(9)) if isinstance(c, Publish)}
+    assert p_ar_on["breadth_lead"] < 0.0 and p_ar_on["stagflation_intensity"] > 0.10
+    assert p_ar_off["breadth_lead"] > 0.0 and p_ar_off["stagflation_intensity"] == 0.0
+
+    cr_on = ConsensusRegime()
+    cr_off = ConsensusRegime(scale_resistance_fall=False)
+    L_reg.accounts.update(pool_open=0.30, unemployment=0.05, resistance=0.25)
+    p_cr_on = {c.key: c.value for c in cr_on.propose(L_reg, np.random.default_rng(10)) if isinstance(c, Publish)}
+    p_cr_off = {c.key: c.value for c in cr_off.propose(L_reg, np.random.default_rng(10)) if isinstance(c, Publish)}
+    assert p_cr_on["stagflation_intensity"] > 0.015 and p_cr_off["stagflation_intensity"] == 0.0
+
+    # 5. All four regime modules alternate mergers and stagflation over 60 years (6,000 firms, seed=0).
+    corrs, ends = {}, {}
+    ma5 = lambda x: np.convolve(x, np.ones(5) / 5.0, mode="valid")
+    for rkey, swap in [("consensus", ()), ("regime", ("regime",)), ("targets", ("regime_targets",)), ("ahead", ("regime_ahead",))]:
+        cond = starts.conditions("stated", 0)
+        mods = registry.make(registry.plan(swap=swap))
+        starts.apply(cond, mods)
+        m = Model(starts.starting_ledger(0, 6_000, start=cond), mods, seed=0)
+        for _ in range(60):
+            m.step()
+        mv = np.array([row["published"]["merger_volume"] for row in m.history])
+        si = np.array([row["published"]["stagflation_intensity"] for row in m.history])
+        po = np.array([row["published"]["pool_open"] for row in m.history])
+        corrs[rkey] = float(np.corrcoef(ma5(mv), ma5(si))[0, 1])
+        ends[rkey] = sum(1 for t in range(1, 60) if si[t - 1] > 0.10 and si[t] < si[t - 1] and po[t - 1] >= 0.50)
+        assert corrs[rkey] < -0.35 and si.max() > 0.30 and po.max() > 0.50, (rkey, corrs[rkey], si.max(), po.max())
+    assert ends["consensus"] > 0 and ends["targets"] > 0
+
+    print(f"78. Mergers-stagflation alternation: opening envelopes lifts pool_open {po_closed_on:.2f}->{po_sec_on:.2f}->{po_nat_on:.2f} "
+          f"(vs {po_sec_off:.2f} legacy), stagflation/risk cuts buying {mv_boom:.2%}->{mv_stag:.2%} (cb_open {cb_open_stag:.2f}), "
+          f"60y 5y-correlations are consensus {corrs['consensus']:+.2f}, regime {corrs['regime']:+.2f}, "
+          f"targets {corrs['targets']:+.2f}, ahead {corrs['ahead']:+.2f} with {ends['consensus']}/{ends['targets']} open-boundary turns.")
 
 
 if __name__ == "__main__":
@@ -6992,4 +7134,5 @@ if __name__ == "__main__":
     check_debt_tax_rules()
     check_slump_interventions_and_law_erosion()
     check_stagflation_capitalization_risk()
-    print("All seventy-seven checks passed.")
+    check_mergers_stagflation_alternation()
+    print("All seventy-eight checks passed.")

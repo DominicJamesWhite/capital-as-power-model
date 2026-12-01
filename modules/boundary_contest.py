@@ -9,16 +9,17 @@ institutional roadblocks push to keep them shut or close them again.
 
 Each year the push to open a boundary is the product of three factors between 0 and 1:
 
-  1. Target exhaustion (`need`): the share of reachable employment already held by firms acting
-     in concert (`1 - pool_open`, supplied by the merger module). Module 9 publishes the same
-     figure as `pressure`.
+  1. Target exhaustion (`need`): excess of the share of reachable employment already held by firms
+     acting in concert (`1 - pool_open`, supplied by the merger module) above `threshold` (0.5, as
+     in modules 9 and 35), scaled to `[0, 1]`. Module 9 publishes `1 - pool_open` as `pressure`.
   2. Corporate sway over government (`sway`): how closely firms acting in concert and government
      agencies act together. Measured by the concert-weighted share of public debt held by firms
      (from the debt module), reaching 1.0 once that weighted share reaches `full_sway`. No firm
      gains sway from its size rank.
-  3. Commitment to mergers (`commitment`): `1 - stagflation_intensity`. While firms acting in
-     concert are gaining through inflationary price hikes, they hold back from broad deregulation
-     that would expose their profit margins to outside rivals.
+  3. Commitment to mergers (`commitment`): `1 - hesitation * stagflation_intensity`. While firms
+     acting in concert are gaining through inflationary price hikes, they are "often half-hearted
+     about indiscriminate deregulation" (`hesitation = 0.3`), slowing deregulation without halting
+     pressure once an envelope is exhausted.
 
 Opposition to opening (`hold`) comes from `roadblocks`, which the resistance module raises as
 merger volume builds up, reduced by any divestiture bargain (`barrier_bargain` from the barriers
@@ -95,12 +96,15 @@ class BoundaryContest:
         "boundary_hold": ("Hold against opening", "index", "Regulatory roadblocks resisting boundary opening, net of any divestiture bargain."),
     }
 
-    def __init__(self, full_sway=0.25, hold=1.0, speed=0.3, close_margin=0.3, rival_cost=0.10, top=100):
+    def __init__(self, full_sway=0.25, hold=1.0, speed=0.5, close_margin=0.3, rival_cost=0.10,
+                 threshold=0.5, hesitation=0.3, top=100):
         self.full_sway = full_sway        # concert-weighted share of public debt at which corporate sway over government reaches 1
         self.hold = hold                  # weight on regulatory roadblocks opposing boundary opening
         self.speed = speed                # annual change in boundary openness per unit of net push or excess hold
         self.close_margin = close_margin  # margin by which hold must exceed push before an open boundary begins closing
         self.rival_cost = rival_cost      # fraction of markup lost by a fully concerted firm when a boundary opens from 0 to 1
+        self.threshold = threshold        # share of reachable employment held in concert before deregulation push begins (as in modules 9 and 35)
+        self.hesitation = hesitation      # fraction of deregulation push held back at stagflation_intensity = 1
         self.top = top                    # kept so that saved runs still load; no rule uses it
 
     def start(self, L):
@@ -120,8 +124,10 @@ class BoundaryContest:
     def propose(self, L, rng):
         accounts = L.accounts
         target_exhaustion = 1.0 - accounts["pool_open"]
-        commitment = 1.0 - min(1.0, accounts.get("stagflation_intensity", 0.0))
-        push = target_exhaustion * self.sway(L) * commitment
+        need = (max(0.0, (target_exhaustion - self.threshold) / max(1.0 - self.threshold, 1e-6))
+                if self.threshold > 0.0 else target_exhaustion)
+        commitment = 1.0 - self.hesitation * min(1.0, accounts.get("stagflation_intensity", 0.0))
+        push = need * self.sway(L) * commitment
 
         roadblocks = self.hold * accounts.get("roadblocks", 0.0)
         bargain_relief = accounts.get("barrier_bargain", 0.0)   # concessions won via forced domestic divestitures (barriers module)

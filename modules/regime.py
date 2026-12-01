@@ -30,13 +30,15 @@ class Regime:
         "stagflation_intensity": ("Intensity of stagflation", "index", "How hard the firms that act together push prices up, from 0 to 1."),
     }
 
-    def __init__(self, short=5, long=20, rise=0.15, fall=0.10, slack=20.0, usual_unemployment=0.05, top=100):
-        self.short = short     # years over which the recent volume of mergers is judged
-        self.long = long       # years that set the volume dominant capital has become used to
-        self.slack = slack     # rise in cohesion per unit of unemployment above its usual level
-        self.usual_unemployment = usual_unemployment
-        self.rise = rise       # yearly rise in intensity when recent mergers fall short
-        self.fall = fall       # yearly fall in intensity when they do not
+    def __init__(self, recent_years=5, past_years=20, rise_per_year=0.15, fall_per_year=0.10, limit_per_cohesion=4.0,
+                 cohesion_from_unemployment=20.0, usual_unemployment=0.05, top=100):
+        self.recent_years = recent_years   # the years over which recent mergers are measured
+        self.past_years = past_years       # the years that set the level of mergers the top 100 are used to
+        self.rise_per_year = rise_per_year # how much the intensity of stagflation rises in a year when recent mergers fall short
+        self.fall_per_year = fall_per_year # how much the intensity of stagflation falls in a year when they do not
+        self.limit_per_cohesion = limit_per_cohesion   # the intensity cannot be more than this many times cohesion
+        self.cohesion_from_unemployment = cohesion_from_unemployment   # the rise in cohesion for each unit of unemployment above usual
+        self.usual_unemployment = usual_unemployment   # unemployment above this level raises cohesion
         self.top = top
         self.lndk = []
         self.intensity = 0.0
@@ -54,7 +56,7 @@ class Regime:
         # to act together, and no count of firms. Measuring it so, and each effect as a proportion, are this model's
         # own choices.
         A = L.accounts
-        slack = 1 + self.slack * (A["unemployment"] - self.usual_unemployment)
+        slack = 1 + self.cohesion_from_unemployment * (A["unemployment"] - self.usual_unemployment)
         loosened = A.get("breadth_cohesion", 1.0)   # proletarianization loosens cohesion while it lasts (another module); 1 without it
         return float(np.clip(A["in_concert"] * max(slack, 0.0), 0, 1) * (1 - min(1.0, A.get("resistance", 0.0))) * loosened)
 
@@ -65,9 +67,9 @@ class Regime:
         self.lndk.append(L.accounts["merger_volume"])
         c = self.cohesion(L)
         h = self.lndk
-        if len(h) > self.long:
-            recent, used_to = np.mean(h[-self.short:]), np.mean(h[-self.long:])
-            self.intensity += self.rise if recent < used_to else -self.fall
-        self.intensity = float(np.clip(self.intensity, 0.0, min(1.0, 4 * c)))   # no concert, no inflation
+        if len(h) > self.past_years:
+            recent, used_to = np.mean(h[-self.recent_years:]), np.mean(h[-self.past_years:])
+            self.intensity += self.rise_per_year if recent < used_to else -self.fall_per_year
+        self.intensity = float(np.clip(self.intensity, 0.0, min(1.0, self.limit_per_cohesion * c)))   # no cohesion, no inflation
         return [Publish("cohesion", c, self.name),
                 Publish("stagflation_intensity", self.intensity, self.name)]

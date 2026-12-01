@@ -176,7 +176,8 @@ class CrossBorder:
     }
 
     def __init__(self, sectors=2, top_home=100, top_second=5, rate=0.02, retreat=0.05,
-                 counterforce=1.0, open_alone=1.0, premium=ACQUISITION_PREMIUM, stock=STOCK_PART):
+                 counterforce=1.0, open_alone=1.0, premium=ACQUISITION_PREMIUM, stock=STOCK_PART,
+                 valuation=1.0, depth_crowd=0.85):
         self.stock = stock                # the part of the price paid in the buyers' own shares (core.py, STOCK_PART)
         self.premium = premium            # what a buyer pays above the worth of a firm it buys, as a part of it (core.py)
         self.sectors = sectors            # how many sectors (the last ones) lie in the second country; must match the second_country module
@@ -186,9 +187,22 @@ class CrossBorder:
         self.retreat = retreat            # yearly chance that a foreign-owned firm is sold back to local owners when the border is fully shut
         self.counterforce = counterforce  # how strongly roadblocks slow buying across the border, as in the merger module
         self.open_alone = open_alone      # openness of the border when no second_country module supplies it
+        self.valuation = valuation        # elasticity of cross-border buying to customary discount rate over current d * nrr (0 switches off)
+        self.depth_crowd = depth_crowd    # fraction of cross-border openness crowded out at stagflation_intensity = 1 (0 switches off)
+        self.customary_discount = None
         self.expected = None              # foreign-owned firms each group should hold at the next start of year, if none is absorbed
         self.last_owned = None            # start-of-year positions of each group's foreign holdings after its deals
         self._step_plan = None
+
+    def _discount_anchor(self, L):
+        if self.customary_discount is None:
+            if len(L):
+                eh = np.maximum(L.earnings(), 1e-12) * L.h
+                d0 = float(eh.sum() / np.maximum((eh / L.d).sum(), 1e-300))
+            else:
+                d0 = 2.0
+            self.customary_discount = d0 * float(L.shared.get("nrr", 0.05))
+        return self.customary_discount
 
     def industries(self, L):
         """True for each industry that lies in the second country."""
@@ -196,6 +210,8 @@ class CrossBorder:
         return L.sector_of > last - self.sectors
 
     def start(self, L):
+        self.customary_discount = None
+        self._discount_anchor(L)
         L.add_attribute(ATTRIBUTE, LOCAL, LOCAL)     # every firm, old or new, begins in the hands of owners of its own country
         L.add_party(FOREIGN)
         L.add_stakes(self.name, lambda L: {FOREIGN: (L.extra[ATTRIBUTE] > 1.5).astype(float)})
@@ -215,7 +231,16 @@ class CrossBorder:
         p = float(A.get("border_open", self.open_alone))
         slow = (1 - min(1.0, self.counterforce * A.get("roadblocks", 0.0)))
         slow = slow * (1 - min(1.0, self.counterforce * A.get("second_roadblocks", 0.0)))
-        mood = float(A.get("merger_hype", 1.0)) * (1 - A.get("eruption_stops_buying", 0.0))
+        si = float(np.clip(A.get("stagflation_intensity", 0.0), 0.0, 1.0))
+        regime_fit = max(0.0, 1.0 - self.depth_crowd * si)
+        if self.valuation != 0.0 and len(L):
+            disc0 = self._discount_anchor(L)
+            eh = np.maximum(E, 1e-12) * L.h
+            d_avg = float(eh.sum() / np.maximum((eh / L.d).sum(), 1e-300))
+            val_avg = min(2.0, (disc0 / max(d_avg * float(L.shared.get("nrr", 0.05)), 1e-6)) ** self.valuation)
+        else:
+            val_avg = 1.0
+        mood = float(A.get("merger_hype", 1.0)) * (1 - A.get("eruption_stops_buying", 0.0)) * regime_fit * val_avg
         openness = float(np.clip(p * slow * mood, 0.0, 1.0))
 
         # the two countries: where their firms sit, their dominant groups, and what each group owns abroad

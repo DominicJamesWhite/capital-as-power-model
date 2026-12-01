@@ -20,7 +20,7 @@ THE THREE RULES IN PLAIN WORDS
 
 1. TargetsRegime (regime_targets in registry.py). The turn depends on how things stand now,
    not on what happened in past years. The merger module reports the part of the firms within
-   reach that dominant capital does not yet hold. While dominant capital holds more than `dry`
+   reach that dominant capital does not yet hold. While dominant capital holds more than `reach_held_to_turn`
    of its reach, the gains from breadth have dried up and the intensity of stagflation rises
    each year. Breadth is growth by buying firms or hiring. While it holds less, because a
    boundary has opened or new firms have appeared, the intensity falls each year.
@@ -28,11 +28,13 @@ THE THREE RULES IN PLAIN WORDS
 2. AheadRegime (regime_ahead in registry.py). The turn depends on this year's figures only.
    The rule compares 2 rates over the same year:
      - how fast firms grew by buying: employees acquired, as a part of all employees
-     - how fast total employment grew
-   While buying grows faster, the intensity falls. Otherwise it rises.
+     - the customary merger-to-expansion ratio (`buy_to_build_turn`, 0.11 from the 1887-2017 US
+       buy-to-build median in `data/mergers.csv`) times gross employment expansion (employment
+       growth floored at working-population growth so contractions do not count as merger booms)
+   While buying runs ahead of that pace, the intensity falls. Otherwise it rises.
 
 3. ConsensusRegime (regime_consensus in registry.py, which runs by default). The motive is the
-   one in rule 1: dominant capital holds more than `dry` of its reach. A motive alone makes the
+   one in rule 1: dominant capital holds more than `reach_held_to_turn` of its reach. A motive alone makes the
    intensity creep up slowly, because the large owners are hesitant. It rises fast only when
    people cannot resist: when unemployment is above its usual level and popular resistance is
    low. The slow creep itself cuts hiring (through the stagflation module), so dominant capital
@@ -113,12 +115,14 @@ from modules.regime import Regime
 class _Replacement:
     """What the three rules share: the cohesion of regime.py and the limit it sets on the intensity."""
 
-    def __init__(self, rise=0.15, fall=0.10, concert=4.0, slack=20.0, usual_unemployment=0.05):
-        self.rise = rise          # yearly rise in intensity while the trigger holds (same figure as regime.py)
-        self.fall = fall          # yearly fall in intensity while it does not (same figure as regime.py)
-        self.concert = concert    # the intensity cannot exceed this many times cohesion (regime.py uses 4)
-        self.usual_unemployment = usual_unemployment   # unemployment above this level counts as slack
-        self._cohesion = Regime(slack=slack, usual_unemployment=usual_unemployment).cohesion
+    def __init__(self, rise_per_year=0.15, fall_per_year=0.10, limit_per_cohesion=4.0, cohesion_from_unemployment=20.0,
+                 usual_unemployment=0.05):
+        self.rise_per_year = rise_per_year    # how much the intensity of stagflation rises in a year when the rule says turn (module 7 uses the same)
+        self.fall_per_year = fall_per_year    # how much the intensity of stagflation falls in a year when the rule says do not turn (module 7 uses the same)
+        self.limit_per_cohesion = limit_per_cohesion   # the intensity cannot be more than this many times cohesion (module 7 uses the same)
+        self.usual_unemployment = usual_unemployment   # unemployment above this level raises cohesion and leaves people less able to resist
+        self.cohesion_from_unemployment = cohesion_from_unemployment   # the rise in cohesion for each unit of unemployment above usual, as in module 7
+        self._cohesion = Regime(cohesion_from_unemployment=cohesion_from_unemployment, usual_unemployment=usual_unemployment).cohesion
         self.intensity = 0.0
         self.employment = None    # total employment at the start of last year
 
@@ -136,7 +140,7 @@ class _Replacement:
 
     def finish(self, L, extra):
         c = self._cohesion(L)
-        self.intensity = float(np.clip(self.intensity, 0.0, min(1.0, self.concert * c)))   # no concert, no inflation
+        self.intensity = float(np.clip(self.intensity, 0.0, min(1.0, self.limit_per_cohesion * c)))   # no cohesion, no inflation
         return [Publish("cohesion", c, self.name),
                 Publish("stagflation_intensity", self.intensity, self.name)] \
             + [Publish(k, float(v), self.name) for k, v in extra.items()]
@@ -154,15 +158,14 @@ class TargetsRegime(_Replacement):
         "breadth_dried": ("Reach already held", "share", "Part of its reach that the top 100 already hold."),
     }
 
-    def __init__(self, dry=0.5, **common):
+    def __init__(self, reach_held_to_turn=0.5, **common):
         super().__init__(**common)
-        self.dry = dry            # the part of its reach dominant capital must hold before breadth counts as dried up
-                                  # (module 9 uses the same figure for the pressure that opens a boundary)
+        self.reach_held_to_turn = reach_held_to_turn   # the part of the firms within reach that the top 100 must hold before they turn to price rises (module 9 uses the same)
 
     def propose(self, L, rng):
         held = 1.0 - L.accounts["pool_open"]          # the part of its reach that dominant capital already holds
-        dried = held > self.dry
-        self.intensity += self.rise if dried else -self.fall
+        dried = held > self.reach_held_to_turn
+        self.intensity += self.rise_per_year if dried else -self.fall_per_year
         return self.finish(L, {"breadth_dried": held})
 
 
@@ -178,15 +181,21 @@ class AheadRegime(_Replacement):
         "breadth_lead": ("Lead of buying over growth", "rate", ""),
     }
 
+    def __init__(self, buy_to_build_turn=0.11, normal_growth_floor=True, **common):
+        super().__init__(**common)
+        self.buy_to_build_turn = buy_to_build_turn         # 1887-2017 US buy-to-build median (11.1%, Francis 2018 in data/mergers.csv)
+        self.normal_growth_floor = normal_growth_floor     # True: floor expansion at workforce_growth so slumps do not mimic merger booms
+
     def propose(self, L, rng):
         A = L.accounts
         first_year = self.employment is None          # nothing has been bought or hired yet, so there is nothing to compare
         growth = self.growth(L)
-        # employees acquired last year, as a part of all employees: buying against overall growth, with no group of firms
+        # employees acquired last year, as a part of all employees, set against customary buy-to-build times expansion
         bought = A["merger_volume"]
-        lead = bought - growth
+        expansion = max(growth, L.shared["workforce_growth"]) if self.normal_growth_floor else growth
+        lead = bought - self.buy_to_build_turn * expansion
         if not first_year:
-            self.intensity += -self.fall if lead > 0 else self.rise
+            self.intensity += -self.fall_per_year if lead > 0 else self.rise_per_year
         return self.finish(L, {"breadth_lead": lead})
 
 
@@ -199,29 +208,31 @@ class ConsensusRegime(_Replacement):
     figures = {                   # what the workbench calls each published number: label, unit, note
         "cohesion": ("Cohesion", "index", "How far the firms that act together can act in concert, from 0 to 1."),
         "stagflation_intensity": ("Intensity of stagflation", "index", "How hard the firms that act together push prices up, from 0 to 1."),
-        "impunity": ("Impunity", "index", "Slack in the labour market times one minus popular resistance."),
+        "impunity": ("Unable to resist", "index", "How far people cannot resist price rises, from 0 to 1. Unemployment above usual, times one minus popular resistance."),
     }
 
-    def __init__(self, dry=0.5, hesitant=0.02, full_slack=0.05, price_war=5.0, bicker=0.2, **common):
+    def __init__(self, reach_held_to_turn=0.5, rise_if_resisted=0.02, cannot_resist_gap=0.05, price_war_fall=5.0,
+                 resistance_fall=0.2, scale_resistance_fall=True, **common):
         super().__init__(**common)
-        self.dry = dry                # as in rule 1
-        self.hesitant = hesitant      # yearly rise in intensity with a motive and no impunity: the reluctant owners
-        self.full_slack = full_slack  # unemployment this far above its usual level leaves people unable to resist
-        self.price_war = price_war    # yearly fall in intensity per unit by which employment growth exceeds
-                                      # the growth of the working population
-        self.bicker = bicker          # yearly fall in intensity at full popular resistance
+        self.reach_held_to_turn = reach_held_to_turn   # the part of the firms within reach that the top 100 must hold before they want to turn to price rises
+        self.rise_if_resisted = rise_if_resisted       # how much the intensity rises in a year when the top 100 want to turn but people can still resist
+        self.cannot_resist_gap = cannot_resist_gap     # how far unemployment must be above usual for people to be wholly unable to resist price rises
+        self.price_war_fall = price_war_fall           # the fall in intensity for each unit by which employment grows faster than the working population
+        self.resistance_fall = resistance_fall         # the proportional yearly fall in intensity at full popular resistance
+        self.scale_resistance_fall = scale_resistance_fall   # True: ruling-class bickering erodes active stagflation intensity in proportion to intensity
 
     def propose(self, L, rng):
         A = L.accounts
         growth = self.growth(L)
         resistance = min(1.0, A.get("resistance", 0.0))
-        slack = float(np.clip((A["unemployment"] - self.usual_unemployment) / self.full_slack, 0.0, 1.0))
+        slack = float(np.clip((A["unemployment"] - self.usual_unemployment) / self.cannot_resist_gap, 0.0, 1.0))
         impunity = slack * (1.0 - resistance)
-        motive = (1.0 - A["pool_open"]) > self.dry
+        motive = (1.0 - A["pool_open"]) > self.reach_held_to_turn
         if motive:
-            self.intensity += self.hesitant + (self.rise - self.hesitant) * impunity
+            self.intensity += self.rise_if_resisted + (self.rise_per_year - self.rise_if_resisted) * impunity
         else:
-            self.intensity -= self.fall
-        self.intensity -= self.price_war * max(0.0, growth - L.shared["workforce_growth"])
-        self.intensity -= self.bicker * resistance
+            self.intensity -= self.fall_per_year
+        self.intensity -= self.price_war_fall * max(0.0, growth - L.shared["workforce_growth"])
+        active = max(0.0, self.intensity) if self.scale_resistance_fall else 1.0
+        self.intensity -= self.resistance_fall * resistance * active
         return self.finish(L, {"impunity": impunity})
