@@ -6138,6 +6138,77 @@ def check_wage_earners_income_loss():
           f"to exact {Lr.kept_wage_share():.2f}.")
 
 
+def check_benefit_time_limit():
+    """71. Unemployment pay splits into recipient share, wage replacement and statutory weeks, matches ~0.14 of the
+    wage per unemployed person at normal unemployment without double-counting, triggers 13/20 Extended Benefits weeks
+    above 6.5%/8.0% unemployment, and runs out in prolonged mass unemployment instead of exceeding the wage bill."""
+    from modules.sales import Sales
+
+    class Crash:
+        name, supplies = "crash", ("jobs_created",)
+
+        def __init__(self):
+            self.step_no = 0
+
+        def start(self, L):
+            return {"jobs_created": 0.0}
+
+        def propose(self, L, rng):
+            self.step_no += 1
+            out = [Publish("jobs_created", 0.0, self.name)]
+            if self.step_no == 1:
+                # Cut employment from 945 to 100 at end of step 1 (90% unemployment from step 2 onward).
+                out.append(Scale("employees", np.full(len(L), 100.0 / 945.0), self.name))
+            return out
+
+    # 1. Normal 5.5% unemployment (step 1), crash to 90% unemployment (step 2), persistent 90% slump (step 3).
+    runs = {}
+    for lim in (True, False):
+        L = Ledger(employees=[472.5, 472.5], epe=0.30, industry=[0, 1], sector_of_industry=[0, 0],
+                   shared={"workforce": 1000.0, "wage": 1.0, "nrr": 0.05})
+        sa = Sales(top=1, money_stocks=False, held_back=0.0, price_give=0.0, benefit_limit=lim)
+        m = Model(L, [Crash(), sa], seed=2, top=1)
+        steps = [m.step() for _ in range(3)]
+        runs[lim] = steps
+
+    s1, s2, s3 = (r["published"] for r in runs[True])
+    s1_off, s2_off, s3_off = (r["published"] for r in runs[False])
+
+    # Step 1 at 5.5% unemployment (55 unemployed, 945 employed, 26 weeks = 0.5 yr): no double count (~0.140 * wage).
+    f_norm = 0.20 * 945.0 / 55.0
+    exp_per_u = 0.37 * (1.0 - np.exp(-f_norm * 0.5)) * 0.46
+    got_per_u = s1["benefit_paid"] * 945.0 / 55.0
+    assert np.isclose(got_per_u, exp_per_u, rtol=1e-12) and 0.13 < got_per_u < 0.15
+    assert np.isclose(s1["benefit_recipients"], 0.37 * (1.0 - np.exp(-f_norm * 0.5)), rtol=1e-12)
+
+    # Step 2 (first year at 90% unemployment, 46 weeks with EB) cushions newly displaced workers, then in step 3
+    # (persistent 90% unemployment) benefits run out below 3% of the wage bill (against 117% forever when unlimited).
+    assert np.isclose(s3_off["benefit_paid"], 0.13 * 900.0 / 100.0, rtol=1e-12) and s3_off["benefit_paid"] > 1.15
+    assert s2["benefit_paid"] > 0.50
+    assert s3["benefit_paid"] < 0.031 and s3["benefit_recipients"] < 0.01
+
+    # 2. Statutory Extended Benefits tiers: 26w below 6.5%, 39w (26+13) at 7.0%, 46w (26+20) at 9.0%.
+    tiers = []
+    for emp, weeks in [(940.0, 26.0), (930.0, 39.0), (910.0, 46.0)]:
+        Lt = Ledger(employees=[emp], epe=0.30, industry=[0], sector_of_industry=[0],
+                    shared={"workforce": 1000.0, "wage": 1.0})
+        st = Sales(top=1, money_stocks=False, held_back=0.0, price_give=0.0)
+        cr = Crash()
+        cr.step_no = 99
+        mt = Model(Lt, [cr, st], top=1)
+        rt = mt.step()["published"]
+        u_cnt = 1000.0 - emp
+        f_t = 0.20 * emp / u_cnt
+        want_rec = 0.37 * (1.0 - np.exp(-f_t * (weeks / 52.0)))
+        assert np.isclose(rt["benefit_recipients"], want_rec, rtol=1e-12)
+        tiers.append(rt["benefit_recipients"])
+
+    print(f"71. Benefit time limit: at 5.5% unemployment UI pays {got_per_u:.3f} of the wage per unemployed person "
+          f"({100*s1['benefit_recipients']:.1f}% receiving over 26w); in persistent 90% unemployment UI runs out to "
+          f"{100*s3['benefit_paid']:.2f}% of the wage bill ({100*s3['benefit_recipients']:.2f}% receiving, vs "
+          f"{100*s3_off['benefit_paid']:.0f}% unlimited).")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -6209,4 +6280,5 @@ if __name__ == "__main__":
     check_operating_losses_and_owner_equity()
     check_earnings_pay_link()
     check_wage_earners_income_loss()
-    print("All seventy checks passed.")
+    check_benefit_time_limit()
+    print("All seventy-one checks passed.")

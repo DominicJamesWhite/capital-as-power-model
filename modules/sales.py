@@ -25,9 +25,14 @@ firms sell.
      spend what is repaid to them. Wage earners spend it, as they spend all they have. These
      are loans in the core's record of transfers, and they make up the government's debt. What
      firms pay as a price, such as for public services taken over, owners do not spend either.
-  3a. People out of work. This module has the government pay each person out of work a part of
-     the wage (`benefit`), from a tax at one rate on the wage bill and on earnings, set in law
-     in the first year in the same way. Their pay is counted with what wage earners have.
+  3a. People out of work. With `benefit_limit` on, `benefit_share` (0.37) of people within the
+     statutory benefit window receive `benefit_replacement` (0.46) of the wage for up to
+     `benefit_weeks` (26 weeks, plus 13 statutory Extended Benefits weeks at 6.5 per cent
+     unemployment and 20 at 8.0 per cent), so prolonged mass unemployment exhausts benefits
+     instead of paying forever. With `benefit_limit` off, every unemployed person receives
+     `benefit` (0.13) of the wage indefinitely. It is funded from a tax at one rate on the wage
+     bill and on earnings, set in law in the first year in the same way. Their pay is counted
+     with what wage earners have.
   4. Owners save `owners_save`, 0.15, of what firms pay out to them and lay out the rest on goods,
      kept level against the wage. Firms decide two outlays: what they pay out, which moves each
      year part of the way toward a part of what owners earned (`paid_out`), and the equipment of
@@ -220,12 +225,23 @@ from the national accounts of the United States for 1947 to 2019 (Bureau of Econ
     whole of the cost is spent in the same year is this model's own reading of net
     investment in US data, which never fell below nothing. With 0, nothing is replaced and the run is the run
     without this part.
-  - `benefit`, 0.13. Unemployment insurance paid for each person out of work, as a part of
-    the wages and salaries for each employee, 1960 to 2019 (Bureau of Economic Analysis and
-    the unemployment rate): the median year 0.127, half of the years between 0.10 and 0.15,
-    0.16 before 1984 and 0.11 after it. The 2014 paper names these "automatic stabilizers". In
-    terms of power: what wage earners won as a claim on the government for those the firms
-    do not employ, which shrank as their organisation weakened after 1980.
+  - `benefit_share` (0.37), `benefit_replacement` (0.46), `benefit_weeks` (26.0), `extended_weeks`
+    (20.0), `extended_trigger` (0.065), `extended_high_trigger` (0.080) and `job_separation` (0.20),
+    with `benefit_limit` on (replacing flat `benefit` = 0.13). In the US Department of Labor's
+    Unemployment Insurance Chartbook, regular recipiency averaged 49 per cent of the unemployed in
+    the 1950s, 37 per cent in 1990 to 2007 and 27 per cent in 2011 to 2019 (Series A-13; 0.37 is
+    the middle period), and a recipient's weekly benefit averaged 44 to 48 per cent of the average
+    weekly wage from 1988 (Series A-16; 0.46 is the midpoint). Regular state benefits last up to 26
+    weeks in most states, and the permanent Federal-State Extended Unemployment Compensation Act of
+    1970 adds 13 weeks at 6.5 per cent unemployment and 20 weeks at 8.0 per cent (Congressional
+    Research Service, RL34340, 2014). Ongoing turnover uses the 1948 to 2007 CPS monthly E-to-U
+    separation rate of 1.7 per cent (`job_separation` = 0.20 a year; Shimer, Review of Economic
+    Dynamics, 2012, Figure 1), plus any newly displaced surge above last year's out-of-work count.
+    At 5.5 per cent unemployment this pays 0.14 of the wage per unemployed person (against the 1960
+    to 2019 BEA median of 0.127, interquartile 0.10 to 0.15, with `benefit_limit` off), while
+    prolonged high unemployment exhausts benefits instead of growing past the wage bill. The 2014
+    paper names these "automatic stabilizers". In terms of power: what wage earners won as a claim
+    on the government for those the firms do not employ, bounded by statutory eligibility and time limits.
 
 WHAT GOES SHORT FIRST
 
@@ -525,7 +541,7 @@ class Sales:
     name = "sales"
     reads = ("jobs_created", "party_flows", "transfers", "capital_share", "unemployment")
     supplies = ("unsold", "sold_part", "sales_cut", "bought_not_built", "sales_account", "kept_part",
-                "deficit_part", "benefit_paid", "accumulation_differential", "accumulation_share", "crisis_of_capital",
+                "deficit_part", "benefit_paid", "benefit_recipients", "accumulation_differential", "accumulation_share", "crisis_of_capital",
                 "plant_unpaid", "payers_part", "plant_lent_part", "plant_debt_part", "sales_growth_top_percent",
                 "sales_growth_rest", "sales_growth_spread", "money_stocks_on", "firms_money", "owners_money",
                 "wage_earners_money", "deposits_created", "deposits_repaid", "equity_for_losses_paid")
@@ -537,6 +553,7 @@ class Sales:
         "kept_part": ("Kept by firms", "share", "What owners earned last year less what firms paid out to them, as a part of the earnings that firms priced for."),
         "deficit_part": ("Government borrowing", "share", "What owners lent the government last year, less what it repaid them, as a part of the wages and priced earnings of the year."),
         "benefit_paid": ("Pay to people out of work", "share", "What the government pays people out of work this year, as a part of the wage bill."),
+        "benefit_recipients": ("Unemployed receiving benefits", "share", "Part of people out of work receiving unemployment pay this year."),
         "accumulation_differential": ("Differential accumulation holds", "index", "1 if differential capitalization has not fallen over the years judged, 0 if it has."),
         "accumulation_share": ("Capitalist share holds", "index", "1 if the capitalist share of income has not fallen over the years judged, 0 if it has."),
         "crisis_of_capital": ("Crisis for capital", "index", "1 if either condition of accumulation fails, 0 if both hold."),
@@ -561,7 +578,18 @@ class Sales:
                  debt_by_size=True, small_debt_part=0.47, middle_debt_part=0.76, large_debt_part=0.86,
                  switching=3.9, named=True, held_by_firm=True, money_stocks=True, owners_save=0.15,
                  firm_deposit_share=0.27, wage_deposit_share=0.20, opening_deposits_share=0.224,
-                 startup_job_cost=0.66, startup_external=True, equity_for_losses=0.179):
+                 startup_job_cost=0.66, startup_external=True, equity_for_losses=0.179,
+                 benefit_limit=True, benefit_share=0.37, benefit_replacement=0.46, benefit_weeks=26.0,
+                 extended_weeks=20.0, extended_trigger=0.065, extended_high_trigger=0.080, job_separation=0.20):
+        self.benefit_limit = benefit_limit          # True: unemployment pay runs out after benefit_weeks (plus statutory extended_weeks); False: pays `benefit * wage` indefinitely
+        self.benefit_share = benefit_share          # share of in-window unemployed who receive regular UI (US DOL UI Chartbook, Series A-13, 1990-2007 mean: 0.37)
+        self.benefit_replacement = benefit_replacement  # part of the average weekly wage replaced per recipient (US DOL UI Chartbook, Series A-16, 1988-2019: 0.44-0.48, midpoint 0.46)
+        self.benefit_weeks = benefit_weeks          # regular maximum state UI duration in weeks (26 weeks; CRS RL34340, 2014)
+        self.extended_weeks = extended_weeks        # permanent Extended Benefits weeks added in high unemployment (13 at 6.5%, 20 at 8.0%; CRS RL34340, 2014; 0 switches extensions off)
+        self.extended_trigger = extended_trigger    # unemployment rate triggering 13 Extended Benefits weeks (0.65 * extended_weeks; EUCA 1970: 6.5% TUR)
+        self.extended_high_trigger = extended_high_trigger  # unemployment rate triggering full 20 Extended Benefits weeks (EUCA 1970: 8.0% TUR)
+        self.job_separation = job_separation        # yearly E-to-U worker separation rate for spell turnover (CPS 1948-2007 monthly 1.7% * 12 = 0.20; Shimer 2012)
+        self.prev_out_of_work = None
         self.equity_for_losses = equity_for_losses      # max new equity owners pay into a loss-making firm per year as a part of its assets (Banerjee and Hofmann 2020, Table A1: 0.179)
         self._last_loss_eq_paid = 0.0
         self._cur_loss_eq = None
@@ -673,8 +701,9 @@ class Sales:
         L.add_component(CARRIED, self.name, kind="cost")
         L.add_component(LOSS_BEYOND, self.name, kind="income")
         L.add_component(BENEFIT_TAX, self.name, kind="income", transfers=True)
+        self.prev_out_of_work = max(float(L.shared["workforce"] - L.n.sum()), 0.0)
         return {"unsold": 0.0, "sold_part": 1.0, "sales_cut": 0.0, "bought_not_built": 0.0, "sales_account": {}, "kept_part": 0.0,
-                "deficit_part": 0.0, "benefit_paid": 0.0, "accumulation_differential": 1.0, "accumulation_share": 1.0, "crisis_of_capital": 0.0,
+                "deficit_part": 0.0, "benefit_paid": 0.0, "benefit_recipients": 0.0, "accumulation_differential": 1.0, "accumulation_share": 1.0, "crisis_of_capital": 0.0,
                 "plant_unpaid": 0.0, "payers_part": 1.0, "plant_lent_part": 0.0, "plant_debt_part": 0.0, "sales_growth_top_percent": 0.0,
                 "sales_growth_rest": 0.0, "sales_growth_spread": 0.0, "money_stocks_on": 0.0, "firms_money": 0.0,
                 "owners_money": 0.0, "wage_earners_money": 0.0, "deposits_created": 0.0, "deposits_repaid": 0.0,
@@ -1606,10 +1635,39 @@ class Sales:
     def pay_out_of_work(self, L):
         """Part 3a: pay to people out of work, from a tax at a rate set in law in the first year."""
         wage = L.shared["wage"]
-        employed = L.n.sum()
+        employed = float(L.n.sum())
         wages = L.wage_bill()
         taxed_pay = L.wages_taxed()     # the pay of firms' employees and of public employees, which the tax on wages is charged on
-        pay = self.benefit * wage * max(L.shared["workforce"] - employed, 0.0)
+        workforce = float(L.shared["workforce"])
+        out_of_work = max(workforce - employed, 0.0)
+        if self.benefit <= 0.0:
+            pay = 0.0
+            recipients = 0.0
+            self.prev_out_of_work = out_of_work
+        elif not self.benefit_limit:
+            pay = self.benefit * wage * out_of_work
+            recipients = min(self.benefit / max(self.benefit_replacement, 1e-12), 1.0) if out_of_work > 0.0 else 0.0
+            self.prev_out_of_work = out_of_work
+        else:
+            urate = out_of_work / workforce if workforce > 0.0 else 0.0
+            extra_w = (self.extended_weeks if urate >= self.extended_high_trigger
+                       else (0.65 * self.extended_weeks if urate >= self.extended_trigger else 0.0))
+            D = max(self.benefit_weeks + extra_w, 0.0) / 52.0
+            prev_out = out_of_work if self.prev_out_of_work is None else self.prev_out_of_work
+            surge = max(out_of_work - prev_out, 0.0)
+            continuing = max(out_of_work - surge, 0.0)
+            self.prev_out_of_work = out_of_work
+            if out_of_work <= 0.0 or D <= 0.0 or self.benefit_share <= 0.0 or self.benefit_replacement <= 0.0:
+                pay = 0.0
+                recipients = 0.0
+            else:
+                in_win_cont = 0.0
+                if continuing > 0.0 and employed > 0.0 and self.job_separation > 0.0:
+                    f = self.job_separation * employed / continuing
+                    in_win_cont = continuing * float(-np.expm1(-f * D))
+                covered_years = self.benefit_share * (in_win_cont + surge * min(D, 1.0))
+                recipients = float(covered_years / out_of_work)
+                pay = self.benefit_replacement * wage * covered_years
         base = np.maximum(L.earnings() - L.n * L.components[BENEFIT_TAX], 0.0)
         if self.benefit_rate is not None:   # once in law, the rates move as the debt module orders after a surplus or a deficit
             self.benefit_rate *= L.accounts.get("tax_kept_earnings", 1.0)
@@ -1617,14 +1675,16 @@ class Sales:
         if self.benefit_rate is None and pay > 0:
             self.benefit_rate = self.benefit_wage_rate = float(pay / (taxed_pay + base.sum()))
         if self.benefit_rate is None:
-            return [Publish("benefit_paid", 0.0, self.name)]
+            return [Publish("benefit_paid", 0.0, self.name),
+                    Publish("benefit_recipients", float(recipients), self.name)]
         rate, wage_rate = self.benefit_rate, self.benefit_wage_rate
         taxed = (rate * base.sum(), wage_rate * taxed_pay)
         tax = rate * (taxed_pay + base.sum()) if wage_rate == rate else sum(taxed)
         out = [Transfer(BENEFIT_EARNINGS, payer=rate * base, receiver=GOVERNMENT, source=self.name,
                         tax_rate=rate),
                Transfer(BENEFIT_WAGES, payer=WAGE_EARNERS, receiver=GOVERNMENT, source=self.name, amount=wage_rate * taxed_pay),
-               Publish("benefit_paid", float(pay / wages), self.name)]
+               Publish("benefit_paid", float(pay / wages), self.name),
+               Publish("benefit_recipients", float(recipients), self.name)]
         out += lend_to_government(BENEFIT_LENT, float(pay - tax), L, GOVERNMENT, self.name, taxed, (base.sum(), taxed_pay))
         if pay > 0:
             out.append(Transfer(BENEFIT, payer=GOVERNMENT, receiver=WAGE_EARNERS, source=self.name, amount=pay))
