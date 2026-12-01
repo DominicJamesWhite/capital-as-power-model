@@ -27,9 +27,11 @@ one barrier for each sector, a number between 0 and 1.
      minus the barrier. Buying inside the buyer's own industry is not affected.
   4. Forced sales. While the barrier of a sector is above a threshold, each dominant firm
      based in the sector must sell a fixed part of each of its outside holdings every year.
-     When that part would be smaller than the average small firm, the firm sells the whole
-     holding. A holding that is itself smaller than the average small firm is not sold. Each
-     sold holding becomes a new firm in the industry where it was bought. The new firm takes
+     When that part would be smaller than the average firm, the firm sells the whole
+     holding. A holding that is itself smaller than the average firm is not sold, and with
+     `viable_rump` on, divestitures also leave the selling parent with at least the employees
+     of an average firm (with `viable_rump` off, forced sales stop at `max_sold` of the seller's
+     employees). Each sold holding becomes a new firm in the industry where it was bought. The new firm takes
      the seller's earnings per employee, price, hype and risk. So the sale changes who holds
      the employees and does not change total capitalization. Dominant firms under no barrier
      are free to buy the new firms again.
@@ -140,6 +142,7 @@ from modules.sales import UNCOVERED, PLANT_LENT, PRICE_LENT, MONEY, SALES_BANK_L
 from modules.capacity import PLANT, SPLIT
 from modules.costcutting import CUT
 from modules.sales import PARTS
+from modules.wants import HOLD as WANTS_HOLD
 
 ID = "barrier_firm_number"     # a number for each firm that lets the module see which firms disappeared
 
@@ -161,7 +164,7 @@ class Barriers:
 
     def __init__(self, raise_rate=0.3, full_exposure=0.01, popular_part=0.5, wear_rate=0.05, sell_above=0.5,
                  sell_part=0.25, bargain_rate=1.0, bargain_keep=0.8, top=100, premium=ACQUISITION_PREMIUM,
-                 stock=SUBSIDIARY_STOCK_PART):
+                 stock=SUBSIDIARY_STOCK_PART, max_sold=0.9, viable_rump=True):
         self.stock = stock                # the part of the price paid in shares of the new firm (core.py, SUBSIDIARY_STOCK_PART)
         self.premium = premium            # what the new owners pay above the worth of the part sold, as a part of it (core.py)
         self.raise_rate = raise_rate      # yearly rise of a barrier at full counter-force and full exposure
@@ -172,6 +175,8 @@ class Barriers:
         self.sell_part = sell_part        # part of each outside holding sold in a year of forced sale
         self.bargain_rate = bargain_rate  # fall in the hold on the next boundary per unit of forced sales, as a part of dominant capital's employees
         self.bargain_keep = bargain_keep  # part of the running level of forced sales that carries over to the next year
+        self.max_sold = max_sold          # largest fraction of a seller's employees divested in one year when viable_rump is False (no source)
+        self.viable_rump = viable_rump    # True: stop divesting only when another viable spin-off would leave the seller smaller than an average firm; False: cap at max_sold
         self.top = top
         self.barrier = None               # one barrier per sector
         self.outside = {}                 # firm number -> the part of the firm's employees bought in each industry other than its own
@@ -270,11 +275,18 @@ class Barriers:
             parts = self.outside[number]
             sold_total = 0.0
             for j in np.argsort(parts)[::-1]:                                  # largest outside holding first
-                if parts[j] * L.n[pos] < smallest or parts[j] <= 0 or sold_total + parts[j] > 0.9:
-                    break                                                      # too small to make a firm (or the firm would sell itself away)
+                if parts[j] * L.n[pos] < smallest or parts[j] <= 0:
+                    break                                                      # too small to make a firm
+                if not self.viable_rump and sold_total + parts[j] > self.max_sold:
+                    break                                                      # legacy cap on the part sold
                 sold = self.sell_part * parts[j]
                 if sold * L.n[pos] < smallest:
                     sold = parts[j]                                            # a small holding is sold whole
+                if self.viable_rump and (1.0 - sold_total - sold) * L.n[pos] < smallest:
+                    room_left = (1.0 - sold_total) - smallest / max(L.n[pos], 1e-300)
+                    if room_left * L.n[pos] < smallest:
+                        break                                                  # another viable spin-off would leave the seller below smallest
+                    sold = room_left
                 new_n.append(sold * L.n[pos]); new_ind.append(j); new_from.append(pos)
                 parts[j] -= sold
                 sold_total += sold
@@ -304,6 +316,10 @@ class Barriers:
                 for name in (HAS_BANK, LENDER_CUT):
                     if name in L.extra:
                         extra[name] = L.extra[name][src].copy()
+            if WANTS_HOLD in L.extra and self.viable_rump:
+                extra = {} if extra is None else extra
+                changes.append(Scale(WANTS_HOLD, factor, self.name))
+                extra[WANTS_HOLD] = np.maximum(L.extra[WANTS_HOLD][src] * np.array(new_n) / L.n[src], 1e-12)
             # The new firm takes the debt, the interest, the working money and last year's loans that go with its
             # employees (failure and sales modules), and its part of the seller's worth a year before.
             part = np.array(new_n) / L.n[src]

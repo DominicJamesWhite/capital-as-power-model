@@ -9,15 +9,14 @@ hierarchical power, and livelihood energy, which is everything else. It reports 
 all energy that goes to hierarchy, which the paper writes as H. Energy never enters a price, a
 markup, earnings or capitalization. The module proposes no change to any firm.
 
-  1. Energy captured. The energy that one employee converts in a year depends on the size of
-     the firm the employee works in. It is 14.3 gigajoules times the number of employees of
-     that firm raised to the power 1.02. A gigajoule is one billion joules. The formula is
-     Blair Fix's printed regression of energy use per head on the average size of firms,
-     applied here to each firm. The energy of a firm is that figure times its employees,
-     and the energy of the society is the sum over firms. People without work convert
-     nothing in this account, so unemployment lowers the energy captured per head. The
-     formula is not carried beyond a size of 3,000 employees: a larger firm converts per
-     employee what a firm of 3,000 converts.
+  1. Energy captured. With `by_mean_size` on, the energy that one employee converts in a year
+     follows Blair Fix's printed national regression of energy use per head on mean firm size
+     (Fix 2017, Figure 1C and Figure 19 caption: `14.3` gigajoules times mean firm size raised
+     to the power `1.02`, where a gigajoule is one billion joules), measured on the average
+     size of firms in US Census employee units. People without work convert nothing in this
+     account, so unemployment lowers the energy captured per head, while mergers raise mean
+     firm size and energy captured without any cap on firm size (`by_mean_size` off applies the
+     formula to each single firm up to `largest_size`).
   2. The ranks of a firm. Every firm is a chain of command with the same span of control,
      which is the number of people in one rank divided by the number in the rank above (Fix
      2017, appendix H). The people in the third rank from the bottom and above are counted as
@@ -129,16 +128,10 @@ The 2020 paper gives the two flows, the share H, the four trajectories and the s
 hierarchy and the containing of resistance use energy. It gives no rule for measuring either
 flow, and says that the split depends on the observer. Fix gives one printed formula, for
 whole countries. Everything else is this model's own choice:
-  - Applying Fix's formula to each firm. Fix estimated it on the average size of firms in
-    whole countries. He shows that sectors lie on the same trend, and he prints no formula
-    for sectors or for single firms. Two other ways of applying it do not work here. Applied
-    to the average firm of the whole list of firms, the formula makes energy per head fall over
-    the years, because the model founds many small firms. Applied to the average firm of
-    each industry, it makes energy per head rise without limit when there is no limit on
-    size, and it makes energy fall whenever small firms are founded.
-  - The limit of 3,000 employees on the size the formula is applied to. Fix's national data
-    end at a few tens of employees and his sector data reach two orders of magnitude
-    further. The number is a reading of that statement and not a printed figure.
+  - Applying Fix's formula to the average size of firms in US Census employee units
+    (`by_mean_size` on). Fix estimated the regression on the average size of firms in whole
+    countries, rather than on each single firm (`by_mean_size` off keeps the legacy per-firm
+    rule capped at `largest_size`).
   - Counting people without work as converting no energy.
   - Counting the managers' part of a firm's energy as hierarchical energy. Fix uses the
     managers' part of employment as a sign of hierarchy and does not turn it into energy.
@@ -169,6 +162,7 @@ says it is the yardstick they care about.
 """
 import numpy as np
 from core import Publish, top_positions
+from modules.greenfield import us_employee
 
 GIGAJOULE = 1e9     # joules in one gigajoule
 
@@ -196,10 +190,11 @@ class Energy:
     }
 
     def __init__(self, coefficient=14.3, exponent=1.02, largest_size=3000.0, span=2.5,
-                 managers_from=3, containment=1.0, window=5, grievance=0.5, top=100):
-        self.coefficient = coefficient        # gigajoules per head per year where the average firm has one member (Fix 2017, caption of Figure 19: Epc = 14.3 L^1.02); its use here is this model's own choice: Fix fitted the formula to the average size of firms in whole countries, and the rule applies it to each single firm
-        self.exponent = exponent              # power of the average size of firms in the same printed formula; applying it to single firms is this model's own choice
-        self.largest_size = largest_size      # the largest number of employees the formula is applied to; a larger firm converts per employee what a firm of this size converts; this model's own choice, read from Fix's statement that sector data reach two orders of magnitude beyond national data
+                 managers_from=3, containment=1.0, window=5, grievance=0.5, top=100, by_mean_size=True):
+        self.coefficient = coefficient        # gigajoules per head per year where the average firm has one member (Fix 2017, caption of Figure 19: Epc = 14.3 L^1.02)
+        self.exponent = exponent              # power of the average size of firms in the same printed formula
+        self.largest_size = largest_size      # largest number of employees the per-firm formula is applied to when by_mean_size is False (no source)
+        self.by_mean_size = by_mean_size      # True: apply Fix's formula to economy-wide mean institution size in US employee units without a cap; False: legacy per-firm formula capped at largest_size
         self.span = span                      # people in one rank divided by people in the rank above, the same in every firm (Fix 2017, appendix H); 2.5 is this model's own choice, the middle of the 2 to 3 he uses in appendix I
         self.managers_from = managers_from    # the rank, counted from the bottom, from which people count as managers; Fix 2017 uses the third
         self.containment = containment        # extra energy for command at full popular resistance, as a multiple of the energy for command; no source
@@ -225,17 +220,28 @@ class Energy:
     def measure(self, L):
         """The energy account of the list of firms as it is at the time. Flows are in gigajoules per year."""
         A = L.accounts
-        size = np.clip(L.n, 1.0, self.largest_size)                                # an organisation has at least one member
-        energy = L.n * self.coefficient * size ** self.exponent                    # part 1
+        heads = L.shared["workforce"]
+        if len(L) == 0 or L.n.sum() <= 0:
+            return {"total": 0.0, "per_head": 0.0, "H": 0.0, "hierarchy_per_head": 0.0,
+                    "livelihood_per_head": 0.0, "dominant_share": 0.0, "dominant_hierarchy": 0.0}
+        if self.by_mean_size:
+            unit = us_employee(L)
+            n_us = L.n / unit
+            mean_size = max(1.0, float(n_us.mean()))
+            energy = L.n * self.coefficient * (mean_size ** self.exponent)          # part 1
+            cmd = self.command_part(n_us)
+        else:
+            size = np.clip(L.n, 1.0, self.largest_size)                             # an organisation has at least one member
+            energy = L.n * self.coefficient * size ** self.exponent                 # part 1
+            cmd = self.command_part(L.n)
         total = energy.sum()
         need = 1.0 + self.containment * min(1.0, max(0.0, A.get("resistance", 0.0)))   # part 4
-        hierarchical = energy * self.command_part(L.n) * need                        # parts 3 and 4
+        hierarchical = energy * cmd * need                                          # parts 3 and 4
         H = hierarchical.sum() / total
         # part 5: military jobs (module 17, war and the armed forces; 0 without it), less what is already counted
-        military = A.get("force_jobs", 0.0) * L.shared["workforce"] * total / L.n.sum()
+        military = A.get("force_jobs", 0.0) * heads * total / L.n.sum()
         force = military * (1.0 - H)
         H = (hierarchical.sum() + force) / total
-        heads = L.shared["workforce"]
         dominant = top_positions(L.cap(), np.arange(len(L)), self.top)
         return {"total": total, "per_head": total / heads, "H": H,
                 "hierarchy_per_head": H * total / heads, "livelihood_per_head": (1.0 - H) * total / heads,

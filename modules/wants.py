@@ -24,11 +24,15 @@ of the capacity, and it puts the outlay of the industry into the industry's pric
      is therefore built over years and lost over years. A newly founded firm starts with no
      hold. A buyer in a merger keeps its own hold and does not receive the hold of the firm
      it buys.
-  4. The lead. The lead of a firm is its part of all the holds in its industry, divided by
-     its part of the industry's employees, minus one. A firm with a lead above zero holds
-     more of the buyers than of the capacity. The leads of an industry, weighted by employees,
-     add up to zero. When every firm of an industry has a hold in proportion to its size,
-     every lead is zero and nothing follows from all the outlay except its cost.
+  4. The lead. A firm's hold-to-capacity ratio `r` is its part of all the holds in its industry
+     divided by its part of the industry's employees. With `bounded_lead` on, the firm's lead is
+     the inverse hyperbolic sine `arcsinh(r - 1)`: equal to `r - 1` with zero curvature around
+     `r = 1`, symmetric between gains above `1` and shortfalls below `1` (`+0.88` at `r = 2` and
+     `-0.88` at `r = 0`), and growing logarithmically rather than exploding if a firm shrinks its
+     workforce faster than its hold decays, without a `most_lead` cap. With `bounded_lead` off,
+     the lead is `r - 1` clipped at `most_lead`. When every firm of an industry has a hold in
+     proportion to its size, every lead is zero and nothing follows from all the outlay except
+     its cost.
   5. The markup. The module works out, for each firm, the difference from its industry's markup
      that its lead and its outlay call for. The difference is a fixed fraction of the lead,
      less the amount by which the firm's outlay part exceeds the average outlay part of its
@@ -49,9 +53,11 @@ of the capacity, and it puts the outlay of the industry into the industry's pric
      when it falls. Buyers pay for their own persuasion. The cost is a level, so
      the usual outlay is in the price from the first year, and the cost moves with the
      industry's markup as well as with the outlay part.
-  7. The risk. Buyers who are held are predictable. Each year a firm with a lead above zero
-     loses a part of the amount by which its risk is above 1. The part is a rate times the
-     lead, and the lead counts for no more than 1 here. A firm without a lead gets no relief.
+  7. The risk. Buyers who are held are predictable. Each year a firm with `r > 1` loses a part of
+     the amount by which its risk is above 1: with `bounded_lead` on, the rate `steady` times
+     `1 - 1 / r` (the excess share of its held buyers beyond its share of capacity, naturally in
+     `[0, 1)`); with `bounded_lead` off, `steady` times `lead` clipped at 1. A firm without a lead
+     gets no relief.
   8. Readouts. The module publishes the outlay of all firms as a part of all earnings, the
      average outlay part of the firms outside the hundred largest, the average lead of the
      hundred largest firms, the difference in markup that the rule calls for in the hundred
@@ -178,7 +184,7 @@ class Wants:
     }
 
     def __init__(self, customary=1 / 3, ceiling=0.5, step=0.10, ease=0.05, reach=1.25, build=0.2,
-                 tilt=0.2, most_lead=1.0, steady=0.1, top=100, fade=1.0):
+                 tilt=0.2, most_lead=1.0, steady=0.1, top=100, fade=1.0, bounded_lead=True):
         self.customary = customary   # usual outlay as a part of earnings. The value is this model's own choice, worked out from chapter 9,
                                      # which prints no such ratio. The book says that capitalists worldwide spend "up to $600 billion"
                                      # a year on advertising, and its "roughly 5 per cent" implies net corporate income of 1,800 billion.
@@ -191,7 +197,8 @@ class Wants:
                                      # campaign counts for more than the same money in small campaigns (no source)
         self.build = build           # part of the way a hold moves each year toward this year's part of persuasion (no source)
         self.tilt = tilt             # difference from the industry's markup, as a fraction of it, per unit of lead (no source)
-        self.most_lead = most_lead   # the largest lead the rule counts (no source)
+        self.most_lead = most_lead   # the largest lead counted when bounded_lead is False (no source)
+        self.bounded_lead = bounded_lead  # True: lead is arcsinh(r - 1) and risk relief uses 1 - 1 / max(r, 1), needing no cap; False: clip(r - 1, -1, most_lead)
         self.steady = steady         # yearly part of a firm's risk above 1 that is removed per unit of lead (no source)
         self.top = top               # the number of firms counted as dominant capital, as in the book
         self.fade = fade             # part of the way the difference in markup moves each year toward the difference that the
@@ -269,10 +276,13 @@ class Wants:
         earning = L.e > 10.0 * ROUNDING * np.maximum(L.e - settled, L.p)
         new_hold = (1 - self.build) * hold + self.build * self.persuasion(L, part, earning)
 
-        # part 4: the lead is the part of the industry's holds over the part of its employees, minus one
+        # part 4: the lead compares the firm's part of the industry's holds with its part of the industry's employees
         H = np.maximum(np.bincount(ind, hold, k), 1e-300)
         r = (hold / H[ind]) / np.maximum(n / safe[ind], 1e-300)
-        lead = np.clip(r - 1, -1.0, self.most_lead)
+        if self.bounded_lead:
+            lead = np.arcsinh(r - 1.0)
+        else:
+            lead = np.clip(r - 1, -1.0, self.most_lead)
 
         # part 5: the difference in markup that the lead and the outlay call for
         E_earn = np.where(earning, E, 0.0)
@@ -300,7 +310,7 @@ class Wants:
 
         # part 7: held buyers are predictable buyers
         d = L.d
-        cut = self.steady * np.clip(lead, 0.0, 1.0)
+        cut = self.steady * (1.0 - 1.0 / np.maximum(r, 1.0) if self.bounded_lead else np.clip(lead, 0.0, 1.0))
         new_d = 1 + (d - 1) * (1 - cut)
 
         # part 8: readouts

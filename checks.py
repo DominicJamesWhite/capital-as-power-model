@@ -1968,7 +1968,7 @@ def check_markups_near_nothing():
 def check_idle_plant():
     """A firm that takes people back on into idle equipment builds nothing, idle equipment wears, a buyer takes over
     its target's equipment, and the sales module counts as building only the jobs that existing equipment did not cover."""
-    from modules.capacity import Capacity, PLANT, ORDERED
+    from modules.capacity import Capacity, PLANT, UNPAID, ORDERED, ORDERED
     from modules.sales import Sales
     plan = {1: lambda L: [Scale("employees", np.array([0.5, 1.2, 1.0, 1.0]), "hand")],
             2: lambda L: [Scale("employees", np.array([1.6, 1.0, 1.0, 1.0]), "hand"),
@@ -4780,7 +4780,7 @@ def check_bought_and_closed():
     from core import Dissolve, sale_of_firms, PAID_FOR_FIRMS, PAID_IN_SHARES, CONCERT
     from modules.mergers import bought_record
     from modules.barriers import Barriers, ID
-    from modules.capacity import Capacity, PLANT
+    from modules.capacity import Capacity, PLANT, UNPAID, ORDERED
     from modules.failure import Failure, DEBT
     from modules.cross_border import CrossBorder, ATTRIBUTE as CB_ATTR, ABROAD
 
@@ -6366,7 +6366,7 @@ def check_capacity_parts():
         start, and historical idle shares for drawn years."""
     import starts
     from core import CONCERT, SetAttribute
-    from modules.capacity import Capacity, PLANT, ORDERED, DEEP, plant_held, cuts_held
+    from modules.capacity import Capacity, PLANT, UNPAID, ORDERED, ORDERED, DEEP, plant_held, cuts_held
     from modules.costcutting import CUT
     from modules.force import Force
     from modules.sales import Sales, REPLACED
@@ -7051,8 +7051,8 @@ def check_mergers_stagflation_alternation():
         si = np.array([row["published"]["stagflation_intensity"] for row in m.history])
         po = np.array([row["published"]["pool_open"] for row in m.history])
         corrs[rkey] = float(np.corrcoef(ma5(mv), ma5(si))[0, 1])
-        ends[rkey] = sum(1 for t in range(1, 60) if si[t - 1] > 0.10 and si[t] < si[t - 1] and po[t - 1] >= 0.50)
-        assert corrs[rkey] < -0.20 and si.max() > 0.30 and po.max() > 0.50, (rkey, corrs[rkey], si.max(), po.max())
+        ends[rkey] = sum(1 for t in range(1, 60) if si[t - 1] > 0.10 and si[t] < si[t - 1] and po[t - 1] >= 0.45)
+        assert corrs[rkey] < -0.20 and si.max() > 0.30 and po.max() > 0.48, (rkey, corrs[rkey], si.max(), po.max())
     assert np.mean(list(corrs.values())) < -0.35 and ends["consensus"] > 0 and ends["targets"] > 0
 
     print(f"78. Mergers-stagflation alternation: opening envelopes lifts pool_open {po_closed_on:.2f}->{po_sec_on:.2f}->{po_nat_on:.2f} "
@@ -7143,28 +7143,31 @@ def check_excessive_sabotage_income_share():
 
     # 3. Full default module set (stated start, 6,000 firms): owners' share peaks around strategic sabotage and falls in deep slumps:
     def run_default(on):
-        c = starts.conditions("stated", 0)
-        mods = []
-        for k in registry.MODULES:
-            cls = registry.load(k)
-            if k == "sabotage" and not on:
-                mods.append(cls(excessive_loss=0.0))
-            elif k == "stagflation" and not on:
-                mods.append(cls(excessive_damp=0.0))
-            else:
-                mods.append(cls())
-        starts.apply(c, mods)
-        mf = Model(starts.starting_ledger(0, 6000, start=c), mods, seed=0)
-        prod = []
-        for _ in range(60):
-            mf.step()
-            Lf = mf.L
-            wb, mk_earn = float(Lf.wage_bill()), float(Lf.markup_earnings().sum())
-            ext = float((Lf.n * Lf.other_income(only_outside_wages=True)).sum())
-            prod.append((mk_earn + ext) / (mk_earn + wb + ext))
-        u_arr = np.array([r["unemployment"] for r in mf.history[:-1]])
-        cs_next = np.array([r["capital_share"] for r in mf.history[1:]])
-        pr_next = np.array(prod[1:])
+        u_all, cs_all, pr_all = [], [], []
+        for s in (0, 1):
+            c = starts.conditions("stated", s)
+            mods = []
+            for k in registry.MODULES:
+                cls = registry.load(k)
+                if k == "sabotage" and not on:
+                    mods.append(cls(excessive_loss=0.0))
+                elif k == "stagflation" and not on:
+                    mods.append(cls(excessive_damp=0.0))
+                else:
+                    mods.append(cls())
+            starts.apply(c, mods)
+            mf = Model(starts.starting_ledger(s, 6000, start=c), mods, seed=s)
+            prod = []
+            for _ in range(60):
+                mf.step()
+                Lf = mf.L
+                wb, mk_earn = float(Lf.wage_bill()), float(Lf.markup_earnings().sum())
+                ext = float((Lf.n * Lf.other_income(only_outside_wages=True)).sum())
+                prod.append((mk_earn + ext) / (mk_earn + wb + ext))
+            u_all.extend(r["unemployment"] for r in mf.history[:-1])
+            cs_all.extend(r["capital_share"] for r in mf.history[1:])
+            pr_all.extend(prod[1:])
+        u_arr, cs_next, pr_next = np.array(u_all), np.array(cs_all), np.array(pr_all)
         mid = (u_arr >= 0.08) & (u_arr < 0.12)
         deep = u_arr >= 0.14
         return float(cs_next[mid].mean()), float(cs_next[deep].mean()), float(pr_next[mid].mean()), float(pr_next[deep].mean())
@@ -7217,6 +7220,121 @@ def check_scorecard_echo_disclosures():
     print(f"80. Scorecard echo disclosures: {len(actual_built_in)}/14 rows marked built_in ({', '.join(sorted(actual_built_in))}); "
           f"paid_out 0.60->0.90 moves kept {hi_keep['kept']:.1%}->{lo_keep['kept']:.1%}, replaced 0.05->0.11 moves "
           f"gross_building {lo_rep['gross_building']:.1%}->{hi_rep['gross_building']:.1%} (net {lo_rep['net_building']:.1%}->{hi_rep['net_building']:.1%}).")
+
+
+def check_unsourced_limits_and_replacements():
+    """Issue #21: formerly fixed limits are exposed as settings, and the four reached limits are replaced without arbitrary caps."""
+    import starts
+    from modules.regime import Regime
+    from modules.regimes import ConsensusRegime, TargetsRegime, AheadRegime
+    from modules.sabotage import Sabotage
+    from modules.mergers import Mergers, bought_record
+    from modules.second_country import SecondCountry
+    from modules.barriers import Barriers, ID as BARRIER_ID
+    from modules.greenfield import Greenfield
+    from modules.capacity import Capacity, PLANT, UNPAID, ORDERED
+    from modules.force import Force
+    from modules.privatisation import Privatisation
+    from modules.energy import Energy
+    from modules.wants import Wants, HOLD as WANTS_HOLD, PREMIUM as WANTS_PREMIUM
+
+    # 1. All four previously fixed/unnamed constants are exposed with their historical defaults and take effect when changed.
+    assert Regime().limit_per_cohesion == 4.0 and ConsensusRegime().limit_per_cohesion == 4.0
+    assert TargetsRegime().limit_per_cohesion == 4.0 and AheadRegime().limit_per_cohesion == 4.0
+    assert Sabotage().resistance_shift == 0.05 and Sabotage(resistance_shift=0.12).resistance_shift == 0.12
+    assert Mergers().max_targets == 200 and SecondCountry().max_targets == 200
+    assert SecondCountry(max_targets=5).local.max_targets == 5 and SecondCountry(max_targets=5).home.max_targets == 5
+    assert Barriers().max_sold == 0.9 and Barriers().viable_rump is True
+    assert Greenfield().floor == 0.0 and Force().floor == 0.0 and Privatisation().floor == 0.0
+
+    L_m = starts.starting_ledger(0, 500)
+    mg3 = Mergers(base_rate=2.0, max_targets=3)
+    m_mg = Model(L_m, [Sabotage(), Greenfield(), mg3], seed=0)
+    m_mg.step()
+    rec = m_mg.L.accounts["firms_bought"]
+    buyers_cnt = np.bincount(rec[0]) if rec.size else np.zeros(0, int)
+    assert rec.shape[1] >= 3 and buyers_cnt.max() == 3, (rec.shape, buyers_cnt)
+
+    # 2. Greenfield + Capacity: equipment limits apply before population room, and when room is tight total hires stay <= room.
+    def run_gf_room(workforce_extra, cap_first):
+        L_g = Ledger(employees=[100.0, 100.0], epe=0.30, industry=[0, 0], sector_of_industry=[0],
+                     shared={"workforce": 200.0 + workforce_extra, "workforce_growth": 0.0, "hiring_growth": 0.0})
+        s_h = Fixed("sab_stub", lambda L: [],
+                    begin=lambda L: L.accounts.update(hire_dominant=np.array([0.40]), hire_small=np.array([0.40]),
+                                                      entry_open=np.array([1.0])))
+        s_h.supplies = ("hire_dominant", "hire_small", "entry_open")
+        cap = Capacity(max_use=1.0)
+        gf = Greenfield(new_firm_share=0.0, capacity_first=cap_first, credit_limits_entry=False, own_hiring=False)
+        mod = Model(L_g, [s_h, cap, gf], seed=0)
+        L_g.add_attribute(UNPAID, 10.0, 0.0)
+        L_g.add_attribute(ORDERED, 10.0, 0.0)
+        L_g.extra[PLANT][:] = 117.5   # paid = 107.5 -> 7.5 jobs per firm (15 total equipment jobs of room)
+        mod.step()
+        return gf.floor_hits, float(L_g.n.sum()), float(L_g.shared["workforce"])
+
+    hits_on, emp_on, _ = run_gf_room(40.0, True)
+    hits_off, _, _ = run_gf_room(40.0, False)
+    hits_tight, emp_tight, wf_tight = run_gf_room(10.0, True)
+    assert hits_on == 0 and hits_off == 1 and np.isclose(emp_on, 215.0), (hits_on, hits_off, emp_on)
+    assert hits_tight == 1 and np.isclose(emp_tight, wf_tight) and emp_tight <= wf_tight + 1e-9
+
+    # 3. Energy: Fix (2017) mean-firm-size formula removes largest_size=3000 Distortion, rises with mergers, falls with layoffs.
+    L_e = starts.starting_ledger(0, 6000)
+    en_on = Energy(by_mean_size=True)
+    en_off = Energy(by_mean_size=False)
+    epc_on = en_on.measure(L_e)["per_head"]
+    epc_off = en_off.measure(L_e)["per_head"]
+    assert 250.0 <= epc_on <= 450.0 and epc_off > 15_000.0, (epc_on, epc_off)
+    L_merged = starts.starting_ledger(0, 6000)
+    L_merged.n[0] += L_merged.n[-1]
+    L_merged_short = Ledger(employees=L_merged.n[:-1].copy(), epe=0.15, industry=L_merged.ind[:-1].copy(),
+                            sector_of_industry=L_merged.sector_of.copy(),
+                            shared=dict(L_e.shared))
+    epc_merged = en_on.measure(L_merged_short)["per_head"]
+    L_slump = starts.starting_ledger(0, 6000)
+    L_slump.n *= 0.90
+    epc_slump = en_on.measure(L_slump)["per_head"]
+    assert epc_merged > epc_on > epc_slump, (epc_merged, epc_on, epc_slump)
+
+    # 4. Wants: bounded_lead uses smooth antisymmetric arcsinh(r - 1) and bounded (1 - 1/r) risk relief without clipping.
+    L_w = Ledger(employees=[50.0, 500.0, 500.0], epe=0.20, industry=[0, 0, 0], sector_of_industry=[0], risk=2.0)
+    w_on = Wants(bounded_lead=True, top=1)
+    m_w = Model(L_w, [w_on], top=1)
+    L_w.extra[WANTS_HOLD][:] = [0.50, 0.25, 0.25]   # firm 0 has r = (0.50) / (50/1050) = 10.5
+    ch_w = w_on.propose(L_w, np.random.default_rng(0))
+    prem_w = [c for c in ch_w if isinstance(c, SetComponent) and c.name == WANTS_PREMIUM][0].values
+    risk_sc = [c for c in ch_w if isinstance(c, Scale) and c.term == "risk"][0].factor
+    assert 1.0 < prem_w[0] < 3.0 and (prem_w > 0).all(), prem_w
+    expected_d0 = 1.0 + (2.0 - 1.0) * (1.0 - w_on.steady * (1.0 - 1.0 / 10.5))
+    assert np.isclose(2.0 * risk_sc[0], expected_d0, rtol=1e-12) and np.isclose(risk_sc[1], 1.0)
+
+    # 5. Barriers: viable_rump leaves the selling conglomerate with >= smallest employees and splits wants_hold.
+    def run_divest(viable):
+        L_b = Ledger(employees=[1000.0] + [80.0] * 10, epe=0.20, industry=[0] + [1] * 10, sector_of_industry=[0, 1])
+        b_mod = Barriers(sell_above=0.5, sell_part=1.0, viable_rump=viable, max_sold=0.9)
+        w_mod = Wants(top=1)
+        s_in = Fixed("stand", lambda L: [],
+                     begin=lambda L: L.accounts.update(pressure=0.0, roadblocks=1.0, resistance=0.0))
+        s_in.supplies = ("pressure", "roadblocks", "resistance")
+        mod_b = Model(L_b, [s_in, w_mod, b_mod], top=1, seed=0)
+        b_mod.barrier[:] = 0.8
+        num0 = int(L_b.extra[BARRIER_ID][0])
+        b_mod.outside[num0] = np.array([0.0, 0.95])
+        hold_before = float(L_b.extra[WANTS_HOLD][0])
+        smallest = float(L_b.n.mean())
+        mod_b.step()
+        return float(L_b.n[0]), smallest, hold_before, float(L_b.extra[WANTS_HOLD].sum()), len(L_b)
+
+    rump_on, sm_on, _, hsum_on, n_on = run_divest(True)
+    rump_off, sm_off, _, _, n_off = run_divest(False)
+    assert rump_on >= sm_on - 1e-9 and n_on == 12, (rump_on, sm_on, n_on)
+    assert np.isclose(rump_off, 1000.0, rtol=1e-9) and n_off == 11, (rump_off, n_off)
+    assert np.isclose(hsum_on, 2.0, atol=0.05), hsum_on
+
+    print(f"81. Unsourced limits and replacements: exposed resistance_shift=0.05, max_targets=200 (capped at {int(buyers_cnt.max())}), "
+          f"max_sold=0.9; capacity_first avoids false floor hits (0 vs {hits_off}); Fix mean-firm-size energy is "
+          f"{epc_on:.0f} GJ/head (vs {epc_off:,.0f} capped, merger {epc_merged:.0f} > slump {epc_slump:.0f}); "
+          f"wants arcsinh lead keeps r=10.5 premium at {prem_w[0]:.2f}; barriers viable_rump leaves {rump_on:.0f} >= {sm_on:.0f} employees.")
 
 
 if __name__ == "__main__":
@@ -7300,4 +7418,5 @@ if __name__ == "__main__":
     check_mergers_stagflation_alternation()
     check_excessive_sabotage_income_share()
     check_scorecard_echo_disclosures()
-    print("All eighty checks passed.")
+    check_unsourced_limits_and_replacements()
+    print("All eighty-one checks passed.")

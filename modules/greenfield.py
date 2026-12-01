@@ -107,9 +107,10 @@ class Greenfield:
         "jobs_created": ("Jobs created", "number", "Employees added by the firms that grew, before the cutbacks of other firms are taken off."),
     }
 
-    def __init__(self, new_firm_share=0.35, new_firm_size=0.15, taken_on=1.0, taken_by_top=True, floor=0.005,
+    def __init__(self, new_firm_share=0.35, new_firm_size=0.15, taken_on=1.0, taken_by_top=True, floor=0.0,
                  census_sizes=True, entry_by_bodies=False, newcomer_share=0.0, entry_wage=True,
-                 credit_limits_entry=True, bank_entry_share=0.37, startup_job_cost=0.66, own_hiring=True):
+                 credit_limits_entry=True, bank_entry_share=0.37, startup_job_cost=0.66, own_hiring=True,
+                 capacity_first=True):
         self.entry_by_bodies = entry_by_bodies   # True: the part of an industry that a body holds bars that part of the founding of new firms; False: bodies bar none of it
         self.census_sizes = census_sizes       # True: each new firm's size is drawn from the Census table of new firms; False: every new firm has new_firm_size
         if census_sizes:
@@ -118,7 +119,8 @@ class Greenfield:
         self.taken_on = taken_on               # part of the buyers of firms that closed whom the firms left in the industry serve, and hire for, the year after
         self.taken_by_top = taken_by_top       # True: the firms that act together take on their part too, in proportion to size; False: only the other firms do
         self.new_firm_size = new_firm_size     # size of a new firm with census_sizes off, as a fraction of the working population for each firm in the first year (the average firm if everybody had work)
-        self.floor = floor                       # unemployment cannot fall below this
+        self.floor = floor                       # lowest unemployment allowed (0.0 leaves only the physical working population; sabotage, proletarianization, equipment capacity and entry finance restrain hiring inside the model)
+        self.capacity_first = capacity_first     # True: apply paid-for equipment limits (`max_hiring_room`) before checking whether hiring exceeds the working population; False: check raw desired hiring first
         self.newcomer_share = newcomer_share     # share of its industry's firm-specific markup advantages a new firm starts with (0.0: market-wide markup only; 1.0: whole industry stacking markup)
         self.entry_wage = entry_wage             # True: set a new firm's dimensionless base markup directly so same-year wage rises do not erode it; False: fix money earnings at the start-of-year wage
         self.credit_limits_entry = credit_limits_entry   # True: bank lending cuts (`lenders_cut`) and depleted `owners_money` limit new-firm founding; False: finance never limits founding
@@ -176,10 +178,6 @@ class Greenfield:
         room = workforce * (1 - self.floor) - employed - jobs[~up].sum()
         room = room - A.get("force_hires", 0.0)                  # military hiring planned for this year (another module)
         room = room - A.get("privatisation_jobs", 0.0)           # privatised employees arrive with their jobs (another module); 0 without it
-        if jobs[up].sum() > room:                                # hiring cannot exceed the working population
-            self.floor_hits += 1
-            jobs[up] *= max(room, 0.0) / jobs[up].sum()
-
         # part of small firms' hiring founds new firms, less where entry is barred: by bodies only with entry_by_bodies on
         entry = A["entry_open"] if self.entry_by_bodies else np.ones(k)
         entry = entry * A.get("protection_open", 1.0)             # protections bar entry (another module); 1 without it
@@ -187,6 +185,16 @@ class Greenfield:
         if self.credit_limits_entry:
             lcut = float(np.clip(A.get("lenders_cut", 0.0), 0.0, 1.0))
             entry = entry * max(0.0, 1.0 - self.bank_entry_share * lcut)
+        room_cap = max_hiring_room(L)
+        if self.capacity_first and room_cap is not None:
+            new_frac = np.where(up & ~dominant, self.new_firm_share * entry[ind], 0.0)
+            wanted_up = np.where(up, np.minimum(jobs * (1.0 - new_frac), np.maximum(room_cap, 0.0)) + jobs * new_frac, 0.0)
+            if wanted_up.sum() > room:
+                self.floor_hits += 1
+                jobs[up] = wanted_up[up] * (max(room, 0.0) / wanted_up.sum())
+        elif jobs[up].sum() > room:                              # hiring cannot exceed the working population
+            self.floor_hits += 1
+            jobs[up] *= max(room, 0.0) / jobs[up].sum()
         to_new = np.where(up & ~dominant, jobs * self.new_firm_share * entry[ind], 0.0)
         if self.credit_limits_entry and A.get("money_stocks_on", 0.0) > 0 and to_new.sum() > 0:
             owners_avail = max(float(A.get("owners_money", 0.0)), 0.0)
@@ -222,7 +230,6 @@ class Greenfield:
         self.founded += int(count.sum())
         back = np.where(given > 0, founded / np.maximum(given, 1e-12), 0.0)   # rounding returns the remainder
         kept = jobs - to_new * back[ind]
-        room_cap = max_hiring_room(L)
         if room_cap is not None:
             kept = np.where(kept > 0, np.minimum(kept, room_cap), kept)
             jobs = kept + to_new * back[ind]

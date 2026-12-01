@@ -74,7 +74,7 @@ class Mergers:
     }
 
     def __init__(self, base_rate=0.15, risk_cut=0.99, premium=ACQUISITION_PREMIUM, counterforce=1.0, by_size=True,
-                 valuation=1.0, depth_crowd=0.85, fresh_envelopes=True, worth_multiple=2.5):
+                 valuation=1.0, depth_crowd=0.85, fresh_envelopes=True, worth_multiple=2.5, max_targets=200):
         self.by_size = by_size        # True: a firm is drawn as a target with a chance in proportion to its employees; False: each firm with the same chance
         self.base_rate = base_rate    # employees a firm acting with its whole industry seeks each year, as a fraction of its own, when targets are plentiful
         self.risk_cut = risk_cut      # the buyer's risk is multiplied by this after a merger
@@ -84,7 +84,7 @@ class Mergers:
         self.depth_crowd = depth_crowd     # fraction of takeover appetite crowded out at stagflation_intensity = 1 (0 switches off)
         self.fresh_envelopes = fresh_envelopes   # True: outside envelopes start unabsorbed across boundaries and targets draw from unconcerted weight
         self.worth_multiple = worth_multiple     # unconcerted employment exhausted per cross-boundary employee acquired (medium/large targets worth owning)
-        self.max_targets = 200        # the most firms one buyer can absorb in a year
+        self.max_targets = max_targets     # the most firms one buyer can absorb in a year (no source)
         self.customary_discount = None
         self.cross_sec_held = None
         self.cross_nat_held = 0.0

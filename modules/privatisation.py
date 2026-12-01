@@ -276,7 +276,7 @@ class Privatisation:
     }
 
     def __init__(self, start_part=0.05, absorb=0.3, defend=2.0, max_growth=0.25, build=0.16, release=1.14,
-                 floor=0.005, price_part=0.5, go_on_buying=True, top=100, public_pay=1.04, relief_pay=0.46, wage_tax=1.0,
+                 floor=0.0, price_part=0.5, go_on_buying=True, top=100, public_pay=1.04, relief_pay=0.46, wage_tax=1.0,
                  on_average_pay=True, pay_taxed=True):
         self.public_pay = public_pay    # pay of a public employee, as a part of the average pay of firms' employees. 1.04: wages and salaries for each
                                         # full-time equivalent employee of US government against private industries, 1948 to 2025, average of the

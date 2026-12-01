@@ -231,7 +231,7 @@ class Force:
     }
 
     def __init__(self, arms_industries=None, arms_sectors=None, lag=3.0, fade=0.15, military_part=0.15, top_part=0.67,
-                 take=0.5, repress=0.15, hold=0.1, floor=0.005, top=100, smaller_orders=True, by_income=True, wage_tax=1.0,
+                 take=0.5, repress=0.15, hold=0.1, floor=0.0, top=100, smaller_orders=True, by_income=True, wage_tax=1.0,
                  slump_force=2.2, usual_unemployment=0.05):
         self.slump_force = slump_force              # slump demand for military force per unit of employment gap at full concert (US peacetime defence outlays 1949-2017: +0.108 of income/yr ÷ 0.05 = 2.2; 0 switches slump military orders off)
         self.usual_unemployment = usual_unemployment  # baseline unemployment rate above which an employment gap opens

@@ -146,6 +146,18 @@ Several numbers that runs and `scorecard.py` report reflect a setting measured f
 
 Scorecard rows whose levels are not entered from the same series (`built_in=False`) are `borrowed` (government borrowing), `net_building`, `plant_waiting`, `plant_in_use`, `closing`, `survival`, `zombies`, `pay_gap`, `largest_employ` (after year 1, which draws 1978 Census sizes) and `debt_lost`.
 
+## Limits across the modules and how often they are reached
+
+Every cap or floor across the modules is an exposed setting, and a count across the six seeds of the default run from 30,000 firms (`360` run-years in all, and `120` run-years on the basic set) shows which ones ever bind:
+
+- **Twenty caps are never reached (`0 / 360` years in the default run):** `regime.limit_per_cohesion` (`4.0`, `4 / 120` in the basic set), `sabotage.resistance_shift` (`0.05`, keeping `holds_at <= 1.0`), `mergers.max_targets` (`200`, also exposed on `second_country`), `force.take` (`0.5`) and `force.hold` (`0.1`), `hype.bound` (`3.0`), `privatisation.max_growth` (`0.25`), `household_debt.ceiling` (`0.20`), `wants.ceiling` (`0.50`), `eruptions.least` (`0.20`), `nature.keep` (`0.10`), `externalisation.ceiling` (`0.15`), `largest_chance` (`0.25`) and `deepest_cut` (`0.45`), `currencies.max_move` (`0.10`), `max_flight` (`0.10`) and `max_buying` (`0.10`), `synchronisation.least_index` (`0.05`), and `sovereign_funds.stake_cap` (`0.10`) and `full_shortfall` (`0.10`).
+- **Seven settings fix where a `[0, 1]` index reaches `1`:** five never reach `1` in the default run (`boundary_contest.full_sway` `0 / 360`, `risk_shaping.crisis_span` `0 / 360`, `public_debt.crisis_span` `0 / 360` active because `by_holdings` uses `debt`'s bond record instead, `proletarianization.sufficient_reserve` `0 / 360` at `drive = 1`, and `sovereign_funds.full_shortfall` `0 / 360`), `labour.discipline_at` (`0.25`) reaches `1` in `1 / 360` years (at `25.9` per cent unemployment), and `fear.ceiling` (`2.0` standard deviations) reaches `1` in `27 / 360` years.
+- **Only four caps were reached under the earlier defaults, and mechanisms inside the model now do their job (`0 / 360` arbitrary cap hits):**
+  1. **`energy.largest_size` (`3,000`, formerly reached in `360 / 360` years on `57.4` per cent of all employees, inflating energy per head past `19,000` gigajoules):** with `by_mean_size` on, Blair Fix's (2017, Figure 1C and Figure 19 caption) national regression `14.3 × L^1.02` is applied to what Fix fitted it on — the economy-wide mean size of firms in US Census employee units — while each firm's management fraction is naturally bounded below `1 ÷ span²` (`0.16`, Fix 2017 equation 32) without a size cap.
+  2. **`greenfield.floor`, `force.floor` and `privatisation.floor` (`0.005`, formerly counted in `6 / 360` default years because `greenfield` tested raw desired hires before `plant` applied equipment limits, and `0 / 120` basic years):** `floor` now defaults to `0.0` (leaving only the physical count of people in the working population, with zero arbitrary unemployment floor), and `greenfield.capacity_first` checks paid-for equipment room (`max_hiring_room`) before testing population room. Tight-labour wage gains and markup erosion (`sabotage`), drawing workers in from outside wage work (`proletarianization`), paid-for equipment capacity (`plant`) and startup finance (`credit_limits_entry`) restrain hiring inside the model (`0 / 360` population-bound hits on `registry.plan()`, `0 / 240` on `present`, `0 / 120` at `100,000` firms, `0 / 120` on `basic`, and `10 / 360` physical-workforce hits on `full.all_modules()`, with unemployment never below `0.53` per cent).
+  3. **`wants.most_lead` (`1.0`, formerly reached in `176 / 360` years on `1,141` firm-years when a shrinking firm's hold share exceeded twice its shrunk employee share):** with `bounded_lead` on, a firm's lead is `arcsinh(r - 1)` (antisymmetric around `r = 1` with unit slope and zero curvature there, growing logarithmically rather than exploding at large `r`) and risk relief uses the excess-buyer fraction `1 - 1 ÷ max(r, 1)` (naturally in `[0, 1)`).
+  4. **`barriers.max_sold` (`0.9`, formerly unnamed and reached `44` times across two seeds):** with `viable_rump` on, forced divestitures use the module's existing viable-firm size threshold (`smallest`, the average firm's employees) for the selling parent as well as for spun-off holdings, stopping only when another spin-off would leave the parent smaller than an average firm, and splitting `wants_hold` with the spun-off employees.
+
 ## The starting position
 
 A run can start in one of three ways. `starts.py` holds them, and `python full.py 30000 60 0 --start 1950` picks one.
@@ -477,8 +489,7 @@ What bodies do in the default run, seeds 0 and 1, unemployment over the last 20 
 | `respect_advantages` | on | With step 7 on, whether steps 2 and 3 reckon the normal and target levels on top of each firm's standing advantages from holds on buyers, cost cuts, stagflation leads and war gains, and refrain from pulling down markups in scarce resource industries (`nature_open` below 1). Off, both steps compare the firm's whole priced markup with the bare normal or target level, so an industry body cuts the base markup of a member that wins a patent or cost cut and raises the base markup of a member that falls behind in cost. | Chapter 12, "The markup and the target rate of return" and "Immaterial assets"; chapter 14, "Regimes of differential accumulation"; chapter 16, "Cost cutting": target-return pricing in concert sets a baseline markup on top of which patents, advertising, cost cuts, stagflation, war gains and resource scarcity add differential advantages. |
 | `own_markups` | on | Whether each firm moves its own markup (step 7). Off, every firm of an industry follows the industry's markup. | Chapter 14, "Regimes of differential accumulation": "Dominant capital, to the extent that it acts in concert, can benefit from higher prices ... But small companies have little political leverage and usually are unable to collude". Chapter 12, "The markup and the target rate of return", on Kalecki: "the higher the markup and its associated rate of return, the greater the implied power of those who set it". That markups rise with a firm's share inside an industry comes from US data. De Loecker, Eeckhout and Unger (2020) write of listed firms that "within narrowly defined industries ... we confirm the positive relationship between markups and firm size". Hottman, Redding and Weinstein (2014) find for consumer goods that most firms are close to constant markups, but "the largest firms that account for most of aggregate sales depart substantially from this benchmark". Traina (2018), also on listed firms, finds the opposite: his findings are consistent with markups that "are equal within industries". Using the share itself as a firm's part is this model's own choice. |
 | `own_hiring` | on | With step 7 on, whether each unconcerted firm sets its hiring and cutback rate from its own markup against normal (`planned unconcerted hires`), so firms with the thinnest markups cut back production first. Off, every unconcerted firm in an industry hires at the industry average. | Chapter 12, "Is free competition free of power?": sellers "produce only if you expect to earn at least the normal rate of return. Otherwise, shut down" |
-
-One more number is fixed in the code and is not yet a setting you can change: `resistance_shift`, 0.05, the rise in `labour_holds_at` at full popular resistance.
+| `resistance_shift` | 0.05 | The rise in `labour_holds_at` at full popular resistance | No source |
 
 ### What it reads from other modules and what it gives them
 
@@ -664,7 +675,7 @@ The book gives no figure for how much hiring goes to new firms, how large a new 
 
 1. **The working population grows** by 1.7 per cent.
 2. **Each firm gets a hiring rate.** It is the rate that the sabotage module published for the firm's industry: one rate for firms that set their price with others (members of their industry's body, and firms of the groups of modules 35 and 36) and one for every other firm. To it the module adds the buyers of firms that closed the year before. The failure module publishes, for each industry, the part of its employees whose firms closed. The firms left in the industry take on those buyers and hire for them, each in proportion to its size (`taken_on`). The book says that "the number of firms in operation" is bounded "by what can be sold at a 'reasonable' profit" (chapter 12): a firm that closes takes a seller away, not what can be sold. If the stagflation module has published a cut in hiring, which this file calls the crisis, the module takes it off every firm's rate. A rate below zero means the firm lets people go. If the sales module has recorded that a firm left part of its own goods unsold and holds back for it, the firm holds back that part of the employees it would otherwise have. For example, a firm whose rate is −0.5 and that holds back 0.9 keeps 0.5 × 0.1 = 0.05 of its employees. So no firm can be left with fewer than nobody.
-3. **Hiring cannot outrun the working population.** If the firms together want more people than are available, every firm's hiring is cut in the same proportion. Unemployment cannot fall below 0.5 per cent.
+3. **Hiring cannot outrun equipment or the working population.** With `capacity_first` on, each existing firm's in-house hiring is first held within the jobs its paid-for equipment can employ (`max_hiring_room`, module 12). If the firms together still want more people than are available in the working population, every firm's hiring is cut in the same proportion (`floor` is 0.0 by default, leaving only the size of the working population; wage pressure and markup erosion in module 1, drawing workers in from outside wage work in module 26, equipment capacity in module 12, and entry finance in step 4 keep unemployment above zero inside the model).
 4. **Part of small firms' hiring founds new firms.** In each industry, 35 per cent of the hiring by firms that act alone goes to new firms. Where a protection (module 23) or an owner of nature (module 34) bars entry, less does. Credit conditions and owners' cash also limit entry (`credit_limits_entry`, on): when lenders cut their lending after losses (`lenders_cut`, failure module), the hiring that goes to new firms is multiplied by `1 - bank_entry_share × lenders_cut` (`bank_entry_share` 0.37, the Kauffman Firm Survey share of new firms that use bank credit at founding), and when the sales module tracks money stocks, the owners' equity part (`1 - debt_part`) of the startup equipment bill (`startup_job_cost` 0.66 wages for each job) cannot exceed the cash held by non-bank owners (`owners_money`). Bodies do not bar entry (`entry_by_bodies`, off): capitalism is subject to "the inability of business enterprise to control the overall number of independent capitalists on the scene" (chapter 15, "Running with the pack"), and of 79 caught international cartels with a known end, 7 ended because firms outside them grew (Levenstein and Suslow 2011, Table 2). With `entry_by_bodies` on, the 35 per cent is multiplied by the part of the industry that no body holds (`entry_open`, sabotage module). In default runs from the Census sizes (seeds 0 and 1) that gives 6.2 and 9.0 per cent unemployment over the last 20 years, against 5.3 and 4.9.
 5. **New firms differ in size as new US firms do** (`census_sizes`, on by default). The Census Bureau counts the firms in their first year by size class (`data/new_firm_sizes.csv`). Summed over 1978 to 2023:
    - 75 per cent of new firms have 1 to 4 employees, with 1.8 on average
@@ -694,7 +705,8 @@ The book gives no figure for how much hiring goes to new firms, how large a new 
 | `bank_entry_share` | 0.37 | The part of new-firm founding exposed to bank credit cuts (`1 - bank_entry_share × lenders_cut`) | Kauffman Firm Survey, 2004 cohort (Robb and Robinson 2010, Table 4): 37 per cent of startups use business or owner-backed bank credit in their first year |
 | `startup_job_cost` | 0.66 | Startup capital required to equip one job in a newly founded firm, in years of the wage, used to check owners' equity cash (`(1 - debt_part) × startup_job_cost × wage`) | Census Bureau, 2014 Annual Survey of Entrepreneurs (employer firms reporting startup capital: mean $165,549 across 5.19 employees = $31,898 per employee) divided by 2014 Census SUSB mean private employer payroll per employee ($48,465) = 0.658. Kauffman Firm Survey (Robb and Robinson 2010): $109,016 across 1.9 employees gives a higher per-employee ratio in micro-entrants, whereas ASE covers all employer startups |
 | `own_hiring` | on | Whether unconcerted firms hire or cut back from their own markup against normal (`sabotage.own_hiring_rate`), so firms with the thinnest markups cut back first. Off, every unconcerted firm uses `hire_small` | Chapter 12, "Is free competition free of power?" |
-| `floor` | 0.005 | The lowest unemployment the module allows | A plain limit with no source |
+| `capacity_first` | on | Whether paid-for equipment limits (`max_hiring_room`, module 12) are applied before testing whether hiring exceeds the working population. Off, raw desired hiring is tested first | Accounting order; avoids counting desired hires beyond paid-for equipment as hitting the population bound |
+| `floor` | 0.0 | Lowest unemployment allowed (0.0 leaves only the physical count of people in the working population; 0.005 reproduces the legacy floor) | Physical working population (`0.0`); any positive floor has no source |
 
 The growth of the working population, 1.7 per cent, belongs to the starting position.
 
@@ -724,7 +736,6 @@ It cannot be left out. The sabotage module reads its `industry_growth` and `indu
 ### What is known to be wrong or untested
 
 - **An industry that hires very little founds no firms.** If the small firms of an industry hire fewer people in a year than the smallest new firm employs, no firm is founded that year, however long this lasts. It happens only in industries that dominant capital holds almost wholly, and at 300,000 firms it stops a handful of foundings out of millions.
-- **The lowest unemployment of 0.5 per cent has no source.**
 - **Every newcomer in an industry starts at the same unconcerted market-wide markup.** Over the last 20 years of the default run from 30,000 firms (six seeds), new firms start at 0.79 of their industry's average markup, and post-entry patent and cost-cutting draws produce the small right tail of breakouts, whereas employee spin-offs in data (17 to 33 per cent of new employer cohorts; Muendler, Rauch and Tocoian 2012) start larger and survive slightly more often than other startups without a separate draw here.
 
 ---
@@ -777,8 +788,7 @@ The run report prints the ratio of employees bought to employees hired. It takes
 | `depth_crowd` | 0.85 | Share of takeover appetite crowded out at `stagflation_intensity = 1` (`0` switches off) | Chapter 17, "The pattern of conflict": "for society as a whole, the power processes that support one type of differential accumulation tend to undermine the other". Calibrated to the 84 per cent drop in US buy-to-build from 32.6 per cent in 1968 to 5.3 per cent in 1974 (`data/mergers.csv`, `75` to `85` per cent across the 1968–1981 stagflation turn) |
 | `fresh_envelopes` | on | Whether opening a sector or national boundary brings in outside industries whose firms have not yet been absorbed across that boundary and draws targets directly from unconcerted weight (on), or counts domestic bodies in outside industries as already holding cross-boundary combinations (off) | Chapter 15, "Three transformations" and "Breaking the envelope" |
 | `worth_multiple` | 2.5 | Unconcerted employees counted as exhausted across a newly opened boundary for each employee bought across it | Chapter 15 ("Three transformations": targets "worth owning") and Census firm-size skew (`data/firm_sizes.csv`), where medium and large unconcerted firms hold roughly two fifths of unconcerted employment |
-
-One more number is fixed in the code and is not yet a setting you can change: `max_targets`, 200, the most firms one buyer can take in a year.
+| `max_targets` | 200 | The most firms one buyer can take in a year | No source |
 
 ### What it reads from other modules and what it gives them
 
@@ -2911,7 +2921,7 @@ The module raises no price. The contractors gain in the book's differential sens
 | `take` | 0.5 | The most that one year's military hiring may take of the people out of work | This model's own choice |
 | `repress` | 0.15 | The part of popular resistance removed in a year at full force | This model's own choice |
 | `hold` | 0.1 | The smallest part of its employees that a contractor keeps in a year of dismissals | A plain limit with no source |
-| `floor` | 0.005 | The lowest level of unemployment. The green-field module uses the same figure. | A plain limit with no source |
+| `floor` | 0.0 | Lowest unemployment allowed (0.0 leaves only the physical working population; 0.005 reproduces the legacy floor) | Physical working population (`0.0`), matching the green-field module |
 | `top` | 100 | For the readout `force_contractors_top` only | The book, chapter 14 |
 | `by_income` | on | The jobs called for are what the contractors' part of the orders pays for at their prices, with the orders `military_part` of all income at full force. Off, the jobs are that part of the working population. | The 2004 paper measures military spending as a part of national product. |
 | `wage_tax` | 1.0 | The rate on wages as a part of the rate on earnings, when the rates are set in law | US data: federal taxes on labour income against those on capital income, 1951 to 2017, with personal income tax shared between the two by the incomes it is charged on (national accounts tables 1.12, 2.1 and 3.2). The yearly ratios have a median of 1.00 and an average of 0.94, and range from 0.45 in the early 1950s to 1.47 in 2009. |
@@ -3894,7 +3904,7 @@ These sources give no rule and no rate for how fast public services are taken ov
 | `max_growth` | 0.25 | The most that one year's takeover may add to the employees of the top 100, as a part of those employees | A plain limit with no source |
 | `build` | 0.16 | The part of the people out of work whom the government hires in a year at full popular resistance. 0 switches public hiring off. | US emergency work programmes (Darby 1976, tables 1 and 2). Emergency workers rose from 0.47 million in 1933 to 2.48 million in 1934, the fastest rise in US data. The rise of 2.0 million is 0.16 of the 12.4 million out of work in 1933. Applying it at full resistance, and less at lower resistance, is this model's own choice. |
 | `release` | 1.14 | How fast the public jobs of step 7 end as the people without work at firms fall (step 7a). The jobs fall by the proportion of that fall raised to this power. 0 switches it off, and the jobs then grow with the working population as other public employees do. | Darby 1976, table 2. From 1936 to 1942 the people without regular work fell from 9.03 to 2.66 million, and emergency workers from 3.65 to 0.91 million. The logarithm of the second fall is 1.14 times the logarithm of the first. Single years in which the number fell give 0.64 to 2.6. |
-| `floor` | 0.005 | The part of the working population that is always out of work. The government hires only from the people out of work beyond it. | A plain limit with no source, the same figure as in the green-field module |
+| `floor` | 0.0 | Lowest unemployment allowed before public relief hiring stops (0.0 leaves only the physical working population; 0.005 reproduces the legacy floor) | Physical working population (`0.0`), matching the green-field module |
 | `price_part` | 0.5 | The part of the worth of a takeover that the top 100 pay. 0 gives the services away, and 1 sells them at their full worth. | A plain setting with no source. One half is the middle between giving and selling at full worth. |
 | `public_pay` | 1.04 | Pay of a public employee, as a part of the average pay of firms' employees | Wages and salaries for each full-time equivalent employee of government against private industries, 1948 to 2025, the average of the yearly ratios (Bureau of Economic Analysis, national accounts table 6.6). The years range from 0.93 in 1953 to 1.13 in 2009. |
 | `relief_pay` | 0.46 | Pay in a public job of step 7, as a part of the average pay of firms' employees | The annual wage of a US emergency worker against the average annual earnings for each full-time employee in all industries, 1934 to 1940 (Darby 1976, table 1). The years range from 41 to 50 per cent. Darby counts full-time and part-time emergency workers together, so the pay of a full-time job may be a little higher. |
@@ -4065,9 +4075,9 @@ These sources give no rule for which group a barrier falls on, how fast it rises
    Each year the barrier of a sector rises by 0.3, times the counter-force, times the exposure.
 3. **A barrier limits buying.** A top-100 firm can always buy in its own industry. What it can buy beyond depends on how open two boundaries are: one around its sector and one around the rest of the economy. The merger module multiplies both by one minus the barrier of the buyer's sector.
 4. **A high barrier forces sales.** While the barrier of a sector is above 0.5, each firm in that sector that holds parts outside its line sells a quarter of each of its outside holdings every year. A sold holding below the size of the average firm stays where it is.
-   - If a quarter would be smaller than the average small firm, the firm sells the whole holding.
-   - A firm does not sell a holding that is itself smaller than the average small firm.
-   - A firm never sells more than nine tenths of itself.
+   - If a quarter would be smaller than the average firm, the firm sells the whole holding.
+   - A firm does not sell a holding that is itself smaller than the average firm.
+   - With `viable_rump` on, divestitures also leave the selling firm with at least the employees of an average firm, and split `wants_hold` with the spun-off employees (with `viable_rump` off, forced sales stop at `max_sold` of the firm's employees).
 
    Each sold holding becomes a new firm in the industry where it was bought. The new firm takes the seller's markup, other income, costs, price, hype and risk. So the sale changes who holds the employees and leaves total capitalization unchanged. Any top-100 firm that no barrier holds back can buy the new firm again.
 
@@ -4096,9 +4106,9 @@ These sources give no rule for which group a barrier falls on, how fast it rises
 | `sell_part` | 0.25 | The part of each outside holding sold in a year of forced sale | This model's own choice |
 | `bargain_rate` | 1.0 | How far module 14 weakens what keeps the next boundary shut for each unit of the running level of forced sales | This model's own choice |
 | `bargain_keep` | 0.8 | The part of the running level of forced sales that carries over to the next year | This model's own choice |
+| `viable_rump` | on | Whether forced divestitures stop only when another viable spin-off would leave the selling firm smaller than the average firm, and split `wants_hold` with spun-off employees. Off, forced sales stop at `max_sold` | Uses the module's existing viable-firm size threshold (`smallest`) for the seller as well as for the spin-off |
+| `max_sold` | 0.9 | Largest fraction of a firm's employees sold in one year when `viable_rump` is off | A plain limit with no source |
 | `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
-
-One number in the code is not a setting. A firm stops selling when the next sale would take its sales past nine tenths of its employees. This is a plain limit with no source.
 
 ### What it reads from other modules and what it gives them
 
@@ -4891,23 +4901,23 @@ The module keeps two numbers for every firm. The outlay part is the part of its 
 1. **Each firm sets its outlay.** The usual outlay part is one third of earnings, and every firm starts there. A firm whose markup stands below the average markup of its industry raises its outlay part by 10 per cent of itself in that year. One twentieth of any part above one third lapses each year. The part is never below one third and never above one half.
 2. **A large campaign counts for more.** The weight of a firm's campaign is its outlay in money raised to the power 1.25. An outlay of 100 has a weight of 316. Ten outlays of 10 have a weight of 178 together. A firm's part of the summed weights of its industry is its part of the year's persuasion.
 3. **A hold is built and lost over years.** Each year a firm's hold moves one fifth of the way toward its part of the year's persuasion. A firm that exists at the start has the hold that its outlay supports. A newly founded firm starts with no hold. A firm that buys another keeps its own hold and does not receive the hold of the firm it buys.
-4. **The module measures each firm's lead.** The lead is the firm's part of all the holds in its industry, divided by its part of the industry's employees, minus one. A firm with a lead above zero holds more of the buyers than of the capacity. The leads of an industry, weighted by employees, add up to zero. The rule counts no lead above 1.
+4. **The module measures each firm's lead.** A firm's hold-to-capacity ratio `r` is its part of all the holds in its industry divided by its part of the industry's employees. With `bounded_lead` on, its lead is `arcsinh(r − 1)`: equal to `r − 1` with zero curvature around `r = 1`, symmetric between gains above `1` and shortfalls below `1` (`+0.88` at `r = 2` and `−0.88` at `r = 0`), and growing logarithmically rather than exploding if a firm shrinks its workforce faster than its hold decays, without a `most_lead` cap (with `bounded_lead` off, the lead is `r − 1` clipped at `most_lead`). A firm with `r > 1` holds more of the buyers than of the capacity.
 5. **A lead earns a premium.** The module works out by how much each firm's markup should be multiplied, as a fraction: a fraction of 0.07 multiplies it by about 1.07. The fraction is 0.2 times the lead, less the amount by which the firm's outlay part exceeds the average outlay part of its industry. A firm that spends more than its industry does on average pays the excess from its own earnings. The module then scales the premiums of an industry so that the industry earns what it did. What it gives to some firms it takes from the other firms of the same industry, and each firm loses at most a part of its own markup, as in the price leaders module.
 6. **The premium is recorded as a part of the markup that the module owns.** This part is named "wants premium", and the module sets it afresh every year. A premium therefore ends in the year the lead is lost. The premium is one of three parts of a markup that are holds on the same buyers. The other two are the size premium of the price leaders module and the protection premium of the protections module. By default only the largest of the three counts in a firm's markup. "How markup components combine" explains this.
 7. **The industry's outlay goes into its prices.** The module owns a cost named "outlay on wants". Each year it sets that cost, for every firm of an industry, to the industry's average outlay part times the industry's markup. This is the industry's outlay for each employee, counted in wages. The core is the part of the code in `core.py` that keeps the list of firms and does the bookkeeping. It adds this cost to the wage and the markup when it works out the price. Buyers pay for their own persuasion. The money goes to the firms that sell persuasion, which are firms of the model like any others, and the module tells the core so.
-8. **Held buyers are predictable buyers.** Each year a firm with a lead above zero loses a part of the amount by which its risk stands above 1. The part is 0.1 times the lead. A firm without a lead gets no relief.
+8. **Held buyers are predictable buyers.** Each year a firm with `r > 1` loses a part of the amount by which its risk stands above 1: with `bounded_lead` on, 0.1 times `1 − 1 ÷ r` (the excess share of its held buyers beyond its share of capacity, naturally below 1); with `bounded_lead` off, 0.1 times `lead` clipped at 1. A firm without a lead gets no relief.
 9. **It reports** five numbers, listed below.
 
 When every firm of an industry has a hold in proportion to its size, every lead is zero. All the outlay of the industry then yields nothing but its cost in the price.
 
-**An example.** The wage is 1. An industry has a markup of 0.10 and an average outlay part of 0.35. One firm has 10 per cent of the industry's employees and 13 per cent of its holds. It spends 0.34 of its earnings. Its risk is 2.
+**An example.** The wage is 1. An industry has a markup of 0.10 and an average outlay part of 0.35. One firm has 10 per cent of the industry's employees and 13 per cent of its holds (`r = 1.3`). It spends 0.34 of its earnings. Its risk is 2.
 
-- Its lead is 0.13 ÷ 0.10 − 1 = 0.3.
-- Its markup should be multiplied by about 1 + 0.2 × 0.3 − (0.34 − 0.35) = 1.07. Suppose the other firms of the industry balance this, so that nothing is scaled.
-- Its wants premium is 1.07, and its markup is 0.107.
+- Its lead is `arcsinh(1.3 − 1) = 0.296` (`0.3` with `bounded_lead` off).
+- Its markup should be multiplied by about `exp(0.2 × 0.296 − (0.34 − 0.35)) = 1.072`. Suppose the other firms of the industry balance this, so that nothing is scaled.
+- Its wants premium is 1.072, and its markup is 0.107.
 - The outlay on wants is 0.35 × 0.10 = 0.035 for each employee of every firm in the industry.
 - The firm's price is 1 + 0.035 + 0.107 = 1.142. A firm of the same industry with no premium charges 1.135.
-- Its risk falls from 2 to 1 + 1 × (1 − 0.1 × 0.3) = 1.97.
+- Its excess share of held buyers is `1 − 1 ÷ 1.3 = 0.231`, so its risk falls from 2 to `1 + 1 × (1 − 0.1 × 0.231) = 1.977`.
 
 ### Settings
 
@@ -4920,7 +4930,8 @@ When every firm of an industry has a hold in proportion to its size, every lead 
 | `reach` | 1.25 | The power to which an outlay is raised to give the weight of a campaign | This model's own choice |
 | `build` | 0.2 | The part of the way a hold moves each year toward the firm's part of the year's persuasion | This model's own choice |
 | `tilt` | 0.2 | The difference from the industry's markup, as a fraction of it, for each unit of lead | This model's own choice |
-| `most_lead` | 1.0 | The largest lead the rule counts | A plain limit with no source |
+| `bounded_lead` | on | Whether a firm's lead is `arcsinh(r − 1)` and risk relief uses `1 − 1 ÷ max(r, 1)`, needing no cap. Off, `lead` is `r − 1` clipped at `most_lead` | Antisymmetric mapping around `r = 1` with unit slope and zero curvature there |
+| `most_lead` | 1.0 | Largest lead counted when `bounded_lead` is off | A plain limit with no source |
 | `steady` | 0.1 | The part of a firm's risk above 1 that is removed each year for each unit of lead | This model's own choice |
 | `fade` | 1.0 | The part of the way a firm's premium moves each year toward the premium of step 5. The value 1 is the rule. A value below 1 makes a premium fade over years after a lead is lost, and is meant for comparisons only. | This model's own choice. No source gives a rate. |
 | `top` | 100 | How many firms count as dominant capital, which is the book's name for the largest firms | The book, chapter 14 |
@@ -5164,7 +5175,7 @@ Fix and the authors disagree about the reason for the link. Fix holds that large
 
 In the steps below, "per head" means for each member of the working population, employed or not.
 
-1. **It works out the energy of each firm.** The energy that one employee converts in a year is 14.3 gigajoules times the number of employees of the employee's firm raised to the power 1.02. The energy of a firm is that figure times its employees. A firm with more than 3,000 employees converts for each employee what a firm of 3,000 converts. The energy of the society is the sum over all firms. A person without work converts no energy in this count.
+1. **It works out the energy of each firm.** With `by_mean_size` on, the energy that one employee converts in a year follows Fix's printed national regression on the average size of firms (`14.3` gigajoules times the average size of firms in US Census employee units raised to the power `1.02`), without any cap on firm size. The energy of a firm is that figure times its employees, and the energy of the society is the sum over all firms (`by_mean_size` off applies the formula to each single firm up to `largest_size`). A person without work converts no energy in this count.
 2. **It works out the managers' part of each firm.** Every firm is treated as a chain of command in which each rank holds 2.5 times the people of the rank above. The people in the third rank from the bottom and above are managers. Their part of the firm's employees follows from Fix's equations. It is zero in a firm of fewer than six employees, which is too small to have three ranks. It is 15 per cent in a firm of 100 and approaches 16 per cent in a very large firm.
 3. **The managers' part of a firm's energy is hierarchical energy.**
 4. **Resistance raises it.** The hierarchical energy of step 3 is multiplied by one plus the level of popular resistance. At full resistance a hierarchy needs twice the energy.
@@ -5174,21 +5185,22 @@ In the steps below, "per head" means for each member of the working population, 
 8. **A fall in livelihood energy feeds resistance.** When livelihood energy per head falls from one year to the next, the module publishes one half of the fall, as a fraction. The resistance module (module 8) adds that number to the year's rise in popular resistance.
 9. **It reports** ten numbers, listed below. They are measured at the start of the year.
 
-**An example.** A firm has 100 employees, and popular resistance stands at 0.3.
+**An example.** The average firm in the economy has 25 US employees, a firm in it has 100 employees, and popular resistance stands at 0.3.
 
-- Each employee converts 14.3 × 100^1.02 = 14.3 × 109.6 = 1,568 gigajoules a year. The firm converts 156,800.
+- Each employed person converts `14.3 × 25^1.02 = 14.3 × 26.7 = 381` gigajoules a year. The firm of 100 employees converts `38,100` gigajoules.
 - The firm has five ranks, and its managers are 15.1 per cent of its employees.
-- Its hierarchical energy is 156,800 × 0.151 × 1.3 = 30,800 gigajoules, which is 19.7 per cent of its energy.
-- In a firm of 3,000 or more, each employee converts 14.3 × 3,000^1.02 = 50,350 gigajoules.
+- Its hierarchical energy is `38,100 × 0.151 × 1.3 = 7,480` gigajoules, which is 19.7 per cent of its energy.
+- In a firm of 10,000 employees, managers approach `1 ÷ 2.5² = 16` per cent of employees without any size cap (`by_mean_size` off applies the `14.3 × L^1.02` rate to each firm's own size up to `3,000` employees, or `50,350` gigajoules per employee).
 - If livelihood energy per head falls by 10 per cent in one year, popular resistance rises by a further 0.05.
 
 ### Settings
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `coefficient` | 14.3 | Gigajoules for each employee in a year, in a firm of one | Fix 2017, the caption that prints "Epc = 14.3 L^1.02". Fix fitted the formula to the average size of firms in whole countries. The model applies it to each single firm, so it does not mean here what it means in the source, and it is a plain setting. |
-| `exponent` | 1.02 | The power of the firm's size in the same formula | The same caption, with the same reservation |
-| `largest_size` | 3,000 | The largest number of employees to which the formula is applied | A plain limit. It is this model's reading of Fix's statement that sector data reach two orders of magnitude beyond national data, and not a printed figure. |
+| `coefficient` | 14.3 | Gigajoules per employed person in a year where the average firm has one member | Fix 2017, the caption of Figure 19 that prints "Epc = 14.3 L^1.02", fitted to the average size of firms in whole countries |
+| `exponent` | 1.02 | The power of the average size of firms in the same printed formula | The same caption |
+| `by_mean_size` | on | Whether Fix's formula is applied to the economy-wide average size of firms in US Census employee units without a cap. Off, the formula is applied to each single firm up to `largest_size` | Fix 2017, Figure 1C and Figure 19 caption |
+| `largest_size` | 3,000 | Largest number of employees to which the per-firm formula is applied when `by_mean_size` is off | A plain limit with no source, read from Fix's statement that sector data reach two orders of magnitude beyond national data |
 | `span` | 2.5 | The people in one rank divided by the people in the rank above | This model's own choice. It is the middle of the 2 to 3 that Fix uses in his appendix. He prints no fitted value. |
 | `managers_from` | 3 | The rank, counted from the bottom, from which people count as managers | Fix 2017: "in and above the third hierarchical level" |
 | `containment` | 1.0 | The extra energy that a hierarchy needs at full popular resistance, as a multiple of what it needs with none | This model's own choice |
@@ -5227,17 +5239,16 @@ Left out of the default run from 30,000 firms over 60 years, seeds 0 to 5, it ch
 
 - popular resistance 0.14 against 0.18
 
-Its own figures, averaged over the last 20 years and the six seeds: energy per head 16,207; hierarchical energy share 18.9 per cent.
+Its own figures, averaged over the last 20 years and the six seeds: energy per head 725; hierarchical energy share 23.7 per cent.
 
 "What each module changes in the default run", near the start of this file, says how these figures were measured.
 
 ### What is known to be wrong or untested
 
 - **The sources supply the frame and one formula.** They give the two flows, the share H, the four paths, the statement that command and the holding down of resistance use energy, Fix's printed formula, and his picture of a firm. Everything that turns these into numbers for single firms is this model's own.
-- **Fix's formula is used for something he did not fit it to.** He estimated it on the average size of firms in whole countries. Two closer uses were tried. Applied to the average firm of the whole model, the formula made energy per head fall by more than half in sixty years, because the model founds many small firms and the average firm shrinks. Applied to the average firm of each industry, it made energy per head rise twentyfold without a limit on size, and it made energy fall whenever small firms were founded.
-- **The level of energy is far too high and depends on a limit with no source.** In the default run energy per head is about 16,000 gigajoules over the last 20 years, about fifty times the US level of about 300. The self-employed and the businesses that are not corporations are not in the list of firms, so the firms are far larger than the firms in Fix's data.
+- **The self-employed and non-employer businesses are not in the list of firms.** Fix's national series divides employment by employer firms plus unincorporated self-employed individuals (about `7` to `10` workers per unit in the United States), whereas the list of firms holds employer firms (starting around `22` employees per firm in Census data). Energy per head therefore starts around `310` to `370` gigajoules (near the US level of about `300` to `350`) and rises to around `500` to `700` as mergers consolidate firms, without depending on `largest_size` (`by_mean_size` off gave about `16,000` to `33,000` gigajoules with `57` per cent of employees pinned at `3,000`).
 - **Counting the managers' part of a firm's energy as hierarchical energy is this model's own choice.** Fix uses the managers' part of employment as a sign of hierarchy and does not turn it into energy.
-- **The share H follows popular resistance and little else.** The managers' part is nearly the same for every firm above a few dozen employees. In the default run the share is 0.19 over the last 20 years.
+- **The share H follows popular resistance and little else.** The managers' part is nearly the same for every firm above a few dozen employees. In the default run the share is 0.24 over the last 20 years.
 - **The rule takes one observer's view.** The paper says that no view of what counts as hierarchical energy is the objective one.
 - **The limit that the authors stress is not built.** Nothing holds a merger back for want of energy, because the sources give no rule for how much energy can be had. The opposite effect, in which too much hierarchy lowers the energy captured, appears only through unemployment.
 - **Much of hierarchy is absent.** The list of firms holds no government agencies, so the government employment that Fix measures is missing, and so are the churches, schools, courts and police that the paper lists. The hierarchies that the paper places outside formal organisations, in markets and networks, are not counted.
@@ -5638,6 +5649,7 @@ In the steps below, "the hundred" and "the five" are each country's firms that b
 | `start_permeability` | 0.0 | The openness of the border at the start. 0 is full capital controls. | This model's own choice |
 | `takeover` | 0.05 | The yearly chance, at a fully open border, that one of the five is bought whole by a larger foreign firm | This model's own choice |
 | `labour_shift` | 0.0 | A number added, in the second country only, to the level of unemployment at which wages keep pace with prices in the sabotage module. A positive number makes labour stronger there. | This model's own choice |
+| `max_targets` | 200 | The most firms one buyer can absorb in a year | No source; matches module 4 |
 | `home` | the merger module with its own defaults | The merger settings of the first country | See module 4 |
 
 ### What it reads from other modules and what it gives them

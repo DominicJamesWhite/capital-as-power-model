@@ -133,7 +133,7 @@ class Sabotage:
                  hold=0.1, share_gain=0.75, labour_gain=2.6, gain_years=3.0, labour_holds_at=0.05, volume_cost=0.5,
                  own_markups=True, undercut_by_margin=True, dues=DUES_YEARS, press_by_margin=True,
                  press_rises_by_margin=True, undercut_to_normal=True, respect_advantages=True, own_hiring=True,
-                 excessive_at=0.10, excessive_loss=0.63):
+                 excessive_at=0.10, excessive_loss=0.63, resistance_shift=0.05):
         self.normal_markup = normal_markup    # the markup at which small firms neither expand nor cut back
         self.target_markup = target_markup    # the markup dominant capital holds an industry toward
         self.erosion = erosion                # fall in the markup per unit of capacity growth beyond the growth of the working population (part 2)
@@ -147,7 +147,7 @@ class Sabotage:
         self.gain_years = gain_years          # years that the share lags behind unemployment: each year 1 / gain_years of the gap is closed
         self.standing = 0.0                   # the gain in the share that unemployment has brought so far, by industry
         self.labour_holds_at = labour_holds_at  # unemployment at which wages keep pace with prices: the strength of labour
-        self.resistance_shift = 0.05          # rise in that level of unemployment at full resistance
+        self.resistance_shift = resistance_shift  # rise in that level of unemployment at full resistance (no source)
         self.dues = dues                      # yearly cost of belonging to a body, in years of a US employee's pay (DUES_YEARS)
         self.press_by_margin = press_by_margin  # True: with own_markups, when wage earners press (part 5), each firm's margin falls in
                                               # proportion to its own markup against its industry's. False: every firm by the same amount.

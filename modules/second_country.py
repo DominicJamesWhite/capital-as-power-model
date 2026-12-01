@@ -128,7 +128,8 @@ class SecondCountry:
 
     def __init__(self, sectors=2, top=5, base_rate=0.15, risk_cut=0.99, counterforce=1.0,
                  from_mergers=3.0, fade=0.08, threshold=0.5, speed=0.2, close_margin=0.3,
-                 start_permeability=0.0, takeover=0.05, labour_shift=0.0, home=None, premium=ACQUISITION_PREMIUM):
+                 start_permeability=0.0, takeover=0.05, labour_shift=0.0, home=None, premium=ACQUISITION_PREMIUM,
+                 max_targets=200):
         self.sectors = sectors              # how many sectors (the last ones) form the second country
         self.top = top                      # the second country's dominant capital: "the five largest corporate groups" (Israel book)
         self.from_mergers = from_mergers    # rise in the second country's roadblocks per unit of its own merger volume
@@ -139,9 +140,11 @@ class SecondCountry:
         self.permeability = start_permeability   # how freely firms are bought across the border; 0 is full controls
         self.takeover = takeover            # yearly chance, at a fully open border, that one of the five is absorbed by a larger foreign firm
         self.labour_shift = labour_shift    # added to the unemployment level at which wages keep pace with prices, in the second country only
-        self.home = home or Mergers()       # the first country's merger settings
+        self.max_targets = max_targets      # the most firms one buyer can absorb in a year (no source)
+        self.home = home or Mergers(max_targets=max_targets)   # the first country's merger settings
         # the second country's own merger settings: employees a buyer seeks each year, fall in risk after a merger, effect of roadblocks
-        self.local = Mergers(base_rate=base_rate, risk_cut=risk_cut, counterforce=counterforce, premium=premium)
+        self.local = Mergers(base_rate=base_rate, risk_cut=risk_cut, counterforce=counterforce, premium=premium,
+                             max_targets=max_targets)
         self.conglomerate = 0.0             # openness of the boundary between industries inside the second country
         self.roadblocks = 0.0               # the second country's own roadblocks to mergers
         self.bought_in = self.bought_out = 0.0   # employees acquired across the border so far, inward and outward
