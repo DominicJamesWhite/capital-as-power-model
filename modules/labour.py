@@ -16,10 +16,12 @@ of labour. Popular resistance keeps its other jobs. It lowers the cohesion of do
 
   1. Organisation. For each industry the module keeps the part of the employees who are
      organised, a number between 0 and 1. At the start it is 3 per cent in every industry.
-  2. The grievance. The real wage is the wage divided by the average price. Each year the
-     module compares the real wage with the best real wage of the last 10 years. The
-     grievance is the shortfall divided by a setting, and never more than 1. It is 0 when the
-     real wage is at its best. The grievance is the same in every industry, because the model
+  2. The grievance. The real wage is the wage divided by the average price, and with
+     `include_transfers` on it is multiplied by the part of wages that working households kept
+     after taxes, transfers and household interest (`L.kept_wage_share()`, from `wage_earners_net`).
+     Each year the module compares that kept real wage with the best level of the last 10 years.
+     The grievance is the shortfall divided by a setting, and never more than 1. It is 0 when the
+     kept real wage is at its best. The grievance is the same in every industry, because the model
      has one wage and one average price.
   3. Organising. Each year the unorganised part of an industry shrinks by a rate, times the
      grievance, times a number for how large the employers in the industry are. That number is
@@ -168,7 +170,7 @@ PREMIUM = "labour_strike_premium"     # a number for each firm: the rise in risk
 
 class Labour:
     name = "labour"
-    reads = ("unemployment",)
+    reads = ("unemployment", "wage_earners_net")
     supplies = ("labour_strength", "labour_strength_by_industry", "labour_organisation", "labour_organisation_by_industry",
                 "labour_organisation_held",
                 "strike_activity", "labour_grievance", "labour_militancy", "real_wage")
@@ -177,14 +179,16 @@ class Labour:
         "labour_organisation": ("Organised employees", "share", "Part of all employees who are organised."),
         "labour_organisation_held": ("Organised employees in top 100 industries", "share", "Organised part of the employees of industries the top 100 mostly hold."),
         "strike_activity": ("Strike activity", "share", "Part of employees on strike in the year."),
-        "labour_grievance": ("Grievance", "index", "Shortfall of the real wage from its best in 10 years, scaled, and never more than 1."),
+        "labour_grievance": ("Grievance", "index", "Shortfall of the kept real wage from its best in 10 years, scaled, and never more than 1."),
         "labour_militancy": ("Militancy", "index", "Grievance times one minus discipline."),
         "real_wage": ("Real wage", "number", "The wage divided by the average price."),
     }
 
     def __init__(self, start=0.03, memory=10, full_grievance=0.05, organise=0.05, small_units=0.3, fade=0.03,
-                 dilution=5.0, discipline_at=0.25, quiet_part=0.5, cooption=0.5, strike_risk=1.0, top=100):
+                 dilution=5.0, discipline_at=0.25, quiet_part=0.5, cooption=0.5, strike_risk=1.0, top=100,
+                 include_transfers=True):
         self.start_level = start              # organised part of employees at the start; "In 1900, unionization was below 3 percent" (Brennan 2016)
+        self.include_transfers = include_transfers   # True: real-wage grievance in part 2 includes net taxes, transfers and household interest (`wage_earners_net`; Nitzan and Bichler 2002; Daveri and Tabellini 2000); False: gross wage over price only
         self.memory = memory                  # years over which the best real wage is remembered (no source)
         self.full_grievance = full_grievance  # shortfall of the real wage below its remembered best at which the grievance is complete (no source)
         self.organise = organise              # part of the unorganised employees of a fully held industry who organise in a year of complete grievance (no source)
@@ -235,16 +239,18 @@ class Labour:
     def start(self, L):
         L.add_attribute(PREMIUM, 1.0, 1.0)
         self.org = np.full(L.sector_of.size, float(self.start_level))              # part 1
-        self.wages = [self.real_wage(L)]
+        gross = self.real_wage(L)
+        self.wages = [gross * L.kept_wage_share() if self.include_transfers else gross]
         n, held = self.held(L)
-        return self.readouts(n, held, 0.0, 0.0, self.wages[0])
+        return self.readouts(n, held, 0.0, 0.0, gross)
 
     def propose(self, L, rng):
         A = L.accounts
         n, held = self.held(L)
 
         # Part 2: the grievance.
-        now = self.real_wage(L)
+        gross = self.real_wage(L)
+        now = gross * L.kept_wage_share() if self.include_transfers else gross
         self.wages = (self.wages + [now])[-self.memory:]
         grievance = float(np.clip((1 - now / max(self.wages)) / self.full_grievance, 0.0, 1.0))
 
@@ -259,7 +265,7 @@ class Labour:
         strikes = self.org * militancy
 
         changes = [Publish(key, value, self.name)
-                   for key, value in self.readouts(n, held, grievance, militancy, now).items()]
+                   for key, value in self.readouts(n, held, grievance, militancy, gross).items()]
 
         # Part 9: strikes raise the risk of the firms they hit, for as long as they last.
         if self.strike_risk > 0:

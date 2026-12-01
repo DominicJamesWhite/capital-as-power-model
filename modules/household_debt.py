@@ -11,10 +11,13 @@ and employment come from the other modules, and the debt grows out of them.
   1. Reach. The module keeps the part of wage earners to whom lenders give credit, a number
      between 0 and 1. It starts low. Each year the part not yet reached shrinks by a rate times
      the top 100's part of all employees. So lending spreads as dominant capital grows.
-  2. The wage that households keep. The module takes the wage, removes the part pledged as
-     interest in the previous year, and divides by the average price. It compares the result
-     with the best level of the last 10 years. The shortfall is the part by which this year's
-     level is below that best level. It is 0 when wages have kept pace with prices.
+  2. The wage that households keep. With `include_transfers` on, the module takes the wage times
+     the part of wages kept after last year's net taxes, transfers and household debt interest
+     (`L.kept_wage_share()`, from `wage_earners_net`), and divides by the average price. With
+     `include_transfers` off, it removes only the part pledged as household debt interest. It
+     compares the result with the best level of the last 10 years. The shortfall is the part by
+     which this year's level is below that best level. It is 0 when kept wages have kept pace
+     with prices.
   3. Borrowing. Households borrow to make up a part of the shortfall. The new borrowing of the
      year is a set part of the shortfall, times the reach of part 1, times the wage bill.
   4. Repayment. Each year households repay a set part of the principal they owe.
@@ -205,7 +208,7 @@ WRITTEN_OFF = "household debt above the wage limit"
 
 class HouseholdDebt:
     name = "household_debt"
-    reads = ("unemployment", "in_concert")
+    reads = ("unemployment", "in_concert", "wage_earners_net")
     supplies = ("household_debt", "household_debt_principal", "household_debt_pledged",
                 "household_debt_reach", "household_debt_shortfall", "household_debt_borrowing",
                 "household_debt_written_off", "household_debt_dominant", "household_debt_capital_share",
@@ -230,8 +233,9 @@ class HouseholdDebt:
 
     def __init__(self, start_reach=0.10, extend=0.20, memory=10, cover=0.5, repay=0.10,
                  rate_multiple=2.0, ceiling=0.15, lender_weight=5.0, placate=2.0,
-                 layoff_risk=1.0, start_principal=0.0, top=100, finance_holds=True):
+                 layoff_risk=1.0, start_principal=0.0, top=100, finance_holds=True, include_transfers=True):
         self.finance_holds = finance_holds    # firms in finance industries lend to households and hold the debt; interest goes to each by what it holds (Federal Reserve, Financial Accounts, tables L.218 and L.222)
+        self.include_transfers = include_transfers   # True: kept wages in part 2 remove net taxes and transfers (`wage_earners_net`) alongside household interest (Di Muzio and Robbins 2016; Nitzan and Bichler 2002); False: household interest only
         self.start_reach = start_reach        # part of wage earners to whom credit is extended at the start; the book says "a minority" (no source for the number)
         self.extend = extend                  # yearly shrinking of the part not yet reached, per unit of the employees' average concert (no source)
         self.memory = memory                  # years over which the best level of the wage that households keep is remembered (no source)
@@ -309,8 +313,10 @@ class HouseholdDebt:
         # part 1: lenders extend credit as firms come to act together (the employees' average concert, sabotage module)
         self.reach = float(np.clip(self.reach + self.extend * A["in_concert"] * (1 - self.reach), 0.0, 1.0))
 
-        # part 2: the wage that households keep, against prices
-        self.kept = (self.kept + [wage * (1 - self.pledged) / price])[-self.memory:]
+        # part 2: the wage that households keep, against prices (household interest is already inside wage_earners_net)
+        has_net = bool(A.get("party_flows")) or A.get("wage_earners_net", 0.0) != 0.0
+        kept_part = L.kept_wage_share() if (self.include_transfers and has_net) else (1.0 - self.pledged)
+        self.kept = (self.kept + [wage * kept_part / price])[-self.memory:]
         shortfall = float(max(0.0, 1 - self.kept[-1] / max(self.kept)))
 
         # A lender that closed took with it the loans it held, as a firm that closes takes its own debt with it

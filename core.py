@@ -1103,6 +1103,20 @@ class Ledger:
         publishes their pay as a part of the wage bill (`public_pay_part`), and a tax reads last year's part."""
         return self.wage_bill(which) * (1.0 + max(float(self.accounts.get("public_pay_part", 0.0)), 0.0))
 
+    def kept_wage_share(self):
+        """The part of employed wages that working households kept last year after taxes, transfers and
+        household debt interest (`wage_earners_net`). Intra-household retirement flows (`RETIRED`) stay inside
+        working households, and `public_pay_part` divides by all private and public employees together."""
+        A = self.accounts
+        pf = A.get("party_flows") or {}
+        w = pf.get(WAGE_EARNERS)
+        if not w:
+            return max(1.0 + float(A.get("wage_earners_net", 0.0)), 0.0)
+        wb = float(w["wage_bill"])
+        ret = (float(pf[RETIRED]["received"]) - float(pf[RETIRED]["paid"])) / wb if (RETIRED in pf and wb > 0.0) else 0.0
+        pub = max(float(A.get("public_pay_part", 0.0)), 0.0)
+        return max((1.0 + float(A.get("wage_earners_net", 0.0)) + ret) / (1.0 + pub), 0.0)
+
     def unit_cost(self):
         """The cost of one employee's output: the wage and the named costs."""
         return self.shared["wage"] * (1.0 + self.costs()) if self.has_costs() else np.full(self.n.size, self.shared["wage"])

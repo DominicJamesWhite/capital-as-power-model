@@ -5,8 +5,10 @@ describes two kinds. The population is "impartial to breadth" and "almost always
 depth", so inflation and unemployment meet popular resistance. Merger meets "roadblocks,
 contradictions and counter-forces" of another kind: institutions that cannot adapt quickly.
 
-The module holds one level of each. Popular resistance rises under stagflation and when
-unemployment is above its usual level. It lets wages keep up with prices, lowers the cohesion
+The module holds one level of each. Popular resistance rises under stagflation, when unemployment
+is above its usual level, and when working households lose a larger share of their wages to net
+taxes, benefit cuts and debt interest (`wage_earners_net`; Nitzan and Bichler 2002; Di Muzio and
+Robbins 2016; Ponticelli and Voth 2020). It lets wages keep up with prices, lowers the cohesion
 of dominant capital, and raises the risk of each firm in proportion to its concert (the part of its
 industry with which it sets its price, from the sabotage module's bodies). Roadblocks rise with the volume of mergers: "as
 amalgamation builds up momentum, it also generates higher and higher roadblocks" (chapter 15,
@@ -27,16 +29,17 @@ from core import Scale, Publish, concert_of
 
 class Resistance:
     name = "resistance"
-    reads = ("unemployment", "in_concert")
+    reads = ("unemployment", "in_concert", "wage_earners_net")
     supplies = ("resistance", "roadblocks")
     figures = {                   # what the workbench calls each published number: label, unit, note
-        "resistance": ("Popular resistance", "index", "Resistance to rising prices, unemployment and firms acting in concert, from 0 to 1."),
+        "resistance": ("Popular resistance", "index", "Resistance to rising prices, unemployment, income losses and firms acting in concert, from 0 to 1."),
         "roadblocks": ("Roadblocks to mergers", "index", "How strongly institutions slow mergers and keep boundaries closed, from 0 to 1."),
     }
 
     def __init__(self, from_inflation=0.6, from_mergers=3.0, from_unemployment=0.5, from_power=0.02, usual_unemployment=0.05,
-                 fade=0.08, risk=0.5, start=0.0):
+                 fade=0.08, risk=0.5, start=0.0, from_income_loss=0.6):
         self.from_inflation = from_inflation        # rise per unit of dominant capital's yearly price rise
+        self.from_income_loss = from_income_loss    # rise per unit yearly fall in the part of wages kept after net taxes, transfers and household interest (matched to from_inflation on purchasing power; Ponticelli and Voth 2020; 0 switches it off)
         self.from_mergers = from_mergers            # rise per unit of merger volume
         self.from_unemployment = from_unemployment  # rise per unit of unemployment above its usual level
         self.usual_unemployment = usual_unemployment
@@ -45,13 +48,19 @@ class Resistance:
         self.risk = risk                            # rise in the risk of a firm acting with its whole industry per unit rise in resistance; a firm with less concert, in proportion
         self.level = start
         self.roadblocks = 0.0
+        self.last_kept = 1.0
 
     def start(self, L):
+        self.last_kept = L.kept_wage_share()
         return {"resistance": self.level, "roadblocks": self.roadblocks}
 
     def propose(self, L, rng):
         A = L.accounts
+        kept = L.kept_wage_share()
+        income_drop = max(0.0, min(self.last_kept, 1.0) - kept) if self.from_income_loss > 0 else 0.0
+        self.last_kept = kept
         rise = (self.from_inflation * A.get("inflation_push", 0.0)
+                + self.from_income_loss * income_drop
                 + self.from_unemployment * max(0.0, A["unemployment"] - self.usual_unemployment)
                 + self.from_power * A["in_concert"]
                 + A.get("protection_anger", 0.0)                # anger at bailouts of dominant capital (another module); 0 without it

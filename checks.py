@@ -6040,6 +6040,104 @@ def check_earnings_pay_link():
           f"cost cutting lift bottom-rank Gini from 0 to {ginis[0]:.4f} in either module order.")
 
 
+def check_wage_earners_income_loss():
+    """70. Losses of wage earners' income to taxes and household interest enter kept wages in household_debt,
+    real-wage grievance in labour, and income-drop resistance without double-counting interest or intra-household
+    retirement transfers."""
+    from modules.household_debt import HouseholdDebt
+    from modules.labour import Labour
+    from modules.resistance import Resistance
+    from core import RETIRED
+
+    class TaxWages:
+        name, supplies = "tax_wages", ("in_concert",)
+
+        def __init__(self, rate=0.04):
+            self.rate = rate
+
+        def start(self, L):
+            return {"in_concert": 0.2}
+
+        def propose(self, L, rng):
+            return [Publish("in_concert", 0.2, self.name),
+                    Transfer("war tax", payer=WAGE_EARNERS, receiver=GOVERNMENT, source=self.name,
+                             amount=self.rate * L.wage_bill())]
+
+    # 1. A 4% wage tax at constant prices triggers shortfall, borrowing, labour grievance, and a one-time resistance
+    #    jump (0 when switched off), and step 3 combines the tax and household interest without double-counting.
+    outs = {}
+    for on in (True, False):
+        L = Ledger(employees=[100.0, 100.0], epe=0.2, industry=[0, 1], sector_of_industry=[0, 0],
+                   shared={"workforce": 210.0, "wage": 1.0, "nrr": 0.05})
+        hd = HouseholdDebt(start_reach=0.5, extend=0.0, cover=0.5, repay=0.0, placate=0.0, include_transfers=on)
+        lb = Labour(fade=0.0, include_transfers=on)
+        rs = Resistance(from_power=0.0, fade=0.0, from_income_loss=0.6 if on else 0.0)
+        m = Model(L, [TaxWages(0.04), hd, lb, rs], seed=3)
+        r1 = m.step()
+        r2 = m.step()
+        r3 = m.step()
+        outs[on] = (r1, r2, r3, hd, L)
+
+    _, r2_on, r3_on, hd_on, L_on = outs[True]
+    _, r2_off, r3_off, _, _ = outs[False]
+    p2_on, p2_off = r2_on["published"], r2_off["published"]
+    p3_on = r3_on["published"]
+    assert np.isclose(p2_on["household_debt_shortfall"], 0.04, rtol=1e-12) and p2_off["household_debt_shortfall"] == 0.0
+    assert p2_on["household_debt_borrowing"] > 0.0 and p2_off["household_debt_borrowing"] == 0.0
+    assert np.isclose(p2_on["labour_grievance"], 0.04 / 0.05, rtol=1e-12) and p2_off["labour_grievance"] == 0.0
+    assert np.isclose(p2_on["resistance"], 0.6 * 0.04, rtol=1e-12) and p2_off["resistance"] == 0.0
+    # Step 3: steady 4% tax plus step-2 household interest (`pledged`) gives exact 0.04 + pledged shortfall (no double count),
+    # and resistance rises only by the incremental interest drop, not another 0.04.
+    pledged2 = p2_on["household_debt_pledged"]
+    assert pledged2 > 0.0
+    assert np.isclose(p3_on["household_debt_shortfall"], 0.04 + pledged2, rtol=1e-12)
+    assert np.isclose(p3_on["resistance"] - p2_on["resistance"], 0.6 * pledged2, rtol=1e-12)
+
+    # 2. Intra-household Social Security (`WAGE_EARNERS -> RETIRED`) leaves kept_wage_share at 1.0, and public-service
+    #    pay (`public_pay_part`) scales out cleanly so a 10% tax across private + public wages leaves 0.90 kept.
+    Lr = Ledger(employees=[100.0], epe=0.2, industry=[0], sector_of_industry=[0], shared={"workforce": 100.0})
+    Lr.add_party(RETIRED)
+
+    class RetAndPub:
+        name, supplies = "ret_pub", ("public_pay_part",)
+
+        def start(self, L):
+            L.add_component("corp_tax_inc", self.name, kind="income", transfers=True)
+            return {"public_pay_part": 0.25}
+
+        def propose(self, L, rng):
+            wb = L.wage_bill()
+            return [Publish("public_pay_part", 0.25, self.name),
+                    Transfer("ss", payer=WAGE_EARNERS, receiver=RETIRED, source=self.name, amount=0.10 * wb),
+                    Transfer("pub_tax", payer=WAGE_EARNERS, receiver=GOVERNMENT, source=self.name, amount=0.10 * 1.25 * wb),
+                    Transfer("corp_tax", payer=L.n * 0.125, receiver=GOVERNMENT, source=self.name),
+                    Transfer("pub_pay", payer=GOVERNMENT, receiver=WAGE_EARNERS, source=self.name, amount=0.25 * wb)]
+
+    mr = Model(Lr, [RetAndPub()], seed=1)
+    mr.step()
+    assert np.isclose(Lr.kept_wage_share(), 0.90, rtol=1e-12)
+
+    # 3. Order independence across HouseholdDebt, Labour and Resistance.
+    states = []
+    for rev in (False, True):
+        Lm = Ledger(employees=[80.0, 120.0], epe=0.25, industry=[0, 1], sector_of_industry=[0, 0],
+                    shared={"workforce": 210.0, "wage": 1.0, "nrr": 0.05})
+        mods = [TaxWages(0.06), HouseholdDebt(start_reach=0.4), Labour(), Resistance()]
+        if rev:
+            mods.reverse()
+        mm = Model(Lm, mods, seed=5)
+        for _ in range(4):
+            rm = mm.step()
+        states.append((rm["published"]["household_debt_principal"], rm["published"]["labour_organisation"],
+                       rm["published"]["resistance"]))
+    assert np.allclose(states[0], states[1], rtol=1e-12)
+
+    print(f"70. Wage-earner income loss: a 4% wage tax lifts household shortfall to {p2_on['household_debt_shortfall']:.2f}, "
+          f"labour grievance to {p2_on['labour_grievance']:.2f} and resistance to {p2_on['resistance']:.3f} (all 0 when off), "
+          f"combines with {100*pledged2:.3f}% household interest without double-counting, and nets retirement and public pay "
+          f"to exact {Lr.kept_wage_share():.2f}.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -6110,4 +6208,5 @@ if __name__ == "__main__":
     check_linear_squeeze_and_own_hiring()
     check_operating_losses_and_owner_equity()
     check_earnings_pay_link()
-    print("All sixty-nine checks passed.")
+    check_wage_earners_income_loss()
+    print("All seventy checks passed.")

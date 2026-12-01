@@ -1127,7 +1127,7 @@ The book treats resistance as something people do. It quotes Nicholas Georgescu-
 
 ### What the module does each year
 
-1. **Popular resistance rises** with three things: the rise in concert that the stagflation module published (0.6 for each unit), unemployment above 5 per cent (0.5 for each unit), and the employees' average concert that the sabotage module publishes (`in_concert`, 0.02 for each unit).
+1. **Popular resistance rises** with four things: the rise in concert that the stagflation module published (0.6 for each unit), any yearly fall in the share of wages that working households keep after net taxes, transfers and household interest (`from_income_loss`, 0.6 for each unit below the prior year's share and below 1; Nitzan and Bichler, *The Global Political Economy of Israel*, 2002; Di Muzio and Robbins, *Debt as Power*, 2016; Ponticelli and Voth, *Journal of Comparative Economics*, 2020), unemployment above 5 per cent (0.5 for each unit), and the employees' average concert that the sabotage module publishes (`in_concert`, 0.02 for each unit).
 2. **Popular resistance fades** by 8 per cent of its level each year.
 3. **Roadblocks rise** with the year's merger volume (3 for each unit) and fade by 8 per cent of their level each year.
 4. **Both numbers are kept between 0 and 1.**
@@ -1140,6 +1140,7 @@ The book treats resistance as something people do. It quotes Nicholas Georgescu-
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
 | `from_inflation` | 0.6 | The rise in popular resistance for each unit of the yearly rise in concert | No source |
+| `from_income_loss` | 0.6 | The rise in popular resistance for each unit yearly fall in the part of wages kept after net taxes, transfers and household interest (`L.kept_wage_share()`). 0 switches it off. | Matched to `from_inflation`, as a 1-point loss of net wages cuts real purchasing power by the same amount as a 1-point rise in prices; steady tax levels add nothing (Ponticelli and Voth, "Austerity and Anarchy", *Journal of Comparative Economics*, 2020) |
 | `from_unemployment` | 0.5 | The rise for each unit of unemployment above usual | No source |
 | `from_power` | 0.02 | The rise for each unit of the employees' average concert | No source |
 | `from_mergers` | 3.0 | The rise in roadblocks for each unit of merger volume | No source |
@@ -1905,6 +1906,7 @@ When a check fails, the core stops the run. The message gives the year, what doe
 | 67. Linear markup falls and firm-level hiring | `core.squeeze` subtracts markup falls in full down to `ROUNDING` (`linear_squeeze` on, replacing the trial `sqrt(m^2 + F^2) - F` curve) so ordinary falls are unbent and post-stagflation wage catch-up returns concerted markups all the way to their pre-bout basis; unconcerted firms set hiring and cutbacks from their own markup against normal (`sabotage.own_hiring`, `greenfield.own_hiring`) so thin-markup firms cut production first while preserving employee-weighted rates across mergers and newcomer rates on births; and `costcutting` measures production cost on each firm's actual `hierarchy` pay. |
 | 68. Operating losses and owner equity | `core` allows negative earnings per employee (`allow_losses` on) while pricing positive turnaround expectations (`expected_epe`), `costcutting` applies relative productivity to the wage part of value added (`COST_LOSS`, zero-sum inside each industry and leaving `L.p` unchanged), `sales` and `failure` cover operating deficits first with owners' equity infusions up to `equity_for_losses` (0.179 of firm assets a year, settled out of `owners_money` alongside a share `Exchange`) and advance the excess as uncovered debt, in either module order. |
 | 69. Earnings-to-pay link | `hierarchy` raises each firm's bottom-rank pay with its value added per employee (`wage + max(e, 0)`) at elasticity `earnings_link` (0.075), holds loss-making firms at the zero-surplus floor of 1, keeps all employees averaging `wage`, leaves room for `industry_pay_factor`, and lifts the bottom-rank Gini in either module order. |
+| 70. Wage-earner income loss | `core.Ledger.kept_wage_share` measures the share of employed wages kept after net taxes, transfers and household interest (`wage_earners_net`, netting intra-household `RETIRED` flows and dividing by `1 + public_pay_part`); `household_debt` and `labour` include it in kept wages and the real-wage grievance without double-counting household interest, and `resistance` rises with yearly drops in that kept share (`from_income_loss` = 0.6). |
 
 ---
 
@@ -4295,7 +4297,7 @@ These sources give no rule for how organisation grows, how often organised emplo
 ### What the module does each year
 
 1. **It keeps the organised part of each industry.** This is the part of the industry's employees who are organised. At the start it is 3 per cent in every industry.
-2. **It measures the grievance.** The grievance is how far the real wage has fallen below its recent best. The real wage is the wage divided by the average price. The module compares this year's real wage with the best real wage of the last 10 years. The grievance is the shortfall divided by 5 per cent, and never more than 1. It is the same in every industry, because the model has one wage and one average price.
+2. **It measures the grievance.** The grievance is how far the kept real wage has fallen below its recent best. The real wage is the wage divided by the average price, and with `include_transfers` on it multiplies by `L.kept_wage_share()` (`(1 + wage_earners_net + retired_net) ÷ (1 + public_pay_part)`), the share of wages kept after net taxes, transfers and household interest (Nitzan and Bichler, *The Global Political Economy of Israel*, 2002; Daveri and Tabellini, *Economic Policy*, 2000). The module compares this year's kept real wage with the best of the last 10 years. The grievance is the shortfall divided by 5 per cent, and never more than 1. It is the same in every industry, because the model has one wage and one average price.
 3. **Employees organise.** The unorganised part of an industry shrinks by 5 per cent, times the grievance, times a number for the size of the firms in the industry. That number runs from 0.3 to 1 with the part of the industry held by firms that act in concert: each firm's employees times its concert, the part of its industry with which it acts (sabotage module, step 7). It is high where a body, or a few large firms, hold the industry, and low where many small firms act alone. No firm's rank enters it.
 4. **Organisation wears down.** The organised part of an industry shrinks by its own size times the sum of three things:
    - a yearly loss of 3 per cent
@@ -4337,6 +4339,7 @@ These sources give no rule for how organisation grows, how often organised emplo
 | `quiet_part` | 0.5 | The part of an organisation that counts toward strength when it is not striking | This model's own choice |
 | `cooption` | 0.5 | The part of the strength of a union that is not striking lost in an industry wholly held by firms that act in concert. 0 switches this off. | This model's own choice |
 | `strike_risk` | 1.0 | The rise in a firm's risk for each unit of the part of its industry's employees on strike. 0 switches it off. | This model's own choice |
+| `include_transfers` | on | Include net taxes, transfers and household interest (`wage_earners_net`, via `L.kept_wage_share()`) in the kept real wage of step 2. Off: gross wage divided by price only. | Accounting identity for disposable real wages; Nitzan and Bichler (2002), Daveri and Tabellini (2000) |
 
 ### What it reads from other modules and what it gives them
 
@@ -4478,7 +4481,7 @@ These sources give no rule for how fast households borrow, what they pay, or how
 The wage bill is the wage times the number of people employed. The module measures most of its amounts against it.
 
 1. **Lenders reach more wage earners.** The module keeps the part of wage earners to whom lenders offer credit. It is 10 per cent at the start. Each year the part not yet reached shrinks by 0.2 times the employees' average concert (sabotage module, `in_concert`).
-2. **It measures how far the wage has fallen behind.** The wage that households keep is the wage, less the part that went to interest last year, divided by the average price. The module compares this year's figure with the best figure of the last 10 years. The shortfall is the part by which this year is below that best.
+2. **It measures how far the wage has fallen behind.** With `include_transfers` on, the wage that households keep is the wage times `L.kept_wage_share()` (which removes net taxes and transfers alongside last year's household interest, from `wage_earners_net`, while keeping intra-household retirement flows inside households), divided by the average price. With `include_transfers` off, it removes only last year's household interest. The module compares this year's figure with the best figure of the last 10 years. The shortfall is the part by which this year is below that best.
 3. **Households borrow.** The new borrowing of the year is one half, times the part of wage earners that lenders reach, times the shortfall, times the wage bill.
 4. **Households repay.** They repay one tenth of the money owed at the start of the year.
 5. **Lenders charge interest.** Household loans carry twice the normal rate of return, which is 10 per cent when the normal rate is 5 per cent. The interest of the year is that rate times the money owed.
@@ -4529,6 +4532,7 @@ The wage itself does not change. Because the module names wage earners as the pa
 | `layoff_risk` | 1.0 | The rise in the risk used to price the debt for each unit of unemployment. It affects only the reported price of the debt. | This model's own choice |
 | `start_principal` | 0.0 | The money owed at the start, as a part of the yearly wage bill | This model's own choice |
 | `top` | 100 | For the readout of the interest that the 100 largest firms receive only | The book, chapter 14 |
+| `include_transfers` | on | Include net taxes and transfers (`wage_earners_net`, via `L.kept_wage_share()`) in the wage that households keep in step 2 alongside household interest. Off: household interest only. | Accounting identity for disposable household wages; Di Muzio and Robbins (*Debt as Power*, 2016), Nitzan and Bichler (*The Global Political Economy of Israel*, 2002) |
 
 ### What it reads from other modules and what it gives them
 
