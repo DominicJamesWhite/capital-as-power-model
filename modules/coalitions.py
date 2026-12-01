@@ -345,7 +345,7 @@ class Coalitions:
                 # Where a peacetime fall is softened by `squeeze`, subtract only the log price drop actually taken so
                 # the remaining war gain continues to fade in subsequent years back to the peacetime basis.
                 from core import squeeze
-                after_m = squeeze(markup, move)
+                after_m = squeeze(markup, move, linear=L.linear_squeeze)
                 actual_delta = np.where(move < 0.0, np.log((1.0 + after_m) / (1.0 + markup)), delta)
                 rem = war + actual_delta
                 new_war = np.where(rem > 1e-16, rem, 0.0)

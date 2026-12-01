@@ -391,6 +391,7 @@ class Hierarchy:
         # the wage bill includes each firm's own pay. A new firm pays the wage until the next year.
         if self.own_pay:
             L.add_component(PAY, self.name, kind="cost", values=self.extra_pay(L), wages=True)
+            L._own_pay_fn = lambda L=L: 1.0 + self.extra_pay(L)
 
     def start(self, L):
         return self.measure(L)

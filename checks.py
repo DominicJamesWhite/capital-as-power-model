@@ -1829,11 +1829,13 @@ def check_markups_near_nothing():
     from core import squeeze
     from modules.stagflation import Stagflation, LEAD
     from modules.wants import Wants, PREMIUM as WANTS, HOLD
-    # 1. By hand. A rise is added, and a small fall comes to the same as subtracting it. A fall as large as the
-    #    markup leaves 41 per cent of it, one twice as large 24 per cent, and a fall a million times as large about a
-    #    two-millionth.
+    # 1. By hand. With linear subtraction (the default), a rise is added and a fall is subtracted in full down to
+    #    ROUNDING. With linear=False (the earlier curve chosen by comparing runs), a fall as large as the markup leaves
+    #    41 per cent of it, one twice as large 24 per cent, and a fall a million times as large about a two-millionth.
     m = np.array([0.10, 0.10, 0.10, 0.10, 0.10])
-    out = squeeze(m, [0.05, -0.0001, -0.10, -0.20, -1e5])
+    out_lin = squeeze(m, [0.05, -0.0001, -0.04, -0.10, -1e5])
+    assert np.allclose(out_lin, [0.15, 0.0999, 0.06, 1e-12, 1e-12], rtol=1e-12, atol=0.0)
+    out = squeeze(m, [0.05, -0.0001, -0.10, -0.20, -1e5], linear=False)
     tiny = out[4] / 0.10
     assert np.isclose(out[0], 0.15) and np.isclose(out[1], 0.0999, rtol=1e-6)
     assert np.isclose(out[2], 0.10 * (2 ** 0.5 - 1)) and np.isclose(out[3], 0.10 * (5 ** 0.5 - 2)) and np.isclose(tiny, 5e-7, rtol=1e-6)
@@ -1899,15 +1901,21 @@ def check_markups_near_nothing():
     changes = cc.propose(m3.L, Draws([0.001, 1.0]))
     unit = 1.0 + [c for c in changes if isinstance(c, SetComponent)][0].values
     assert np.isclose(1.0 - unit[0], 0.1 * (np.exp(0.001) - 1.0), rtol=1e-3)   # a small saving is taken in full
-    # A large one never cuts the cost below zero. The saving is the gain g times the cost divided by the cost plus g,
-    # so the cost keeps about 0.41 of itself. With saving_by_cost off the whole gain is taken out and leaves 1 / (2 g).
+    # A large one never cuts the cost below zero. With linear_squeeze on, subtracting the saving leaves 1 / (1 + g);
+    # with linear_squeeze off it leaves sqrt(1 + saving^2) - saving (about 0.41), or sqrt(1 + g^2) - g with saving_by_cost off.
     g = 50.0 * (np.e - 1.0)
     saving = g / (1.0 + g)
-    assert np.isclose(unit[1], np.sqrt(1.0 + saving ** 2) - saving, rtol=1e-9) and 0.41 < unit[1] < 0.42
+    assert np.isclose(unit[1], 1.0 / (1.0 + g), rtol=1e-9) and 0 < unit[1] < 0.02
     lowest = unit[1]
     off = CostCutting(spread=0.0, saving_by_cost=False)
+    whole_lin = 1.0 + [c for c in off.propose(m3.L, Draws([0.001, 1.0])) if isinstance(c, SetComponent)][0].values
+    assert np.isclose(whole_lin[1], 1e-12, rtol=1e-9)
+    m3.L.linear_squeeze = False
+    unit_curv = 1.0 + [c for c in cc.propose(m3.L, Draws([0.001, 1.0])) if isinstance(c, SetComponent)][0].values
     whole = 1.0 + [c for c in off.propose(m3.L, Draws([0.001, 1.0])) if isinstance(c, SetComponent)][0].values
+    assert np.isclose(unit_curv[1], np.sqrt(1.0 + saving ** 2) - saving, rtol=1e-9) and 0.41 < unit_curv[1] < 0.42
     assert 0 < whole[1] < 0.01 and np.isclose(whole[1], np.sqrt(1.0 + g * g) - g, rtol=1e-9)
+    m3.L.linear_squeeze = True
     # The equipment for a cut: units per employee rise by the fall of the cost, and equipment for each employee by
     # 0.83 times that, in logarithms. A firm whose cost rises orders none.
     from modules.costcutting import CUT
@@ -2347,7 +2355,7 @@ def check_plant_by_firm():
 def check_own_pay():
     """Each firm's own pay: a larger firm pays more, all employees of firms average the wage, the pay is in the
     price and not taken from earnings, and wage earners receive it as part of the wage bill."""
-    from modules.hierarchy import Hierarchy, PAY
+    from modules.hierarchy import Hierarchy, PAY as HIER_PAY, PAY
 
     def ledger():
         return Ledger(employees=[1.0, 100.0, 10000.0], epe=0.3, industry=[0, 0, 0], sector_of_industry=[0],
@@ -2806,9 +2814,12 @@ def check_markup_amounts():
     # fall's part of the ratio is below 1 and the rise's above it.
     mk, up, other, _ = one_year(0.06, -0.05)
     assert np.isclose(mk[0], 0.11, rtol=1e-12) and up[0] > 1.0 > other[0]
-    # Two falls of 0.08 from 0.10 are taken once, by the rule for a fall, and leave the markup above zero.
+    # Two falls of 0.04 from 0.10 subtract to 0.02; two falls of 0.08 from 0.10 are taken once down to ROUNDING (or
+    # sqrt(0.01 + 0.16^2) - 0.16 with linear_squeeze off) and leave the markup above zero.
+    mk4, *_ = one_year(-0.04, -0.04)
+    assert np.isclose(mk4[0], 0.02, rtol=1e-12) and (mk4 > 0).all()
     mk, *_ = one_year(-0.08, -0.08)
-    assert np.isclose(mk[0], np.sqrt(0.01 + 0.16 ** 2) - 0.16, rtol=1e-12) and (mk > 0).all()
+    assert np.isclose(mk[0], 1e-12, rtol=1e-12) and (mk > 0).all()
     # A rise and a fall that almost cancel on a markup of a millionth give each part a finite value.
     L = Ledger(employees=[100.0], epe=1e-6, industry=[0], sector_of_industry=[0])
     pair = Fixed("pair", lambda L: [MoveMarkup("up part", 0.0121, "pair"), MoveMarkup("down part", -0.0122, "pair")],
@@ -4515,10 +4526,10 @@ def check_inflation_catch_up():
     assert m.L.shared["wage"] > w_before_stop and (m.L.p[0] / p_before_stop[0] - 1) < (m.L.p[2] / p_before_stop[2] - 1) / 5
     assert m_after[0] < peak[0] - 0.05 and np.isclose(m_after[2], 0.10, atol=1e-5)
     # After catch-up completes, wages equal 1.10^5, the firm alone is at 0.10, and the concerted firm has given back
-    # all of its gain apart from what core.squeeze leaves on a fall (0.207, against 0.520 without catch-up).
+    # all of its temporary wage-lag gain, returning to 0.20 (against 0.520 without catch-up).
     for _ in range(21):
         m.step()
-    assert 0.20 < m.L.markup()[0] < 0.21 and np.isclose(m.L.markup()[2], 0.10, atol=1e-5)
+    assert np.isclose(m.L.markup()[0], 0.20, atol=1e-5) and np.isclose(m.L.markup()[2], 0.10, atol=1e-5)
     assert np.isclose(m.L.shared["wage"], 1.10 ** 5, rtol=1e-6)
 
     # Membership change mid-bout: a firm that joins a body after the bout ends loses nothing for rises it never took,
@@ -5501,7 +5512,7 @@ def check_newcomer_markup_and_founding_finance():
     from modules.capacity import Capacity, UNPAID_STARTUP
     from modules.sales import Sales, PLANT_LENT, MONEY
     from modules.failure import Failure, DEBT
-    from modules.hierarchy import Hierarchy
+    from modules.hierarchy import Hierarchy, PAY as HIER_PAY
     from modules.stagflation import LEAD as STAG_LEAD, AHEAD
     from modules.coalitions import PREMIUM as WAR_PREM, WAR
     from modules.nature import PREMIUM as NAT_PREM
@@ -5776,6 +5787,78 @@ def check_lender_trouble_and_spread():
           f"scorecard debt_lost benchmark is {100*dl['us']:.2f}% ({100*dl['low']:.2f}%-{100*dl['high']:.2f}%).")
 
 
+def check_linear_squeeze_and_own_hiring():
+    """Ordinary markup falls subtract in full without curve drag, and unconcerted firms with markups below normal cut
+    back production first (Capital as Power, chapter 12, 'Is free competition free of power?')."""
+    from core import squeeze, ROUNDING
+    from modules.sabotage import Sabotage, own_hiring_rate
+    from modules.greenfield import Greenfield
+    from modules.costcutting import CostCutting
+    from modules.hierarchy import Hierarchy, PAY as HIER_PAY
+
+    # 1. Plain subtraction removes the ~5-24% slowing of ordinary falls while bounding zero-crossing falls at ROUNDING
+    #    without doubly-exponential underflow across repeated steps.
+    lin = squeeze([0.10, 0.10, 0.10], [-0.01, -0.05, -0.15], linear=True)
+    curv = squeeze([0.10, 0.10, 0.10], [-0.01, -0.05, -0.15], linear=False)
+    assert np.allclose(lin, [0.09, 0.05, ROUNDING], rtol=1e-12, atol=0.0)
+    assert curv[0] > 0.0904 and curv[1] > 0.0618
+    x = np.array([1e-3])
+    for _ in range(15):
+        x = squeeze(x, -0.05, linear=True)
+    assert x[0] == ROUNDING
+
+    # 2. Unconcerted firms set production from their own markup against normal: a thin-margin firm (0.01) cuts back
+    #    while an advantaged unconcerted rival (0.24) in the same industry expands, instead of both expanding at the
+    #    industry average (0.125 > 0.10).
+    def run_pair(own_h):
+        L = Ledger(employees=[100.0, 100.0], epe=[0.24, 0.01], industry=[0, 0], sector_of_industry=[0],
+                   shared={"workforce": 220.0, "workforce_growth": 0.01, "hiring_growth": 0.01})
+        sab = Sabotage(dues=1e6, own_hiring=own_h)   # high dues keep both firms unconcerted
+        gf = Greenfield(new_firm_share=0.0, census_sizes=False, credit_limits_entry=False, own_hiring=own_h)
+        m = Model(L, [sab, gf], top=1, seed=0)
+        r0 = own_hiring_rate(L)
+        m.step()
+        return L.n.copy(), r0
+
+    n_on, r0_on = run_pair(True)
+    n_off, r0_off = run_pair(False)
+    assert r0_off is None
+    assert np.allclose(r0_on, [0.01 + 0.5 * (0.24 - 0.10) * 0.5, 0.01 + 0.5 * (0.01 - 0.10)], rtol=1e-12)
+    assert n_on[0] > 100.0 > n_on[1] and np.isclose(n_on[1], 100.0 * (1.0 - 0.035), rtol=1e-12)
+    assert n_off[0] > 100.0 and n_off[1] > 100.0     # legacy industry average makes the 0.01-markup firm expand
+
+    # Mergers preserve employee-weighted planned hiring, and newly founded firms (`of == 0`) hire from their own markup.
+    Lm = Ledger(employees=[100.0, 300.0], epe=[0.24, 0.02], industry=[0, 0], sector_of_industry=[0],
+                shared={"workforce": 500.0, "workforce_growth": 0.01, "hiring_growth": 0.01})
+    sab_m = Sabotage(dues=1e6, own_hiring=True)
+    gf_m = Greenfield(new_firm_share=0.5, new_firm_size=0.1, census_sizes=False, credit_limits_entry=False, own_hiring=True)
+    merger = Fixed("merge_once", lambda L: [Merge(buyers=np.array([0]), targets=np.array([1]), source="merge_once", stock=1.0)] if len(L) == 2 else [])
+    mm = Model(Lm, [sab_m, gf_m, merger], top=1, seed=0)
+    mm.step()
+    rates_after = own_hiring_rate(Lm)
+    assert np.isfinite(rates_after).all()
+    if len(Lm) > 1:
+        # Newborn firm (`of == 0`) evaluates hiring on its own opening markup
+        expected_new = Lm.shared["hiring_growth"] + 0.5 * (Lm.priced_markup()[1] - 0.10)
+        assert np.isclose(rates_after[1], expected_new, rtol=1e-9)
+
+    # 3. Cost cutting with hierarchy pay keeps unit_cost positive on a newborn 1-rank firm with a huge saving draw.
+    Lh = Ledger(employees=[1.0, 5000.0], epe=0.50, industry=[0, 0], sector_of_industry=[0], shared={"workforce": 5500.0})
+    hi = Hierarchy()
+    cc = CostCutting(whole_spread=False, gain=5.0)
+    mh = Model(Lh, [cc, hi], top=1, seed=0)
+    Lh.components[HIER_PAY][0] = 0.0          # newborn firm before its first Hierarchy step
+    Lh.refresh()
+    for _ in range(5):
+        mh.step()
+    assert (Lh.unit_cost() > 0).all()
+
+    print(f"67. Linear markup falls and firm-level hiring: falls of 0.01 and 0.05 from 0.10 leave {lin[0]:.2f} and "
+          f"{lin[1]:.2f} (vs {curv[0]:.4f} and {curv[1]:.4f} on the trial curve) and bound zero-crossings at "
+          f"{ROUNDING:.0e}; a 0.01-markup firm cuts employment to {n_on[1]:.1f} while a 0.24-markup rival grows to "
+          f"{n_on[0]:.1f} (vs {n_off[1]:.2f} expanding under industry-average hiring).")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -5843,4 +5926,5 @@ if __name__ == "__main__":
     check_newcomer_markup_and_founding_finance()
     check_corporate_interest_level()
     check_lender_trouble_and_spread()
-    print("All sixty-six checks passed.")
+    check_linear_squeeze_and_own_hiring()
+    print("All sixty-seven checks passed.")

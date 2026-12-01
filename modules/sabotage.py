@@ -82,6 +82,24 @@ from core import (ScaleComponent, MoveMarkup, Publish, SetAttribute, Transfer, a
                   CONCERT, WAGE_EARNERS)
 
 DUES = "dues to industry bodies"   # this module's part of income: what each member pays its industry's body
+HIRE_JOBS = "planned unconcerted hires"   # each firm's unconcerted hiring rate times its employees (`own_hiring`)
+HIRE_OF = "employees for planned hires"   # the employees `HIRE_JOBS` was worked out on (`adds=True` in mergers)
+
+
+def own_hiring_rate(L):
+    """Each unconcerted firm's planned hiring rate from its own markup (`Sabotage.own_hiring`), read by `greenfield`.
+    Returns None when `own_hiring` or `own_markups` is off."""
+    if HIRE_JOBS not in L.extra:
+        return None
+    of = L.extra[HIRE_OF]
+    ind, k = L.ind, L.sector_of.size
+    g = L.shared["hiring_growth"]
+    norm = L.accounts["sabotage_normal"] * np.broadcast_to(L.accounts.get("policy_rate_markup", 1.0), k)[ind]
+    excess = L.priced_markup() - norm
+    unbarred = (np.broadcast_to(L.accounts.get("protection_open", 1.0), k)
+                * np.broadcast_to(L.accounts.get("nature_open", 1.0), k))[ind]
+    fresh = g + L.accounts["sabotage_response"] * excess * np.where(excess > 0, L.accounts["entry_open"][ind] * unbarred, 1.0)
+    return np.where(of > 0, L.extra[HIRE_JOBS] / np.where(of > 0, of, 1.0), fresh)
 
 # The yearly cost to a firm of taking part in a body that acts for its members: the median yearly lobbying spending of
 # the US listed firms that lobby, 1998 to 2006, $164,000 in dollars of 1998 (Kerr, Lincoln and Mishra, "The dynamics of
@@ -105,7 +123,7 @@ class Sabotage:
     def __init__(self, normal_markup=0.10, target_markup=0.30, erosion=1.0, response=0.5,
                  hold=0.1, share_gain=0.75, labour_gain=2.6, gain_years=3.0, labour_holds_at=0.05, volume_cost=0.5,
                  own_markups=True, undercut_by_margin=True, dues=DUES_YEARS, press_by_margin=True,
-                 press_rises_by_margin=True, undercut_to_normal=True, respect_advantages=True):
+                 press_rises_by_margin=True, undercut_to_normal=True, respect_advantages=True, own_hiring=True):
         self.normal_markup = normal_markup    # the markup at which small firms neither expand nor cut back
         self.target_markup = target_markup    # the markup dominant capital holds an industry toward
         self.erosion = erosion                # fall in the markup per unit of capacity growth beyond the growth of the working population (part 2)
@@ -126,6 +144,7 @@ class Sabotage:
         self.undercut_to_normal = undercut_to_normal  # True: when hiring falls short of workforce growth, part 2 restores markups only up to
                                               # the normal markup. False: part 2 raises markups above normal as well.
         self.respect_advantages = respect_advantages  # True: with own_markups, routine target-return pricing (part 4) and normal recovery (part 2) scale the target and normal level by each firm's standing non-base advantages, without pulling down resource firms held above target by the nature module. False: compare the whole priced markup against the flat target.
+        self.own_hiring = own_hiring          # True: with own_markups, each unconcerted firm sets its hiring and cutback rate from its own markup against normal, so firms with the thinnest markups cut back production first (chapter 12, "Is free competition free of power?"). False: every unconcerted firm in an industry hires at the industry average.
         self.bodies = []                      # this year's changes to the bodies, returned with the year's other changes
         self.own_markups = own_markups        # True: each firm moves its own markup from its own position (part 6).
                                               # False: every firm of an industry follows the industry's markup.
@@ -236,6 +255,24 @@ class Sabotage:
         return {"body_share": held, "members_part": float(L.n[member].sum() / total),
                 "members": float(member.sum()), "in_concert": float((L.n * acts_with).sum() / total)}
 
+    def _own_hiring(self, L, n, held, member, firm_markup, top_rise, top_markup):
+        """Each unconcerted firm's hiring rate from its own markup (`own_hiring`), and the resulting industry rates."""
+        ind, k = L.ind, L.sector_of.size
+        at = lambda x: x[ind] if np.ndim(x) else x
+        g = L.shared["hiring_growth"]
+        norm = self.normal_markup * at(L.accounts.get("policy_rate_markup", 1.0))
+        excess = firm_markup - norm
+        unbarred = at(L.accounts.get("protection_open", 1.0)) * at(L.accounts.get("nature_open", 1.0))
+        own_small = g + self.response * excess * np.where(excess > 0, (1.0 - at(held)) * unbarred, 1.0)
+        free = ~acts_in_concert(L, member)
+        n_free = np.bincount(ind[free], L.n[free], k)
+        ind_markup = np.where(n > 0, np.bincount(ind, L.n * firm_markup, k) / np.maximum(n, 1e-12), self.normal_markup)
+        fallback = g + self.response * (ind_markup - self.normal_markup * L.accounts.get("policy_rate_markup", 1.0))
+        small = np.where(n_free > 0, np.bincount(ind[free], (L.n * own_small)[free], k) / np.maximum(n_free, 1e-12), fallback)
+        pack = (small * n * (1.0 - held)).sum() / max((n * (1.0 - held)).sum(), 1e-12)
+        dominant = min(g, pack) - self.volume_cost * top_rise / (1.0 + top_markup)
+        return own_small, small, dominant
+
     def start(self, L):
         # This module owns the base markup. The base is a level: the markup a firm would have if no
         # gain or loss made by another rule stood on top of it. It multiplies with the other components.
@@ -248,8 +285,14 @@ class Sabotage:
         n, held, markup = self.industry_state(L, member)
         acts_with = self.acting_with(L, n, held, member)
         L.add_attribute(CONCERT, acts_with, 0.0, owner=self.name)
-        small, dominant = self.hiring(L, held, markup, np.zeros_like(markup))
+        if self.own_markups and self.own_hiring:
+            own_small, small, dominant = self._own_hiring(L, n, held, member, L.priced_markup(), np.zeros_like(markup), markup)
+            L.add_attribute(HIRE_JOBS, L.n * own_small, 0.0, adds=True, owner=self.name)
+            L.add_attribute(HIRE_OF, L.n.copy(), 0.0, adds=True, owner=self.name)
+        else:
+            small, dominant = self.hiring(L, held, markup, np.zeros_like(markup))
         return {"hire_small": small, "hire_dominant": dominant, "entry_open": 1 - held,
+                "sabotage_normal": float(self.normal_markup), "sabotage_response": float(self.response),
                 "industry_growth": np.full(markup.size, L.shared["hiring_growth"]),
                 **self.readouts(L, n, held, member, acts_with)}
 
@@ -299,7 +342,7 @@ class Sabotage:
         # Part 4 adds the three changes. A rise is added; a fall is taken out of the margin as a part of what
         # is left, so it can take the markup close to nothing but never through it (squeeze in core.py).
         change = wages + undercut + held_rise
-        new = squeeze(markup, change)
+        new = squeeze(markup, change, linear=L.linear_squeeze)
         # Wage earners take back only what owners still hold. Where the squeeze left part of a fall untaken, the
         # part of it that wage earners pressed for is not counted as taken back, and stays in the share's gain.
         untaken = np.maximum(new - (markup + change), 0.0)
@@ -389,7 +432,7 @@ class Sabotage:
             nature_held = at(np.asarray(L.accounts.get("nature_open", 1.0)) < 1.0)
             held_rise = np.where(nature_held & (m > target), 0.0, held_rise)
         change = wages + undercut + held_rise
-        new = squeeze(m, change)
+        new = squeeze(m, change, linear=L.linear_squeeze)
         # Wage earners take back only what owners still hold, as in the rule for a whole industry. The part of a
         # firm's fall that the squeeze left untaken and that wage earners pressed for stays in the share's gain
         # of the firm's industry, as an average over its firms weighted by employees.
@@ -406,10 +449,18 @@ class Sabotage:
         top_safe = np.maximum(n_top, 1e-12)
         top_rise = np.bincount(ind[top], L.n[top] * np.maximum(held_rise[top], 0.0), k) / top_safe
         top_markup = np.where(n_top > 0, np.bincount(ind[top], L.n[top] * new[top], k) / top_safe, markup)
-        small, dominant = self.hiring(L, held, markup, top_rise, top_markup)
+        extra = []
+        if self.own_hiring and HIRE_JOBS in L.extra:
+            own_small, small, dominant = self._own_hiring(L, n, held, member, new, top_rise, top_markup)
+            extra = [SetAttribute(HIRE_JOBS, L.n * own_small, self.name),
+                     SetAttribute(HIRE_OF, L.n.copy(), self.name)]
+        else:
+            small, dominant = self.hiring(L, held, markup, top_rise, top_markup)
         # The module proposes the amount. The core adds it to the amounts that other modules propose for the same
         # firm in the year (the stagflation and coalitions modules) and moves the markup once by the sum.
         return [MoveMarkup(BASE, change, self.name),   # the price follows: the core works it out
                 Publish("hire_small", small, self.name),
                 Publish("hire_dominant", dominant, self.name),
-                Publish("entry_open", 1 - held, self.name)]
+                Publish("entry_open", 1 - held, self.name),
+                Publish("sabotage_normal", float(self.normal_markup), self.name),
+                Publish("sabotage_response", float(self.response), self.name)] + extra

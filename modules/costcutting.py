@@ -63,7 +63,7 @@ together. That the ratio holds for one firm's cut in one year is this model's ow
 equipment is bought for cuts and runs are the runs without this part.
 """
 import numpy as np
-from core import MoveMarkup, ScaleComponent, SetAttribute, SetComponent, squeeze
+from core import MoveMarkup, ScaleComponent, SetAttribute, SetComponent, squeeze, ROUNDING
 
 # What still stands of a firm's edge over its industry from cutting costs, or of its lag behind
 # it. A markup component that multiplies with the base. The drift back toward the industry is proposed to this
@@ -210,15 +210,20 @@ class CostCutting:
         # costs, such as an outlay on wants, are not costs of production and are not cut. A small saving comes to
         # almost the whole draw. What a large saving leaves of the draw is a rise of the firm's price, because the
         # core adds markup and cost.
-        unit = 1.0 + L.components[COST]
+        if L.linear_squeeze and L.pays_own():
+            own_fn = getattr(L, "_own_pay_fn", None)
+            own_p = np.minimum(L.own_pay(), own_fn()) if own_fn is not None else L.own_pay()
+            pay_base = np.maximum(own_p, ROUNDING)
+        else:
+            pay_base = 1.0
+        unit = np.maximum(pay_base + L.components[COST], ROUNDING) if L.linear_squeeze else (1.0 + L.components[COST])
         saving = np.where(drawn > 0, drawn, 0.0)
         if self.saving_by_cost:
             # The saving is the gain times the cost of production divided by that cost plus the gain. It is never larger
-            # than the gain, so the price never falls. A gain much larger than the cost takes about the cost's worth, and the
-            # core's rule for a fall then leaves about 0.41 of the cost. Taken out whole, such a gain would leave about the
-            # cost squared, divided by twice the gain, and so square the cost each year until the computer cannot hold it.
+            # than the gain, so the price never falls. With `linear_squeeze` on, subtracting the saving leaves
+            # `unit * unit / (unit + drawn)`, the exact cost of production when output per employee rises by `drawn / unit`.
             saving = saving * unit / (unit + saving)
-        cost = squeeze(unit, np.where(drawn > 0, -saving, -drawn)) - 1.0
+        cost = squeeze(unit, np.where(drawn > 0, -saving, -drawn), linear=L.linear_squeeze) - pay_base
         # step 2: the drift back removes the cost difference that stands, and no more than stands.
         # A drift downward removes a saving (a cost below 0); a drift upward removes a lag (a cost
         # above 0). The rest of the drift moves the price, because the core adds markup and cost.
@@ -226,7 +231,8 @@ class CostCutting:
         removed = np.where(removes, np.sign(drift) * np.minimum(np.abs(drift), np.abs(cost)), 0.0)
         # A fall of the cost of production is a rise of units per employee at the same price. The firm's equipment
         # for each employee rises by `deepening` times that, in logarithms, from the equipment of a standard job.
-        more_units = np.log(unit / (1.0 + cost - removed))
+        denom = np.maximum(pay_base + cost - removed, ROUNDING) if L.linear_squeeze else (1.0 + cost - removed)
+        more_units = np.log(unit / denom)
         cut = L.n * (np.exp(self.deepening * np.maximum(more_units, 0.0)) - 1.0)
         priced = L.priced_markup()
         if self.drift_as_amount:
@@ -239,7 +245,7 @@ class CostCutting:
             moves = [ScaleComponent(EDGE, back * draw, self.name)]
         tail = [SetComponent(COST, cost - removed, self.name), SetAttribute(CUT, cut, self.name)]
         if s is not None:
-            eff_back = squeeze(np.ones(len(L)), back - 1.0) if self.drift_as_amount else back
+            eff_back = squeeze(np.ones(len(L)), back - 1.0, linear=L.linear_squeeze) if self.drift_as_amount else back
             s_next = s * eff_back * draw
             self._prev_s = s_next.copy()
             self._prev_w = (L.n * np.maximum(priced, 1e-30)).copy()

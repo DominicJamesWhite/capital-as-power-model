@@ -737,6 +737,7 @@ class Ledger:
         self.same_year_receipts = True   # firms may pay taxes and lend the government out of income received in the same year
         self.post_change_taxes = True    # statutory rates on firms' earnings apply to earnings after the year's changes
         self.balance_zero_sum = True     # zero_sum members of an overlap group leave each industry's total priced markup unchanged
+        self.linear_squeeze = True       # True: a fall of the markup subtracts in full down to ROUNDING; False: earlier sqrt(m^2 + F^2) - F curve
         # Components of earnings per employee. At the start the whole markup is the base markup.
         base = np.broadcast_to(np.asarray(epe, dtype=float), size) / self.shared["wage"]
         self.components = {BASE: base.copy()}
@@ -1167,22 +1168,25 @@ def acts_in_concert(L, member=None):
     return group
 
 
-def squeeze(markup, change):
-    """A markup after a rule has moved it by an amount (a rule made for this model).
+def squeeze(markup, change, linear=True):
+    """A markup after a rule has moved it by an amount.
 
-    A rise is added. A fall F is taken out of the margin m as a part of it: the new markup is
-    the square root of (m squared plus F squared), less F. A small fall is almost the same as
-    subtracting it: a fall of 0.01 from 0.10 leaves 0.0905. A fall as large as the markup leaves 41
-    per cent of it, one twice as large 24 per cent, and a very large fall about m / (2F) of it.
-    The shape is this model's own choice, with no source. Of the smooth rules that never reach zero,
-    it stays close to subtraction for small falls. A large fall still leaves a number the
-    bookkeeping can hold. A large fall takes the margin close to zero and never below it, because no
-    seller prices below what it pays in wages: "produce only if you expect to earn at least the normal
-    rate of return. Otherwise, shut down" (Capital as Power, chapter 12, "Is free competition free of
-    power?"). A firm left with almost no markup earns almost nothing. The failure module and the
-    firm's lenders decide whether it goes on."""
+    With `linear` on (the default), a rise is added and a fall is subtracted in full down to `ROUNDING`
+    (or the starting markup if already smaller), so ordinary falls are never slowed and a markup
+    component stays positive for the bookkeeping. Firms whose markups fall below the normal return cut
+    back production first (sabotage `own_hiring`) and are shut down by their owners if their return
+    stays below normal (`failure.owners_give_up`): "produce only if you expect to earn at least the
+    normal rate of return. Otherwise, shut down" (Capital as Power, chapter 12, "Is free competition
+    free of power?").
+
+    With `linear` off, a fall F is taken out of the margin m along the curve sqrt(m^2 + F^2) - F, an
+    earlier rule chosen by comparing runs (a fall of 0.01 from 0.10 leaves 0.0905; a fall as large as
+    the markup leaves 41 per cent of it)."""
     markup = np.asarray(markup, dtype=float)
     change = np.broadcast_to(np.asarray(change, dtype=float), markup.shape)
+    if linear:
+        fall = np.where(markup > 0.0, np.maximum(markup + change, np.minimum(markup, ROUNDING)), markup)
+        return np.where(change >= 0.0, markup + change, fall)
     with np.errstate(divide="ignore", over="ignore", invalid="ignore"):
         f = np.minimum(change, 0.0)
         fall = markup * markup / (np.sqrt(markup * markup + f * f) - f)     # the same as sqrt(m^2 + F^2) - F, without cancelling
@@ -1942,7 +1946,7 @@ class Model:
         rises = sum((np.maximum(a, 0.0) for a in amounts), np.zeros(count))
         falls = sum((np.maximum(-a, 0.0) for a in amounts), np.zeros(count))
         before = L.priced_markup()
-        after = squeeze(before, total)
+        after = squeeze(before, total, linear=L.linear_squeeze)
         ratio = after / before
         # The rises take the move from the old markup to the old markup plus all the rises; the falls take the move
         # from there to the new markup. Each side is shared in proportion to the amounts on it. Both moves are

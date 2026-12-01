@@ -292,7 +292,7 @@ class Nature:
             pm = L.priced_markup()
             in_res = m["owner"]
             move = np.where(in_res, self.speed * (aim[L.ind] - pm), 0.0)
-            new_pm = squeeze(pm, move)
+            new_pm = squeeze(pm, move, linear=L.linear_squeeze)
             # Part 6: a price rise is paid for with restriction.
             price = (1.0 + new_pm) / (1.0 + pm)
             limit = np.where(in_res, np.maximum(1.0 - self.volume_cost * np.maximum(price - 1.0, 0.0), self.keep), 1.0)

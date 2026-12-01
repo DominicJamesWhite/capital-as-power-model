@@ -55,6 +55,7 @@ from functools import lru_cache
 from pathlib import Path
 import numpy as np
 from core import BASE, Scale, Found, Set, Publish, acts_in_concert
+from modules.sabotage import own_hiring_rate
 from modules.sales import held_back
 
 DATA = Path(__file__).resolve().parent.parent / "data"
@@ -107,7 +108,7 @@ class Greenfield:
 
     def __init__(self, new_firm_share=0.35, new_firm_size=0.15, taken_on=1.0, taken_by_top=True, floor=0.005,
                  census_sizes=True, entry_by_bodies=False, newcomer_share=0.0, entry_wage=True,
-                 credit_limits_entry=True, bank_entry_share=0.37, startup_job_cost=0.66):
+                 credit_limits_entry=True, bank_entry_share=0.37, startup_job_cost=0.66, own_hiring=True):
         self.entry_by_bodies = entry_by_bodies   # True: the part of an industry that a body holds bars that part of the founding of new firms; False: bodies bar none of it
         self.census_sizes = census_sizes       # True: each new firm's size is drawn from the Census table of new firms; False: every new firm has new_firm_size
         if census_sizes:
@@ -122,8 +123,10 @@ class Greenfield:
         self.credit_limits_entry = credit_limits_entry   # True: bank lending cuts (`lenders_cut`) and depleted `owners_money` limit new-firm founding; False: finance never limits founding
         self.bank_entry_share = bank_entry_share         # formal bank-credit share of first-year startup capital (Robb and Robinson 2010, Tables 4 and 7: $39,850 / $109,016 = 0.37)
         self.startup_job_cost = startup_job_cost         # startup capital per initial job in years of the economy-wide wage (Census ASE 2014: $31,898 per employee / $48,465 SUSB mean pay = 0.66)
+        self.own_hiring = own_hiring             # True: read each unconcerted firm's own hiring rate from `sabotage` so thin-markup firms cut back first; False: use the industry average `hire_small`
         self.founded = 0      # new firms founded so far in this run
         self.withheld = 0     # new firms that the rounding asked for and the year's hiring could not staff
+        self.floor_hits = 0   # years in which `floor` limited hiring
 
     def start(self, L):
         return {"new_hires": 0.0, "jobs_created": 0.0}
@@ -137,7 +140,8 @@ class Greenfield:
         # other firm hires at the rate of small firms, and only their hiring founds new firms.
         dominant = acts_in_concert(L)
         A = L.accounts
-        rate = np.where(dominant, A["hire_dominant"][ind], A["hire_small"][ind])
+        own_rate = own_hiring_rate(L) if self.own_hiring else None
+        rate = np.where(dominant, A["hire_dominant"][ind], own_rate if own_rate is not None else A["hire_small"][ind])
         # The buyers of a firm that closed last year turn to the firms that are left in its industry, and those
         # firms take on people to serve them, in proportion to their size. The failure module publishes the part
         # of each industry's employees whose firms closed; 0 when no firm closed.
@@ -172,6 +176,7 @@ class Greenfield:
         room = room - A.get("force_hires", 0.0)                  # military hiring planned for this year (another module)
         room = room - A.get("privatisation_jobs", 0.0)           # privatised employees arrive with their jobs (another module); 0 without it
         if jobs[up].sum() > room:                                # hiring cannot exceed the working population
+            self.floor_hits += 1
             jobs[up] *= max(room, 0.0) / jobs[up].sum()
 
         # part of small firms' hiring founds new firms, less where entry is barred: by bodies only with entry_by_bodies on
