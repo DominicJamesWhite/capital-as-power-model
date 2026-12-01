@@ -718,16 +718,19 @@ function renderScore() {
       i > 0 && a != null ? el("span", { class: "gap", text: `${gap(a, v)} from the ${isBase ? "baseline" : "reference"}` }) : null);
   };
   const rows = tests.map(t => el("tr", {},
-    el("th", { scope: "row" }, el("div", { "data-tip": `In the run: ${t.model} In the data: ${t.data}` }, el("b", { text: t.label })),
-      el("div", { class: "small muted", text: `US data, ${t.span}. ${t.source}` })),
+    el("th", { scope: "row" },
+      el("div", { "data-tip": `In the run: ${t.model}${t.echo ? " " + t.echo : ""} In the data: ${t.data}` },
+        el("b", { text: t.label }), t.built_in ? el("span", { class: "small muted", text: " (partly from settings)" }) : null),
+      el("div", { class: "small muted", text: `US data, ${t.span}. ${t.source}` }),
+      t.echo ? el("div", { class: "small muted", text: t.echo }) : null),
     usCell(t), cols.map((r, i) => runCell(t, r, i))));
   const table = el("div", { class: "dwrap" }, el("table", { class: "tbl dtable" + (cols.length > 5 ? " wide" : "") },
     el("thead", {}, runHeads(cols, isBase, el("th", { class: "colth", text: "US data" }))), el("tbody", {}, rows)));
   p.replaceChildren(
-    el("p", { class: "view-line", text: `How close each run comes to US data. Each run's figure is taken over its last ${last} years. The US figure is the mean of the years the data cover, and the range is the middle half of those years, unless the row says otherwise. Point at a figure's name to see what it measures.` }),
+    el("p", { class: "view-line", text: `Comparisons with US data. Each run's figure is taken over its last ${last} years. The US figure is the mean of the years the data cover, and the range is the middle half of those years, unless the row says otherwise. Point at a figure's name to see what it measures.` }),
     el("p", { class: "view-line", text: refLine(ref, isBase) }),
     table,
-    el("p", { class: "small muted", text: "The tests are listed in scorecard.py in the model, with their sources. No module reads these figures: they are results of the run, not settings." }));
+    el("p", { class: "small muted", text: "The comparisons are listed in scorecard.py in the model, with their sources. No module reads scorecard.py, though rows marked 'partly from settings' reflect a setting measured from the same US series alongside what the run produces." }));
 }
 
 // ================================================ gain tab

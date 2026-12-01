@@ -1,15 +1,18 @@
-"""How close a run comes to US data.
+"""Comparisons between a run and published US data.
 
-Each test compares one figure from a run with the same figure in published data. The run's
+Each row compares one figure from a run with the same figure in published data. The run's
 figure covers its last `WINDOW` years (20). The data give a typical value, which is the mean of
 the years they cover. They also give a range, which is the middle half of those years: from the
 year at the lowest quarter to the year at the highest quarter. Where a source gives only 2
 figures, the range runs from one to the other.
 
-The figures here are results. No module reads them, and none of them is fed into a run.
+No module reads `scorecard.py`, yet several rows are not independent tests of the model because
+a module setting was measured from the same US series and builds part or most of the level in
+(`built_in=True`, with `echo` stating how the reported figure moves when that setting moves).
+Other rows (`built_in=False`) are emergent outcomes whose values are not entered as settings.
 
-To add a test, add one entry to TESTS. The workbench reads this list each time its page loads,
-so a new test appears there without any change to the workbench.
+To add a comparison, add one entry to TESTS. The workbench reads this list each time its page
+loads, so a new entry appears there without any change to the workbench.
 
 Each entry has:
 
@@ -19,6 +22,8 @@ Each entry has:
     model     what the run's figure measures, in one sentence
     data      what the published figure measures, in one sentence
     source    where the published figure comes from
+    built_in  True if a setting measured from the same US data builds part of the figure in
+    echo      how the figure moves when its setting moves (empty when built_in is False)
     us        the typical value in the data, or None
     low, high the range in the data
     range     what the range is, if it is not the middle half of the years
@@ -27,7 +32,7 @@ Each entry has:
               sum of the parts over the last WINDOW years divided by the sum of the wholes. This
               stops a year with a small whole from outweighing the others
 
-`python scorecard.py` prints the tests and the data.
+`python scorecard.py` prints the comparisons and the data.
 """
 import csv
 import math
@@ -196,23 +201,37 @@ def make_tests():
              data="Corporate profit with inventory and capital consumption adjustments, plus net interest, as a part of "
                   "national income. This is the measure of the book's Figure 12.2.",
              source="Bureau of Economic Analysis, series A051RC, W255RC and A032RC, in data/capitalist_share.csv.",
+             built_in=True,
+             echo="Slopes against unemployment (sabotage.labour_gain 2.6, share_gain 0.75 and excessive_loss 0.63) are "
+                  "fitted to this same BEA series; moving share_gain from 0.0 to 1.1 moves the 4-to-11% production-share "
+                  "slope against unemployment 3 years earlier from 1.19 to 1.39.",
              us=share[0], low=share[1], high=share[2], span="1950 to 2025",
              yearly=lambda y: (y["capital_share"], 1.0)),
         dict(key="unemployment", label="Unemployment", unit="share",
              model="People without paid work as a part of the working population, as the model reports it.",
              data="The civilian unemployment rate.",
              source="Bureau of Labor Statistics, series UNRATE, in data/unemployment.csv.",
+             built_in=True,
+             echo="Anchored in part by sabotage.labour_holds_at and five usual_unemployment settings at 5% (plus the "
+                  "stated start's first-year unemployment): moving all six from 3% to 5% to 7% moves the 60-year mean "
+                  "from 8.5% to 9.3% to 10.4% (last 20 years: 8.7%, 9.5%, 9.8%), lifted above the setting by industry "
+                  "bodies and spending limits.",
              us=unemp[0], low=unemp[1], high=unemp[2], span="1950 to 2025",
              yearly=lambda y: (y["unemployment"], 1.0)),
         dict(key="kept", label="What firms keep of owners' income", unit="share",
              model="Owners' income less what firms paid out to owners, from the sales account, as a part of owners' income.",
              data="The net saving of domestic business, as a part of corporate profit before tax plus net interest.",
              source="Bureau of Economic Analysis, series A127RC, A053RC and W255RC, in data/kept_and_borrowed.csv.",
+             built_in=True,
+             echo="Mostly sales.paid_out (0.75, measured from this same BEA series so 1 - paid_out = 25%) coming back "
+                  "out: setting paid_out to 0.60, 0.75 and 0.90 (1 - paid_out = 40%, 25%, 10%) gives 38.9%, 29.3% and "
+                  "14.1% kept.",
              us=k[0], low=k[1], high=k[2], span="1960 to 2019", yearly=kept),
         dict(key="borrowed", label="What the government borrows", unit="share",
              model="What owners lent the government less what it repaid them, from the sales account, as a part of owners' income.",
              data="The net borrowing of government at all levels, as a part of corporate profit before tax plus net interest.",
              source="Bureau of Economic Analysis, series A922RC, A053RC and W255RC, in data/kept_and_borrowed.csv.",
+             built_in=False, echo="",
              us=g[0], low=g[1], high=g[2], span="1960 to 2019", yearly=borrowed),
         dict(key="gross_building", label="What firms spend on equipment", unit="share",
              model="The equipment that firms bought for new jobs plus the equipment they replaced, from the sales account, as a part of the wage bill.",
@@ -220,6 +239,11 @@ def make_tests():
                   "interest: the income that matches the model's wage bill.",
              source="Bureau of Economic Analysis, fixed assets accounts (series i3ntotl1es00) and series A051RC, W255RC "
                     "and A032RC, in data/private_investment.csv and data/capitalist_share.csv.",
+             built_in=True,
+             echo="About four fifths comes straight from sales.replaced * sales.job_cost (0.08 * 1.6 = 12.8% of the wage "
+                  "bill, measured from these same BEA fixed-assets accounts): setting replaced to 0.05, 0.08 and 0.11 "
+                  "gives 11.6%, 17.2% and 22.3% (setting job_cost to 1.1, 1.6 and 2.1 gives 12.7%, 17.2% and 22.1%). "
+                  "Net addition to equipment below tests what hiring adds.",
              us=gross[0], low=gross[1], high=gross[2], span="1951 to 2019", yearly=gross_building),
         dict(key="net_building", label="Net addition to equipment", unit="share",
              model="The equipment that firms bought for new jobs less the wear of idle equipment, which firms do not replace, as a part of the wage bill.",
@@ -227,6 +251,7 @@ def make_tests():
                   "part of national income less corporate profit and net interest.",
              source="Bureau of Economic Analysis, fixed assets accounts (series i3ntotl1es00 and m1ntotl1es00) and series "
                     "A051RC, W255RC and A032RC, in data/private_investment.csv and data/capitalist_share.csv.",
+             built_in=False, echo="",
              us=net[0], low=net[1], high=net[2], span="1951 to 2019", yearly=net_building),
         dict(key="plant_waiting", label="Equipment ordered and not yet paid for, in years of spending on equipment", unit="number",
              model="Equipment that firms ordered and could not yet pay for, in years of what firms spend on equipment, "
@@ -234,6 +259,7 @@ def make_tests():
              data="Unfilled orders of nondefense capital goods other than aircraft, in years of shipments of the same goods.",
              source="Census Bureau, Manufacturers' Shipments, Inventories, and Orders, series ANXAUO and ANXAVS, in "
                     "data/capital_goods_orders.csv.",
+             built_in=False, echo="",
              us=wait[0], low=wait[1], high=wait[2], span="1992 to 2019", yearly=waiting),
         dict(key="plant_in_use", label="Equipment in use", unit="share",
              model="Employees of firms against the jobs that the equipment paid for by the end of the year holds at the "
@@ -242,6 +268,7 @@ def make_tests():
              data="Capacity utilisation in manufacturing, divided by its mean over 1948 to 2025 (79.8 per cent), which is "
                   "taken as the standard.",
              source="Federal Reserve Board, release G.17, series CUMFNS, in data/capacity_utilisation.csv.",
+             built_in=False, echo="",
              us=use[0], low=use[1], high=use[2], span="1948 to 2025", yearly=plant_in_use),
         dict(key="closing", label="Firms that close in a year", unit="rate",
              model="Firms that closed in a year, as a part of the firms left at the end of the year and those that closed. "
@@ -249,6 +276,7 @@ def make_tests():
              data="Employer firms that closed all their establishments in a year, as a part of the firms of the year before. "
                   "Firms bought by other firms are not counted.",
              source="Census Bureau, Business Dynamics Statistics, 2023 release, table by firm age, in data/firm_deaths.csv.",
+             built_in=False, echo="",
              us=float(np.mean(list(d.values()))), low=float(np.quantile(list(d.values()), 0.25)),
              high=float(np.quantile(list(d.values()), 0.75)), span="1979 to 2023", yearly=closing),
         dict(key="survival", label="New firms still there after five years", unit="share",
@@ -256,6 +284,7 @@ def make_tests():
                    "then. A firm that was bought counts as gone.",
              data="Employer firms aged 5 as a part of the firms aged 0 five years before.",
              source="Census Bureau, Business Dynamics Statistics, 2023 release, table by firm age, in data/firm_survival.csv.",
+             built_in=False, echo="",
              us=float(np.mean(list(s.values()))), low=float(np.quantile(list(s.values()), 0.25)),
              high=float(np.quantile(list(s.values()), 0.75)), span="firms founded 1978 to 2018", yearly=surviving),
         dict(key="zombies", label="Firms kept alive by lenders", unit="share",
@@ -266,6 +295,7 @@ def make_tests():
                   "1980s' and 'some 12% in 2016'.",
              source="Ryan Banerjee and Boris Hofmann, 'The rise of zombie firms: causes and consequences', "
                     "BIS Quarterly Review, September 2018.",
+             built_in=False, echo="",
              us=None, low=0.02, high=0.12, span="14 rich countries", range="the figures of the study for the late 1980s and for 2016", yearly=zombies),
         dict(key="pay_gap", label="Pay in large firms against small", unit="number",
              model="Average pay in firms of 500 or more employees divided by average pay in firms of fewer than 20 "
@@ -274,14 +304,18 @@ def make_tests():
                   "fewer than 20.",
              source="Census Bureau, Statistics of US Businesses, tables of firms, employment and payroll by enterprise size, "
                     "2017 and 2021.",
+             built_in=False, echo="",
              us=None, low=1.43, high=1.49, span="United States", range="the figures for 2017 and 2021", yearly=pay_gap),
         dict(key="largest_employ", label="Employees in the largest 1 per cent of firms", unit="share",
-             model="Employees of the 1 per cent of firms with the most employees, as a part of all employees of firms.",
+             model="Employees of the 1 per cent of firms with the most employees, as a part of all employees of firms "
+                   "(the first year draws sizes from 1978 in this table; the figure over the last 20 years shows whether "
+                   "mergers, hiring, births and closures keep that concentration).",
              data="Employees of the 1 per cent of US employer firms with the most employees, as a part of all their "
                   "employees. The Census gives firms and employees by class of size. Inside a class, "
                   "sizes are taken as even on a log scale, and inside the top class of 10,000 or more as a Pareto curve "
                   "with that class's mean.",
              source="Census Bureau, Business Dynamics Statistics, 2023 release, table by firm size, in data/firm_sizes.csv.",
+             built_in=False, echo="",
              us=top[0], low=top[1], high=top[2], span="1978 to 2023", yearly=largest_employ),
         dict(key="debt_lost", label="Debt lost by lenders on firms' debt", unit="rate",
              model="Debt of firms that closed, and debt written off in restructurings, less what lenders recovered from "
@@ -291,6 +325,7 @@ def make_tests():
                   "(net charge-offs), weighted by instrument balances at the end of the year before.",
              source="Altman and Kuehne, NYU Salomon Center Special Report (2012), Figures 9 and 15; Federal Reserve, "
                     "Financial Accounts (Z.1, table S.5.a) and Call Report Charge-Off Rates, in data/corporate_debt_losses.csv.",
+             built_in=False, echo="",
              us=dlost[0], low=dlost[1], high=dlost[2], span="1985 to 2011", yearly=debt_lost),
     ]
 
@@ -348,4 +383,5 @@ def describe():
 if __name__ == "__main__":
     for t in TESTS:
         us = "" if t["us"] is None else f"typical {t['us']:.3f}, "
-        print(f"{t['label']}: {us}{t['low']:.3f} to {t['high']:.3f} ({t.get('range', 'the middle half of the years')}, {t['span']})")
+        tag = " [partly from settings]" if t.get("built_in") else ""
+        print(f"{t['label']}{tag}: {us}{t['low']:.3f} to {t['high']:.3f} ({t.get('range', 'the middle half of the years')}, {t['span']})")

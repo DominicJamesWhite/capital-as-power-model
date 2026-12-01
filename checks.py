@@ -7179,6 +7179,46 @@ def check_excessive_sabotage_income_share():
           f"full run cs {cs_mid_on:.1%}->{cs_deep_on:.1%} and prod {pr_mid_on:.1%}->{pr_deep_on:.1%} (vs {cs_mid_off:.1%}->{cs_deep_off:.1%} off).")
 
 
+def check_scorecard_echo_disclosures():
+    """Issue #109: scorecard marks settings-echoed comparisons explicitly, and kept / gross_building track paid_out and replaced."""
+    import registry, scorecard, starts
+
+    desc = {d["key"]: d for d in scorecard.describe()}
+    expected_built_in = {"capitalist_share", "unemployment", "kept", "gross_building"}
+    actual_built_in = {k for k, d in desc.items() if d["built_in"]}
+    assert actual_built_in == expected_built_in, actual_built_in
+    for k, d in desc.items():
+        if k in expected_built_in:
+            assert len(d["echo"]) > 40, (k, d["echo"])
+        else:
+            assert d["echo"] == "", (k, d["echo"])
+
+    def run_sales_cfg(paid_out=0.75, replaced=0.08):
+        mods = registry.make(registry.plan(["sales", "capacity"], start=registry.BASIC))
+        for m in mods:
+            if m.name == "sales":
+                m.paid_out = paid_out
+                m.replaced = replaced
+        mod = Model(starts.starting_ledger(0, 3000), mods, seed=0)
+        card = scorecard.Card()
+        for _ in range(12):
+            r = mod.step()
+            card.add(r)
+        return {x["key"]: x["value"] for x in card.results()}
+
+    hi_keep = run_sales_cfg(paid_out=0.60, replaced=0.08)
+    lo_keep = run_sales_cfg(paid_out=0.90, replaced=0.08)
+    lo_rep = run_sales_cfg(paid_out=0.75, replaced=0.05)
+    hi_rep = run_sales_cfg(paid_out=0.75, replaced=0.11)
+    assert hi_keep["kept"] - lo_keep["kept"] > 0.20, (hi_keep["kept"], lo_keep["kept"])
+    assert hi_rep["gross_building"] - lo_rep["gross_building"] > 0.07, (lo_rep["gross_building"], hi_rep["gross_building"])
+    assert abs(hi_rep["net_building"] - lo_rep["net_building"]) < 0.02, (lo_rep["net_building"], hi_rep["net_building"])
+
+    print(f"80. Scorecard echo disclosures: {len(actual_built_in)}/14 rows marked built_in ({', '.join(sorted(actual_built_in))}); "
+          f"paid_out 0.60->0.90 moves kept {hi_keep['kept']:.1%}->{lo_keep['kept']:.1%}, replaced 0.05->0.11 moves "
+          f"gross_building {lo_rep['gross_building']:.1%}->{hi_rep['gross_building']:.1%} (net {lo_rep['net_building']:.1%}->{hi_rep['net_building']:.1%}).")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -7259,4 +7299,5 @@ if __name__ == "__main__":
     check_stagflation_capitalization_risk()
     check_mergers_stagflation_alternation()
     check_excessive_sabotage_income_share()
-    print("All seventy-nine checks passed.")
+    check_scorecard_echo_disclosures()
+    print("All eighty checks passed.")

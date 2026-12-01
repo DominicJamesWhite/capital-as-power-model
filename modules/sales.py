@@ -189,8 +189,10 @@ from the national accounts of the United States for 1947 to 2019 (Bureau of Econ
     constant term the halves give 0.71 and 0.62). With firms' net investment of the year before added to the
     fit, 1961 to 2019, the payout moves by 0.02 for each unit built: firms do not pay out less
     in order to build. What firms kept, 0.25 of owners' income in the same accounts (0.20 to
-    0.29 in half of the years), is the result that this module publishes as `kept_part`, and
-    a test of the account, not a setting. In the accounts it is what others spent beyond what
+    0.29 in half of the years), is built into the account through `1 - paid_out` (setting
+    `paid_out` to 0.60, 0.75 and 0.90 gives 0.39, 0.29 and 0.14 kept on the scorecard), modified
+    only by payout smoothing, equipment-shortfall cuts and loss-making firms. In the accounts it
+    is what others spent beyond what
     they received: firms' keeping less their building moved with the government's borrowing
     (correlation 0.75 from year to year). The national accounts do not separate what owners save
     out of the income paid to them from the saving of wage earners; that part is measured from

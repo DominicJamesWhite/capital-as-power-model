@@ -129,7 +129,8 @@ def run(count=300_000, years=119, seed=0, modules=None, every=5, quiet=False, ov
             f = (lambda x: f"{x:.2f}") if t["unit"] == "number" else (lambda x: f"{x:.1%}")
             run = "not measured" if got["value"] is None else f(got["value"])
             us = "" if t["us"] is None else f"typical {f(t['us'])}, "
-            print(f"  {t['label']}: run {run}; US {us}{f(t['low'])} to {f(t['high'])} "
+            tag = " [partly from settings]" if t.get("built_in") else ""
+            print(f"  {t['label']}{tag}: run {run}; US {us}{f(t['low'])} to {f(t['high'])} "
                   f"({t.get('range', 'the middle half of the years')}, {t['span']})")
     if not quiet and m.history:
         print_figures(m)

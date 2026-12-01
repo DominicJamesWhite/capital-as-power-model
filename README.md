@@ -172,7 +172,7 @@ Only the first year of such a run is historical. Every later year is made by the
 
 Small runs are faster. A run has as many industries as give each about the 1,189 firms of the median US industry, and at least 40, grouped into their real two-digit NAICS sectors (`industries.py`), so a firm's share of its industry is the same at any number of firms. From fewer than about 50,000 firms a run has 40 industries, with fewer firms in each. Differential capitalization still grows with the number of firms by arithmetic, because the top 100 are a bigger part of a smaller run.
 
-At the end, a run prints how close it came to US data over its last 20 years: for example, what firms keep of owners' income, against 24 per cent in US data from 1960 to 2019. `scorecard.py` lists these tests and their sources. Add a test there and it appears in every run and in the workbench.
+At the end, a run prints comparisons with US data over its last 20 years: for example, what the government borrows of owners' income (against 26 per cent in US data from 1960 to 2019) or how many new firms survive five years (against 47 per cent). `scorecard.py` lists each comparison, its source, and whether a setting measured from the same data already builds part of the figure in. Add an entry there and it appears in every run and in the workbench.
 
 Last, a run prints the numbers each module publishes, such as the openness of the border or the part of employees in a union. It gives each number for the last year and as an average over the last 20 years. `modules.md` says under "What each module changes in the default run" what changes when each module is left out.
 
