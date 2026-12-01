@@ -544,6 +544,7 @@ class Transfer:
     tax_rate: object = None    # optional rate on post-change pre-tax corporate earnings, sized in Model.step
     press_total: float = None  # optional target repayment split at one rate across post-change wages and earnings (debt module)
     match_tax: str = None      # optional label of a firm tax transfer of the same module whose post-change total sets this amount
+    from_wealth: bool = False  # True when OWNERS pay in equity cash out of their money stock / wealth and receive new shares
 
     def __post_init__(self):
         if self.sale:
@@ -738,6 +739,7 @@ class Ledger:
         self.post_change_taxes = True    # statutory rates on firms' earnings apply to earnings after the year's changes
         self.balance_zero_sum = True     # zero_sum members of an overlap group leave each industry's total priced markup unchanged
         self.linear_squeeze = True       # True: a fall of the markup subtracts in full down to ROUNDING; False: earlier sqrt(m^2 + F^2) - F curve
+        self.allow_losses = True         # True: firms book negative earnings when costs or unsold goods exceed sales; False: clamp above zero
         # Components of earnings per employee. At the start the whole markup is the base markup.
         base = np.broadcast_to(np.asarray(epe, dtype=float), size) / self.shared["wage"]
         self.components = {BASE: base.copy()}
@@ -1037,8 +1039,9 @@ class Ledger:
             if attr in self.extra:
                 lead = lead + np.clip(self.extra[attr], 0.0, cap)
         lead = np.minimum(lead, cap)
-        base_sm = np.where(lead > 0.0, np.maximum((1.0 + sm) * np.exp(-lead) - 1.0, 1e-300), sm)
-        return np.maximum(base_sm / np.maximum(s_rel, 1e-300), 1e-300)
+        floor_mm = ROUNDING if self.allow_losses else 1e-300
+        base_sm = np.where(lead > 0.0, np.maximum((sm - np.expm1(lead)) * np.exp(-lead), floor_mm), sm)
+        return np.maximum(base_sm / np.maximum(s_rel, 1e-300), floor_mm)
 
     def other_income(self, only_outside_wages=False):
         """Other income per employee: the sum of the income components. With only_outside_wages,
@@ -1111,7 +1114,7 @@ class Ledger:
     def refresh(self):
         """Work out earnings per employee and the price from the wage and the components."""
         e = self.shared["wage"] * self.markup()
-        self.p = self.unit_cost() + e          # price = cost + earnings from the markup (chapter 16, equation 1)
+        self.p = self.unit_cost() + e   # price = cost + earnings from the markup (chapter 16, equation 1)
         self.e = e + self.other_income() if self.has_income() else e.copy()
 
     def __len__(self):
@@ -1128,8 +1131,23 @@ class Ledger:
         """The part of each firm's earnings that comes from its markup."""
         return self.n * (self.shared["wage"] * self.markup()) if self.has_income() else self.n * self.e
 
+    def expected_epe(self):
+        """Each firm's capitalized expected earnings per employee: `L.e` when at least `0.002 * wage` (or whenever
+        `allow_losses` is off), and a smooth positive turnaround valuation below that so loss-making firms have positive
+        equity worth (Banerjee and Hofmann 2020, Table 1 and Table A1)."""
+        if not self.allow_losses or not self.has_income():
+            return self.e
+        return _expected_epe(self.e, self.shared["wage"])
+
     def cap(self):
-        return self.n * self.e * self.h / (self.d * self.shared["nrr"])
+        return self.n * self.expected_epe() * self.h / (self.d * self.shared["nrr"])
+
+
+def _expected_epe(e, wage):
+    """Smooth positive capitalized expected earnings per employee from realized `e` and `wage`."""
+    e = np.asarray(e, dtype=float)
+    tau = 0.002 * float(wage)
+    return np.where(e >= tau, e, (tau * tau) / np.maximum(2.0 * tau - e, 1e-300))
 
 
 def top_positions(K, members, top):
@@ -1521,7 +1539,10 @@ class Model:
         changed the offending firms in this step."""
         L = self.L
         tests = [("employees that are negative or not finite", ~np.isfinite(L.n) | (L.n < 0)),
-                 ("earnings per employee that are negative or not finite", ~np.isfinite(L.e) | (L.e < 0)),
+                 ("earnings per employee that are not finite" if L.allow_losses
+                  else "earnings per employee that are negative or not finite",
+                  ~np.isfinite(L.e) if L.allow_losses else (~np.isfinite(L.e) | (L.e < 0))),
+                 ("a price that is not finite or not positive", ~np.isfinite(L.p) | (L.p <= 0)),
                  ("hype that is not finite or not positive", ~np.isfinite(L.h) | (L.h <= 0)),
                  ("risk that is not finite or not positive", ~np.isfinite(L.d) | (L.d <= 0))]
         if L.has_costs():
@@ -1968,6 +1989,8 @@ class Model:
         L = self.L
         opening = self._open_books()
         changes = []
+        if hasattr(L, "_raw_zero_sum"):
+            L._raw_zero_sum.clear()
         for m in self.modules:          # each module has its own random stream, so listing order cannot matter
             for c in m.propose(L, self.streams[m.name]):
                 if isinstance(c, (SetComponent, ScaleComponent, MoveMarkup)):
@@ -1995,6 +2018,9 @@ class Model:
                 elif isinstance(c, (Transfer, GovernmentGap, WriteOff, Exchange)):
                     if c.source != m.name:
                         raise LedgerError(f"module '{m.name}' proposed a transfer under the name '{c.source}'")
+                    if isinstance(c, Transfer) and c.from_wealth and (c.payer != OWNERS or not c.sale):
+                        raise LedgerError(f"module '{m.name}' set from_wealth on '{c.label}', which is allowed only "
+                                          f"for a sale paid by OWNERS")
                     if isinstance(c, WriteOff):
                         if c.holder not in (OWNERS, HOLDERS) and c.holder not in L.parties:
                             raise LedgerError(f"module '{m.name}' wrote off debt held by '{c.holder}', which is neither "
@@ -2347,23 +2373,44 @@ class Model:
             # The change in ln M is the change in ln wage, plus that of each multiplying component, plus
             # that of each group.
             with np.errstate(divide="ignore", invalid="ignore"):
+                dw_tau = None
                 if L.has_income():
-                    lm_e = _logmean(L.e, e0)
-                    weight = _logmean(w1 * L.markup(), w0 * m0) / lm_e
+                    M0_v, M1_v = w0 * m0, w1 * L.markup()
+                    tau0, tau1 = 0.002 * w0, 0.002 * w1
+                    if L.allow_losses and ((e0 < tau0) | (e0 < tau1) | (L.e < tau1)).any():
+                        ec0 = _expected_epe(e0, w0)
+                        ec_mid = _expected_epe(e0, w1) if w1 != w0 else ec0
+                        ec1 = _expected_epe(L.e, w1)
+                        if w1 != w0:
+                            dw_tau = np.log(ec_mid / ec0)
+                        both_hi = (L.e >= tau1) & (e0 >= tau1)
+                        both_lo = (L.e <= tau1) & (e0 <= tau1)
+                        de = L.e - e0
+                        far = np.abs(de) > 1e-12 * tau1
+                        sec = np.where(both_hi, 1.0,
+                              np.where(both_lo, (tau1 * tau1) / ((2.0 * tau1 - L.e) * (2.0 * tau1 - e0)),
+                              np.where(far, (ec1 - ec_mid) / np.where(far, de, 1.0), 1.0)))
+                        inv_lm_e = sec / _logmean(ec1, ec_mid)
+                        weight = _logmean(M1_v, M0_v) * inv_lm_e
+                    else:
+                        lm_e = _logmean(L.e, e0)
+                        weight = _logmean(M1_v, M0_v) / lm_e
+                        inv_lm_e = 1.0 / lm_e
                 else:
-                    lm_e, weight = None, 1.0
+                    inv_lm_e, weight = None, 1.0
                 if w1 != w0:
                     sources = sorted({c.source for c in wage_sets})
+                    w_term = weight * np.full(count, np.log(w1 / w0)) + (0.0 if dw_tau is None else dw_tau)
                     for s in sources:
                         touch(s, np.ones(count, dtype=bool))
-                        add_log(s, weight * np.full(count, np.log(w1 / w0)) / len(sources))
+                        add_log(s, w_term / len(sources))
                 groups = {}
                 for name in sorted(old):
                     c = L.info[name]
                     if c.kind == "cost":          # a cost enters the price and not the earnings: nothing to divide
                         continue
                     if c.kind == "income":
-                        add_log(c.owner, (L.components[name] - old[name]) / lm_e)
+                        add_log(c.owner, (L.components[name] - old[name]) * inv_lm_e)
                     elif c.group is None:
                         add_log(c.owner, weight * np.log(L.components[name] / old[name]))
                     else:
@@ -3113,10 +3160,12 @@ class Model:
             # of sales), so owners do not pay with it.
             lendable = sum(row["paid"] for row in rows if row["t"].sale and row["ask"] is not None and row["parts"] is None
                            and row["t"].receiver == OWNERS and row["paid"] is not None)
+            ord_owed = [row for row in owed if not row["t"].from_wealth]
+            wealth_owed = [row for row in owed if row["t"].from_wealth]
             has = max(received[OWNERS] - lendable, 0.0)
-            asked = sum(row["asked"] for row in owed)
+            asked = sum(row["asked"] for row in ord_owed)
             able_o = min(1.0, has / asked) if asked > 0 else 1.0
-            for row in owed:
+            for row in ord_owed:
                 give(row, row["asked"] * able_o)
                 rest = row["asked"] - row["paid"]
                 row["in_shares"] = rest if row["t"].if_short == "shares" else 0.0
@@ -3124,6 +3173,22 @@ class Model:
                     t = row["t"]
                     swaps.append(Exchange(t.label, payer=OWNERS, receiver=t.receiver if row["parts"] is None else row["parts"],
                                           source=t.source, value=float(rest)))
+            if wealth_owed:
+                # Equity paid in by owners to cover firm losses draws on `owners_money` when money stocks are tracked
+                # (leaving half free for non-bank debt rollovers), or on owners' accumulated wealth when not tracked.
+                asked_w = sum(row["asked"] for row in wealth_owed)
+                if L.accounts.get("money_stocks_on", 0.0) > 0:
+                    rem_ord = max(has - sum(row["paid"] for row in ord_owed), 0.0)
+                    has_w = 0.5 * max(float(L.accounts.get("owners_money", 0.0)), 0.0) + rem_ord
+                    able_w = min(1.0, has_w / asked_w) if asked_w > 0 else 1.0
+                else:
+                    able_w = 1.0
+                for row in wealth_owed:
+                    give(row, row["asked"] * able_w)
+                    row["in_shares"] = 0.0
+                    if row["paid"] > 0 and row["parts"] is not None:
+                        t = row["t"]
+                        swaps.append(Exchange(t.label, payer=row["share"], receiver=OWNERS, source=t.source))
         self.owner_swaps = swaps
         # 5. parties that hold money buy out of what they still hold, after the owners of firms have paid. An agency
         # still pays only out of what it held at the start of the year.
@@ -3221,6 +3286,13 @@ class Model:
             r = L.markup_from(other_comps)
             w = np.where(closing, 0.0, np.maximum(L.n * r, 0.0))
             pos = w > 0.0
+            raw_zs = getattr(L, "_raw_zero_sum", None) if L.allow_losses else None
+            if raw_zs:
+                for m in zs_names:
+                    if m in raw_zs and raw_zs[m].shape == L.components[m].shape:
+                        if m not in old:
+                            old[m] = L.components[m].copy()
+                        L.components[m] = raw_zs[m].copy()
             fixed_vals = [L.components[m] for m in fixed_names]
             zs_vals = [L.components[m] for m in zs_names]
             P = group_value(fixed_vals, part, do) if fixed_vals else np.ones(count)
@@ -3559,8 +3631,9 @@ class Model:
         if t.size == 0:
             return
         nrr, wage = L.shared["nrr"], L.shared["wage"]
-        K, E = L.cap(), L.earnings()
-        EH = E * L.h
+        K = L.cap()
+        EC = L.n * L.expected_epe() if L.allow_losses else L.earnings()
+        EH = EC * L.h
         ME = L.markup_earnings()
         ub = np.unique(b)
 
@@ -3569,7 +3642,7 @@ class Model:
             np.add.at(total, b, part[t])
             return total
 
-        K_sum, E_sum, EH_sum, n_sum, ME_sum = (summed(x) for x in (K, E, EH, L.n, ME))
+        K_sum, EC_sum, EH_sum, n_sum, ME_sum = (summed(x) for x in (K, EC, EH, L.n, ME))
         for name in sorted(L.components):
             info = L.info[name]
             if name == BASE:
@@ -3587,7 +3660,8 @@ class Model:
         else:
             L.e[ub] = wage * L.markup()[ub]
         L.p[ub] = (L.unit_cost() + wage * L.markup())[ub]
-        L.h[ub] = EH_sum[ub] / E_sum[ub]
+        ec_after = L.n[ub] * L.expected_epe()[ub] if L.allow_losses else EC_sum[ub]
+        L.h[ub] = EH_sum[ub] / ec_after
         L.d[ub] = np.maximum(EH_sum[ub] / (nrr * K_sum[ub]) * c.risk_factor, 1.0)
         remove[t] = True
 

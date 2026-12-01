@@ -232,7 +232,7 @@ class Greenfield:
                    Scale("employees", 1 + kept / n, self.name)]
         if count.sum():
             n_j = np.maximum(np.bincount(ind, n, k), 1e-12)
-            EH = L.earnings() * L.h
+            EH = (L.n * L.expected_epe() if L.allow_losses else L.earnings()) * L.h
             total = int(count.sum())
             # A new firm starts with its industry's unconcerted market-wide markup plus `newcomer_share` of the
             # industry's firm-specific multiplying advantages, and with no hold-on-buyers premium or other income.

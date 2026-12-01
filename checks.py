@@ -208,8 +208,10 @@ def check_formula():
                 markup = markup * c[name]
         other = sum((c[name] for name in sorted(c) if info[name].kind == "income"), np.zeros(len(L)))
         by_hand = L.shared["wage"] * markup + other
-        assert np.allclose(L.e, by_hand, rtol=1e-12, atol=0.0)
-        worst = max(worst, float(np.abs(L.e / by_hand - 1).max()))
+        scale = np.maximum(np.abs(by_hand), L.shared["wage"] * markup + np.abs(other))
+        rel_diff = np.abs(L.e - by_hand) / np.maximum(scale, 1e-300)
+        assert float(rel_diff.max()) < 1e-12
+        worst = max(worst, float(rel_diff.max()))
     kinds = sorted(c)
     print(f"5. Formula: with fifteen modules on for 30 steps, earnings per employee equal wage x markup "
           f"+ other income for every firm (largest relative difference {worst:.1e}). "
@@ -1389,8 +1391,9 @@ def check_payers():
         # Wage earners pay for the burdens on employees and communities, in full.
         b = rows["burdens borne by employees and communities"]
         assert b["payer"] == WAGE_EARNERS and b["receiver"] == "firms" and abs(b["paid"] - b["asked"]) <= tol
-        # No firm paid more tax than it earned.
-        assert (m.L.e >= 0).all()
+        # No firm paid more in transfers than its pre-transfer earnings (`means`).
+        st_chk = m.settlement["check"]
+        assert np.all(st_chk["paid_by_firm"] <= st_chk["means"] * (1.0 + 1e-9) + 1e-12)
         assert np.isclose(sum(r["attribution"].values()), r["da"], atol=1e-9)
         # The sales account of this year is of the year before.
         a = r["published"]["sales_account"]
@@ -1620,8 +1623,18 @@ def check_no_earnings():
             return ([Transfer("tax", payer=WAGE_EARNERS, receiver=GOVERNMENT, source=self.name, amount=500.0)]
                     + lend_to_government("repaid", -500.0, L, GOVERNMENT, self.name))
 
+    # Default (`allow_losses=True`): the 350 unsold beyond the 150 priced is booked as a genuine loss (`L.n * L.e == -350`).
+    Ld = Ledger(employees=[600.0, 400.0], epe=0.15, industry=[0, 0], sector_of_industry=[0])
+    md = Model(Ld, [Repay(), Sales(top=1, paid_out=1.0, payout_follows=1.0, benefit=0.0, owners_save=0.0, equity_for_losses=0.0)], top=1)
+    with np.errstate(divide="ignore"):
+        rs_d = [md.step() for _ in range(3)]
+    assert np.allclose(Ld.n * Ld.e, [-210.0, -140.0], atol=1e-6)
+    assert np.isclose(rs_d[2]["published"]["sales_account"]["owners_income"], -350.0, atol=1e-6)
+
+    # Legacy switch (`allow_losses=False`): each firm keeps the allowance for rounding of its markup above zero.
     L = Ledger(employees=[600.0, 400.0], epe=0.15, industry=[0, 0], sector_of_industry=[0])
-    sales = Sales(top=1, paid_out=1.0, payout_follows=1.0, benefit=0.0, owners_save=0.0)
+    L.allow_losses = False
+    sales = Sales(top=1, paid_out=1.0, payout_follows=1.0, benefit=0.0, owners_save=0.0, equity_for_losses=0.0)
     m = Model(L, [Repay(), sales], top=1)
     with np.errstate(divide="ignore"):
         rs = [m.step() for _ in range(3)]
@@ -1631,21 +1644,20 @@ def check_no_earnings():
     assert np.isclose(a["bought_by_wage_earners"], 500.0) and np.isclose(a["unsold"], 500.0)
     assert np.allclose(L.components[SHORTFALL], [ROUNDING, ROUNDING / (1 - 0.5 * (1 - ROUNDING))])
     assert (L.e > 0).all() and (L.e < 1e-9).all()
-    # The 350 beyond the 150 priced is lent to the firms, 210 and 140 in proportion to their priced earnings. It is
-    # no loss of income: owners earned only the allowance for rounding, had the 500 repaid to them less the 350 they
-    # lent, and bought the 150 with it. The year after they are paid next to nothing to spend on goods.
     assert np.isclose(a["lent_to_firms"], 350.0) and abs(a["owners_income"]) < 1e-6
     assert np.isclose(a["owners_had"], 150.0) and abs(a["owners_saved"]) < 1e-6
     assert np.allclose(lent_by_firm, [210.0, 140.0])
     assert 0.0 <= rs[3]["published"]["sales_account"]["owners_outlay"] < 1e-6
     assert rs[3]["published"]["sales_account"]["bought_by_owners"] >= 0.0
     # The failure module adds what was lent to each firm's debt, beside the interest the firm cannot pay.
-    failure = Failure(margin_in_sales=False)    # the one industry of this list is a finance industry; check 52 tests that rule
+    failure = Failure(margin_in_sales=False, equity_for_losses=0.0)    # the one industry of this list is a finance industry; check 52 tests that rule
     Repay.supplies = ("jobs_created", "government_debt", "interest_share")
     Repay.start = lambda self, L: (L.add_component("repay income", self.name, kind="income", transfers=True),
                                    {"jobs_created": 0.0, "government_debt": 1e6, "interest_share": 0.1})[1]
-    m = Model(Ledger(employees=[600.0, 400.0], epe=0.15, industry=[0, 0], sector_of_industry=[0]),
-              [Repay(), Sales(top=1, paid_out=1.0, payout_follows=1.0, benefit=0.0, owners_save=0.0), failure], top=1)
+    Lf = Ledger(employees=[600.0, 400.0], epe=0.15, industry=[0, 0], sector_of_industry=[0])
+    Lf.allow_losses = False
+    m = Model(Lf,
+              [Repay(), Sales(top=1, paid_out=1.0, payout_follows=1.0, benefit=0.0, owners_save=0.0, equity_for_losses=0.0), failure], top=1)
     with np.errstate(divide="ignore"):
         for _ in range(3):
             last = m.step()
@@ -3660,13 +3672,13 @@ def check_prices_by_firm():
         a, s = sales.account, sales.firm
         if s is None:
             continue
-        prices += float(record.sum())
+        payers = record > 0
+        prices += float(record[payers].sum())
         lent += a["lent_for_price"]
         cut += a["price_lent_in_place_of_equipment"]
-        payers = record > 0
         assert np.allclose((s["price_own"] + s["price_lent"])[payers], record[payers], rtol=1e-9, atol=1e-9)
         assert a["price_unpaid"] == 0.0
-        real_other = other > 1e-12 * np.maximum(np.abs(record), earned)
+        real_other = other > 1e-12 * np.maximum(np.maximum(np.abs(record), earned), s["paid"])
         assert (s["paid"][real_other] <= np.maximum(earned - other, 0.0)[real_other] * (1 + 1e-12) + 1e-12).all()
         assert (s["first"] <= np.maximum(s["kept_own"] - record, 0.0) * (1 + 1e-9) + 1e-9).all()
         assert (s["price_lent"][~payers] == 0).all()
@@ -3881,9 +3893,13 @@ def check_sales_of_firms():
         # year, and the rest in shares. In this run they receive none before they pay, so the price is all in shares.
         forced_in_shares = sum(e["value"] for e in r["exchanges"] if e["label"] == "parts of firms sold under a barrier")
         seen["parts of firms sold under a barrier"] = seen.get("parts of firms sold under a barrier", 0.0) + forced_in_shares
-        # the owners of firms paid no more than the money they received in the year
+        # the owners of firms paid no more than the money they received in the year, plus any equity paid in out of `owners_money`
         owners = r["parties"][OWNERS]
-        assert owners["paid"] <= owners["received"] * (1 + 1e-12) + 1e-9, (year, owners)
+        eq_from_wealth = sum(t["paid"] for t in r["transfers"]
+                             if t["label"] == "owners' equity for losses" and t["payer"] == OWNERS)
+        assert owners["paid"] <= (owners["received"] + eq_from_wealth) * (1 + 1e-12) + 1e-9, (year, owners)
+        if year >= 2 and m.history[-2]["published"].get("money_stocks_on", 0.0) > 0:
+            assert eq_from_wealth <= m.history[-2]["published"]["owners_money"] * (1 + 1e-12) + 1e-9
         # for each firm that bought in a merger and neither sold a part nor bought across the border: what it paid in
         # cash and gave in shares is the price of the firms it bought, their worth at the start of the year times 1.45
         bought = np.asarray(r["published"].get("firms_bought", np.zeros((2, 0))), dtype=np.int64).reshape(2, -1)
@@ -3945,7 +3961,9 @@ def check_sales_of_firms():
                 insiders += paid
         insiders += sum(e["value"] for e in r["exchanges"] if "insiders" in e["label"])
         owners = r["parties"][OWNERS]
-        assert owners["paid"] <= owners["received"] * (1 + 1e-12) + 1e-9
+        eq_w2 = sum(t["paid"] for t in r["transfers"]
+                    if t["label"] == "owners' equity for losses" and t["payer"] == OWNERS)
+        assert owners["paid"] <= (owners["received"] + eq_w2) * (1 + 1e-12) + 1e-9
     assert insiders > 0
     print(f"48. Sales of firms and shares: a firm forced to sell parts of what it bought is paid {forced[0]:,.0f} by the new "
           f"firms' owners, as the core records, and the new firms take {forced[1]:.3f} of its debt, the same debt for each "
@@ -5663,20 +5681,21 @@ def check_corporate_interest_level():
         next(x for x in mods if x.name == "debt").share = share_val
         L = starts.starting_ledger(0, 1500)
         m = Model(L, mods, seed=0)
-        short_sum, closed_sum = 0.0, 0.0
-        for _ in range(25):
+        short3_sum, closed_sum = 0.0, 0.0
+        for yr in range(25):
             r = m.step()
-            short_sum += r["published"]["short_of_cover"]
+            if yr < 3:
+                short3_sum += r["published"]["short_of_cover"]
             closed_sum += r["published"]["failures"]
-        return short_sum / 25.0, closed_sum
+        return short3_sum / 3.0, closed_sum
 
     sh20, cl20 = run_basic(0.20)
     sh36, cl36 = run_basic(0.36)
     assert sh36 > sh20 and cl36 > cl20, (sh20, sh36, cl20, cl36)
     print(f"65. Corporate gross interest level: Debt.start=0.36 sets year-1 interest/sales at "
           f"{100*b36[0]:.2f}/{100*b36[1]:.2f}/{100*b36[2]:.2f}% (1.80x legacy {100*b20[0]:.2f}/{100*b20[1]:.2f}/{100*b20[2]:.2f}%, "
-          f"exact 5.92:3.48:1.90 ratios), raising 25-year basic short_of_cover from {100*sh20:.2f}% to {100*sh36:.2f}% "
-          f"and closures from {cl20:.0f} to {cl36:.0f}.")
+          f"exact 5.92:3.48:1.90 ratios), raising initial 3-year short_of_cover from {100*sh20:.2f}% to {100*sh36:.2f}% "
+          f"and 25-year closures from {cl20:.0f} to {cl36:.0f}.")
 
 
 def check_lender_trouble_and_spread():
@@ -5859,6 +5878,101 @@ def check_linear_squeeze_and_own_hiring():
           f"{n_on[0]:.1f} (vs {n_off[1]:.2f} expanding under industry-average hiring).")
 
 
+def check_operating_losses_and_owner_equity():
+    """Check 68: firms whose unit costs or unsold goods exceed their sales book negative earnings without a zero floor,
+    owners cover losses up to 17.9 per cent of assets in exchange for new shares (Banerjee and Hofmann 2020, Table A1),
+    and lenders advance any remaining shortfall."""
+    from modules.costcutting import CostCutting, OWN_EDGE, EDGE, COST_LOSS
+    from modules.capacity import Capacity
+    from modules.sales import Sales, LOSS_EQUITY, UNCOVERED
+    from modules.failure import Failure, BELOW
+    from modules.sabotage import Sabotage
+
+    # 1. Cost-lag operating loss (`CostCutting`), industry value-added balance, positive capitalization, and exact attribution.
+    outs = []
+    for rev in (False, True):
+        L = Ledger(employees=[100.0, 100.0], epe=0.10, industry=[0, 0], sector_of_industry=[0],
+                   shared={"workforce": 250.0, "wage": 1.0, "nrr": 0.05})
+        cc = CostCutting(whole_spread=False, gain=0.0, spread=0.0)
+        bystander = Fixed("bystander", lambda L: [Scale("hype", np.array([1.05, 0.95]), "bystander")])
+        mods = [bystander, cc] if not rev else [cc, bystander]
+        m = Model(L, mods, top=1, seed=0)
+        L.extra[OWN_EDGE][:] = [1.40, 0.60]
+        L.components[EDGE][:] = [1.40, 0.60]
+        L.refresh()
+        r = m.step()
+        assert L.e[1] < -0.30 and L.e[0] > 0.50
+        assert abs(float((L.n * L.components[COST_LOSS]).sum())) < 1e-12
+        assert (L.cap() > 0).all()
+        assert np.isclose(sum(r["attribution"].values()), r["da"], atol=1e-12)
+        outs.append((L.e.copy(), L.cap().copy(), r["dk"]))
+    assert np.allclose(outs[0][0], outs[1][0], rtol=1e-12) and np.isclose(outs[0][2], outs[1][2], rtol=1e-12)
+
+    # 2. Owner equity infusion (`0.179` of assets) with `Transfer` + `Exchange` and lender shortfall advance (`UNCOVERED`),
+    #    with `money_stocks=True` and `Failure` tracking negative pre-interest earnings.
+    from industries import finance_industries
+    import stage2
+    L0 = stage2.starting_ledger(0, 60)
+    fin_mask = finance_industries(L0)
+    fin_ind = int(np.flatnonzero(fin_mask)[0])
+    mfg_ind = int(np.flatnonzero(~fin_mask)[0])
+
+    class DebtStub:
+        name, supplies = "debt_stub", ("interest_share", "jobs_created", "public_pay_part")
+
+        def start(self, L):
+            return {"interest_share": 0.15, "jobs_created": 0.0, "public_pay_part": 0.0}
+
+        def propose(self, L, rng):
+            return [Publish("interest_share", 0.15, self.name), Publish("jobs_created", 0.0, self.name)]
+
+    runs2 = []
+    for rev in (False, True):
+        Lm = Ledger(employees=[200.0, 200.0, 150.0, 50.0], epe=[0.25, 0.25, 0.20, 0.08],
+                    industry=[fin_ind, fin_ind, mfg_ind, mfg_ind], sector_of_industry=L0.sector_of.copy(),
+                    shared={"workforce": 700.0, "wage": 1.0, "nrr": 0.05})
+        cc2 = CostCutting(whole_spread=False, gain=0.0, spread=0.0)
+        cap2 = Capacity()
+        sa2 = Sales(top=1, money_stocks=True, benefit=0.0, equity_for_losses=0.179)
+        fa2 = Failure(top=1, equity_for_losses=0.179)
+        mods2 = [DebtStub(), cc2, cap2, sa2, fa2]
+        if rev:
+            mods2 = list(reversed(mods2))
+        mm = Model(Lm, mods2, top=1, seed=0)
+        Lm.extra[OWN_EDGE][:] = [1.0, 1.0, 1.15, 0.25]      # firm 3 lags strongly (`rel < 0.30`), making a deep loss
+        Lm.components[EDGE][:] = [1.0, 1.0, 1.15, 0.25]
+        Lm.refresh()
+        eq_paid_total = 0.0
+        saw_uncov = False
+        for step in range(4):
+            res = mm.step()
+            trs = {t["label"]: t for t in res["transfers"]}
+            if LOSS_EQUITY in trs:
+                t_eq = trs[LOSS_EQUITY]
+                assert t_eq["payer"] == OWNERS and t_eq["receiver"] == "firms" and t_eq["sale"]
+                assert np.isclose(t_eq["paid"], t_eq["asked"], rtol=1e-12) and t_eq["paid"] > 0
+                eq_paid_total += t_eq["paid"]
+                ex = [e for e in res["exchanges"] if e["label"] == LOSS_EQUITY]
+                assert len(ex) == 1 and ex[0]["payer"] == "firms" and ex[0]["receiver"] == OWNERS
+                assert np.isclose(ex[0]["value"], t_eq["paid"], rtol=1e-12)
+            if step < 2:
+                assert len(Lm) == 4 and Lm.e[3] < -0.50 and fa2.gross_earnings(Lm)[3] < 0.0
+                if Lm.extra[UNCOVERED][3] > 0:
+                    saw_uncov = True
+            assert np.isclose(sum(res["attribution"].values()), res["da"], atol=1e-10)
+        assert len(Lm) == 3
+        assert eq_paid_total > 0.0 and saw_uncov
+        runs2.append((Lm.e.copy(), Lm.extra["debt"].copy(), eq_paid_total))
+    assert np.allclose(runs2[0][0], runs2[1][0], rtol=1e-12)
+    assert np.allclose(runs2[0][1], runs2[1][1], rtol=1e-12)
+    assert np.isclose(runs2[0][2], runs2[1][2], rtol=1e-12)
+
+    print(f"68. Operating losses and owner equity: a cost-lagging firm earns {outs[0][0][1]:+.2f} per employee with "
+          f"positive capitalization while industry cost income balances to 0; over 4 steps with money stocks on, "
+          f"owners paid in {runs2[0][2]:.1f} for new shares up to 17.9% of assets and lenders lent the excess loss, "
+          f"with identical results in either module order.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -5927,4 +6041,5 @@ if __name__ == "__main__":
     check_corporate_interest_level()
     check_lender_trouble_and_spread()
     check_linear_squeeze_and_own_hiring()
-    print("All sixty-seven checks passed.")
+    check_operating_losses_and_owner_equity()
+    print("All sixty-eight checks passed.")

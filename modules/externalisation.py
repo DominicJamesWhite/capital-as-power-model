@@ -270,7 +270,7 @@ class Externalisation:
         # Returns cannot take away more than a set part of earnings per employee in one year.
         own = L.components[INCOME] + L.components[PAID]
         whole = sum(new_x.values()) * wage
-        income = np.maximum(whole, own - self.deepest_cut * e)
+        income = whole if L.allow_losses else np.maximum(whole, own - self.deepest_cut * np.maximum(e, 0.0))
         # Part 4a: wage earners pay, in money, for the burdens that employees and communities bear. What
         # falls on later years is paid by nobody yet: it stays an entry in the firm's accounts.
         borne = (new_x["employees"] + new_x["communities"]) * wage
@@ -278,8 +278,9 @@ class Externalisation:
         income = np.maximum(income - paid, 0.0)
 
         # Parts 5 to 7: risk.
+        e_ref = L.expected_epe() if L.allow_losses else e
         new_mark = 1.0 + (mark - 1.0) * (1.0 - self.calm)
-        new_mark = new_mark * (1.0 + self.return_risk * np.minimum(loss_people / e, self.deepest_cut))
+        new_mark = new_mark * (1.0 + self.return_risk * np.minimum(loss_people / np.maximum(e_ref, 1e-300), self.deepest_cut))
         new_mark = np.where(struck, new_mark * self.strike_risk, new_mark)
 
         changes = [SetComponent(INCOME, income, self.name),

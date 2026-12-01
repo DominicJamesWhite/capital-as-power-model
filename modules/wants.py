@@ -291,6 +291,9 @@ class Wants:
         # others lose, and no firm can lose more than a part of its own markup.
         raw = np.exp(x)
         premium = raw * (np.bincount(ind, n * rest, k) / np.maximum(np.bincount(ind, n * rest * raw, k), 1e-300))[ind]
+        if L.allow_losses and L.balance_zero_sum:
+            L._raw_zero_sum = getattr(L, "_raw_zero_sum", {})
+            L._raw_zero_sum[PREMIUM] = raw
 
         # part 6: the industry's average outlay is a cost in its price, for each employee and counted in wages
         outlay = np.where(n_j > 0, M * avg_part, 0.0)

@@ -180,9 +180,11 @@ class Fear:
         measured = NOTHING
         if len(self.price) > self.window:
             dp = np.diff(np.log(self.price[-self.window - 1:]))
-            de = np.diff(np.log(self.earnings[-self.window - 1:]))
-            if dp.std() > 1e-12 and de.std() > 1e-12:
-                measured = float(np.corrcoef(dp, de)[0, 1])
+            e_win = np.asarray(self.earnings[-self.window - 1:], dtype=float)
+            if np.all(e_win > 0):
+                de = np.diff(np.log(e_win))
+                if dp.std() > 1e-12 and de.std() > 1e-12:
+                    measured = float(np.corrcoef(dp, de)[0, 1])
 
         # part 5: fear rises in a straight line from the mean to the ceiling
         fear = float(np.clip((distance - self.calm) / (self.ceiling - self.calm), 0.0, 1.0)) * self.link

@@ -225,7 +225,7 @@ class RiskShaping:
         count = len(L)
         top = top_positions(K, np.arange(count), self.top)          # a readout only
         everyone = np.arange(count)
-        EH = L.earnings() * L.h
+        EH = (L.n * L.expected_epe() if L.allow_losses else L.earnings()) * L.h
 
         # part 1: each firm's tie, the larger of its share of its industry's employees and its part of its industry's lending
         k = L.sector_of.size

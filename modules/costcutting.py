@@ -9,14 +9,15 @@ therefore does less for the largest firms. Cost cutting lets dominant capital "m
 it", and the module exists to show that.
 
 The book gives no size for the draws and no speed for the spread. Both are unsourced. They are taken from a
-study outside the tradition that measures something else: a plant's sales for each unit of all its inputs, where
-the model spreads earnings for each employee (see modules.md). Syverson, "What determines productivity?" (2011): within industries "the average difference in
-logged total factor productivity (TFP) between an industry's 90th and 10th percentile plants is 0.651", and
-the yearly persistence is "on the order of 0.6 to 0.8". In terms of power: for the same people and equipment one
-firm obtains almost twice what a neighbour obtains, and the difference fades as methods spread. The draws
-are sized each year so that all the firms of an industry, large and small together, lie that far apart once
-the drift back has acted. They are also what sets a firm
-behind its neighbours, so that some firms come to owe more than they are worth (see the failure module).
+study outside the tradition that measures a plant's sales or value added for each unit of its inputs: Syverson,
+"What determines productivity?" (2011), finds that within industries "the average difference in logged total factor
+productivity (TFP) between an industry's 90th and 10th percentile plants is 0.651", and the yearly persistence is
+"on the order of 0.6 to 0.8". In terms of power: for the same people and equipment one firm obtains almost twice
+what a neighbour obtains, and the difference fades as methods spread. The draws are sized each year so that all the
+firms of an industry, large and small together, lie that far apart once the drift back has acted. With `L.allow_losses`
+on, the relative productivity `s / level` acts on the wage part of value added (`wage * own_pay * (rel - 1)`) as well
+as on the markup (`EDGE`), balancing to zero across each industry's payroll while letting lagging firms suffer genuine
+operating losses when their unit costs exceed their sales (see the failure and sales modules).
 
 The module owns one markup component, the cost-cutting edge, and tracks each firm's standing cost
 advantage (before the core's netting of opposite moves) in its own attribute. The drift back acts
@@ -82,6 +83,10 @@ CUT = "plant for a cost cut"
 # Each firm's standing cost advantage from past draws and copying, kept apart from Model._net so that netting
 # opposite moves in the markup record never changes the drift back. An attribute.
 OWN_EDGE = "standing cost edge"
+
+# Operating loss per employee (negative or zero, in money per employee) when a firm's value-added productivity
+# lags behind its industry's methods (`s / level < 1`, Syverson 2004/2011) so its costs exceed its sales.
+COST_LOSS = "cost lag beyond markup"
 
 
 def normal_below(z):
@@ -151,6 +156,7 @@ class CostCutting:
     def start(self, L):
         L.add_component(EDGE, self.name, market_wide=False)
         L.add_component(COST, self.name, kind="cost")
+        L.add_component(COST_LOSS, self.name, kind="income")
         L.add_attribute(CUT, 0.0, 0.0, adds=True, owner=self.name)
         L.add_attribute(OWN_EDGE, 1.0, 1.0, owner=self.name)
         self._prev_s = None
@@ -250,4 +256,12 @@ class CostCutting:
             self._prev_s = s_next.copy()
             self._prev_w = (L.n * np.maximum(priced, 1e-30)).copy()
             tail.append(SetAttribute(OWN_EDGE, s_next, self.name))
+            if L.allow_losses:
+                w_va = L.n * pay_base
+                lvl_next = np.bincount(L.ind, w_va * s_next, k) / np.maximum(np.bincount(L.ind, w_va, k), 1e-12)
+                rel = np.where(lvl_next[L.ind] > 0, s_next / np.maximum(lvl_next[L.ind], 1e-300), 1.0)
+                cost_va = L.shared["wage"] * pay_base * (rel - 1.0)
+                tail.append(SetComponent(COST_LOSS, cost_va, self.name))
+            elif np.any(L.components[COST_LOSS] != 0.0):
+                tail.append(SetComponent(COST_LOSS, 0.0, self.name))
         return moves + tail

@@ -436,7 +436,7 @@ they are not among the goods offered; their pay is counted with what wage earner
 import numpy as np
 from core import (ScaleComponent, SetComponent, SetAttribute, Publish, Transfer, top_positions, concert_of, lend_to_government,
                   WAGE_EARNERS, GOVERNMENT, OWNERS, RETIRED, ROUNDING, PAID_AS_PRICE, PAID_FOR_FIRMS,
-                  FIRM_NET_CASH, PAID_TO_OWNERS)
+                  FIRM_NET_CASH, PAID_TO_OWNERS, HELD)
 from industries import buyer_mix, finance_industries
 from modules.capacity import plant_held, cuts_held, cuts_ordered, startup_jobs_ordered
 
@@ -471,6 +471,9 @@ BENEFIT_LENT = "lent to the government for pay to people out of work"   # below 
 # for, in money. It is above 0 only in a year in which buyers did not even pay back the wage bill.
 # The failure module adds it to the firm's debt.
 UNCOVERED = "lent for a loss beyond earnings"
+LOSS_BEYOND = "unsold goods beyond markup"             # income component (negative or 0) when unsold goods exceed markup earnings
+LOSS_EQUITY = "owners' equity for losses"              # new money owners pay into loss-making firms in exchange for new shares
+LAST_LOSS_EQ = "equity paid in for losses last year"   # tracks `LOSS_EQUITY` received last step so `_reckon_money` does not count it twice
 
 # Attributes for the account firm by firm (`by_firm`, with the capacity module on):
 PAYOUT = "payout"                       # what the firm pays out to its owners in a year when it pays, in years of the wage
@@ -525,7 +528,7 @@ class Sales:
                 "deficit_part", "benefit_paid", "accumulation_differential", "accumulation_share", "crisis_of_capital",
                 "plant_unpaid", "payers_part", "plant_lent_part", "plant_debt_part", "sales_growth_top_percent",
                 "sales_growth_rest", "sales_growth_spread", "money_stocks_on", "firms_money", "owners_money",
-                "wage_earners_money", "deposits_created", "deposits_repaid")
+                "wage_earners_money", "deposits_created", "deposits_repaid", "equity_for_losses_paid")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "unsold": ("Unsold part", "share", "Part of the value that firms offered last year that nobody bought."),
         "sold_part": ("Priced earnings received", "share", "Part of the earnings that firms priced for last year that owners received."),
@@ -549,6 +552,7 @@ class Sales:
         "wage_earners_money": ("Money held by wage earners", "number", "Transaction balances and unspent money held by wage earners at the end of last year."),
         "deposits_created": ("Bank deposits created", "number", "New bank deposits created by loans to firms and households last year."),
         "deposits_repaid": ("Bank deposits repaid", "number", "Bank deposits extinguished by loan principal repayments last year."),
+        "equity_for_losses_paid": ("Owners' equity paid in for losses", "share", "New money that owners paid into loss-making firms for new shares, as a part of all sales offered."),
     }
 
     def __init__(self, job_cost=1.6, price_give=0.5, held_back=1.0, buy_instead=1.0, paid_out=0.75,
@@ -557,7 +561,10 @@ class Sales:
                  debt_by_size=True, small_debt_part=0.47, middle_debt_part=0.76, large_debt_part=0.86,
                  switching=3.9, named=True, held_by_firm=True, money_stocks=True, owners_save=0.15,
                  firm_deposit_share=0.27, wage_deposit_share=0.20, opening_deposits_share=0.224,
-                 startup_job_cost=0.66, startup_external=True):
+                 startup_job_cost=0.66, startup_external=True, equity_for_losses=0.179):
+        self.equity_for_losses = equity_for_losses      # max new equity owners pay into a loss-making firm per year as a part of its assets (Banerjee and Hofmann 2020, Table A1: 0.179)
+        self._last_loss_eq_paid = 0.0
+        self._cur_loss_eq = None
         self.startup_job_cost = startup_job_cost    # initial startup capital per job in years of the wage (Census ASE 2014: $31,898 / $48,465 SUSB mean pay = 0.66; None: use `job_cost`)
         self.startup_external = startup_external    # True: initial startup equipment is raised externally (`debt_part` debt, rest owner equity, Robb and Robinson 2010) rather than out of year-1 operating profit
         self.money_stocks = money_stocks          # keep stocks of money for firms and parties, with bank deposit creation and repayment
@@ -618,6 +625,7 @@ class Sales:
 
     def register(self, L):
         L.add_attribute(UNCOVERED, 0.0, 0.0, adds=True, owner=self.name)
+        L.add_attribute(LAST_LOSS_EQ, 0.0, 0.0, adds=True, owner=self.name)
         if self.money_stocks:
             L.add_attribute(MONEY, 0.0, 0.0, adds=True, owner=self.name)
             L.add_attribute(SALES_BANK_LENT, 0.0, 0.0, adds=True, owner=self.name)
@@ -663,12 +671,14 @@ class Sales:
         L.add_component(PRICE_CUT, self.name)
         L.add_component(SHORTFALL, self.name, group=SHORTFALL, unpriced=True)
         L.add_component(CARRIED, self.name, kind="cost")
+        L.add_component(LOSS_BEYOND, self.name, kind="income")
         L.add_component(BENEFIT_TAX, self.name, kind="income", transfers=True)
         return {"unsold": 0.0, "sold_part": 1.0, "sales_cut": 0.0, "bought_not_built": 0.0, "sales_account": {}, "kept_part": 0.0,
                 "deficit_part": 0.0, "benefit_paid": 0.0, "accumulation_differential": 1.0, "accumulation_share": 1.0, "crisis_of_capital": 0.0,
                 "plant_unpaid": 0.0, "payers_part": 1.0, "plant_lent_part": 0.0, "plant_debt_part": 0.0, "sales_growth_top_percent": 0.0,
                 "sales_growth_rest": 0.0, "sales_growth_spread": 0.0, "money_stocks_on": 0.0, "firms_money": 0.0,
-                "owners_money": 0.0, "wage_earners_money": 0.0, "deposits_created": 0.0, "deposits_repaid": 0.0}
+                "owners_money": 0.0, "wage_earners_money": 0.0, "deposits_created": 0.0, "deposits_repaid": 0.0,
+                "equity_for_losses_paid": 0.0}
 
     def reckon(self, L, asked):
         """The account of the year just ended, in money. Returns it as a dictionary."""
@@ -777,7 +787,8 @@ class Sales:
             if self.payout_holders is None:
                 self.payout_holders = 0.0
             earned = np.maximum(L.earnings(), 0.0)
-            pays = order <= self.pays_below * earned
+            ord_tol = ROUNDING * wage * np.maximum(n, 1.0) if L.allow_losses else 0.0
+            pays = order <= self.pays_below * earned + ord_tol
             paid = np.where(pays, 1.0, self.growing_pays) * usual * wage
             # The price of firms and shares does not cut the payout (see SALES OF FIRMS AND SHARES).
             price = L.extra[PAID_AS_PRICE] if PAID_AS_PRICE in L.extra else np.zeros(len(L))
@@ -786,7 +797,8 @@ class Sales:
                 price = price - L.extra[PAID_FOR_FIRMS]
             # A firm that paid only for firms and shares paid no other price. The subtraction can leave a few parts in
             # 10^16 of what it paid or earned, which is rounding and no price: it would cut the firm's payout to its earnings.
-            price = np.where(price > ROUNDING * np.maximum(gross, earned), price, 0.0)
+            scale_p = np.maximum(np.maximum(gross, earned), paid) if L.allow_losses else np.maximum(gross, earned)
+            price = np.where(price > ROUNDING * scale_p, price, 0.0)
             paid = np.where(price > 0, np.minimum(paid, np.maximum(earned - price, 0.0)), paid)
             outlay = float(paid.sum()) + max(self.payout_holders, 0.0) * wage
             self.firm = {"jobs": jobs, "startup_jobs": s_jobs, "startup_order": s_order, "cut_jobs": cut_jobs,
@@ -833,8 +845,12 @@ class Sales:
                  "government": max(by_government - on_named, 0.0), "firms": outlays - replacement, "named": named}
         self.sold = self.sell(L, asked, spent, unsold)
         beyond = float(self.sold["beyond"].sum())
-        income = priced - unsold + beyond + to_firms + holders     # owners' money income of the year
-        had = income - borrowed + repaid - lent - beyond - as_price - to_owning   # what owners had, after what they lent, were repaid, paid as a price and paid owning parties
+        if L.allow_losses:
+            income = priced - unsold + to_firms + holders     # owners' money income of the year (with losses counted)
+            had = income - borrowed + repaid - lent - as_price - to_owning
+        else:
+            income = priced - unsold + beyond + to_firms + holders
+            had = income - borrowed + repaid - lent - beyond - as_price - to_owning
         # What is paid out to owners moves part of the way toward the paid-out part of the year's income.
         # What firms kept is the result: what owners earned less what was paid out to them.
         self.payout += self.payout_follows * (self.paid_out * income / wage - self.payout)
@@ -842,10 +858,13 @@ class Sales:
                 "bought_by_wage_earners": by_wages, "bought_by_government": by_government,
                 "bought_by_owners": by_owners, "bought_by_firms": outlays, "unsold": unsold,
                 "wage_earners_had": has_wages, "government_had": has_government,
-                "owners_had": had, "owners_income": income, "owners_saved": had - by_owners + agencies_rise,
+                "owners_had": had, "owners_income": income, "holders_income": holders,
+                "owners_saved": had - by_owners + agencies_rise,
                 "owners_on_goods": on_goods,
                 "held_for_owners_by_agencies": agencies_rise, "paid_to_owning_parties": to_owning,
-                "owners_short": max(on_goods + ordered - by_owners, 0.0), "lent_to_firms": beyond,
+                "owners_short": max(on_goods + ordered - by_owners, 0.0),
+                "lent_to_firms": 0.0 if L.allow_losses else beyond,
+                "loss_beyond_markup": beyond,
                 "paid_into_funds": into_funds, "owners_sold_for": sold_for, "owners_bought_for": bought_for,
                 "owners_outlay": outlay, "kept": income - outlay, "building": building, "building_ordered": ordered,
                 "building_for_cuts": self.job_cost * wage * for_cuts,
@@ -862,6 +881,11 @@ class Sales:
         wages_firm = n * wage * L.own_pay()
         priced_firm = n * wage * asked
         outlays_firm = n * wage * L.outlays_on_firms()
+        if L.allow_losses and "cost lag beyond markup" in L.components:
+            raw_cva = n * L.components["cost lag beyond markup"]
+            cva_firm = raw_cva - n * (float(raw_cva.sum()) / max(float(n.sum()), 1e-300))
+        else:
+            cva_firm = np.zeros(count)
 
         # 1. Opening stocks of money at the start of the year accounted.
         if self._step == 2:
@@ -885,7 +909,8 @@ class Sales:
             opening_total = None
 
         holds_now = sum(float(v) for v in L.holds.values())
-        trans_firms = L.extra[FIRM_NET_CASH].copy() if FIRM_NET_CASH in L.extra else np.zeros(count)
+        last_loss_eq = L.extra[LAST_LOSS_EQ].copy() if (L.allow_losses and LAST_LOSS_EQ in L.extra) else np.zeros(count)
+        trans_firms = (L.extra[FIRM_NET_CASH].copy() if FIRM_NET_CASH in L.extra else np.zeros(count)) - last_loss_eq
         to_owner_firm = L.extra[PAID_TO_OWNERS].copy() if PAID_TO_OWNERS in L.extra else np.zeros(count)
         price_paid_firm = L.extra[PAID_AS_PRICE].copy() if PAID_AS_PRICE in L.extra else np.zeros(count)
         corp_firms = L.extra[_CORP_NET_CASH].copy() if _CORP_NET_CASH in L.extra else np.zeros(count)
@@ -905,7 +930,7 @@ class Sales:
         wages_trans = net.get(WAGE_EARNERS, 0.0) + net.get(RETIRED, 0.0)
         owner_parties = [p for p in sorted(flows) if p not in (WAGE_EARNERS, RETIRED)
                          and p not in L.buyers and p not in L.holds]
-        owners_trans_cash = sum(net[p] for p in owner_parties)
+        owners_trans_cash = sum(net[p] for p in owner_parties) + (self._last_loss_eq_paid if L.allow_losses else 0.0)
 
         # 2. Wage earners and government buying agencies.
         total_wages_cash = m_wages_open + wages + wages_trans + lent - repaid + corp_wage_repaid
@@ -948,13 +973,15 @@ class Sales:
             if self.payout_holders is None:
                 self.payout_holders = 0.0
             earned = np.maximum(L.earnings(), 0.0)
-            pays = order <= self.pays_below * earned
+            ord_tol = ROUNDING * wage * np.maximum(n, 1.0) if L.allow_losses else 0.0
+            pays = order <= self.pays_below * earned + ord_tol
             paid = np.where(pays, 1.0, self.growing_pays) * usual * wage
             price_o = L.extra[PAID_AS_PRICE] if PAID_AS_PRICE in L.extra else np.zeros(count)
             gross = np.abs(price_o)
             if PAID_FOR_FIRMS in L.extra:
                 price_o = price_o - L.extra[PAID_FOR_FIRMS]
-            price_o = np.where(price_o > ROUNDING * np.maximum(gross, earned), price_o, 0.0)
+            scale_po = np.maximum(np.maximum(gross, earned), paid) if L.allow_losses else np.maximum(gross, earned)
+            price_o = np.where(price_o > ROUNDING * scale_po, price_o, 0.0)
             paid = np.where(price_o > 0, np.minimum(paid, np.maximum(earned - price_o, 0.0)), paid)
             outlay = float(paid.sum()) + max(self.payout_holders, 0.0) * wage
             self.firm = {"jobs": jobs, "startup_jobs": s_jobs, "startup_order": s_order, "cut_jobs": cut_jobs,
@@ -966,7 +993,7 @@ class Sales:
             d_p = self.debt_parts(L, held)
         else:
             target_priv = max(outlay - to_owning, 0.0)
-            w_priv = np.maximum(priced_firm, 0.0)
+            w_priv = np.maximum(priced_firm + cva_firm, 0.0) if L.allow_losses else np.maximum(priced_firm, 0.0)
             want_priv_div = (target_priv * w_priv / w_priv.sum() if w_priv.sum() > 0
                              else np.full(count, target_priv / max(count, 1)))
             d_p = None
@@ -983,6 +1010,11 @@ class Sales:
         m_owners_pre = m_owners_open + owners_trans_cash + (corp_nb_repaid - corp_nb_lent) + (hh_nb_repaid - hh_nb_lent)
         planned_on_goods = max((1.0 - self.owners_save) * max(outlay - into_funds, 0.0), 0.0)
         pos_price = np.maximum(price_paid_firm, 0.0)
+        equip_jobs = held if held is not None else n
+        firm_assets = (self.job_cost * wage * equip_jobs + m_open
+                       + np.maximum(L.extra.get(HELD, 0.0), 0.0)
+                       + np.maximum(L.extra.get("household debt held", 0.0), 0.0)
+                       + np.maximum(L.extra.get("corporate loans held", 0.0), 0.0))
 
         def eval_pass(on_g, pl, allow_snap=True):
             by_o = min(on_g + pl, rest)
@@ -993,17 +1025,39 @@ class Sales:
             spent_p = {"consumption": by_wages + eff_on_g, "plant": pl + replacement,
                        "government": max(by_government - on_named, 0.0), "firms": outlays - replacement, "named": named}
             sold_res = self.sell(L, asked, spent_p, uns)
-            net_sales = sold_res["sold"] - wages_firm - outlays_firm
+            net_sales = sold_res["sold"] - wages_firm - outlays_firm + cva_firm
             beyond_v = sold_res["beyond"]
-            after_b = m_open + net_sales + beyond_v + trans_firms + corp_firms
-            deficit = np.maximum(-after_b, 0.0)
-            price_lent = np.minimum(deficit, pos_price)
-            uncov = beyond_v + np.maximum(deficit - price_lent, 0.0)
+            if L.allow_losses:
+                after_b = m_open + net_sales + trans_firms + corp_firms
+                deficit = np.maximum(-after_b, 0.0)
+                price_lent = np.minimum(deficit, pos_price)
+                op_deficit = np.maximum(deficit - price_lent, 0.0)
+                cash0 = np.maximum(after_b, 0.0)
+                priv_div = np.minimum(want_priv_div, cash0)
+                cash1 = cash0 - priv_div
+                m_own_avail0 = m_owners_pre + float(priv_div.sum())
+                if self.equity_for_losses > 0.0:
+                    want_eq = np.where(n > 0, np.minimum(op_deficit, self.equity_for_losses * firm_assets), 0.0)
+                    eq_cap = 0.5 * max(m_own_avail0, 0.0)
+                    if float(A.get("money_stocks_on", 0.0)) > 0.0:
+                        eq_cap = min(eq_cap, 0.5 * max(float(A.get("owners_money", 0.0)), 0.0))
+                    tot_want_eq = float(want_eq.sum())
+                    loss_eq = want_eq * min(1.0, eq_cap / tot_want_eq) if tot_want_eq > 0 else np.zeros(count)
+                else:
+                    loss_eq = np.zeros(count)
+                uncov = op_deficit - loss_eq
+                m_own_avail = m_own_avail0 - float(loss_eq.sum())
+            else:
+                after_b = m_open + net_sales + beyond_v + trans_firms + corp_firms
+                deficit = np.maximum(-after_b, 0.0)
+                price_lent = np.minimum(deficit, pos_price)
+                loss_eq = np.zeros(count)
+                uncov = beyond_v + np.maximum(deficit - price_lent, 0.0)
+                cash0 = np.maximum(after_b, 0.0)
+                priv_div = np.minimum(want_priv_div, cash0)
+                cash1 = cash0 - priv_div
+                m_own_avail = m_owners_pre + float(priv_div.sum())
             adv_s = price_lent + uncov
-            cash0 = np.maximum(after_b, 0.0)
-            priv_div = np.minimum(want_priv_div, cash0)
-            cash1 = cash0 - priv_div
-            m_own_avail = m_owners_pre + float(priv_div.sum())
             want_adv_nb = adv_s * (1.0 - has_bank)
             if want_adv_nb.sum() <= max(m_own_avail, 0.0):
                 adv_nb = want_adv_nb
@@ -1014,10 +1068,22 @@ class Sales:
                 room_nb = max(m_own_avail - unbanked_need, 0.0)
                 banked_want = float(want_adv_nb[banked].sum())
                 scale_b = min(1.0, room_nb / banked_want) if banked_want > 0 else 0.0
-                adv_nb = np.where(banked, want_adv_nb * scale_b, np.minimum(adv_s, max(m_own_avail, 0.0) / max((~banked).sum(), 1)))
+                if L.allow_losses:
+                    unbanked_scale = min(1.0, max(m_own_avail, 0.0) / unbanked_need) if unbanked_need > 0 else 1.0
+                    adv_nb = np.where(banked, want_adv_nb * scale_b, adv_s * unbanked_scale)
+                else:
+                    adv_nb = np.where(banked, want_adv_nb * scale_b, np.minimum(adv_s, max(m_own_avail, 0.0) / max((~banked).sum(), 1)))
                 if adv_nb.sum() > max(m_own_avail, 0.0) and adv_nb.sum() > 0:
                     adv_nb = adv_nb * (max(m_own_avail, 0.0) / adv_nb.sum())
-            adv_bank = adv_s - adv_nb
+            adv_interfirm = np.zeros(count)
+            if L.allow_losses:
+                unbanked_rem = np.where(has_bank > 0, 0.0, np.maximum(adv_s - adv_nb, 0.0))
+                rem_u = float(unbanked_rem.sum())
+                if rem_u > 0.0 and cash1.sum() > 0.0:
+                    take_if = min(rem_u, float(cash1.sum()))
+                    adv_interfirm = unbanked_rem * (take_if / rem_u)
+                    cash1 = cash1 - cash1 * (take_if / float(cash1.sum()))
+            adv_bank = adv_s - adv_nb - adv_interfirm
             m_own_after_adv = max(m_own_avail - float(adv_nb.sum()), 0.0)
             feasible_on_g = min(planned_on_goods, rest, m_own_after_adv)
             m_own_for_plant = max(m_own_after_adv - min(eff_on_g, m_own_after_adv), 0.0)
@@ -1061,7 +1127,7 @@ class Sales:
                 owners_plant_out = max(pl - float(first_v.sum()), 0.0)
             goods_cap = max(rest - feasible_on_g, 0.0) if self.plant_waits else max(rest, 0.0)
             feasible_pl = min(ordered, fin_cap, goods_cap)
-            return (by_o, uns, eff_on_g, sold_res, cash1, first_v, loans_v, price_lent, uncov,
+            return (by_o, uns, eff_on_g, sold_res, cash1, first_v, loans_v, price_lent, uncov, loss_eq,
                     adv_bank, plant_bank, plant_nb, plant_lent, put_in, owners_plant_out,
                     m_own_after_adv, feasible_on_g, fin_cap, feasible_pl)
 
@@ -1069,9 +1135,9 @@ class Sales:
         plant = min(ordered, max(rest - on_goods, 0.0) if self.plant_waits else rest)
         allow_snap = True
         tol_fp = 1e-12 * max(offered, 1.0)
-        for _ in range(80):
+        for _ in range(500 if L.allow_losses else 80):
             res = eval_pass(on_goods, plant, allow_snap=allow_snap)
-            (by_owners, unsold, eff_on_goods, sold_res, cash1, first_v, loans_v, price_lent, uncov,
+            (by_owners, unsold, eff_on_goods, sold_res, cash1, first_v, loans_v, price_lent, uncov, loss_eq,
              adv_bank, plant_bank, plant_nb, plant_lent, put_in, owners_plant_out,
              m_own_after_adv, feasible_on_g, fin_cap, feasible_pl) = res
             if eff_on_goods > m_own_after_adv + tol_fp:
@@ -1084,7 +1150,7 @@ class Sales:
             plant = min(plant, feasible_pl)
         else:
             res = eval_pass(on_goods, plant, allow_snap=allow_snap)
-            (by_owners, unsold, eff_on_goods, sold_res, cash1, first_v, loans_v, price_lent, uncov,
+            (by_owners, unsold, eff_on_goods, sold_res, cash1, first_v, loans_v, price_lent, uncov, loss_eq,
              adv_bank, plant_bank, plant_nb, plant_lent, put_in, owners_plant_out,
              m_own_after_adv, feasible_on_g, fin_cap, feasible_pl) = res
 
@@ -1112,7 +1178,7 @@ class Sales:
             "deposits_repaid": float(deposits_repaid),
         }
         self._settled_money = {
-            "m_firms": m_firms_end, "sales_bank_lent": sales_bank_lent, "uncovered": uncov,
+            "m_firms": m_firms_end, "sales_bank_lent": sales_bank_lent, "uncovered": uncov, "loss_eq": loss_eq,
             "price_lent": price_lent, "cash1": cash1, "first": first_v, "loans": loans_v,
             "plant_lent": plant_lent, "put_in": put_in, "pos_price": pos_price,
             "m_own_for_plant": max(m_own_after_adv - on_goods, 0.0), "plant_bank": plant_bank,
@@ -1126,18 +1192,26 @@ class Sales:
         worn = idle + (0.0 if cut_plant is None else float(cut_plant.sum()))
         net_building = building - self.replaced * self.job_cost * wage * worn
         beyond = float(self.sold["beyond"].sum())
-        income = priced - unsold + beyond + to_firms + holders
-        had = income - borrowed + repaid - lent - beyond - as_price - to_owning
+        if L.allow_losses:
+            income = priced - unsold + to_firms + holders
+            had = income - borrowed + repaid - lent - as_price - to_owning
+        else:
+            income = priced - unsold + beyond + to_firms + holders
+            had = income - borrowed + repaid - lent - beyond - as_price - to_owning
         self.payout += self.payout_follows * (self.paid_out * income / wage - self.payout)
         return {"offered": offered, "wages": wages, "priced_earnings": priced,
                 "bought_by_wage_earners": by_wages, "bought_by_government": by_government,
                 "bought_by_owners": by_owners, "bought_by_firms": outlays, "unsold": unsold,
                 "wage_earners_had": has_wages, "government_had": has_government,
-                "owners_had": had, "owners_income": income, "owners_saved": had - by_owners + agencies_rise,
+                "owners_had": had, "owners_income": income, "holders_income": holders,
+                "owners_saved": had - by_owners + agencies_rise,
                 "owners_on_goods": planned_on_goods, "owners_feasible_on_goods": feasible_on_g,
                 "held_for_owners_by_agencies": agencies_rise, "paid_to_owning_parties": to_owning,
-                "owners_short": max(planned_on_goods + ordered - by_owners, 0.0), "lent_to_firms": beyond,
+                "owners_short": max(planned_on_goods + ordered - by_owners, 0.0),
+                "lent_to_firms": 0.0 if L.allow_losses else beyond,
+                "loss_beyond_markup": beyond,
                 "uncovered_cash_shortfall": float(uncov.sum()),
+                "equity_for_losses": float(loss_eq.sum()),
                 "firms_money": self._last_firm_total, "owners_money": self._owners_money,
                 "wage_earners_money": self._wages_money,
                 "deposits_created": deposits_created, "deposits_repaid": deposits_repaid,
@@ -1233,6 +1307,8 @@ class Sales:
         self._step += 1
         if self._step == 1:
             self._opening_holds = sum(float(v) for v in L.holds.values())
+            self._last_loss_eq_paid = 0.0
+            self._cur_loss_eq = None
             self._money_state = {"ready": False, "firm_total": 0.0,
                                  "parties": {WAGE_EARNERS: 0.0, OWNERS: 0.0, _GOV_BUYERS: 0.0},
                                  "holds_snapshot": self._opening_holds, "opening_total": 0.0,
@@ -1243,8 +1319,8 @@ class Sales:
         a = self.account = self.reckon(L, asked)
         differential, share = self.conditions(L, top)
 
-        unsold = a["unsold"] / a["offered"]               # the unsold part of everything offered
-        sold = 1.0 - a["unsold"] / a["priced_earnings"]   # the part of priced earnings that was received
+        unsold = a["unsold"] / a["offered"] if a["offered"] > 0 else 0.0
+        sold = 1.0 - a["unsold"] / a["priced_earnings"] if a["priced_earnings"] > 0 else 0.0
         # Each firm's own loss, from what its buyers spent with it (sell). A firm holds back the unsold part of its own
         # goods times its concert (hold_back). With `held_by_firm` off, the firms that act in concert together hold back
         # the part of their goods they did not sell, weighted by concert.
@@ -1259,6 +1335,28 @@ class Sales:
             held_back, holding = self.hold_back(L, s, concert)
         by_firm = self.plant_by_firm(L, a, asked, kept) if self.firm is not None else []
         sm = self._settled_money
+        if sm is not None:
+            loss_eq = sm["loss_eq"]
+            uncovered = sm["uncovered"]
+        elif not self.money_stocks and L.allow_losses:
+            other_ex_beyond = (L.other_income() - L.components[LOSS_BEYOND]) if L.has_income() else np.zeros(len(L))
+            realized_f = L.n * (L.shared["wage"] * asked * kept + other_ex_beyond) - self.sold["beyond"]
+            op_deficit = np.where(L.n > 0, np.maximum(-realized_f, 0.0), 0.0)
+            held_jobs = self.firm["held"] if self.firm is not None else L.n
+            firm_assets = (self.job_cost * L.shared["wage"] * held_jobs
+                           + np.maximum(L.extra.get(HELD, 0.0), 0.0)
+                           + np.maximum(L.extra.get("household debt held", 0.0), 0.0)
+                           + np.maximum(L.extra.get("corporate loans held", 0.0), 0.0))
+            loss_eq = (np.minimum(op_deficit, self.equity_for_losses * firm_assets)
+                       if self.equity_for_losses > 0.0 else np.zeros(len(L)))
+            uncovered = op_deficit - loss_eq
+            a["equity_for_losses"] = float(loss_eq.sum())
+        else:
+            loss_eq = np.zeros(len(L))
+            uncovered = self.sold["beyond"]
+        self._cur_loss_eq = loss_eq.copy()
+        self._last_loss_eq_paid = float(loss_eq.sum()) if sm is not None else 0.0
+        self._cur_offered = float(a["offered"])
         changes = [Publish("unsold", float(unsold), self.name),
                    Publish("sold_part", float(sold), self.name),
                    # the green-field module takes this off the hiring rate of dominant firms next year; with
@@ -1271,8 +1369,9 @@ class Sales:
                    # the capacity module takes this part of each firm's order off its equipment next year
                    Publish("plant_unpaid", float(1.0 - a["building"] / a["building_ordered"]) if a["building_ordered"] > 0 else 0.0,
                            self.name),
-                   Publish("kept_part", float(a["kept"] / a["priced_earnings"]), self.name),
-                   Publish("deficit_part", float(a["borrowed_by_government"] / (a["wages"] + a["priced_earnings"])), self.name),
+                   Publish("kept_part", float(a["kept"] / a["priced_earnings"]) if a["priced_earnings"] > 0 else 0.0, self.name),
+                   Publish("deficit_part", float(a["borrowed_by_government"] / (a["wages"] + a["priced_earnings"]))
+                           if (a["wages"] + a["priced_earnings"]) > 0 else 0.0, self.name),
                    Publish("accumulation_differential", differential, self.name),
                    Publish("accumulation_share", share, self.name),
                    Publish("crisis_of_capital", float(differential + share < 2.0), self.name),
@@ -1281,26 +1380,61 @@ class Sales:
                    Publish("owners_money", self._owners_money if sm is not None else 0.0, self.name),
                    Publish("wage_earners_money", self._wages_money if sm is not None else 0.0, self.name),
                    Publish("deposits_created", sm["deposits_created"] if sm is not None else 0.0, self.name),
-                   Publish("deposits_repaid", sm["deposits_repaid"] if sm is not None else 0.0, self.name)]
+                   Publish("deposits_repaid", sm["deposits_repaid"] if sm is not None else 0.0, self.name),
+                   Publish("equity_for_losses_paid", float(loss_eq.sum() / a["offered"]) if a["offered"] > 0 else 0.0, self.name)]
         # A firm keeps the part of its price that its concert gives it, and books that part of its loss once, on this
         # year's earnings. Of the rest of its loss, it takes a part out of its price, where it stays until a later rise
-        # restores it, and books the rest. A firm cannot book a loss larger than the earnings it priced for: its lenders
-        # lend it the rest (sell), and the failure module then finds it with no cover for its interest.
+        # restores it, and books the rest. When `L.allow_losses` is on, a loss beyond the firm's markup is also booked on
+        # its earnings (`LOSS_BEYOND`), and owners cover up to `equity_for_losses` of the firm's assets in new shares
+        # (`LOSS_EQUITY`) while lenders lend the remainder (`UNCOVERED`).
         price_cut = self.price_give * lost * (1.0 - concert)
-        uncovered = sm["uncovered"] if sm is not None else self.sold["beyond"]
         top_rise, rest_rise, spread = self.growth(L, self.sold["sold"])
         changes += [SetAttribute(LAST_PRICE, L.p.copy(), self.name), SetAttribute(LAST_SALES, self.sold["sold"], self.name),
                     Publish("sales_growth_top_percent", top_rise, self.name), Publish("sales_growth_rest", rest_rise, self.name),
                     Publish("sales_growth_spread", spread, self.name)]
         changes += [SetComponent(SHORTFALL, kept / (1.0 - price_cut), self.name),
                     SetComponent(CARRIED, asked * (lost - price_cut), self.name),
-                    SetAttribute(UNCOVERED, uncovered, self.name)]
+                    SetAttribute(UNCOVERED, uncovered, self.name),
+                    SetAttribute(LAST_LOSS_EQ, loss_eq if sm is not None else np.zeros(len(L)), self.name)]
+        if L.allow_losses:
+            loss_b = np.where(L.n > 0, -self.sold["beyond"] / np.maximum(L.n, 1e-300), 0.0)
+            changes.append(SetComponent(LOSS_BEYOND, loss_b, self.name))
+        elif np.any(L.components[LOSS_BEYOND] != 0.0):
+            changes.append(SetComponent(LOSS_BEYOND, 0.0, self.name))
+        if loss_eq.sum() > 0:
+            changes.append(Transfer(LOSS_EQUITY, payer=OWNERS, receiver=loss_eq, amount=float(loss_eq.sum()),
+                                    source=self.name, sale=True, from_wealth=True))
         if self.money_stocks:
             changes += [SetAttribute(MONEY, sm["m_firms"] if sm is not None else np.zeros(len(L)), self.name),
                         SetAttribute(SALES_BANK_LENT, sm["sales_bank_lent"] if sm is not None else np.zeros(len(L)), self.name)]
         if total > 0:
             changes.append(ScaleComponent(PRICE_CUT, 1.0 - price_cut, self.name))
         return changes + holding + by_firm + self.pay_out_of_work(L) + self.pay_owning_parties(L, asked)
+
+    def drop_closing(self, L, changes, closing):
+        """A firm that closes in the year takes no part in transfers, so drop its share of `LOSS_EQUITY` and `LAST_LOSS_EQ`."""
+        if self._cur_loss_eq is None or not self._cur_loss_eq[closing].any():
+            return changes
+        loss_eq_open = np.where(~closing & (L.n > 0), self._cur_loss_eq, 0.0)
+        self._cur_loss_eq = loss_eq_open
+        sm_on = self._settled_money is not None
+        if sm_on:
+            self._last_loss_eq_paid = float(loss_eq_open.sum())
+        tot_open = float(loss_eq_open.sum())
+        off = getattr(self, "_cur_offered", 0.0)
+        out = []
+        for c in changes:
+            if isinstance(c, SetAttribute) and c.name == LAST_LOSS_EQ and c.source == self.name:
+                out.append(SetAttribute(LAST_LOSS_EQ, loss_eq_open if sm_on else np.zeros(len(L)), self.name))
+            elif isinstance(c, Transfer) and c.label == LOSS_EQUITY and c.source == self.name:
+                if tot_open > 0:
+                    out.append(Transfer(LOSS_EQUITY, payer=OWNERS, receiver=loss_eq_open, amount=tot_open,
+                                        source=self.name, sale=True, from_wealth=True))
+            elif isinstance(c, Publish) and c.key == "equity_for_losses_paid" and c.source == self.name:
+                out.append(Publish("equity_for_losses_paid", tot_open / off if off > 0 else 0.0, self.name))
+            else:
+                out.append(c)
+        return out
 
     def pay_owning_parties(self, L, asked):
         """A party that owns part of firms and named its parts with Ledger.add_party (`owns`), such as the sovereign fund,
@@ -1351,7 +1485,11 @@ class Sales:
         the account."""
         f, wage = self.firm, L.shared["wage"]
         order, paid = f["order"], f["paid"]
-        income = np.maximum(L.n * wage * asked * kept + (L.earnings() - L.markup_earnings()), 0.0)
+        if L.allow_losses:
+            other_ex_beyond = (L.other_income() - L.components[LOSS_BEYOND]) if L.has_income() else np.zeros(len(L))
+            income = np.maximum(L.n * (wage * asked * kept + other_ex_beyond) - self.sold["beyond"], 0.0)
+        else:
+            income = np.maximum(L.n * wage * asked * kept + (L.earnings() - L.markup_earnings()), 0.0)
         bought_all = a["building"]
         sm = self._settled_money
         if sm is not None:
@@ -1372,7 +1510,7 @@ class Sales:
             a["lent_for_plant"], a["put_in_for_plant"] = float(lent_part.sum()), float(put_in.sum())
             self.plant_debt = float(lent_part.sum() / loans.sum()) if loans.sum() > 0 else 0.0
             usual = f["usual"] + self.payout_follows * (self.paid_out * income / wage - f["usual"])
-            holders = a["owners_income"] - float(income.sum())
+            holders = a["holders_income"] if L.allow_losses else (a["owners_income"] - float(income.sum()))
             self.payout_holders += self.payout_follows * (self.paid_out * holders / wage - self.payout_holders)
             return [SetAttribute(PAYOUT, usual, self.name), SetAttribute(PLANT_LENT, lent_part, self.name),
                     SetAttribute(PRICE_LENT, price_lent, self.name),
@@ -1438,7 +1576,7 @@ class Sales:
         # What each firm pays out moves part of the way toward the paid-out part of its income; holders of debt
         # pay out of the rest of owners' income in the same way.
         usual = f["usual"] + self.payout_follows * (self.paid_out * income / wage - f["usual"])
-        holders = a["owners_income"] - float(income.sum())
+        holders = a["holders_income"] if L.allow_losses else (a["owners_income"] - float(income.sum()))
         self.payout_holders += self.payout_follows * (self.paid_out * holders / wage - self.payout_holders)
         return [SetAttribute(PAYOUT, usual, self.name), SetAttribute(PLANT_LENT, lent_part, self.name),
                 SetAttribute(PRICE_LENT, price_lent, self.name),

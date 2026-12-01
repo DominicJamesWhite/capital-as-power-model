@@ -339,8 +339,14 @@ class Hype:
         earning = e > 10.0 * ROUNDING * np.maximum(e - settled, L.p)
         known = (seen > 0) & earning
         revealed = np.where(known, h * np.where(known, seen, 1.0) / np.where(known, e, 1.0), 1.0)
-        expected = E * revealed if earning.all() else np.where(seen > 0, n * h * np.where(seen > 0, seen, 1.0), E)
-        herd_revealed = float(expected.sum() / E.sum())
+        if L.allow_losses:
+            expected = E * revealed if earning.all() else np.where(seen > 0, n * h * np.where(seen > 0, seen, 1.0), np.maximum(E, 0.0))
+            e_tot = float(E[earning].sum()) if not earning.all() and earning.any() else float(E.sum())
+            exp_tot = float(expected[earning].sum()) if not earning.all() and earning.any() else float(expected.sum())
+            herd_revealed = exp_tot / e_tot if e_tot > 0 and exp_tot > 0 else 1.0
+        else:
+            expected = E * revealed if earning.all() else np.where(seen > 0, n * h * np.where(seen > 0, seen, 1.0), E)
+            herd_revealed = float(expected.sum() / E.sum())
         err, herd_err = np.log(revealed), np.log(herd_revealed)
 
         # part 2: forecasters remove part of the common error; part 3: and, more slowly, part of each firm's own

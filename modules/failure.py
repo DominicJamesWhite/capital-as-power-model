@@ -41,12 +41,17 @@ THE RULE IN PLAIN WORDS
      already owes is taken only for an actual cash need (part 4). The rest of its debt keeps the
      rate at which it was lent.
   4. A firm whose earnings fall short of its interest and of what it has to repay is lent the
-     shortfall, at the rate of the year, and its debt grows. So is a firm whose buyers did not
-     pay back even its wages: the sales module reports what its lenders lent it for that loss.
-     So is a firm that could not pay for its equipment from what it kept: the sales module reports
-     what lenders lent it for equipment, and that loan too is added at the rate of the year. So is
-     a firm that could not pay a price, such as for public services taken over, out of its own
-     money: the sales module reports what lenders lent it for the rest of the price.
+     shortfall, at the rate of the year, and its debt grows. When a firm makes an operating loss
+     (`L.allow_losses` on, from lagging behind its industry's methods in the cost cutting module or
+     from unsold goods beyond its markup in the sales module), owners first cover the shortfall by
+     paying in new money for new shares up to `equity_for_losses`, 0.179, of the firm's assets a year
+     (Banerjee and Hofmann, BIS Working Paper 882, 2020, Table A1: zombie firms raise new equity equal
+     to 17.93 per cent of total assets a year). What owners do not cover, the firm's lenders lend it
+     (`UNCOVERED` from the sales module, or directly here when the sales module is off). So is a firm
+     that could not pay for its equipment from what it kept: the sales module reports what lenders lent
+     it for equipment, and that loan too is added at the rate of the year. So is a firm that could not
+     pay a price, such as for public services taken over, out of its own money: the sales module
+     reports what lenders lent it for the rest of the price.
   5. Lenders refuse to lend more when a firm has owed more than it is worth for three years
      in a row (`patience`). What it is worth is the price owners put on all its expected
      earnings before the interest it pays: its capitalization, with the interest it paid on
@@ -379,16 +384,17 @@ sabotage module undercuts each firm in proportion to its own markup (setting und
 
 WHAT IS MISSING
 
-The count of firms kept alive by lenders is almost nil in the full run, never above 1 firm in
-10,000 in a year from 30,000 firms, against about 12 per cent of listed firms in Banerjee and Hofmann's count. The
-main reason is that almost no firm earns less than its interest at all. No markup falls below
-zero, so no firm earns less than nothing, and the lowest 1 per cent of firms earn about 5 per
-cent of their sales. Lenders closing firms is a small part of it: with lenders that never refuse,
-the count is still never above 2 firms in 1,000. Most firms that Banerjee and Hofmann count make losses
-(Banerjee and Hofmann 2018: "the median ICRs are below minus 7"), owners value them above other
-firms, and they raise new shares worth about 18 per cent of their assets in a year (Banerjee and
-Hofmann 2020, Table A1). So owners carry most of them, not lenders. The model has no firm that
-makes a loss and no owner who pays in to cover one.
+In the default run from 30,000 firms (six seeds, last 20 years), 13 to 27 per cent of surviving
+firms make an operating loss (17.3 per cent on average; the lowest 1 per cent of firms earn -21 to
+-31 per cent of sales), 7.3 to 30.5 per cent of employees outside the top 100 work in firms short
+of their interest (15.6 per cent on average), and 2.6 to 7.3 per cent of firms at least 10 years in
+the list have earned less than their interest for at least 3 years in a row (`zombie_share`, 3.8 per
+cent on average, and 6.2 to 6.3 per cent on the basic set), inside Banerjee and Hofmann's range of
+2 per cent in the late 1980s to 12 per cent in 2016 (6 per cent on their narrower Tobin's-q
+definition). Fewer counted firms stay in that state from one year to the next than in their listed
+data (`zombie_stay` is under 5 per cent against 60 to 85 per cent), because Syverson's productivity
+draws revert rapidly (`spread = 0.3`) and lenders still close small underwater firms once debt
+exceeds worth for `patience` years.
 
 
 Nobody receives a failed firm's equipment: with the capacity module on, the equipment is lost
@@ -407,13 +413,15 @@ is concentrated in the largest lenders, because a firm draws its lender by capit
 """
 import numpy as np
 from core import (Dissolve, Scale, Publish, SetAttribute, SetComponent, WriteOff, Transfer, HOLDERS, LedgerError,
-                  top_positions, paired_transfer, WAGE_EARNERS, ROUNDING as CORE_ROUNDING)
+                  top_positions, paired_transfer, WAGE_EARNERS, OWNERS, HELD, ROUNDING as CORE_ROUNDING, _expected_epe)
 from industries import finance_industries
 from modules.sales import UNCOVERED, PLANT_LENT, PRICE_LENT, SALES_BANK_LENT
 from modules.household_debt import HOLDS as HOUSEHOLD_HOLDS, LOST as HOUSEHOLD_LOSS
 
 DEBT = "debt"            # each firm's debt, in money
 INTEREST = "interest"    # the interest a firm owes on it in a year, in money, at the rates at which it was lent
+HELD_LOANS = "corporate loans held"               # principal of corporate loans held by each firm at year-end
+LOSS_EQUITY = "owners' equity for losses"         # new money owners pay into loss-making firms for new shares (when sales is off)
 CORP_NET_CASH = "net cash from corporate loans"   # net cash each surviving firm drew on corporate rollovers less maturing debt repaid
 HAS_BANK = "bank share of new loans"              # each firm's bank share of new loans (1 - outside_part if it has a bank, else 0)
 LENDER_CUT = "lender credit cut"                  # part of its usual lending that each firm's bank lends this year (Peek and Rosengren 1997)
@@ -454,6 +462,7 @@ class Failure:
                 "lenders_finance_part", "lenders_outside_part", "lenders_top_part", "rate_small", "rate_middle",
                 "rate_large", "burden_small", "burden_middle", "burden_large", "interest_lent", "lenders_cut",
                 "lenders_spread", "lenders_margin", "finance_in_top", "finance_earnings_part", "margin_beyond_sales",
+                "loss_makers", "margin_small", "margin_middle", "margin_large",
                 "opening_deposits", "corp_bank_lent", "corp_bank_repaid", "corp_nb_lent", "corp_nb_repaid",
                 "corp_wage_repaid")
     figures = {                   # what the workbench calls each published number: label, unit, note
@@ -489,6 +498,10 @@ class Failure:
         "finance_in_top": ("Finance firms in the top 100", "share", "The part of the 100 largest firms by capitalization that are in finance industries."),
         "finance_earnings_part": ("Finance firms' part of earnings", "share", "The earnings of firms in finance industries last year, as a part of all firms' earnings. BEA: financial corporations earned 0.28 of domestic corporate profits in 2019, and 0.11 to 0.38 from 1998 to 2025."),
         "margin_beyond_sales": ("Lending margin beyond finance sales", "share", "The lending margin of the finance industries above what they would earn from their sales alone, as a part of all firms' earnings: the part the rule cannot fold into their sales."),
+        "loss_makers": ("Firms making a loss", "share", "Surviving firms whose earnings after interest and costs are below zero, as a part of all surviving firms."),
+        "margin_small": ("Profit margin of small firms", "share", "Earnings after interest divided by sales, for the smaller half of firms by sales. Baines and Hager (2023, Table 1) give -24.8 to -30.9 per cent for US listed firms in the smaller half."),
+        "margin_middle": ("Profit margin of firms in between", "share", "The same for the firms between the smaller half and the largest tenth by sales."),
+        "margin_large": ("Profit margin of large firms", "share", "The same for the largest tenth of firms by sales. Baines and Hager (2023, Table 1) give about 15 per cent for the largest tenth."),
     }
 
     def __init__(self, on=True, small_burden=5.92, medium_burden=3.48, large_burden=1.90,
@@ -498,7 +511,10 @@ class Failure:
                  funding_rate=0.188, household_funding=0.60, margin_in_sales=True,
                  purpose_borrowing=True, deposit_funding=True,
                  startup_debt=True, startup_job_cost=0.66, startup_debt_part=0.54,
-                 by_trouble=True, trouble_cut=2.4, trouble_spread=1.3):
+                 by_trouble=True, trouble_cut=2.4, trouble_spread=1.3,
+                 equity_for_losses=0.179):
+        self.equity_for_losses = equity_for_losses    # max new equity owners pay into a loss-making firm per year as a part of its assets when sales is off (Banerjee and Hofmann 2020, Table A1: 0.179)
+        self._last_loss_eq_no_sales = None
         self.by_trouble = by_trouble                  # True: lenders cut volume and raise loan spreads after borrowers fall short of interest or household loans are written off; False: cut volume only after corporate write-offs
         self.trouble_cut = trouble_cut                # lending cut per unit of troubled corporate loans on a lender's book (Peek and Rosengren 1997 7.5 times 0.316 charge-off-to-delinquency ratio in Fed Call Reports 1990-2026)
         self.trouble_spread = trouble_spread          # rise in new bank loan rate, in multiples of `nrr`, per unit of troubled corporate loans on a lender's book (Hubbard, Kuttner and Palia 2002, Table 6 col f: 6.68 bps per 1% NPL against 5.15% loan rate)
@@ -567,6 +583,7 @@ class Failure:
         L.add_attribute(CORP_NET_CASH, 0.0, 0.0, adds=True, owner=self.name)
         L.add_attribute(HAS_BANK, 0.0, 0.0, owner=self.name)
         L.add_attribute(LENDER_CUT, 1.0, 1.0, owner=self.name)
+        L.add_attribute(HELD_LOANS, 0.0, 0.0, adds=True, owner=self.name)
 
     def start(self, L):
         if self.on:
@@ -580,6 +597,7 @@ class Failure:
                 "closed_employees": np.zeros(L.sector_of.size), "restructurings": 0.0, "debt_lost": 0.0, "short_of_cover": 0.0,
                 "interest_cover": 0.0, "zombie_share": 0.0, "zombie_stay": 0.0, "new_firms": 0.0, "five_year_survivors": 0.0, "owners_return": 0.0,
                 "short_of_normal": 0.0, "given_up": 0.0, "given_up_employees": 0.0, "lenders_spread": 0.0,
+                "loss_makers": 0.0, "margin_small": 0.0, "margin_middle": 0.0, "margin_large": 0.0,
                 "corp_bank_lent": 0.0, "corp_bank_repaid": 0.0, "corp_nb_lent": 0.0,
                 "corp_nb_repaid": 0.0, "corp_wage_repaid": 0.0}
 
@@ -632,8 +650,10 @@ class Failure:
         return np.zeros(len(L)) if comp is None else np.maximum(-L.n * comp, 0.0)
 
     def gross_earnings(self, L):
-        """Each firm's earnings before the interest it pays on balance on firms' debt, and never below 0."""
-        return np.maximum(L.n * L.e + self.interest_paid(L), 0.0)
+        """Each firm's earnings before the interest it pays on balance on firms' debt (below 0 when the firm makes an
+        operating loss and `L.allow_losses` is on)."""
+        ge = L.n * L.e + self.interest_paid(L)
+        return ge if L.allow_losses else np.maximum(ge, 0.0)
 
     def staff(self, L):
         """Model employees for one US employee, as the green-field module measures new firms."""
@@ -642,7 +662,15 @@ class Failure:
 
     def worth(self, L, K=None):
         """What each firm is worth: the price owners put on all its expected earnings, before the interest it pays on
-        balance on firms' debt. It is the firm's capitalization with that interest capitalized as the rest is."""
+        balance on firms' debt. When `L.allow_losses` is on, expected pre-interest earnings per employee are priced on
+        the same smooth positive basis as equity (`_expected_epe`), so interest paid is never added on top of floored
+        equity."""
+        if L.allow_losses and L.has_income():
+            ip = self.interest_paid(L)
+            e_pre = L.e + np.where(L.n > 0, ip / np.maximum(L.n, 1e-300), 0.0)
+            w_pre = L.n * _expected_epe(e_pre, L.shared["wage"]) * L.h / (L.d * L.shared["nrr"])
+            K = L.cap() if K is None else K
+            return np.maximum(w_pre, K)
         K = L.cap() if K is None else K
         return K + self.interest_paid(L) * L.h / (L.d * L.shared["nrr"])
 
@@ -683,6 +711,19 @@ class Failure:
         short_repay = np.maximum(repaid - np.maximum(earnings - interest, 0.0), 0.0)
         # and what they lent it last year for a loss beyond its earnings, equipment or a price (sales module)
         adv = np.zeros(len(L)) + L.extra.get(UNCOVERED, 0.0)
+        self._last_loss_eq_no_sales = None
+        if UNCOVERED not in L.extra and L.allow_losses and self.terms is not None:
+            op_loss = np.maximum(-earnings, 0.0)
+            if op_loss.any():
+                held_corp = (np.bincount(self.h[self.h >= 0], self.p[self.h >= 0], len(L))
+                             if self.h is not None else np.zeros(len(L)))
+                firm_assets = (1.6 * L.shared["wage"] * L.n + held_corp
+                               + np.maximum(L.extra.get(HELD, 0.0), 0.0)
+                               + np.maximum(L.extra.get(HOUSEHOLD_HOLDS, 0.0), 0.0))
+                loss_eq = (np.where(L.n > 0, np.minimum(op_loss, self.equity_for_losses * firm_assets), 0.0)
+                           if self.equity_for_losses > 0.0 else np.zeros(len(L)))
+                self._last_loss_eq_no_sales = loss_eq
+                adv = adv + (op_loss - loss_eq)
         if PLANT_LENT in L.extra:
             adv = adv + L.extra[PLANT_LENT]
         elif self.startup_debt and self.seen > 0 and AGE in L.extra:
@@ -700,7 +741,7 @@ class Failure:
         self.last_new = (borrowed, short, rate)
         self.last_roll = (borrowed, short_repay)
         self.last_adv = adv
-        return interest, planned + short, new_interest, interest > earnings
+        return interest, planned + short, new_interest, (interest > earnings) | (earnings < 0)
 
     # ---- the book of loans
 
@@ -1322,6 +1363,10 @@ class Failure:
                       else 0.0 for g in range(3)]
         group_burden = [float(interest_start[now == g].sum() / size[now == g].sum()) if size[now == g].sum() > 0
                         else 0.0 for g in range(3)]
+        realized_e = L.earnings()
+        group_margin = [float(realized_e[now == g].sum() / size[now == g].sum()) if size[now == g].sum() > 0
+                        else 0.0 for g in range(3)]
+        loss_makers = float((L.e[left & (n > 0)] < 0).mean()) if (left & (n > 0)).any() else 0.0
         total = float(self.p.sum())
         held_in = self.h >= 0
         finance_part = float(self.p[held_in & self.finance[L.ind[np.maximum(self.h, 0)]]].sum() / total) if total > 0 else 0.0
@@ -1334,6 +1379,7 @@ class Failure:
         finance_in_top = float(self.finance[L.ind[top100]].mean()) if len(top100) else 0.0
         changes += [SetAttribute(DEBT, debt, self.name), SetAttribute(INTEREST, owed, self.name),
                     SetAttribute(FUNDING, np.bincount(self.fb, self.fp, count), self.name),
+                    SetAttribute(HELD_LOANS, held_end, self.name),
                     SetAttribute(CORP_NET_CASH, corp_net_cash, self.name),
                     SetAttribute(HAS_BANK, has_bank_attr, self.name),
                     SetAttribute(LENDER_CUT, lender_cut_attr, self.name),
@@ -1346,6 +1392,10 @@ class Failure:
                     Publish("finance_earnings_part", finance_earnings, self.name),
                     Publish("margin_beyond_sales", self.margin_over / max(float(np.maximum(L.earnings(), 0.0).sum()), 1e-300),
                             self.name),
+                    Publish("loss_makers", loss_makers, self.name),
+                    Publish("margin_small", group_margin[0], self.name),
+                    Publish("margin_middle", group_margin[1], self.name),
+                    Publish("margin_large", group_margin[2], self.name),
                     SetAttribute(UNDER, under, self.name),
                     SetAttribute(AGE, age, self.name), SetAttribute(BELOW, below, self.name),
                     SetAttribute(WORTH_BEFORE, worth_before, self.name),
@@ -1395,6 +1445,12 @@ class Failure:
                                     charged_parties=s["fund_lost_parties"]))
         if registered:
             changes.append(SetComponent(MARGIN_IN_SALES, in_sales, self.name))
+        if not first and self._last_loss_eq_no_sales is not None:
+            loss_eq_open = np.where(~closes & (n > 0), self._last_loss_eq_no_sales, 0.0)
+            if loss_eq_open.sum() > 0:
+                changes.append(Transfer(LOSS_EQUITY, payer=OWNERS, receiver=loss_eq_open,
+                                        amount=float(loss_eq_open.sum()), source=self.name,
+                                        sale=True, from_wealth=True))
         if restructured.any():
             changes.append(Scale("risk", np.where(restructured, 1.0 + self.restructuring_risk, 1.0), self.name))
             changes.append(Transfer(FEES, payer=np.where(restructured, fee, 0.0), receiver=WAGE_EARNERS, source=self.name))
