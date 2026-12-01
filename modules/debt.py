@@ -156,18 +156,21 @@ own model tax bases:
     `owners_floor = 0.45` of the wage rate (matching the 0.464 ratio of 1984-2017 to 1950s US
     effective corporate tax rates in `data/federal_tax_rates.csv` and Hager 2016, Figure 8) so
     multi-century runs do not abolish corporate taxation completely.
-  - Fiscal stabilization (`fiscal_stabilization`, on; `max_consolidation`, 0.020;
-    `service_threshold`, 0.02; `austerity_share`, 0.50): following Bohn (1998; 2011, page 7) and
-    Auerbach and Yagan (2024, Table 2a and sections 3.3 and 4.1), bondholder pressure consolidates
-    the primary balance when the economy is in recovery or at or below `usual_unemployment` (weight
-    1.0), and at half weight (0.5) during slumps once interest on added public debt exceeds
-    `service_threshold` (2 per cent) of income. Annual debt-repayment consolidation is bounded by
-    `max_consolidation` (2 per cent of income) and split between cuts to counter-cyclical civilian
+  - Fiscal stabilization (`fiscal_stabilization`, on; `max_consolidation`, 0.04;
+    `service_threshold`, 0.025; `austerity_share`, 0.50): following Bohn (1998; 2011, page 7),
+    Hager (2016, chapter 4) and Auerbach and Yagan (2024, Table 2a and sections 3.3 and 4.1),
+    corporate and institutional bondholders (including non-bank owners and funds holding debt from
+    closed firms) press for primary consolidation during sustained recoveries (`recovery_years`,
+    weight 1.0), and at half weight (0.5) once interest on added public debt exceeds
+    `service_threshold` (2.5 per cent of income). Annual debt-repayment consolidation is bounded by
+    `max_consolidation` (4 per cent of income) and split between cuts to counter-cyclical civilian
     spending (`fiscal_austerity`, baseline `austerity_share = 0.50` tilted by `in_concert -
-    resistance`; Hager 2016, chapter 1) and the `PRESSED` tax; ongoing statutory shortfalls in
-    public-debt interest and military orders (`STRUCTURAL_GAPS`) raise statutory rates gradually up
-    to historical bounds (`0.65` on earnings, `0.30` on wages) tilted by class power, while
-    statutory surpluses cut rates only beyond Bohn's debt-retirement target.
+    resistance`; Hager 2016, chapter 1) and the `PRESSED` tax; when added-debt interest exceeds
+    `service_threshold`, ongoing statutory shortfalls in public-debt interest and military orders
+    (`STRUCTURAL_GAPS`) raise statutory rates gradually toward symmetric 28 per cent ceilings on
+    earnings and wages (`1 : 1` baseline matching `data/federal_tax_rates.csv`, tilted by
+    `(0.5 + resistance) / (0.5 + in_concert)`), while statutory surpluses cut rates only beyond
+    Bohn's debt-retirement target.
   - Wartime rises (`war_earnings`, 1.25; `war_wages`, 0.16): Nitzan and Bichler write that after the
     Second World War "sharp increases in corporate taxation" lowered the after-tax capitalist share,
     and "Subsequently, though, the effective tax rate drifted downwards" (chapter 13, "Owners and
@@ -268,14 +271,15 @@ class Debt:
                  rise_kept=True, kept_earnings=0.12, kept_wages=0.041, war_earnings=1.25, war_wages=0.16,
                  holdings=True, war_by_orders=True, press_by_holdings=True, open_lending_fall=0.0,
                  slump_cut=0.11, slump_withdraw=0.05, slump_lasts=5.0, usual_unemployment=0.05,
-                 owners_floor=0.45, fiscal_stabilization=True, max_consolidation=0.020,
-                 service_threshold=0.02, austerity_share=0.50):
+                 owners_floor=0.45, fiscal_stabilization=True, max_consolidation=0.04,
+                 service_threshold=0.025, austerity_share=0.50):
         self.owners_floor = owners_floor               # asymptotic floor on corporate statutory tax rates relative to wage tax rates (0.45, matching 1984-2017 vs 1950s US corporate tax ratio 0.464 and Hager 2016 Figure 8; 0 switches floor off)
         self.fiscal_stabilization = fiscal_stabilization  # True: Bohn (2011) / Auerbach-Yagan (2024) smooth primary-balance consolidation; False: legacy binary one-year PRESSED surtax
-        self.max_consolidation = max_consolidation     # maximum annual fiscal consolidation as a share of all income (0.020; Auerbach and Yagan 2024 sections 3.3 and 4.1)
-        self.service_threshold = service_threshold     # added public-debt interest share of all income above which fiscal consolidation operates even during rising unemployment (0.02; Auerbach and Yagan 2024 section 4.1)
+        self.max_consolidation = max_consolidation     # maximum annual fiscal consolidation as a share of all income (0.04; Bohn 1998, 2011 post-1945 primary consolidation peaks)
+        self.service_threshold = service_threshold     # added public-debt interest share of all income above which fiscal consolidation operates even before unemployment has fallen for recovery_years (0.025; Auerbach and Yagan 2024 section 4.1)
         self.austerity_share = austerity_share         # baseline share of fiscal consolidation falling on primary outlay cuts before class-power tilt (0.50; Auerbach and Yagan 2024 Table 2a)
         self.cum_resist = 1.0                          # cumulative resistance factor when evaluated without G rate records
+        self.first_cap_total = None                    # opening public debt held by firms and capitalist parties
         self.slump_cut = slump_cut                     # yearly temporary recession tax cut (share of income) per unit employment gap at full concert and zero resistance (Auerbach and Yagan 2024, Table A-1b col 2: 0.11; 0 switches off)
         self.slump_withdraw = slump_withdraw           # yearly cut in active slump tax relief per unit prior-year deficit share (Auerbach and Yagan 2024, Table A-1b col 2: 0.05)
         self.slump_lasts = slump_lasts                 # years over which temporary slump tax provisions sunset (5.0; Auerbach and Yagan 2024)
@@ -380,13 +384,19 @@ class Debt:
         # With the record of holdings, each firm presses by what it holds above what it held in the first year, and
         # households and holders outside the list of firms do not press. Without it, all holders press by the added debt.
         if self.first is not None and HELD in L.extra and self.press_by_holdings:
+            cap_parties = sum(max(float(v), 0.0) for p, v in L.public_debt_of_parties.items()
+                              if p not in (WAGE_EARNERS, "holders not in the model"))
+            cap_now = max(float(L.extra[HELD].sum()), 0.0) + cap_parties
             if not self.first_set:            # each firm's first holdings, after the public debt module gave out its parts
                 self.first_set = True
                 first_held = L.extra[HELD].copy()
+                self.first_cap_total = cap_now
                 changes.append(SetAttribute(FIRST_HELD, first_held, self.name))
             else:
                 first_held = L.extra[FIRST_HELD]
-            self.pressing = float(np.maximum(L.extra[HELD] - first_held, 0.0).sum())
+            firm_press = float(np.maximum(L.extra[HELD] - first_held, 0.0).sum())
+            bloc_press = max(cap_now - (self.first_cap_total or 0.0), 0.0)
+            self.pressing = max(firm_press, bloc_press) if self.fiscal_stabilization else firm_press
         else:
             self.pressing = max(self.added, 0.0)
         changes.append(Publish("government_debt_pressing", self.pressing, self.name))
@@ -405,14 +415,10 @@ class Debt:
             tr = A.get("transfers", {})
             i_tot = sum(float(tr[k].get("asked", 0.0)) for k in tr if k.startswith("interest on the public debt"))
             i_added = i_tot * min(1.0, self.pressing / gov_debt) if gov_debt > 0.0 else 0.0
-            gaps = G.get("gaps", {})
-            stat_surplus = -sum(float(gaps.get(k, 0.0)) for k in STRUCTURAL_GAPS)
-            ke_prev = self.ordered[0] * self.slump_step[0]
-            kw_prev = self.ordered[1] * self.slump_step[1]
-            proj_stat = stat_surplus - te_g * (1.0 - ke_prev) - tw_g * (1.0 - kw_prev)
-            if self.recovering() or unemp <= self.usual_unemployment:
+            high_service = income > 0.0 and i_added > self.service_threshold * income
+            if self.recovering():
                 weight = 1.0
-            elif income > 0.0 and i_added > self.service_threshold * income:
+            elif high_service:
                 weight = 0.5
             else:
                 weight = 0.0
@@ -426,8 +432,14 @@ class Debt:
                 press = max(consol - outlay_cut, 0.0)
             else:
                 press = consol
-            if weight > 0.0 and proj_stat < 0.0 and income > 0.0:
-                rev_consol = min(-proj_stat * weight, self.max_consolidation * income)
+            if high_service and weight > 0.0:
+                gaps = G.get("gaps", {})
+                stat_surplus = -sum(float(gaps.get(k, 0.0)) for k in STRUCTURAL_GAPS)
+                ke_prev = self.ordered[0] * self.slump_step[0]
+                kw_prev = self.ordered[1] * self.slump_step[1]
+                proj_stat = stat_surplus - te_g * (1.0 - ke_prev) - tw_g * (1.0 - kw_prev)
+                if proj_stat < 0.0:
+                    rev_consol = min(-proj_stat * weight, self.max_consolidation * income)
             if rev_consol > 0.0 and (te_g + tw_g <= 0.0 or not self.cut_surplus):
                 press += rev_consol
                 rev_consol = 0.0
@@ -497,14 +509,14 @@ class Debt:
                 k = self._solve(lambda k: te * (1.0 - np.exp(-a * k)) + tw * (1.0 - np.exp(-k)), want)
                 self.ordered = (float(np.exp(-a * k)), float(np.exp(-k)))
         elif self.fiscal_stabilization and rev_consol > 0.0 and te + tw > 0.0:
-            max_re, max_rw = 0.65, 0.30
+            max_re, max_rw = 0.28, 0.28
             be = te / re if 0.0 < re < max_re else 0.0
             bw = tw / rw if 0.0 < rw < max_rw else 0.0
             room_e = be * max(max_re - re, 0.0)
             room_w = bw * max(max_rw - rw, 0.0)
             room = room_e + room_w
             if room > 0.0:
-                tilt = (self.kept_earnings / max(self.kept_wages, 1e-12)) * (0.5 + resistance) / (0.5 + in_concert)
+                tilt = (0.5 + resistance) / (0.5 + in_concert)
                 want = min(rev_consol, 0.5 * room)
                 if want > 0.0:
                     k = self._solve(lambda k: room_e * (1.0 - np.exp(-tilt * k)) + room_w * (1.0 - np.exp(-k)), want)

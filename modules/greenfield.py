@@ -31,12 +31,21 @@ failure module) and non-bank owners' cash (`owners_money` from the sales module)
 new firms can be financed (`credit_limits_entry`, on; `bank_entry_share` 0.37, Robb and Robinson
 2010, Tables 4 and 7).
 
-The buyers of a firm that closed (the failure module) turn to the firms left in its industry,
-which hire for them the next year in proportion to their size (or, with `sector_fallback` on when no
-taker remains in that industry, to takers in the same sector so an emptied industry does not erase
-demand). The book says that "the number
-of firms in operation" is bounded "by what can be sold at a 'reasonable' profit" (chapter 12):
-a closure removes a seller, not what can be sold.
+The buyers of a firm that closed (the failure module) turn to replacement entrants and the firms
+left in its industry the next year (`taken_on`). With `replacement_entry = 0.85` (`0.0` hands all
+re-served buyers to incumbents first), `0.85` of closed firms' re-served employment (less entry
+barriers from protections, owners of nature, bank credit cuts, crisis and unsold-goods holdbacks)
+goes directly to newly founded startups while incumbents take the remainder (or, with
+`sector_fallback` on when no taker remains in an industry, takers in the same sector). In US Census
+Business Dynamics Statistics (`data/new_firm_sizes.csv` and `data/firm_sizes.csv`, 1978 to 2023;
+Haltiwanger, Jarmin and Miranda, Review of Economics and Statistics, 2013), 8.9 per cent of firms
+exit annually (`~2.3` per cent of employment) while age-0 startups create 2.45 per cent of
+employment (`9.8` per cent of firms), replacing roughly 85 per cent of vacated small-firm jobs
+alongside `new_firm_share` (`0.35`) of net small-firm expansion so the number of firms grows rather
+than collapsing under realistic closure churn (chapter 15: "From 1926 to 2008, the number of
+corporations has risen nearly sixteenfold, whereas overall employment has grown only threefold").
+The book says that "the number of firms in operation" is bounded "by what can be sold at a
+'reasonable' profit" (chapter 12): a closure removes a seller, not what can be sold.
 
 With the setting census_sizes on (the default), new firms differ in size as new US firms do. Each
 new firm falls in a size class of the Census table of firms aged 0 (data/new_firm_sizes.csv) with the
@@ -112,7 +121,8 @@ class Greenfield:
     def __init__(self, new_firm_share=0.35, new_firm_size=0.15, taken_on=1.0, taken_by_top=True, floor=0.0,
                  census_sizes=True, entry_by_bodies=False, newcomer_share=0.0, entry_wage=True,
                  credit_limits_entry=True, bank_entry_share=0.37, startup_job_cost=0.66, own_hiring=True,
-                 capacity_first=True, sector_fallback=True):
+                 capacity_first=True, sector_fallback=True, replacement_entry=0.85):
+        self.replacement_entry = replacement_entry  # part of closed firms' re-served employment contested directly by replacement startups (`0.85`, Census BDS and Haltiwanger, Jarmin and Miranda 2013; `0.0` hands all of it to incumbents first)
         self.sector_fallback = sector_fallback   # True: when the last firm in an industry closes, buyers turn to takers in the same sector rather than vanishing; False: orphaned industry demand is lost
         self.entry_by_bodies = entry_by_bodies   # True: the part of an industry that a body holds bars that part of the founding of new firms; False: bodies bar none of it
         self.census_sizes = census_sizes       # True: each new firm's size is drawn from the Census table of new firms; False: every new firm has new_firm_size
@@ -155,17 +165,15 @@ class Greenfield:
         here = np.bincount(ind, n, k)
         takers = np.ones(len(L), dtype=bool) if self.taken_by_top else ~dominant
         among = np.bincount(ind[takers], n[takers], k)
-        # the employees to be taken on, as a part of the employees of the firms that take them on; an industry
-        # in which no such firm is left takes on nobody
         closed_emp = np.zeros(k) + A.get("closed_employees", 0.0)
-        taken = np.where(among > 0, self.taken_on * closed_emp / np.maximum(among, 1e-300), 0.0)
+        taken = np.where(among > 0, self.taken_on * closed_emp / np.where(among > 0, among, 1.0), 0.0)
         taken_firm = np.where(takers, taken[ind], 0.0)
         orphan = closed_emp * (among <= 0)
         if self.sector_fallback and orphan.sum() > 0 and among.sum() > 0:
             n_sec = int(L.sector_of.max()) + 1 if L.sector_of.size else 1
             sec_orphan = np.bincount(L.sector_of, orphan, n_sec)
             sec_among = np.bincount(L.sector_of[ind[takers]], n[takers], n_sec)
-            sec_rate = np.where(sec_among > 0, self.taken_on * sec_orphan / np.maximum(sec_among, 1e-300), 0.0)
+            sec_rate = np.where(sec_among > 0, self.taken_on * sec_orphan / np.where(sec_among > 0, sec_among, 1.0), 0.0)
             taken_firm = taken_firm + np.where(takers, sec_rate[L.sector_of[ind]], 0.0)
             rem_orphan = float(sec_orphan[sec_among <= 0].sum())
             if rem_orphan > 0:
@@ -173,123 +181,169 @@ class Greenfield:
         taken = taken_firm
         rate = rate + taken
         rate = rate - A.get("crisis", 0.0)                      # stagflation's cut in hiring: the crisis
-        # production held back for want of sales (another module); 0 without it. It is a part of what the firm
-        # would otherwise employ, so a firm that holds back everything keeps nobody and never fewer.
-        # With each firm holding back for its own unsold goods, the sales module keeps each firm's part.
         own = held_back(L)
         cut = np.where(dominant, A.get("sales_cut", 0.0), 0.0) if own is None else own
         rate = rate - cut * (1 + rate)
         jobs = rate * n
         up = jobs > 0
-        # What the firms of each industry set out to hire, before the size of the working population limits it.
-        # The sabotage module reads it: firms that seek more people than there are bid against each other.
-        # It also takes off the part of the industry's employees whose firms closed, as capacity that left. The
-        # hiring that takes on their buyers is therefore counted as that same part, so that capacity that only
-        # moved from one firm to another counts as no growth.
         safe = np.maximum(here, 1e-12)
         hired = np.bincount(ind, taken * n, k)
         served = hired
-        sought = (np.bincount(ind, jobs, k) - served) / safe + closed * served / np.maximum(hired, 1e-300)
+        sought = (np.bincount(ind, jobs, k) - served) / safe + np.where(hired > 0, closed * served / np.where(hired > 0, hired, 1.0), 0.0)
         room = workforce * (1 - self.floor) - employed - jobs[~up].sum()
         room = room - A.get("force_hires", 0.0)                  # military hiring planned for this year (another module)
         room = room - A.get("privatisation_jobs", 0.0)           # privatised employees arrive with their jobs (another module); 0 without it
-        # part of small firms' hiring founds new firms, less where entry is barred: by bodies only with entry_by_bodies on
         entry = A["entry_open"] if self.entry_by_bodies else np.ones(k)
         entry = entry * A.get("protection_open", 1.0)             # protections bar entry (another module); 1 without it
         entry = entry * A.get("nature_open", 1.0)                 # owners of nature bar entry too (another module); 1 without it
         if self.credit_limits_entry:
             lcut = float(np.clip(A.get("lenders_cut", 0.0), 0.0, 1.0))
             entry = entry * max(0.0, 1.0 - self.bank_entry_share * lcut)
+        rep_frac = np.clip(self.replacement_entry * entry, 0.0, 1.0)
         room_cap = max_hiring_room(L)
+        room_scale = 1.0
         if self.capacity_first and room_cap is not None:
-            new_frac = np.where(up & ~dominant, self.new_firm_share * entry[ind], 0.0)
-            wanted_up = np.where(up, np.minimum(jobs * (1.0 - new_frac), np.maximum(room_cap, 0.0)) + jobs * new_frac, 0.0)
+            if self.replacement_entry > 0.0:
+                tk_c = np.minimum(taken * (1.0 - cut) * n, np.maximum(jobs + 0.95 * n, 0.0))
+                ns_c = np.where(up & ~dominant, np.maximum(jobs - tk_c, 0.0), 0.0)
+                new_c = np.where(up, np.minimum(jobs, tk_c * rep_frac[ind] + ns_c * (self.new_firm_share * entry[ind])), 0.0)
+                wanted_up = np.where(up, np.minimum(jobs - new_c, np.maximum(room_cap, 0.0)) + new_c, 0.0)
+            else:
+                new_frac = np.where(up & ~dominant, self.new_firm_share * entry[ind], 0.0)
+                wanted_up = np.where(up, np.minimum(jobs * (1.0 - new_frac), np.maximum(room_cap, 0.0)) + jobs * new_frac, 0.0)
             if wanted_up.sum() > room:
                 self.floor_hits += 1
-                jobs[up] = wanted_up[up] * (max(room, 0.0) / wanted_up.sum())
+                room_scale = max(room, 0.0) / wanted_up.sum() if wanted_up.sum() > 0 else 0.0
+                jobs[up] = wanted_up[up] * room_scale
         elif jobs[up].sum() > room:                              # hiring cannot exceed the working population
             self.floor_hits += 1
-            jobs[up] *= max(room, 0.0) / jobs[up].sum()
-        to_new = np.where(up & ~dominant, jobs * self.new_firm_share * entry[ind], 0.0)
+            room_scale = max(room, 0.0) / jobs[up].sum() if jobs[up].sum() > 0 else 0.0
+            jobs[up] *= room_scale
+        if self.replacement_entry > 0.0:
+            taken_jobs = np.minimum(taken * (1.0 - cut) * n * np.where(up, room_scale, 1.0), np.maximum(jobs + 0.95 * n, 0.0))
+            net_small = np.where(up & ~dominant, np.maximum(jobs - taken_jobs, 0.0), 0.0)
+            pool_firm = taken_jobs + net_small
+            to_new = taken_jobs * rep_frac[ind] + net_small * (self.new_firm_share * entry[ind])
+        else:
+            pool_firm = np.where(up & ~dominant, jobs, 0.0)
+            to_new = pool_firm * (self.new_firm_share * entry[ind])
         if self.credit_limits_entry and A.get("money_stocks_on", 0.0) > 0 and to_new.sum() > 0:
             owners_avail = max(float(A.get("owners_money", 0.0)), 0.0)
             nb_per_emp = max(0.0, 1.0 - self.bank_entry_share) * self.startup_job_cost * L.shared["wage"]
             if nb_per_emp > 0 and to_new.sum() * nb_per_emp > owners_avail:
                 to_new = to_new * (owners_avail / (to_new.sum() * nb_per_emp))
-        # A new firm is measured against the working population for each firm, not against the people whom
-        # existing firms still employ: what it takes to enter an industry does not shrink when the firms
-        # in it dismiss people.
-        # The people who staff a new firm are people whom the small firms of its industry would
-        # otherwise have hired this year: small firms grow "in number (through the birth of new
-        # firms) as well as in size (by hiring more workers)" (chapter 15, "Running with the pack").
-        # A birth is part of the year's new employment and takes nobody from an existing firm. So an
-        # industry cannot found more firms in a year than its small firms' new employment can
-        # staff. Without this, the rounding below could found a firm in an industry whose small
-        # firms hired less than one new firm employs, and take the difference out of those firms.
-        hiring = np.bincount(ind, np.where(up & ~dominant, jobs, 0.0), k)
+        hiring = np.bincount(ind, pool_firm, k)
         given = np.bincount(ind, to_new, k)
+        orphan_from = None
+        if self.replacement_entry > 0.0 and self.sector_fallback and orphan.sum() > 0 and pool_firm.sum() > 0:
+            orph_pool = np.minimum(self.taken_on * orphan, float(pool_firm.sum()) * orphan / float(orphan.sum()))
+            orph_give = orph_pool * rep_frac
+            if owners_avail_scale := (to_new.sum() / max(float((taken_jobs * rep_frac[ind] + net_small * (self.new_firm_share * entry[ind])).sum()), 1e-30)):
+                orph_give = orph_give * min(1.0, owners_avail_scale)
+            scale_keep = max(0.0, 1.0 - float(orph_pool.sum()) / float(pool_firm.sum()))
+            scale_give = max(0.0, 1.0 - float(orph_give.sum()) / max(float(to_new.sum()), 1e-30)) if to_new.sum() > 0 else 0.0
+            orphan_from = pool_firm * (1.0 - scale_keep)
+            pool_firm = pool_firm * scale_keep
+            to_new = to_new * scale_give
+            hiring = np.bincount(ind, pool_firm, k) + orph_pool
+            given = np.bincount(ind, to_new, k) + orph_give
+        if self.replacement_entry > 0.0 and (closed_emp > 0).any():
+            unit_s = us_employee(L)
+            cap_each = min(8.0 * unit_s, float(pool_firm.sum()) / max(k, 1))
+            min_staff = np.minimum(cap_each, 2.5 * self.taken_on * closed_emp)
+            staff_cap = np.where((closed_emp > 0) & (hiring < min_staff), min_staff, hiring)
+        else:
+            staff_cap = hiring
         if self.census_sizes:
-            sizes, where = self.draw_sizes(given, hiring, us_employee(L), rng)
+            sizes, where = self.draw_sizes(given, staff_cap, us_employee(L), rng)
             count = np.bincount(where, minlength=k)
             founded = np.bincount(where, sizes, k)
         else:
             size = self.new_firm_size * us_employee(L) * census_new_firms()[2]   # a part of the average firm, in the fixed unit
             wanted = given / size
             count = np.floor(wanted + rng.random(k)).astype(int)
-            staffed = np.floor(hiring / size).astype(int)
+            staffed = np.floor(staff_cap / size).astype(int)
             self.withheld += int(np.maximum(count - staffed, 0).sum())   # a count kept for reports; nothing reads it
             count = np.minimum(count, staffed)
             founded = count * size
             where = np.repeat(np.arange(k), count)
             sizes = np.full(where.size, size)
         self.founded += int(count.sum())
-        back = np.where(given > 0, founded / np.maximum(given, 1e-12), 0.0)   # rounding returns the remainder
-        kept = jobs - to_new * back[ind]
-        if room_cap is not None:
-            kept = np.where(kept > 0, np.minimum(kept, room_cap), kept)
-            jobs = kept + to_new * back[ind]
-            up = jobs > 0
+        if self.replacement_entry > 0.0:
+            inc_h = np.bincount(ind, pool_firm, k)
+            inc_g = np.bincount(ind, to_new, k)
+            used_given = np.minimum(founded, inc_g)
+            back = np.where(inc_g > 0, used_given / np.where(inc_g > 0, inc_g, 1.0), 0.0)
+            rem_pool = np.maximum(inc_h - inc_g, 0.0)
+            rem_used = np.minimum(np.maximum(founded - inc_g, 0.0), rem_pool)
+            back_rem = np.where(rem_pool > 0, rem_used / np.where(rem_pool > 0, rem_pool, 1.0), 0.0)
+            yielded = to_new * back[ind] + (pool_firm - to_new) * back_rem[ind]
+            if orphan_from is not None and orphan_from.sum() > 0.0:
+                orph_used = float(founded[among <= 0].sum())
+                yielded = yielded + orphan_from * min(1.0, orph_used / float(orphan_from.sum()))
+            spill = float(np.maximum(founded - np.where(among <= 0, hiring, inc_h), 0.0).sum())
+            avail_left = np.maximum((pool_firm + (0.0 if orphan_from is None else orphan_from)) - yielded, 0.0)
+            if spill > 0.0 and avail_left.sum() > 0.0:
+                yielded = yielded + avail_left * min(1.0, spill / float(avail_left.sum()))
+            kept = jobs - yielded
+            if room_cap is not None:
+                kept = np.where(kept > 0, np.minimum(kept, room_cap), kept)
+            ind_jobs = np.bincount(ind, kept, k) + founded
+            tot_jobs = float(kept.sum() + founded.sum())
+            tot_up = float(np.maximum(kept, 0.0).sum() + founded.sum())
+        else:
+            back = np.where(given > 0, founded / np.where(given > 0, given, 1.0), 0.0)   # rounding returns the remainder
+            kept = jobs - to_new * back[ind]
+            if room_cap is not None:
+                kept = np.where(kept > 0, np.minimum(kept, room_cap), kept)
+                jobs = kept + to_new * back[ind]
+                up = jobs > 0
+            ind_jobs = np.bincount(ind, jobs, k)
+            tot_jobs = float(jobs.sum())
+            tot_up = float(jobs[up].sum())
 
         changes = [Set("workforce", workforce, self.name),
-                   Publish("new_hires", float(jobs.sum()), self.name),
+                   Publish("new_hires", tot_jobs, self.name),
                    # the jobs added by the firms that grew, before the cutbacks of other firms are taken off
-                   Publish("jobs_created", float(jobs[up].sum()), self.name),
-                   Publish("industry_growth", np.bincount(ind, jobs, k) / np.maximum(np.bincount(ind, n, k), 1e-12),
-                           self.name),
+                   Publish("jobs_created", tot_up, self.name),
+                   Publish("industry_growth", ind_jobs / safe, self.name),
                    Publish("industry_sought", sought, self.name),
                    Scale("employees", 1 + kept / n, self.name)]
         if count.sum():
-            n_j = np.maximum(np.bincount(ind, n, k), 1e-12)
+            n_j = np.maximum(here, 1e-12)
             EH = (L.n * L.expected_epe() if L.allow_losses else L.earnings()) * L.h
             total = int(count.sum())
             # A new firm starts with its industry's unconcerted market-wide markup plus `newcomer_share` of the
             # industry's firm-specific multiplying advantages, and with no hold-on-buyers premium or other income.
-            # With `entry_wage` on, it hands the core its dimensionless base markup directly so that a wage rise during
-            # the year does not erode its markup.
-            all_m = np.bincount(ind, n * L.stacking_markup(), k) / n_j
+            # If replacement entry re-populates an emptied industry (`here == 0`), fall back to the economy-wide market markup.
+            mm = L.market_markup()
+            econ_mm = max(float((n * mm).sum() / max(employed, 1e-12)) if employed > 0 else float(A.get("sabotage_normal", 0.10)), 1e-6)
+            all_m = np.where(here > 0, np.bincount(ind, n * L.stacking_markup(), k) / n_j, econ_mm)
             if self.newcomer_share >= 1.0:
                 start_m = all_m[where]
             else:
-                mm = L.market_markup()
                 free = ~dominant
                 free_n = np.bincount(ind[free], n[free], k)
                 free_m = np.bincount(ind[free], (n * mm)[free], k)
-                every_mm = np.bincount(ind, n * mm, k) / n_j
-                mkt_m = np.where(free_n > 0, free_m / np.maximum(free_n, 1e-12), every_mm)
+                every_mm = np.where(here > 0, np.bincount(ind, n * mm, k) / n_j, econ_mm)
+                mkt_m = np.where(free_n > 0, free_m / np.where(free_n > 0, free_n, 1.0), every_mm)
                 start_m = (mkt_m + self.newcomer_share * (all_m - mkt_m))[where]
+            if self.replacement_entry > 0.0:
+                start_m = np.maximum(start_m, 1e-6)
+            risk_val = EH.sum() / max(float((EH / L.d).sum()), 1e-30)
             if self.entry_wage:
                 changes.append(Found(
                     employees=sizes,
                     epe=None,
                     hype=np.ones(total),
-                    risk=np.full(total, EH.sum() / (EH / L.d).sum()),      # the average risk
+                    risk=np.full(total, risk_val),                         # the average risk
                     industry=where, source=self.name, components={BASE: start_m}))
             else:
                 changes.append(Found(
                     employees=sizes,
                     epe=L.shared["wage"] * start_m,
                     hype=np.ones(total),
-                    risk=np.full(total, EH.sum() / (EH / L.d).sum()),      # the average risk
+                    risk=np.full(total, risk_val),                         # the average risk
                     industry=where, source=self.name))
         return changes
 
