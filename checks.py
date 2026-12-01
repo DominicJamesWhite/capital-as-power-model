@@ -6209,6 +6209,149 @@ def check_benefit_time_limit():
           f"{100*s3_off['benefit_paid']:.0f}% unlimited).")
 
 
+def check_credit_leads_investment():
+    """72. Credit-led investment (issue #110):
+      - Financed equipment buys first out of goods, so extra government or household buying within a year does not crowd
+        out equipment one for one (unlike `credit_leads_investment=False`).
+      - Bank equipment credit creates deposits (`SALES_BANK_LENT`) even when `owners_money` is zero, and `Failure`
+        records every equipment loan on the loan book with an explicit borrower and finance-firm or outside holder.
+      - Unsold goods and idle capacity appear in multi-year runs without any forced setting, with exact money-stock
+        conservation and module-order invariance."""
+    import registry
+    from stage2 import starting_ledger
+    from modules.capacity import Capacity, UNPAID
+    from modules.failure import Failure, DEBT, TO_LENDERS
+    from modules.sales import Sales, PLANT_LENT, SALES_BANK_LENT
+
+    # 1. Extra government buying within a year does not crowd out equipment (`building` stays at `80.0` = `50 * 1.6`).
+    def run_gov_crowd(credit_leads, extra_gov):
+        L = Ledger(employees=[800.0, 100.0, 200.0], epe=0.20, industry=[0, 1, 10],
+                   sector_of_industry=np.repeat(np.arange(5), 4), shared={"workforce": 1200.0, "wage": 1.0})
+
+        class OrderAndAgency:
+            name = "agency_grow"
+            supplies = ("jobs_created", "interest_share")
+
+            def __init__(self):
+                self.step_no = 0
+
+            def start(self, L):
+                L.add_party("public buyer", buys=True)
+                L.holds[GOVERNMENT] = extra_gov
+                L.add_component("agency tax", self.name, kind="income", transfers=True)
+                return {"jobs_created": 0.0, "interest_share": 0.10}
+
+            def propose(self, L, rng):
+                self.step_no += 1
+                out = []
+                if self.step_no == 1:
+                    out.append(Scale("employees", np.array([1.0, 1.5, 1.0]), self.name))
+                    out.append(Publish("jobs_created", 50.0, self.name))
+                    if extra_gov > 0:
+                        out.append(Transfer("agency spend", payer=GOVERNMENT, receiver="public buyer",
+                                            amount=extra_gov, source=self.name))
+                else:
+                    out.append(Publish("jobs_created", 0.0, self.name))
+                return out
+
+        sa = Sales(top=1, replaced=0.0, credit_leads_investment=credit_leads, benefit=0.0, benefit_limit=False)
+        fm = Failure(top=1, margin_in_sales=False)
+        m = Model(L, [OrderAndAgency(), Capacity(), fm, sa], top=1, seed=0)
+        with np.errstate(divide="ignore"):
+            m.step()
+            r2 = m.step()
+            unpaid_r2 = m.L.extra[UNPAID].copy()
+            r3 = m.step()
+        return m, fm, r2, r3, unpaid_r2
+
+    _, _, r_base_on, _, _ = run_gov_crowd(True, 0.0)
+    _, _, r_crowd_on, _, unp_crowd_on = run_gov_crowd(True, 180.0)
+    _, _, r_crowd_off, _, unp_crowd_off = run_gov_crowd(False, 180.0)
+    b_base_on = r_base_on["published"]["sales_account"]["building"]
+    b_crowd_on = r_crowd_on["published"]["sales_account"]["building"]
+    b_crowd_off = r_crowd_off["published"]["sales_account"]["building"]
+    assert np.isclose(b_base_on, 80.0, rtol=1e-9) and np.isclose(b_crowd_on, 80.0, rtol=1e-9)
+    assert np.isclose(unp_crowd_on[1], 0.0, atol=1e-9)
+    assert np.isclose(b_crowd_off, 0.0, atol=1e-9) and np.isclose(unp_crowd_off[1], 50.0, rtol=1e-9)
+
+    # 2. Bank credit finances equipment even when `owners_money == 0`, with explicit payer and receiver on the loan book.
+    def run_zero_owners_money(credit_leads):
+        L = Ledger(employees=[800.0, 100.0, 200.0], epe=0.12, industry=[0, 1, 10],
+                   sector_of_industry=np.repeat(np.arange(5), 4), shared={"workforce": 1200.0, "wage": 1.0})
+
+        class BigOrder:
+            name = "big_order"
+            supplies = ("jobs_created", "interest_share")
+
+            def __init__(self):
+                self.done = False
+
+            def start(self, L):
+                return {"jobs_created": 0.0, "interest_share": 0.05}
+
+            def propose(self, L, rng):
+                first, self.done = not self.done, True
+                return ([Scale("employees", np.array([1.0, 2.0, 1.0]), self.name)] if first else []) + [
+                    Publish("jobs_created", 100.0 if first else 0.0, self.name)
+                ]
+
+        sa = Sales(top=1, replaced=0.0, paid_out=0.0, payout_follows=1.0, owners_save=0.0,
+                   firm_deposit_share=0.0, wage_deposit_share=1.0, debt_by_size=False,
+                   credit_leads_investment=credit_leads, benefit=0.0, benefit_limit=False)
+        fm = Failure(top=1, margin_in_sales=False)
+        m = Model(L, [BigOrder(), Capacity(), fm, sa], top=1, seed=0)
+        m.L.extra["payout"] = np.zeros(3)
+        sa.payout = 0.0
+        with np.errstate(divide="ignore"):
+            m.step()
+            r2 = m.step()
+            pb_r2 = sa._settled_money["plant_bank"].copy()
+            pl_r2 = m.L.extra[PLANT_LENT].copy()
+            r3 = m.step()
+            r4 = m.step()
+        return m, fm, r2, r3, r4, pb_r2, pl_r2
+
+    m_z_on, fm_z_on, r2_on, r3_on, r4_on, pb_on, pl_on = run_zero_owners_money(True)
+    _, _, r2_off, _, r4_off, pb_off, pl_off = run_zero_owners_money(False)
+    assert np.isclose(r2_on["published"]["owners_money"], 0.0, atol=1e-9)
+    bank_lent_on = float(pb_on[1])
+    bank_lent_off = float(pb_off[1])
+    assert bank_lent_off == 0.0 and pl_off[1] == 0.0
+    assert np.isclose(bank_lent_on, 160.0 * 0.54 * (1.0 - fm_z_on.outside_part), rtol=1e-9)
+    assert np.isclose(pl_on[1], bank_lent_on, rtol=1e-12)
+    # `Failure` puts that exact equipment loan onto Firm 1's debt with Firm 2 (finance) as bank holder,
+    # and Firm 1's interest transfer to Firm 2 (`TO_LENDERS`) is higher than when `credit_leads_investment` is off.
+    held_by_bank2 = float(fm_z_on.p[(fm_z_on.b == 1) & (fm_z_on.h == 2)].sum())
+    assert held_by_bank2 > bank_lent_on * 0.8
+    int_on = next(t for t in r4_on["transfers"] if t["label"] == TO_LENDERS)
+    int_off = next(t for t in r4_off["transfers"] if t["label"] == TO_LENDERS)
+    assert int_on["payer"] == "firms" and int_on["receiver"] == "firms" and int_on["asked"] > int_off["asked"]
+
+    # 3. Unsold goods and idle capacity appear naturally without forced settings, invariant to module order.
+    extra = ["capacity", "sales", "public_debt", "household_debt", "wants", "barriers"]
+    runs = []
+    for order in (extra, extra[::-1]):
+        mm = Model(starting_ledger(0, 1500), registry.basic() + registry.make(order), seed=0)
+        uns_list, idle_list = [], []
+        for step in range(25):
+            rr = mm.step()
+            if step >= 1:
+                uns_list.append(rr["published"]["unsold"])
+                idle_list.append(rr["published"]["idle_part"])
+        runs.append((uns_list, idle_list, mm.L.n.sum(), mm.history[-1]["dk"]))
+    uns_yrs = sum(u > 1e-9 for u in runs[0][0])
+    max_uns = max(runs[0][0])
+    max_idle = max(runs[0][1])
+    assert uns_yrs >= 3 and max_uns > 0.005 and max_idle > 0.005
+    assert np.allclose(runs[0][0], runs[1][0], rtol=1e-12, atol=1e-12)
+    assert np.isclose(runs[0][2], runs[1][2], rtol=1e-12) and np.isclose(runs[0][3], runs[1][3], rtol=1e-12)
+
+    print(f"72. Credit-led investment: +180 government buying leaves equipment at {b_crowd_on:.1f}/80.0 "
+          f"(vs {b_crowd_off:.1f} when saving-led); at zero owners_money banks lend {bank_lent_on:.1f} for equipment "
+          f"(vs {bank_lent_off:.1f} off); over 24 years unsold goods appear in {uns_yrs} years (max {100*max_uns:.2f}%, "
+          f"idle {100*max_idle:.2f}%) in either module order.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -6281,4 +6424,5 @@ if __name__ == "__main__":
     check_earnings_pay_link()
     check_wage_earners_income_loss()
     check_benefit_time_limit()
-    print("All seventy-one checks passed.")
+    check_credit_leads_investment()
+    print("All seventy-two checks passed.")

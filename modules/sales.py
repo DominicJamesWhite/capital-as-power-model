@@ -38,10 +38,15 @@ firms sell.
      year part of the way toward a part of what owners earned (`paid_out`), and the equipment of
      the year's new jobs, which they order whatever they have kept. With the capacity module on, a
      job needs equipment only where the firm's equipment did not already hold it. Firms also order
-     the equipment that goes with last year's cost cuts (cost cutting and capacity modules). Owners
-     are paid first. Firms buy equipment only with what is left after the payout (`plant_waits`),
-     and the jobs whose equipment they could not buy stay on order. The capacity module counts them
-     again the next year, so equipment is counted only when it is paid for. With the capacity
+     the equipment that goes with last year's cost cuts (cost cutting and capacity modules). With
+     `money_stocks` and `credit_leads_investment` on (the defaults), firms finance equipment out of
+     their retained cash, bank equipment loans (which create deposits independently of `owners_money`;
+     Kalecki, Theory of Economic Dynamics, 1954, chapter 3; McLeay, Radia and Thomas, 2014 Q1) and
+     non-bank debt and equity out of `owners_money` before owners lay out payouts on consumer goods,
+     and financed equipment buys first out of goods so extra government or household buying does not
+     crowd it out. With `money_stocks` or `credit_leads_investment` off, owners buy consumer goods
+     first and firms buy equipment only with what is left (`plant_waits`). Jobs whose equipment could
+     not be paid for stay on order, and the capacity module counts them again the next year. With the capacity
      module on, this is done firm by firm (`by_firm`; see FIRM BY FIRM below). What firms keep is
      not decided. It is worked out at the end of the year, as what owners earned less what was paid
      out to them, and published as a result. Owners here are the owners of the firms and every
@@ -245,8 +250,13 @@ from the national accounts of the United States for 1947 to 2019 (Bureau of Econ
 
 WHAT GOES SHORT FIRST
 
-When owners and firms plan to lay out more than owners have, the equipment waits and the payout does
-not (`plant_waits`, on).
+With `money_stocks` and `credit_leads_investment` on, firms raise external capital (bank equipment
+credit creating deposits, plus non-bank loans and equity out of `owners_money`) before owners spend
+their payouts on consumer goods, and financed equipment buys first out of goods (Kalecki, Theory of
+Economic Dynamics, 1954, chapter 3: investment is financed by liquid reserves and credit creation and
+creates saving rather than waiting on prior saving). With `money_stocks` or `credit_leads_investment`
+off, when owners and firms plan to lay out more than owners have, the equipment waits and the payout
+does not (`plant_waits`, on).
 
   - Brav, Graham, Harvey and Michaely, "Payout policy in the 21st century" (NBER working paper
     9657, 2003; Journal of Financial Economics, 2005), a survey of 384 financial executives:
@@ -257,8 +267,10 @@ not (`plant_waits`, on).
     accounts, which count dividends and interest, not repurchases.
   - The national accounts agree. The fit for `paid_out` above finds that the payout moves by
     0.02 for each unit built.
-  - In the model owners cannot raise money from outside. The money they lack was spent on goods
-    that others bought, so the equipment waits.
+  - Without `money_stocks`, owners cannot raise money from outside: the money they lack was spent on
+    goods that others bought, so the equipment waits. With `money_stocks` and `credit_leads_investment`
+    on, firms keep their regular dividend rule (`pays_below`, `growing_pays`) and raise the external
+    credit that Brav, Graham, Harvey and Michaely describe.
 
 In terms of power: owners take their income first, and building for industry waits. With the
 setting off, all that owners and firms buy counts as building, and equipment is counted for every new
@@ -580,7 +592,9 @@ class Sales:
                  firm_deposit_share=0.27, wage_deposit_share=0.20, opening_deposits_share=0.224,
                  startup_job_cost=0.66, startup_external=True, equity_for_losses=0.179,
                  benefit_limit=True, benefit_share=0.37, benefit_replacement=0.46, benefit_weeks=26.0,
-                 extended_weeks=20.0, extended_trigger=0.065, extended_high_trigger=0.080, job_separation=0.20):
+                 extended_weeks=20.0, extended_trigger=0.065, extended_high_trigger=0.080, job_separation=0.20,
+                 credit_leads_investment=True):
+        self.credit_leads_investment = credit_leads_investment  # True: firms finance equipment on credit and internal cash before payouts and buy equipment first out of goods (Kalecki 1954, ch. 3; McLeay, Radia and Thomas 2014)
         self.benefit_limit = benefit_limit          # True: unemployment pay runs out after benefit_weeks (plus statutory extended_weeks); False: pays `benefit * wage` indefinitely
         self.benefit_share = benefit_share          # share of in-window unemployed who receive regular UI (US DOL UI Chartbook, Series A-13, 1990-2007 mean: 0.37)
         self.benefit_replacement = benefit_replacement  # part of the average weekly wage replaced per recipient (US DOL UI Chartbook, Series A-16, 1988-2019: 0.44-0.48, midpoint 0.46)
@@ -1028,12 +1042,15 @@ class Sales:
             d_p = None
 
         named = []
+        named_raw = []
         if self.named:
             for p in sorted(flows):
                 attribute = L.orders.get(p) if p in L.buyers else None
                 weight = np.maximum(L.extra[attribute], 0.0) if attribute in L.extra else None
                 if weight is not None and weight.sum() > 0 and flows[p]["received"] > 0:
-                    named.append((flows[p]["received"] * part, weight / weight.sum()))
+                    w_norm = weight / weight.sum()
+                    named.append((flows[p]["received"] * part, w_norm))
+                    named_raw.append((float(flows[p]["received"]), w_norm))
         on_named = sum(amount for amount, _ in named)
 
         m_owners_pre = m_owners_open + owners_trans_cash + (corp_nb_repaid - corp_nb_lent) + (hh_nb_repaid - hh_nb_lent)
@@ -1046,13 +1063,37 @@ class Sales:
                        + np.maximum(L.extra.get("corporate loans held", 0.0), 0.0))
 
         def eval_pass(on_g, pl, allow_snap=True):
-            by_o = min(on_g + pl, rest)
-            uns = rest - by_o
-            if allow_snap and uns < 1e-12 * offered:
-                by_o, uns = rest, 0.0
-            eff_on_g = max(by_o - pl, 0.0)
-            spent_p = {"consumption": by_wages + eff_on_g, "plant": pl + replacement,
-                       "government": max(by_government - on_named, 0.0), "firms": outlays - replacement, "named": named}
+            if self.credit_leads_investment:
+                pl_eff = min(pl, goods)
+                after_plant = max(goods - pl_eff, 0.0)
+                part_wg = min(1.0, after_plant / first_sum) if first_sum > 0 else 1.0
+                by_w_p, by_gov_p = has_wages * part_wg, has_government * part_wg
+                rest_on_g = max(after_plant - by_w_p - by_gov_p, 0.0)
+                eff_on_g = min(on_g, rest_on_g)
+                uns = max(rest_on_g - eff_on_g, 0.0)
+                if allow_snap and uns < 1e-12 * offered:
+                    if on_g > 0:
+                        eff_on_g, uns = rest_on_g, 0.0
+                    elif part_wg < 1.0 and first_sum > 0:
+                        if has_wages >= has_government:
+                            by_w_p, uns = max(after_plant - by_gov_p, 0.0), 0.0
+                        else:
+                            by_gov_p, uns = max(after_plant - by_w_p, 0.0), 0.0
+                by_o = pl_eff + eff_on_g
+                named_p = [(amt * part_wg, w) for amt, w in named_raw]
+                on_named_p = sum(amt for amt, _ in named_p)
+                spent_p = {"consumption": by_w_p + eff_on_g, "plant": pl_eff + replacement,
+                           "government": max(by_gov_p - on_named_p, 0.0), "firms": outlays - replacement, "named": named_p}
+            else:
+                pl_eff = pl
+                by_w_p, by_gov_p = by_wages, by_government
+                by_o = min(on_g + pl, rest)
+                uns = rest - by_o
+                if allow_snap and uns < 1e-12 * offered:
+                    by_o, uns = rest, 0.0
+                eff_on_g = max(by_o - pl, 0.0)
+                spent_p = {"consumption": by_wages + eff_on_g, "plant": pl + replacement,
+                           "government": max(by_government - on_named, 0.0), "firms": outlays - replacement, "named": named}
             sold_res = self.sell(L, asked, spent_p, uns)
             net_sales = sold_res["sold"] - wages_firm - outlays_firm + cva_firm
             beyond_v = sold_res["beyond"]
@@ -1114,75 +1155,138 @@ class Sales:
                     cash1 = cash1 - cash1 * (take_if / float(cash1.sum()))
             adv_bank = adv_s - adv_nb - adv_interfirm
             m_own_after_adv = max(m_own_avail - float(adv_nb.sum()), 0.0)
-            feasible_on_g = min(planned_on_goods, rest, m_own_after_adv)
-            m_own_for_plant = max(m_own_after_adv - min(eff_on_g, m_own_after_adv), 0.0)
-            if self.firm is not None:
-                order_v = self.firm["order"]
-                if self.startup_external:
-                    last_p = L.extra[LAST_PRICE]
-                    new_f = (last_p <= 0) & (last_p > 0).any()
-                    internal_order = np.where(new_f, np.maximum(order_v - self.firm["startup_order"], 0.0), order_v)
+            if self.credit_leads_investment:
+                m_own_for_plant = m_own_after_adv
+                if self.firm is not None:
+                    order_v = self.firm["order"]
+                    if self.startup_external:
+                        last_p = L.extra[LAST_PRICE]
+                        new_f = (last_p <= 0) & (last_p > 0).any()
+                        internal_order = np.where(new_f, np.maximum(order_v - self.firm["startup_order"], 0.0), order_v)
+                    else:
+                        internal_order = order_v
+                    first_cap = np.minimum(internal_order, cash1)
+                    lack_cap = order_v - first_cap
+                    bank_cap = lack_cap * d_p * has_bank * lender_cut
+                    nb_want = lack_cap * (1.0 - d_p * has_bank)
+                    need_own = float(nb_want.sum())
+                    s_own = min(1.0, m_own_for_plant / need_own) if need_own > 0 else 1.0
+                    nb_avail = nb_want * s_own
+                    ext_avail = bank_cap + nb_avail
+                    fin_cap = float(first_cap.sum() + ext_avail.sum())
+                    if first_cap.sum() >= pl_eff:
+                        first_v = first_cap * (pl_eff / first_cap.sum()) if pl_eff > 0 and first_cap.sum() > 0 else np.zeros(count)
+                        loans_v = plant_bank = plant_nb = plant_lent = put_in = np.zeros(count)
+                    else:
+                        first_v = first_cap
+                        rem_l = max(pl_eff - float(first_v.sum()), 0.0)
+                        scale_ext = min(1.0, rem_l / float(ext_avail.sum())) if ext_avail.sum() > 0 else 0.0
+                        loans_v = ext_avail * scale_ext
+                        plant_bank = bank_cap * scale_ext
+                        nb_used = nb_avail * scale_ext
+                        with np.errstate(divide="ignore", invalid="ignore"):
+                            nb_debt_share = np.where(nb_want > 0, (lack_cap * d_p * (1.0 - has_bank)) / np.where(nb_want > 0, nb_want, 1.0), 0.0)
+                        plant_nb = nb_debt_share * nb_used
+                        plant_lent = plant_bank + plant_nb
+                        put_in = np.maximum(nb_used - plant_nb, 0.0)
+                    owners_plant_out = float(plant_nb.sum() + put_in.sum())
                 else:
-                    internal_order = order_v
-                first_cap = np.minimum(internal_order, cash1)
-                lack_cap = order_v - first_cap
-                ext_ratio = 1.0 - d_p * has_bank * (1.0 - lender_cut)
-                max_ext = lack_cap * ext_ratio
-                with np.errstate(divide="ignore", invalid="ignore"):
-                    f_bank = np.where(ext_ratio > 0, d_p * has_bank * lender_cut / np.where(ext_ratio > 0, ext_ratio, 1.0), 0.0)
-                    f_nb_debt = np.where(ext_ratio > 0, d_p * (1.0 - has_bank) / np.where(ext_ratio > 0, ext_ratio, 1.0), 0.0)
-                f_own = 1.0 - f_bank
-                need_own = float((max_ext * f_own).sum())
-                s_own = min(1.0, m_own_for_plant / need_own) if need_own > 0 else 1.0
-                ext_avail = max_ext * s_own
-                fin_cap = float(first_cap.sum() + ext_avail.sum())
-                if first_cap.sum() >= pl:
-                    first_v = first_cap * (pl / first_cap.sum()) if pl > 0 and first_cap.sum() > 0 else np.zeros(count)
-                    loans_v = np.zeros(count)
-                else:
-                    first_v = first_cap
-                    rem_l = max(pl - float(first_v.sum()), 0.0)
-                    loans_v = ext_avail * (rem_l / float(ext_avail.sum())) if ext_avail.sum() > 0 else np.zeros(count)
-                plant_bank = f_bank * loans_v
-                plant_nb = f_nb_debt * loans_v
-                plant_lent = plant_bank + plant_nb
-                put_in = np.maximum(loans_v - plant_lent, 0.0)
-                owners_plant_out = float(plant_nb.sum() + put_in.sum())
+                    fin_cap = float(cash1.sum()) + m_own_for_plant
+                    from_f = min(pl_eff, float(cash1.sum()))
+                    first_v = cash1 * (from_f / float(cash1.sum())) if from_f > 0 and cash1.sum() > 0 else np.zeros(count)
+                    loans_v = plant_bank = plant_nb = plant_lent = put_in = np.zeros(count)
+                    owners_plant_out = max(pl_eff - float(first_v.sum()), 0.0)
+                m_own_after_plant = max(m_own_after_adv - owners_plant_out, 0.0)
+                feasible_pl = min(ordered, fin_cap, goods)
+                feasible_on_g = min(planned_on_goods, rest_on_g, m_own_after_plant)
             else:
-                fin_cap = float(cash1.sum()) + m_own_for_plant
-                from_f = min(pl, float(cash1.sum()))
-                first_v = cash1 * (from_f / float(cash1.sum())) if from_f > 0 and cash1.sum() > 0 else np.zeros(count)
-                loans_v = plant_bank = plant_nb = plant_lent = put_in = np.zeros(count)
-                owners_plant_out = max(pl - float(first_v.sum()), 0.0)
-            goods_cap = max(rest - feasible_on_g, 0.0) if self.plant_waits else max(rest, 0.0)
-            feasible_pl = min(ordered, fin_cap, goods_cap)
+                feasible_on_g = min(planned_on_goods, rest, m_own_after_adv)
+                m_own_for_plant = max(m_own_after_adv - min(eff_on_g, m_own_after_adv), 0.0)
+                if self.firm is not None:
+                    order_v = self.firm["order"]
+                    if self.startup_external:
+                        last_p = L.extra[LAST_PRICE]
+                        new_f = (last_p <= 0) & (last_p > 0).any()
+                        internal_order = np.where(new_f, np.maximum(order_v - self.firm["startup_order"], 0.0), order_v)
+                    else:
+                        internal_order = order_v
+                    first_cap = np.minimum(internal_order, cash1)
+                    lack_cap = order_v - first_cap
+                    ext_ratio = 1.0 - d_p * has_bank * (1.0 - lender_cut)
+                    max_ext = lack_cap * ext_ratio
+                    with np.errstate(divide="ignore", invalid="ignore"):
+                        f_bank = np.where(ext_ratio > 0, d_p * has_bank * lender_cut / np.where(ext_ratio > 0, ext_ratio, 1.0), 0.0)
+                        f_nb_debt = np.where(ext_ratio > 0, d_p * (1.0 - has_bank) / np.where(ext_ratio > 0, ext_ratio, 1.0), 0.0)
+                    f_own = 1.0 - f_bank
+                    need_own = float((max_ext * f_own).sum())
+                    s_own = min(1.0, m_own_for_plant / need_own) if need_own > 0 else 1.0
+                    ext_avail = max_ext * s_own
+                    fin_cap = float(first_cap.sum() + ext_avail.sum())
+                    if first_cap.sum() >= pl:
+                        first_v = first_cap * (pl / first_cap.sum()) if pl > 0 and first_cap.sum() > 0 else np.zeros(count)
+                        loans_v = np.zeros(count)
+                    else:
+                        first_v = first_cap
+                        rem_l = max(pl - float(first_v.sum()), 0.0)
+                        loans_v = ext_avail * (rem_l / float(ext_avail.sum())) if ext_avail.sum() > 0 else np.zeros(count)
+                    plant_bank = f_bank * loans_v
+                    plant_nb = f_nb_debt * loans_v
+                    plant_lent = plant_bank + plant_nb
+                    put_in = np.maximum(loans_v - plant_lent, 0.0)
+                    owners_plant_out = float(plant_nb.sum() + put_in.sum())
+                else:
+                    fin_cap = float(cash1.sum()) + m_own_for_plant
+                    from_f = min(pl, float(cash1.sum()))
+                    first_v = cash1 * (from_f / float(cash1.sum())) if from_f > 0 and cash1.sum() > 0 else np.zeros(count)
+                    loans_v = plant_bank = plant_nb = plant_lent = put_in = np.zeros(count)
+                    owners_plant_out = max(pl - float(first_v.sum()), 0.0)
+                m_own_after_plant = m_own_after_adv
+                goods_cap = max(rest - feasible_on_g, 0.0) if self.plant_waits else max(rest, 0.0)
+                feasible_pl = min(ordered, fin_cap, goods_cap)
             return (by_o, uns, eff_on_g, sold_res, cash1, first_v, loans_v, price_lent, uncov, loss_eq,
                     adv_bank, plant_bank, plant_nb, plant_lent, put_in, owners_plant_out,
-                    m_own_after_adv, feasible_on_g, fin_cap, feasible_pl)
+                    m_own_after_adv, feasible_on_g, fin_cap, feasible_pl, by_w_p, by_gov_p, m_own_after_plant)
 
-        on_goods = min(planned_on_goods, rest)
-        plant = min(ordered, max(rest - on_goods, 0.0) if self.plant_waits else rest)
+        if self.credit_leads_investment:
+            plant = min(ordered, goods)
+            on_goods = min(planned_on_goods, max(goods - plant - by_wages - by_government, 0.0) if first_sum + plant <= goods else planned_on_goods)
+        else:
+            on_goods = min(planned_on_goods, rest)
+            plant = min(ordered, max(rest - on_goods, 0.0) if self.plant_waits else rest)
         allow_snap = True
         tol_fp = 1e-12 * max(offered, 1.0)
-        for _ in range(500 if L.allow_losses else 80):
+        for it in range(500 if L.allow_losses else 80):
             res = eval_pass(on_goods, plant, allow_snap=allow_snap)
             (by_owners, unsold, eff_on_goods, sold_res, cash1, first_v, loans_v, price_lent, uncov, loss_eq,
              adv_bank, plant_bank, plant_nb, plant_lent, put_in, owners_plant_out,
-             m_own_after_adv, feasible_on_g, fin_cap, feasible_pl) = res
-            if eff_on_goods > m_own_after_adv + tol_fp:
+             m_own_after_adv, feasible_on_g, fin_cap, feasible_pl, by_w_p, by_gov_p, m_own_after_plant) = res
+            if eff_on_goods > m_own_after_plant + tol_fp:
                 allow_snap = False
-            ok_g = eff_on_goods <= m_own_after_adv + tol_fp and abs(feasible_on_g - on_goods) <= tol_fp
+            ok_g = eff_on_goods <= m_own_after_plant + tol_fp and abs(feasible_on_g - on_goods) <= tol_fp
             ok_p = plant <= fin_cap + tol_fp and abs(feasible_pl - plant) <= tol_fp
             if ok_g and ok_p:
                 break
-            on_goods = min(on_goods, feasible_on_g)
-            plant = min(plant, feasible_pl)
+            if self.credit_leads_investment:
+                if it >= 30:
+                    on_goods = 0.5 * (on_goods + feasible_on_g)
+                    plant = 0.5 * (plant + feasible_pl)
+                else:
+                    on_goods = feasible_on_g
+                    plant = feasible_pl
+            else:
+                on_goods = min(on_goods, feasible_on_g)
+                plant = min(plant, feasible_pl)
         else:
             res = eval_pass(on_goods, plant, allow_snap=allow_snap)
             (by_owners, unsold, eff_on_goods, sold_res, cash1, first_v, loans_v, price_lent, uncov, loss_eq,
              adv_bank, plant_bank, plant_nb, plant_lent, put_in, owners_plant_out,
-             m_own_after_adv, feasible_on_g, fin_cap, feasible_pl) = res
+             m_own_after_adv, feasible_on_g, fin_cap, feasible_pl, by_w_p, by_gov_p, m_own_after_plant) = res
 
+        if self.credit_leads_investment:
+            by_wages, by_government = by_w_p, by_gov_p
+            self.carried = {WAGE_EARNERS: max(has_wages - by_wages, 0.0), GOVERNMENT: max(has_government - by_government, 0.0)}
+            m_wages_end = total_wages_cash - by_wages
+            m_gov_end = self.carried[GOVERNMENT]
         building = plant
         on_goods = eff_on_goods
         self.sold = sold_res
@@ -1206,16 +1310,17 @@ class Sales:
             "deposits_created": float(deposits_created),
             "deposits_repaid": float(deposits_repaid),
         }
+        m_own_for_plant_end = m_own_after_adv if self.credit_leads_investment else max(m_own_after_adv - on_goods, 0.0)
         self._settled_money = {
             "m_firms": m_firms_end, "sales_bank_lent": sales_bank_lent, "uncovered": uncov, "loss_eq": loss_eq,
             "price_lent": price_lent, "cash1": cash1, "first": first_v, "loans": loans_v,
             "plant_lent": plant_lent, "put_in": put_in, "pos_price": pos_price,
-            "m_own_for_plant": max(m_own_after_adv - on_goods, 0.0), "plant_bank": plant_bank,
+            "m_own_for_plant": m_own_for_plant_end, "plant_bank": plant_bank,
             "deposits_created": deposits_created, "deposits_repaid": deposits_repaid,
         }
         if self.firm is not None:
             self.firm["money"] = (float(cash1.sum() + pos_price.sum())
-                                  + max(m_own_after_adv - on_goods, 0.0) + float(plant_bank.sum()))
+                                  + m_own_for_plant_end + float(plant_bank.sum()))
 
         cut_plant = cuts_held(L)
         worn = idle + (0.0 if cut_plant is None else float(cut_plant.sum()))
