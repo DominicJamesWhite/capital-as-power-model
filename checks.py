@@ -3239,7 +3239,7 @@ def check_barriers_record():
             return [pos("c")], [pos("x")], []
         return [], [], []
 
-    barriers = Barriers()
+    barriers = Barriers(targeted=False)   # test the purchase record directly without sector antitrust/banking thresholds
     m = Model(L, [Stand(plan), barriers])
     n0, ind0 = L.n.copy(), L.ind.copy()
     m.step()
@@ -3270,7 +3270,7 @@ def check_barriers_record():
     #    no outside holdings and no barrier.
     L = make_ledger(3000, seed=5)
     L.shared["perm_sector"] = L.shared["perm_nation"] = 0.5
-    barriers = Barriers()
+    barriers = Barriers(targeted=False)   # test the purchase record directly without sector antitrust/banking thresholds
     m = Model(L, [Stand(lambda L, year: ([], [], smallest_free(L, [], 400))), barriers])
     for _ in range(5):
         m.step()
@@ -7167,7 +7167,7 @@ def check_excessive_sabotage_income_share():
     # 3. Full default module set (stated start, 6,000 firms): owners' share peaks around strategic sabotage and falls in deep slumps:
     def run_default(on):
         u_all, cs_all, pr_all = [], [], []
-        for s in (0, 1):
+        for s in (0, 1, 2):
             c = starts.conditions("stated", s)
             mods = []
             for k in registry.MODULES:
@@ -7837,6 +7837,179 @@ def check_tax_merger_stagflation_wants():
           f"stagflation price rise matches target with non-wage costs; and wants sets newcomer outlay to {expected_outlay:.3f}.")
 
 
+def check_patents_privatisation_barriers():
+    """Issues 42, 51, 43 and 52: merged buyers keep acquired patents (`Protections(keep_on_merge=True)`),
+    privatisation opens in breadth-by-merger phases rather than stagflation and charges 0.75 of worth
+    (`Privatisation(in_breadth=True, price_part=0.75)`), and merger barriers target finance, antitrust-concentrated
+    information/telecom or economy-wide strangleholds and relax back to zero once divested (`Barriers(targeted=True)`)."""
+    from modules.protections import Protections, PREMIUM as PROT_PREMIUM
+    from modules.privatisation import Privatisation
+    from modules.barriers import Barriers, ID as BAR_ID
+    from modules.mergers import bought_record
+    from modules.regime import Regime
+    from core import MEMBER
+    import starts
+
+    # 1. Issue 42: buyer keeps the longer remaining protection term when acquiring a protected startup.
+    def run_patent_merge(keep):
+        Lp = Ledger(employees=[500.0, 20.0, 100.0], epe=0.10, industry=[0, 0, 1], sector_of_industry=[0, 1])
+        prot = Protections(premium=0.5, term=10, grant_any=0.0, grant_tied=0.0, renew=0.0,
+                           volume_cost=0.0, keep_on_merge=keep)
+
+        class BuyOnce:
+            name, supplies = "buy_once", ("resistance",)
+            def __init__(self):
+                self.yr = 0
+            def start(self, L):
+                return {"resistance": 0.0}
+            def propose(self, L, rng):
+                self.yr += 1
+                if self.yr == 1:
+                    return [Publish("resistance", 0.0, self.name),
+                            Merge(np.array([0]), np.array([1]), self.name)]
+                return [Publish("resistance", 0.0, self.name)]
+
+        mp = Model(Lp, [BuyOnce(), prot], top=1, seed=0)
+        # Give startup (firm 1) 6 remaining years (stored = 7.0) and firm 2 8 years; buyer (firm 0) is unprotected (1.0).
+        Lp.extra[prot.ATTRIBUTE][:] = [1.0, 7.0, 9.0]
+        if keep:
+            Lp.extra[prot.COVERAGE][:] = [0.0, 1.0, 1.0]
+        mp.step()  # year 1: startup ticks 6 -> 5 (stored 6.0), then merges into buyer 0 (20 of 520 employees patented)
+        stored_after_merge = float(Lp.extra[prot.ATTRIBUTE][0])
+        mp.step()  # year 2: buyer holds the inherited 5-year protection on its 20/520 patented share (ticks 5 -> 4)
+        prem_y2 = float(Lp.components[PROT_PREMIUM][0])
+        years_y2 = float(np.rint(Lp.extra[prot.ATTRIBUTE][0] - 1.0))
+        return stored_after_merge, prem_y2, years_y2
+
+    st_on, pr_on, yr_on = run_patent_merge(True)
+    st_off, pr_off, yr_off = run_patent_merge(False)
+    expected_prem = 1.0 + 0.5 * (20.0 / 520.0)   # 520 * expected_prem == 500 * 1.0 + 20 * 1.5
+    assert st_on == 6.0 and np.isclose(pr_on, expected_prem, rtol=1e-12) and yr_on == 4.0, (st_on, pr_on, yr_on)
+    assert st_off == 1.0 and np.isclose(pr_off, 1.0, rtol=1e-12) and yr_off == 0.0, (st_off, pr_off, yr_off)
+
+    # 2. Issues 51 and 43: Privatisation(in_breadth=True, price_part=0.75) opens in breadth, shuts in stagflation,
+    #    and charges 0.75 of private capitalization worth added.
+    assert Privatisation().price_part == 0.75 and Privatisation().in_breadth is True and Privatisation().defend == 1.0
+
+    def run_priv_phase(in_breadth, price_part, defend):
+        Lpv = Ledger(employees=[400.0, 400.0], epe=0.20, industry=[0, 1], sector_of_industry=[0, 1],
+                     shared={"workforce": 1000.0, "workforce_growth": 0.0, "hiring_growth": 0.0})
+        Lpv.add_attribute(MEMBER, [1.0, 1.0], 0.0)
+        reg = Regime()
+
+        class PhaseSupply:
+            name = "phase_sup"
+            supplies = ("in_concert", "pool_open", "roadblocks", "resistance", "cohesion", "stagflation_intensity")
+            def __init__(self):
+                self.yr = 0
+            def start(self, L):
+                return {"in_concert": 0.4, "pool_open": 0.9, "roadblocks": 0.0, "resistance": 0.1,
+                        "cohesion": 0.4, "stagflation_intensity": 0.0}
+            def propose(self, L, rng):
+                self.yr += 1
+                if self.yr == 1:
+                    # Breadth merger wave: low unemployment (0.04 -> lower cohesion), open reach (0.9), zero stagflation
+                    L.accounts["unemployment"] = 0.04
+                    L.accounts["in_concert"] = 0.4
+                    L.accounts["resistance"] = 0.1
+                    coh = reg.cohesion(L)
+                    return [Publish("in_concert", 0.4, self.name), Publish("pool_open", 0.9, self.name),
+                            Publish("roadblocks", 0.0, self.name), Publish("resistance", 0.1, self.name),
+                            Publish("cohesion", coh, self.name), Publish("stagflation_intensity", 0.0, self.name)]
+                # Onset of stagflation: unemployment jumps to 0.10 (spiking cohesion!), reach exhausted (0.2), si = 0.6
+                L.accounts["unemployment"] = 0.10
+                L.accounts["in_concert"] = 0.4
+                L.accounts["resistance"] = 0.1
+                coh = reg.cohesion(L)
+                return [Publish("in_concert", 0.4, self.name), Publish("pool_open", 0.2, self.name),
+                        Publish("roadblocks", 0.3, self.name), Publish("resistance", 0.1, self.name),
+                        Publish("cohesion", coh, self.name), Publish("stagflation_intensity", 0.6, self.name)]
+
+        pv = Privatisation(start_part=0.10, build=0.0, release=0.0, relief_lasts=0.0,
+                           in_breadth=in_breadth, price_part=price_part, defend=defend)
+        mpv = Model(Lpv, [PhaseSupply(), pv], top=1, seed=0)
+        r1 = mpv.step()["published"]  # year 1: reads start() breadth conditions; PhaseSupply publishes breadth
+        K_before_y2 = float(Lpv.cap().sum())
+        n_before_y2 = float(Lpv.n.sum())
+        r2 = mpv.step()["published"]  # year 2: executes year 1's takeover; PhaseSupply publishes stagflation onset
+        worth_added = K_before_y2 * (r1["privatisation_jobs"] / n_before_y2)
+        ratio_paid = r2["privatisation_proceeds"] / worth_added
+        r3 = mpv.step()["published"]  # year 3: Privatisation reads year 2's stagflation onset
+        return r2["privatisation_door"], r3["privatisation_door"], ratio_paid
+
+    d_br_on, d_st_on, paid_on = run_priv_phase(True, 0.75, 1.0)
+    d_br_off, d_st_off, paid_off = run_priv_phase(False, 0.50, 2.0)
+    assert d_br_on > 0.30 and d_st_on == 0.0, (d_br_on, d_st_on)
+    assert d_st_off > d_br_off, (d_br_off, d_st_off)   # legacy cohesion peaked at stagflation onset
+    assert np.isclose(paid_on, 0.75, rtol=1e-12) and np.isclose(paid_off, 0.50, rtol=1e-12)
+
+    # 3. Issue 52: Barriers(targeted=True) spares unconcentrated sectors, raises a barrier on finance holding
+    #    non-financial firms, forces divestitures, and relaxes back to 0.0 once divested.
+    def run_barrier_cycle(targeted):
+        Lb = starts.starting_ledger(0, 2000)
+        Lb.add_attribute(MEMBER, np.ones(len(Lb)), 0.0)
+        fin_inds = np.flatnonzero(Lb.industries.finance)
+        ret_sec = Lb.industries.sector_codes.index("44-45")
+        mfg_sec = Lb.industries.sector_codes.index("31-33")
+        fin_sec = int(Lb.sector_of[fin_inds[0]])
+        fin_buyer = int(np.flatnonzero(Lb.sector == fin_sec)[np.argmax(Lb.n[Lb.sector == fin_sec])])
+        mfg_target = int(np.flatnonzero(Lb.sector == mfg_sec)[np.argmax(Lb.n[Lb.sector == mfg_sec])])
+        # Ensure fin_buyer outranks mfg_target and mfg_target gives > 10% non-financial share of finance (< 2% of economy)
+        Lb.n[fin_buyer] = float(Lb.n[Lb.sector == fin_sec].sum()) * 0.40
+        Lb.n[mfg_target] = float(Lb.n[Lb.sector == fin_sec].sum()) * 0.18
+        ret_firms = np.flatnonzero(Lb.sector == ret_sec)
+        ret_inds = np.unique(Lb.ind[ret_firms])
+        ret_b = int(np.flatnonzero(Lb.ind == ret_inds[0])[0])
+        ret_t = int(np.flatnonzero(Lb.ind == ret_inds[-1])[0])
+        Lb.n[ret_b], Lb.n[ret_t] = 200.0, 50.0
+        Lb.refresh()
+
+        class CycleDriver:
+            name = "cyc_drv"
+            supplies = ("pressure", "boundary_push", "roadblocks", "resistance", "stagflation_intensity")
+            def __init__(self):
+                self.yr = 0
+            def start(self, L):
+                return {"pressure": 0.0, "boundary_push": 0.0, "roadblocks": 1.0,
+                        "resistance": 0.4, "stagflation_intensity": 0.0}
+            def propose(self, L, rng):
+                self.yr += 1
+                if self.yr == 1:
+                    bs = np.array([fin_buyer, ret_b])
+                    ts = np.array([mfg_target, ret_t])
+                    return [Publish("pressure", 0.0, self.name), Publish("boundary_push", 0.0, self.name),
+                            Publish("roadblocks", 1.0, self.name), Publish("resistance", 0.4, self.name),
+                            Publish("stagflation_intensity", 0.0, self.name),
+                            Merge(bs, ts, self.name), bought_record([(bs, ts)], self.name)]
+                # Roadblocks stay high until forced sale starts, then breadth deregulation pushes boundaries
+                rb = 1.0 if self.yr <= 5 else 0.0
+                push = 0.0 if self.yr <= 5 else 0.8
+                return [Publish("pressure", push, self.name), Publish("boundary_push", push, self.name),
+                        Publish("roadblocks", rb, self.name), Publish("resistance", 0.0, self.name),
+                        Publish("stagflation_intensity", 0.0, self.name), bought_record([], self.name)]
+
+        bar = Barriers(targeted=targeted)
+        mb = Model(Lb, [CycleDriver(), bar], seed=0)
+        fin_trace, ret_trace, sold_tot = [], [], 0.0
+        for _ in range(25):
+            rb_step = mb.step()["published"]
+            fin_trace.append(float(rb_step["line_barrier"][fin_sec]))
+            ret_trace.append(float(rb_step["line_barrier"][ret_sec]))
+            sold_tot += float(rb_step["barrier_sales"])
+        return max(fin_trace), fin_trace[-1], max(ret_trace), sold_tot
+
+    fin_pk_on, fin_end_on, ret_pk_on, sold_on = run_barrier_cycle(True)
+    fin_pk_off, fin_end_off, ret_pk_off, _ = run_barrier_cycle(False)
+    assert ret_pk_on == 0.0 and ret_pk_off > 0.0, (ret_pk_on, ret_pk_off)
+    assert fin_pk_on > 0.5 and sold_on > 0.0 and fin_end_on == 0.0, (fin_pk_on, sold_on, fin_end_on)
+    assert fin_pk_off > 0.5 and fin_end_off > 0.3, (fin_pk_off, fin_end_off)
+
+    print(f"86. Patents, privatisation and barriers: merged buyer keeps {yr_on + 1:.0f}-year startup patent "
+          f"(premium {pr_on:.2f} vs {pr_off:.2f} legacy); privatisation door is {d_br_on:.3f} in breadth vs "
+          f"{d_st_on:.3f} in stagflation and pays {paid_on:.2f} of worth; finance barrier peaks at {fin_pk_on:.2f} "
+          f"(retail {ret_pk_on:.2f}) and relaxes to {fin_end_on:.2f} (vs {fin_end_off:.2f} legacy).")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -7923,4 +8096,5 @@ if __name__ == "__main__":
     check_long_run_fiscal_and_share_stability()
     check_warnings_and_metadata()
     check_tax_merger_stagflation_wants()
-    print("All eighty-five checks passed.")
+    check_patents_privatisation_barriers()
+    print("All eighty-six checks passed.")

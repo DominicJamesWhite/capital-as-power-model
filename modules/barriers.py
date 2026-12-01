@@ -16,12 +16,25 @@ one barrier for each sector, a number between 0 and 1.
      so it adds to nobody's holdings. The module gives every firm a number, so that it can
      find a buyer again a year later and drop the record of a firm that was bought or closed.
   2. What raises a barrier. The counter-force is the level of roadblocks plus a part of the
-     level of popular resistance, and never more than 1. The exposure of a sector is the
-     outside holdings of the dominant firms based in it, as a part of all employees in the
-     economy, divided by a setting, and never more than 1. Each year the barrier of a sector
-     rises by a rate, times the counter-force, times the exposure. So the barrier rises
-     fastest against the groups that hold most outside their own industries. A sector whose
-     dominant firms never left their own industries gets no barrier.
+     level of popular resistance, and never more than 1. With `targeted` on, barriers arise
+     only where the literature places them:
+       - in finance (`NAICS 52`), when banks build non-financial (outside-sector) holdings
+         above `outside_floor` of the sector's employees toward `sector_exposure` (0.15,
+         matching the 15 per cent cap of the 1995 Brodet Report; Glass-Steagall Act of 1933);
+       - in information and telecommunications (`NAICS 51`, named in Nitzan 2001 as triggering
+         regulatory intervention on approaching "antitrust thresholds"), when sector employee
+         concentration crosses `antitrust_hhi` (0.18, the US Department of Justice and Federal
+         Trade Commission "highly concentrated" merger guideline) and outside-industry holdings
+         rise from `outside_floor` to `sector_exposure` of the sector's employees;
+       - in holding-company or economy-straddling conglomerates of any sector whose
+         outside-sector holdings cross an economy-wide stranglehold (`stranglehold_floor`,
+         0.02, to `stranglehold_full`, 0.06, of all employees; South African holding groups
+         and Japanese Zaibatsu).
+     With `targeted` off, exposure is all outside holdings of the sector's firms divided by
+     `full_exposure` times all employees. Each year the barrier of a sector rises by
+     `raise_rate` times the counter-force times the exposure. A sector whose firms never left
+     their industries, or whose outside holdings have been divested back below the floor, gets
+     no further rise.
   3. What a barrier does to buying. The merger module sees how open the sector boundary and
      the national boundary are for a buyer based in the sector. It multiplies both by one
      minus the barrier. Buying inside the buyer's own industry is not affected.
@@ -43,11 +56,17 @@ one barrier for each sector, a number between 0 and 1.
      core books the money as a sale and the shares as an exchange of ownership. The new firm takes the
      part of the seller's debt, and of its interest, that goes with the employees it takes, and
      the seller keeps the rest.
-  5. What wears a barrier down. Each year a barrier falls by a rate, times its own height,
-     times the push of dominant capital on its boundaries. The push is the number that the
-     boundary contest module publishes. Without that module it is the part of its reach that
-     dominant capital already holds, which module 9 (the boundaries between industries,
-     sectors and countries) publishes as `pressure`. A barrier does not fade by itself.
+  5. How large firms win a barrier back. With `targeted` on, firms boxed inside a barred
+     sector press to have the prohibition relaxed as they exhaust targets in their home
+     industries and act in concert with government agencies during breadth drives: once
+     outside exposure falls back (`1 - exposure`), each year a barrier falls by `reclaim_rate`
+     times `1 - exposure` times the larger of the economy-wide boundary push and the sector's
+     own deregulation push (the larger of home-industry reach need and sector concert, times
+     breadth commitment `1 - 0.3 * stagflation_intensity`), plus `wear_rate` times `push`
+     times the barrier. Once forced sales have pared outside holdings back below the floor,
+     deregulation brings the barrier back down below `sell_above` and to 0. With `targeted`
+     off, each barrier falls only by `wear_rate * push * barrier`. A barrier does not fade
+     without corporate push.
   6. The bargain. Dominant capital accepts forced sales in return for easier buying
      elsewhere. The module counts forced sales as a part of the employees of dominant capital.
      It publishes a running level of these sales, times a rate and never more than 1, as the
@@ -136,7 +155,8 @@ WHAT IS MISSING
     the money: the new firm borrows nothing for its price.
 """
 import numpy as np
-from core import Scale, Found, Publish, Transfer, Exchange, OWNERS, ACQUISITION_PREMIUM, SUBSIDIARY_STOCK_PART
+from core import (Scale, Found, Publish, Transfer, Exchange, OWNERS,
+                  ACQUISITION_PREMIUM, SUBSIDIARY_STOCK_PART, concert_of, acts_in_concert)
 from modules.failure import DEBT, INTEREST, WORTH_BEFORE, CORP_NET_CASH, HAS_BANK, LENDER_CUT
 from modules.sales import UNCOVERED, PLANT_LENT, PRICE_LENT, MONEY, SALES_BANK_LENT
 from modules.capacity import PLANT, SPLIT
@@ -149,7 +169,8 @@ ID = "barrier_firm_number"     # a number for each firm that lets the module see
 
 class Barriers:
     name = "barriers"
-    reads = ("pressure", "roadblocks", "resistance")
+    reads = ("pressure", "roadblocks", "resistance", "stagflation_intensity")
+    optional_reads = ("stagflation_intensity",)
     supplies = ("line_barrier", "barrier_bargain", "barrier_level", "barrier_highest", "barrier_lowest", "barrier_sectors_selling",
                 "barrier_outside_part", "barrier_sales")
     figures = {                   # what the workbench calls each published number: label, unit, note
@@ -164,11 +185,13 @@ class Barriers:
 
     def __init__(self, raise_rate=0.3, full_exposure=0.01, popular_part=0.5, wear_rate=0.05, sell_above=0.5,
                  sell_part=0.25, bargain_rate=1.0, bargain_keep=0.8, top=100, premium=ACQUISITION_PREMIUM,
-                 stock=SUBSIDIARY_STOCK_PART, max_sold=0.9, viable_rump=True):
+                 stock=SUBSIDIARY_STOCK_PART, max_sold=0.9, viable_rump=True,
+                 targeted=True, antitrust_hhi=0.18, sector_exposure=0.15, outside_floor=0.02,
+                 stranglehold_floor=0.02, stranglehold_full=0.06, reclaim_rate=0.15):
         self.stock = stock                # the part of the price paid in shares of the new firm (core.py, SUBSIDIARY_STOCK_PART)
         self.premium = premium            # what the new owners pay above the worth of the part sold, as a part of it (core.py)
         self.raise_rate = raise_rate      # yearly rise of a barrier at full counter-force and full exposure
-        self.full_exposure = full_exposure   # a sector's exposure is complete when the outside holdings of its dominant firms reach this part of all employees
+        self.full_exposure = full_exposure   # legacy (`targeted` off): a sector's exposure is complete when outside holdings reach this part of all employees
         self.popular_part = popular_part  # how much of popular resistance counts toward the counter-force beside roadblocks; 0 leaves roadblocks alone
         self.wear_rate = wear_rate        # part of a barrier that dominant capital wears away in a year at full push
         self.sell_above = sell_above      # height of a barrier above which the sector's dominant firms must sell outside holdings
@@ -177,6 +200,13 @@ class Barriers:
         self.bargain_keep = bargain_keep  # part of the running level of forced sales that carries over to the next year
         self.max_sold = max_sold          # largest fraction of a seller's employees divested in one year when viable_rump is False (no source)
         self.viable_rump = viable_rump    # True: stop divesting only when another viable spin-off would leave the seller smaller than an average firm; False: cap at max_sold
+        self.targeted = targeted          # True: barriers arise only in finance, information/telecom above antitrust_hhi, or cross-sector strangleholds, and relax via reclaim_rate; False: legacy rule
+        self.antitrust_hhi = antitrust_hhi  # 0.18: US DOJ/FTC Horizontal Merger Guidelines §1.5 "highly concentrated" threshold (1,800 HHI; Nitzan 2001 "antitrust thresholds")
+        self.sector_exposure = sector_exposure  # 0.15: outside-holding share of sector employees at full exposure (Brodet Report 1995: 15% cap on banks' real holdings)
+        self.outside_floor = outside_floor      # 0.02: de minimis outside-holding share of sector employees below which residual holdings raise no barrier
+        self.stranglehold_floor = stranglehold_floor  # 0.02: cross-sector outside holdings as a share of all employees before economy-wide stranglehold exposure begins
+        self.stranglehold_full = stranglehold_full    # 0.06: cross-sector outside holdings as a share of all employees at full stranglehold exposure
+        self.reclaim_rate = reclaim_rate        # yearly linear barrier rollback at full deregulation push (this model's own choice)
         self.top = top
         self.barrier = None               # one barrier per sector
         self.outside = {}                 # firm number -> the part of the firm's employees bought in each industry other than its own
@@ -343,11 +373,46 @@ class Barriers:
         counter = min(1.0, A["roadblocks"] + self.popular_part * A["resistance"])
         held_s = np.bincount(sec_top, n_top, n_sec)
         out_s = np.bincount(sec_top, n_top * out_part, n_sec)
-        exposure = np.minimum(1.0, out_s / (self.full_exposure * L.n.sum()))
-        # Part 5: the push of dominant capital wears every barrier down.
         push = float(np.clip(A.get("boundary_push", A["pressure"]), 0.0, 1.0))
-        self.barrier = np.clip(self.barrier + self.raise_rate * counter * exposure
-                               - self.wear_rate * push * self.barrier, 0.0, 1.0)
+        if self.targeted:
+            n_now = L.n * factor
+            n_s = np.bincount(L.sector, n_now, n_sec)
+            out_now = np.array([self.outside[k].sum() if k in self.outside else 0.0 for k in numbers[top]])
+            cross_now = np.array([self.outside[k][L.sector_of != s].sum() if k in self.outside else 0.0
+                                  for k, s in zip(numbers[top], sec_top)])
+            out_s_now = np.bincount(sec_top, n_now[top] * out_now, n_sec)
+            cross_s_now = np.bincount(sec_top, n_now[top] * cross_now, n_sec)
+            hhi_s = np.bincount(L.sector, n_now * n_now, n_sec) / np.maximum(n_s * n_s, 1e-300)
+            tab = getattr(L, "industries", None)
+            is_fin = (np.bincount(L.sector_of, tab.finance.astype(int), n_sec) > 0
+                      if tab is not None and hasattr(tab, "finance")
+                      else np.zeros(n_sec, dtype=bool))
+            is_info = (np.bincount(L.sector_of, tab.matching("51").astype(int), n_sec) > 0
+                       if tab is not None and hasattr(tab, "matching")
+                       else np.ones(n_sec, dtype=bool))
+            span = max(self.sector_exposure - self.outside_floor, 1e-12)
+            fin_exp = np.clip((cross_s_now / np.maximum(n_s, 1e-300) - self.outside_floor) / span, 0.0, 1.0)
+            anti_exp = np.where(is_info & (hhi_s >= self.antitrust_hhi),
+                                np.clip((out_s_now / np.maximum(n_s, 1e-300) - self.outside_floor) / span, 0.0, 1.0), 0.0)
+            econ_cross = cross_s_now / max(float(n_now.sum()), 1e-300)
+            str_span = max(self.stranglehold_full - self.stranglehold_floor, 1e-12)
+            strangle_exp = np.clip((econ_cross - self.stranglehold_floor) / str_span, 0.0, 1.0)
+            exposure = np.where(is_fin, np.maximum(fin_exp, strangle_exp), np.maximum(anti_exp, strangle_exp))
+            # Part 5: trapped sectors press to relax barriers as home-industry reach fills during breadth drives.
+            c_firm = concert_of(L)
+            in_body = acts_in_concert(L).astype(float)
+            body_s = np.bincount(L.sector, n_now * in_body, n_sec) / np.maximum(n_s, 1e-300)
+            conc_s = np.bincount(L.sector, n_now * c_firm, n_sec) / np.maximum(n_s, 1e-300)
+            sec_need = np.clip((body_s - 0.5) / 0.5, 0.0, 1.0)
+            commitment = 1.0 - 0.3 * float(np.clip(A.get("stagflation_intensity", 0.0), 0.0, 1.0))
+            reclaim = np.maximum(push, np.maximum(sec_need, conc_s) * commitment)
+            self.barrier = np.clip(self.barrier + self.raise_rate * counter * exposure
+                                   - self.reclaim_rate * reclaim * (1.0 - exposure) - self.wear_rate * push * self.barrier, 0.0, 1.0)
+        else:
+            exposure = np.minimum(1.0, out_s / (self.full_exposure * L.n.sum()))
+            # Part 5: the push of dominant capital wears every barrier down.
+            self.barrier = np.clip(self.barrier + self.raise_rate * counter * exposure
+                                   - self.wear_rate * push * self.barrier, 0.0, 1.0)
 
         # Part 6: the bargain.
         sold_before = self.sold_level

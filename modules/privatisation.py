@@ -13,10 +13,16 @@ employees.
      counts, which is the people who work for firms or look for work with them. At the start
      of a run public employees are a fixed part of that working population. Each year their
      number grows at the rate the working population grows.
-  2. How far the largest firms can take over public services. Each year the module works this
-     out as the cohesion of dominant capital times one minus the defence. The defence is twice
-     the level of popular resistance, and never more than 1. With no cohesion, or with popular
-     resistance at one half or above, the largest firms can take over nothing.
+  2. How far the largest firms can take over public services. With `in_breadth` on, the
+     module places privatisation inside periods of growth by merger rather than stagflation:
+     it multiplies how far firms act together through industry bodies (`in_concert`), the
+     openness of the takeover pool (`pool_open`, which is high during merger waves and falls
+     as breadth dries up before stagflation begins), one minus merger roadblocks, the breadth
+     regime factor `max(0, 1 - depth_crowd * stagflation_intensity)`, and one minus the
+     defence (`defend` times popular resistance, capped at 1). When breadth dries up, when
+     stagflation is active, or when popular resistance reaches `1 / defend`, the largest firms
+     take over nothing. With `in_breadth` off, the opening is cohesion times one minus the
+     defence.
   3. The takeover. Dominant capital plans to take over, in the following year, a fixed part
      of regular public employees (`privatise_relief` off, so temporary emergency work-relief jobs
      are not converted into permanent private contracts) times the figure from part 2. The plan is
@@ -83,9 +89,9 @@ employees.
      sales module has government agencies buy from each firm in proportion to them. A firm that
      buys such a firm takes over its part.
 
-Everything in the rule comes from inside the model. Cohesion comes from module 7 (the module
-that chooses between buying firms and raising prices) and resistance from the resistance
-module. Only those two change the number of public employees.
+Everything in the rule comes from inside the model. Concert comes from the sabotage module,
+mergers from the merger module, stagflation intensity from module 7 (or module 15), and
+resistance from the resistance module.
 
 WHAT IT IS BASED ON
 
@@ -153,8 +159,10 @@ collapsed. It gives no rule and no rate. Every number below is this model's own 
   - Public employees start at 5 per cent of the working population. The book's figure of 14
     to 17 per cent of gross domestic product is for the world from the 1960s. It is a figure
     to compare with.
-  - How far the largest firms can take over public services is cohesion times one minus
-    twice the resistance.
+  - How far the largest firms can take over public services (`in_breadth` on) is their
+    concert, times the open takeover reach (`pool_open`), times one minus roadblocks, times
+    `max(0, 1 - depth_crowd * stagflation_intensity)`, times one minus popular resistance.
+    With `in_breadth` off, it is cohesion times one minus twice the resistance.
   - The part of public employees that can be taken in a year, and the limit on a year's
     takeover.
   - Each of the 100 largest firms gets a part in proportion to its employees.
@@ -215,9 +223,20 @@ to 17 per cent in the 1980s, and remained more or less at that level since then"
 services were given or sold to dominant capital. Paying the wage, and not the price, is this
 model's own choice.
 
-In part 4a, the part of the worth that is paid has no source. Its default of one half is
-halfway between giving the services away and selling them at full worth. Using the proceeds to
-repay the holders of the public debt is this model's own choice.
+In part 4a, `price_part` (0.75) comes from Steven L. Jones, William L. Megginson, Robert C.
+Nash and Jeffry M. Netter, "Share Issue Privatizations as Financial Means to Political and
+Economic Ends" (Journal of Financial Economics, 1999, 53(2), 217-253): across 630 share-issue
+privatisations in 59 countries from June 1977 to July 1997, initial privatisation offerings had
+a mean initial market return (underpricing) of 34.1 per cent (median 12.4 per cent; seasoned
+offerings 9.4 per cent), so the offer price paid to the government averaged `1 / 1.341 = 0.75`
+of immediate private market worth (median `0.89`). In direct corporate auctions of 236 Mexican
+state-owned enterprises from 1983 to 1992, Florencio Lopez-de-Silanes ("Determinants of
+Privatization Prices", Quarterly Journal of Economics, 1997, 112(4), 965-1025) finds net
+proceeds to the government averaging 0.54 per dollar of enterprise assets (0.81 gross before
+prior restructuring costs). Both studies measure sales of whole state-owned enterprises; no
+cross-country series measures the price paid against private capitalization when ongoing public
+services are contracted out to dominant firms. Using the proceeds to repay the holders of the
+public debt is this model's own choice.
 
 WHAT IS MISSING
 
@@ -226,8 +245,6 @@ WHAT IS MISSING
   - The model does not sell state-owned firms as whole firms. It only moves employees.
   - Public employees have no industries. Privatised employees take the industry of the firm
     that receives them.
-  - The book places privatisation in a breadth phase, beside mergers. This rule does not stop
-    privatisation during stagflation, except through the resistance that stagflation provokes.
   - Privatisation provokes no resistance of its own. This follows the book's remark that the
     population is "impartial to breadth", and may be too kind.
 """
@@ -259,7 +276,8 @@ TAKEN = "services taken over"
 
 class Privatisation:
     name = "privatisation"
-    reads = ("cohesion", "resistance")
+    reads = ("cohesion", "resistance", "in_concert", "stagflation_intensity", "pool_open", "roadblocks")
+    optional_reads = ("in_concert", "stagflation_intensity", "pool_open", "roadblocks")
     supplies = ("privatisation_jobs", "public_workforce_change", "public_pool", "privatisation_door",
                 "privatisation_rate", "public_hiring_rate", "public_release_rate", "public_relief_part", "privatised_part_of_top",
                 "privatisation_proceeds", "public_pay_tax", "public_pay_part", "services_bought")
@@ -269,7 +287,7 @@ class Privatisation:
         "public_release_rate": ("Return from public jobs", "rate", "People planned to leave public jobs won in a slump and look for work at firms, as a part of the working population."),
         "public_relief_part": ("Public jobs won in a slump", "share", "People in public jobs won in a slump, as a part of everyone without work at firms (US 1936 to 1942: 0.34 to 0.40)."),
         "public_pool": ("Public employment", "share", "Public employees as a part of all working people."),
-        "privatisation_door": ("Room to take over public services", "index", "How far the top 100 can take over public services: their cohesion times one minus the defence."),
+        "privatisation_door": ("Room to take over public services", "index", "How far firms acting in concert can take over public services during a merger drive."),
         "privatisation_rate": ("Privatisation rate", "rate", "Planned takeover as a part of the working population."),
         "public_hiring_rate": ("Public hiring rate", "rate", "Planned public hiring as a part of the working population."),
         'privatised_part_of_top': ('Top 100 employees from privatisation', 'share', "Part of the top 100's employees who came from public employment."),
@@ -279,9 +297,10 @@ class Privatisation:
         "services_bought": ("Services taken over, bought by government", "share", "What government agencies pay for the services that the top 100 took over, as a part of the wage bill."),
     }
 
-    def __init__(self, start_part=0.05, absorb=0.3, defend=2.0, max_growth=0.25, build=0.16, release=1.14,
-                 floor=0.0, price_part=0.5, go_on_buying=True, top=100, public_pay=1.04, relief_pay=0.46, wage_tax=1.0,
-                 on_average_pay=True, pay_taxed=True, privatise_relief=False, relief_lasts=8.0):
+    def __init__(self, start_part=0.05, absorb=0.3, defend=1.0, max_growth=0.25, build=0.16, release=1.14,
+                 floor=0.0, price_part=0.75, go_on_buying=True, top=100, public_pay=1.04, relief_pay=0.46, wage_tax=1.0,
+                 on_average_pay=True, pay_taxed=True, privatise_relief=False, relief_lasts=8.0,
+                 in_breadth=True, depth_crowd=2.0):
         self.public_pay = public_pay    # pay of a public employee, as a part of the average pay of firms' employees. 1.04: wages and salaries for each
                                         # full-time equivalent employee of US government against private industries, 1948 to 2025, average of the
                                         # yearly ratios (BEA, NIPA table 6.6, lines "Government" and "Private industries"); the years range from 0.93 to 1.13
@@ -310,8 +329,12 @@ class Privatisation:
         self.last_jobless = 0.0         # last year's people without work at firms: out of work, or in public jobs won in a slump
         self.relief_part = 0.0
         self.floor = floor              # unemployment cannot fall below this (the same figure as in the green-field module)
-        self.price_part = price_part    # part of the worth of a takeover that dominant capital pays to the government; no source: 0 gives the services away, 1 sells them at full worth
+        self.price_part = price_part    # part of the worth of a takeover paid to the government. 0.75: offer price over immediate market worth across
+                                        # initial share-issue privatisations in 59 countries, 1977-1997 (1 / 1.341 at 34.1% mean initial return; median
+                                        # 0.89; Jones, Megginson, Netter and Nash 1999; 0.54 net price to assets in Lopez-de-Silanes 1997)
         self.go_on_buying = go_on_buying  # True: government agencies go on buying the services taken over, at the wage of the employees who came with them (chapter 17, note: "government expenditures haven't fallen"); False: the government stops paying for them
+        self.in_breadth = in_breadth    # True: takeovers follow breadth-by-merger conditions (`in_concert * pool_open * (1 - roadblocks) * (1 - depth_crowd * stagflation_intensity)`); False: legacy `cohesion` door
+        self.depth_crowd = depth_crowd  # how fast stagflation intensity closes the breadth takeover door (2.0 shuts it by intensity 0.5)
         self.top = top
         self.proceeds = 0.0             # what dominant capital paid for this year's takeover, in money
         self.pool = 0.0                 # public employees, in employees
@@ -402,8 +425,16 @@ class Privatisation:
 
         # Part 2: how far the largest firms can take over public services.
         resistance = float(np.clip(A["resistance"], 0.0, 1.0))
-        cohesion = float(np.clip(A["cohesion"], 0.0, 1.0))
-        self.door = cohesion * (1 - min(1.0, self.defend * resistance))
+        if self.in_breadth:
+            concert = float(np.clip(A.get("in_concert", A["cohesion"]), 0.0, 1.0))
+            reach_open = float(np.clip(A.get("pool_open", 1.0), 0.0, 1.0))
+            roadblocks = float(np.clip(A.get("roadblocks", 0.0), 0.0, 1.0))
+            si = float(np.clip(A.get("stagflation_intensity", 0.0), 0.0, 1.0))
+            breadth_fit = max(0.0, 1.0 - self.depth_crowd * si)
+            self.door = concert * reach_open * (1.0 - roadblocks) * breadth_fit * (1.0 - min(1.0, self.defend * resistance))
+        else:
+            cohesion = float(np.clip(A["cohesion"], 0.0, 1.0))
+            self.door = cohesion * (1 - min(1.0, self.defend * resistance))
 
         # Part 3: the plan for next year's takeover.
         target_pool = self.pool if self.privatise_relief else max(self.pool - self.relief, 0.0)

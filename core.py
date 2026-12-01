@@ -733,6 +733,8 @@ class Ledger:
         self.extra = {}          # added per-firm attributes, by name
         self.extra_default = {}
         self.extra_adds = set()  # the added attributes that add up in a merger
+        self.extra_max = set()   # the added attributes where the buyer keeps the larger value in a merger
+        self.extra_by_n = set()  # the added attributes weighted by employees in a merger
         self.extra_owner = {}    # the module that may set each owned attribute
         self.debts = {}          # the debts that firms hold and modules keep, by name (see add_debt)
         self.loans = {}          # the debts that firms owe, kept as books of loans, by name (see add_loans)
@@ -775,16 +777,22 @@ class Ledger:
 
     # ---- added attributes
 
-    def add_attribute(self, name, values, default, adds=False, owner=None):
+    def add_attribute(self, name, values, default, adds=False, keeps_max=False, by_employees=False, owner=None):
         """Give every firm an extra attribute, such as a label for a group of firms. A module calls this
-        in its start(). In a merger the buyer keeps its own value, or, with `adds`, takes the sum
-        of its own and its targets' values, as for a debt. A new firm takes `default` unless the
-        Found change supplies a value. With an `owner`, that module alone may set the values
+        in its start(). In a merger the buyer keeps its own value, with `adds` takes the sum of its own
+        and its targets' values (as for a debt), with `keeps_max` keeps whichever value is largest
+        (as for the remaining years of a patent), or with `by_employees` takes the employee-weighted
+        average (as for the share of employees covered by a patent). A new firm takes `default` unless
+        the Found change supplies a value. With an `owner`, that module alone may set the values
         (SetAttribute)."""
         self.extra[name] = np.broadcast_to(np.asarray(values), self.n.size).copy()
         self.extra_default[name] = default
         if adds:
             self.extra_adds.add(name)
+        if keeps_max:
+            self.extra_max.add(name)
+        if by_employees:
+            self.extra_by_n.add(name)
         if owner is not None:
             self.extra_owner[name] = owner
 
@@ -3763,6 +3771,10 @@ class Model:
                 L.components[name][ub] = summed(weight * L.components[name])[ub] / total[ub]
         for name in sorted(L.extra_adds):                   # a debt, for example: the buyer takes on its targets'
             L.extra[name][ub] = summed(L.extra[name])[ub]
+        for name in sorted(L.extra_max):                    # a patent's remaining term: the buyer keeps the longer one
+            np.maximum.at(L.extra[name], b, L.extra[name][t])
+        for name in sorted(L.extra_by_n):                   # share of employees under a patent: weighted by employees
+            L.extra[name][ub] = summed(L.n * L.extra[name])[ub] / np.maximum(n_sum[ub], 1e-300)
         L.n[ub] = n_sum[ub]
         L.components[BASE][ub] = 1.0
         rest = L.markup()[ub]                               # the buyer's markup apart from its base
