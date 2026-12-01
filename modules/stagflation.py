@@ -124,7 +124,8 @@ the business sector and, in sustained or intense bouts, for dominant capital its
     positive gain in differential earnings, causing differential capitalization to decline." "The
     underlying population, impartial to breadth, is almost always hostile to depth. It starts to
     resist and fight back; it calls for political changes; it demands to rein in the leading
-    corporations." Each year of concerted inflation adds a further `risk_rise * concert * eff_push`
+    corporations; and it wants to be compensated by higher wages." Each year of concerted inflation
+    adds a further `risk_rise * concert * eff_push`
     to the risk multiplier. Because `wage_catch_up` (0.65) caps how far concerted markups can pull
     ahead of wages in steady inflation, a brief or mild bout can lift differential capitalization,
     whereas a prolonged or high-inflation bout compounds differential risk past the bounded markup

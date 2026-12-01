@@ -27,7 +27,7 @@ class Envelope:
     reads = ("pool_open",)
     supplies = ("pressure",)
     figures = {                   # what the workbench calls each published number: label, unit, note
-        "pressure": ("Pressure on boundaries", "share", "Part of its reach that the top 100 already hold."),
+        "pressure": ("Pressure on boundaries", "share", "Part of their reach that firms acting in concert already hold."),
     }
 
     def __init__(self, threshold=0.5, speed=0.2, close_margin=0.3):
