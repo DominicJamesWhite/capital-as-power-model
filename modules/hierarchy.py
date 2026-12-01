@@ -230,7 +230,8 @@ PAY = "own pay"
 
 class Hierarchy:
     name = "hierarchy"
-    reads = ()                    # it also reads labour_organisation_by_industry when the labour module runs
+    reads = ("labour_organisation_by_industry",)
+    optional_reads = reads
     supplies = ("hierarchy_ownership_share", "hierarchy_ownership_top_percent", "hierarchy_top_percent_ownership",
                 "hierarchy_base_pay_gini",
                 "hierarchy_ranks_average", "hierarchy_ranks_dominant", "hierarchy_ranks_most",

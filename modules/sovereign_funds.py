@@ -175,7 +175,7 @@ NO_ROOM = "money the sovereign fund could not invest, paid to the government"
 
 class SovereignFunds:
     name = "sovereign_funds"
-    reads = ()
+    reads = ("party_flows", "transfers")
     supplies = ("sovereign_relief", "sovereign_verdict", "sovereign_part", "sovereign_stake_top",
                 "sovereign_dk", "sovereign_rank", "sovereign_money", "sovereign_dependence",
                 "sovereign_income_from_shares", "sovereign_received", "sovereign_paid_government",

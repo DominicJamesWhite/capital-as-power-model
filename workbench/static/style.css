@@ -418,6 +418,19 @@ label.lbl { display: block; font-weight: 500; font-size: var(--step--1); margin-
 .mb-set-meta { font-size: var(--step--2); color: var(--muted); line-height: 1.4; }
 .mb-set-meta .link { margin-left: 6px; }
 .mb-over { color: var(--text); font-weight: 500; }
+.mod-doc { margin: var(--sp-s) 0; border-bottom: 1px solid var(--border); padding-bottom: var(--sp-s); font-size: var(--step--1); }
+.mod-doc > summary { cursor: pointer; font-weight: 500; color: var(--text); padding: 2px 0; user-select: none; }
+.mod-doc > summary:hover { text-decoration: underline; }
+.mod-doc-body { margin-top: var(--sp-2xs); max-width: 54rem; line-height: 1.5; color: var(--text); }
+.mod-doc-body h5 { font-size: var(--step--2); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; margin: var(--sp-s) 0 4px; }
+.mod-doc-body h5:first-child { margin-top: 4px; }
+.mod-doc-body p { margin: 0 0 8px; }
+.mod-doc-body ul, .mod-doc-body ol { margin: 0 0 8px; padding-left: 1.35em; }
+.mod-doc-body li { margin-bottom: 4px; }
+.doc-tbl-wrap { overflow-x: auto; margin: 6px 0 10px; }
+.doc-tbl { width: 100%; border-collapse: collapse; font-size: var(--step--2); border: 1px solid var(--border); }
+.doc-tbl th, .doc-tbl td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.doc-tbl thead th { background: var(--surface-2); color: var(--muted); font-weight: 600; }
 @media (max-height: 640px) {
   .setup-body.is-run { overflow-y: auto; }
   .mb { min-height: 420px; }

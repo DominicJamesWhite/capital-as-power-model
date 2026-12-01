@@ -216,8 +216,8 @@ class HouseholdDebt:
     reads = ("unemployment", "in_concert", "wage_earners_net")
     supplies = ("household_debt", "household_debt_principal", "household_debt_pledged",
                 "household_debt_reach", "household_debt_shortfall", "household_debt_borrowing",
-                "household_debt_written_off", "household_debt_dominant", "household_debt_capital_share",
-                "household_debt_markup_part", "household_debt_placation", "household_debt_lent",
+                "household_debt_written_off", "household_debt_dominant",
+                "household_debt_placation", "household_debt_lent",
                 "household_debt_repaid", "household_debt_defaulted", "household_bank_lent",
                 "household_bank_repaid", "opening_household_deposits")
     figures = {                   # what the workbench calls each published number: label, unit, note
@@ -232,7 +232,6 @@ class HouseholdDebt:
         "household_debt_borrowing": ("New household borrowing", "share", "New borrowing as a part of the wage bill."),
         "household_debt_written_off": ("Household debt written off", "share", "Defaulted principal as a part of the wage bill."),
         'household_debt_dominant': ('Household interest to the top 100', 'share', "The top 100's part of household interest."),
-        "household_debt_capital_share": ("Capitalist share with household interest", "share", "Capitalist share of income, with the interest counted once."),
         "household_debt_placation": ("Placation", "rate", "Fall in popular resistance from new borrowing, as a part of its level."),
     }
 
@@ -268,7 +267,6 @@ class HouseholdDebt:
                           else self.start_principal * L.wage_bill())
         self._opening_deposits = float(self.principal) if self.finance_holds else 0.0
         out = {key: 0.0 for key in self.supplies}
-        out["household_debt_markup_part"] = np.ones(k)
         out["household_debt_reach"] = self.reach
         out["household_debt_principal"] = self.principal
         out["opening_household_deposits"] = self._opening_deposits
@@ -378,8 +376,6 @@ class HouseholdDebt:
             parts = holding
             got = interest * holding / holding.sum() if holding.sum() > 0 else np.zeros(len(L))
             to_top = float(got[dominant].sum())
-            with np.errstate(divide="ignore", invalid="ignore"):
-                new = np.where(base > 0, 1 + np.bincount(L.ind, got, k) / base, 1.0)
         else:
             # Each industry by its earnings, weighted towards the industries that dominant capital holds.
             weight = 1 + (self.lender_weight - 1) * held
@@ -401,8 +397,6 @@ class HouseholdDebt:
             "household_debt_borrowing": borrowing / wages,                            # new borrowing as a part of the wage bill
             "household_debt_written_off": written_off / wages,                        # defaulted principal as a part of the wage bill
             "household_debt_dominant": float(to_top / interest) if interest > 0 else 0.0,   # the top 100's part of the interest
-            "household_debt_capital_share": float((base.sum() + interest) / (base.sum() + wages)),   # interest counted once
-            "household_debt_markup_part": 1 / new,                                    # by industry; no module reads it
             "household_debt_placation": self.placate * (max(0.0, borrowing - repaid - written_off) / wages if self.underwrite_limit else borrowing / wages),
             "household_debt_lent": borrowing,                                         # the new loans of the year
             "household_debt_repaid": repaid,                                          # the principal repaid this year

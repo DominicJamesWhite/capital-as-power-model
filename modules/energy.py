@@ -172,7 +172,8 @@ TRAJECTORIES = {0: "not yet known", 1: "expanding", 2: "tentative crisis", 3: "f
 
 class Energy:
     name = "energy"
-    reads = ()
+    reads = ("resistance", "force_jobs")
+    optional_reads = reads
     supplies = ("energy_total_joules", "energy_per_head", "energy_hierarchy_per_head",
                 "energy_livelihood_per_head", "energy_hierarchy_share", "energy_dominant_share",
                 "energy_dominant_hierarchy", "energy_trajectory", "energy_trajectory_code",

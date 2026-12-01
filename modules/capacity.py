@@ -176,7 +176,8 @@ def startup_jobs_ordered(L):
 
 class Capacity:
     name = "capacity"
-    reads = ()                    # also inspects privatisation_jobs, plant_unpaid, and cost-cutting attributes when present
+    reads = ("split_from", "privatisation_jobs")
+    optional_reads = ("privatisation_jobs",)
     supplies = ("plant_use", "idle_part", "places_built", "cuts_part")
     figures = {
         "plant_use": ("Capacity utilization", "number", "Ratio of last year's employees to the jobs supported by paid-for equipment at normal utilization (1.0 is normal; above 1.0 means above-normal utilization)."),

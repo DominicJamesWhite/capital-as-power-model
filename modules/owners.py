@@ -230,7 +230,10 @@ FIRMS_PAY = "pension contributions by firms"   # the component that records what
 
 class Owners:
     name = "owners"
-    reads = ()
+    reads = ("transfers", "exchanges", "hierarchy_top_percent_share", "hierarchy_top_percent_ownership",
+             "retired", "retired_death", "retiring_part")
+    optional_reads = ("hierarchy_top_percent_share", "hierarchy_top_percent_ownership",
+                      "retired", "retired_death", "retiring_part")
     supplies = ("owners_indirect", "owners_indirect_top", "owners_wide", "owners_income_direct",
                 "owners_income_wage_funds", "owners_income_profit_funds", "owners_top_percent_cap",
                 "owners_top_percent_income", "owners_reach", "owners_placed", "owners_fund_money",

@@ -66,7 +66,9 @@ from modules.sales import sought_by_buying
 class Mergers:
     name = "mergers"
     replaces = ("second_country",)   # that module applies this rule to each country, so only one of them runs
-    reads = ()
+    reads = ("roadblocks", "stagflation_intensity", "bought_not_built", "merger_hype",
+             "eruption_stops_buying", "line_barrier", "merger_appetite")
+    optional_reads = reads
     supplies = ("merger_volume", "pool_open", "firms_bought")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "merger_volume": ("Merger volume", "rate", "Employees bought in the year, as a part of all employees."),
@@ -280,7 +282,8 @@ class Mergers:
                     sec[b_arr[same_sec_cross_ind]], n[t_arr[same_sec_cross_ind]] * self.worth_multiple, n_sec)
             if cross_sec.any():
                 self.cross_nat_held += float(n[t_arr[cross_sec]].sum()) * self.worth_multiple
-        volume = acquired / n.sum()
+        n_sum = float(n.sum())
+        volume = acquired / n_sum if n_sum > 0 else 0.0
         changes = [Publish("merger_volume", volume, self.name),
                    # the part of the reach of the firms that act in concert that is still free, weighted by their concert
                    Publish("pool_open", pool_open, self.name)]

@@ -140,7 +140,12 @@ DIRECT = "held_directly"        # the owners module's number on each firm: the p
 
 class CrossBorder:
     name = "cross_border"
-    reads = ()
+    reads = ("border_open", "roadblocks", "second_roadblocks", "stagflation_intensity", "new_hires", "moved_to",
+             "merger_hype", "eruption_stops_buying", "currency_second",
+             "currency_buying_1", "currency_buying_2", "currency_flight_1", "currency_flight_2")
+    optional_reads = ("border_open", "roadblocks", "second_roadblocks", "stagflation_intensity", "new_hires",
+                      "merger_hype", "eruption_stops_buying", "currency_second",
+                      "currency_buying_1", "currency_buying_2", "currency_flight_1", "currency_flight_2")
     supplies = ("cross_border_on", "cross_border_inward", "cross_border_outward", "foreign_held",
                 "cb_gross_flow", "cb_net_flow", "cb_gross_to_hiring", "cb_net_to_hiring",
                 "cb_flow_from_home", "cb_flow_from_second",

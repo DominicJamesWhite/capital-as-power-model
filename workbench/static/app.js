@@ -151,7 +151,40 @@ const CORE_ORDER = [];   // every module that runs by default, in running order,
 const keyOf = mid => mid.replace(/^(core|opt):/, "");
 const midOf = name => (MODS[name] && MODS[name].core ? "core:" : "opt:") + name;
 const modName = n => { const k = keyOf(n), m = MODS[k] || {}; return n === HUB ? "List of firms" : SHORT[k] || SHORT[m.key] || m.title || human(k); };
-const modLine = n => { const k = keyOf(n), m = MODS[k] || {}; return LINE[k] || LINE[m.key] || ""; };
+const modLine = n => { const k = keyOf(n), m = MODS[k] || {}; return LINE[k] || LINE[m.key] || m.summary || ""; };
+function docBlocks(blocks) {
+  const out = [];
+  let list = null, listKind = "";
+  for (const b of blocks || []) {
+    if (b && typeof b === "object" && b.kind === "table") {
+      list = null; listKind = "";
+      out.push(el("div", { class: "doc-tbl-wrap" }, el("table", { class: "doc-tbl" },
+        b.head && b.head.length ? el("thead", {}, el("tr", {}, b.head.map(h => el("th", { text: firmify(h) })))) : null,
+        el("tbody", {}, (b.rows || []).map(r => el("tr", {}, r.map(c => el("td", { text: firmify(c) }))))))));
+    } else if (typeof b === "string" && /^-\s+/.test(b)) {
+      if (!list || listKind !== "ul") { list = el("ul"); listKind = "ul"; out.push(list); }
+      list.append(el("li", { text: firmify(b.replace(/^-\s+/, "")) }));
+    } else if (typeof b === "string" && /^\d+\.\s+/.test(b)) {
+      if (!list || listKind !== "ol") { list = el("ol"); listKind = "ol"; out.push(list); }
+      list.append(el("li", { text: firmify(b.replace(/^\d+\.\s+/, "")) }));
+    } else if (typeof b === "string" && b.trim()) {
+      list = null; listKind = "";
+      out.push(el("p", { text: firmify(b) }));
+    }
+  }
+  return out;
+}
+function moduleDoc(m) {
+  const secs = (m && m.sections) || [];
+  if (!secs.length) return null;
+  const body = el("div", { class: "mod-doc-body" });
+  for (const sec of secs) {
+    if (!sec.blocks || !sec.blocks.length) continue;
+    body.append(el("h5", { text: firmify(sec.heading) }), ...docBlocks(sec.blocks));
+  }
+  if (!body.childNodes.length) return null;
+  return el("details", { class: "mod-doc" }, el("summary", { text: "More about this module" }), body);
+}
 function defaultOf(mid, name) { const m = MODS[keyOf(mid)]; const st = m && m.settings.find(x => x.name === name); return st ? st.default : undefined; }
 function valueIn(spec, mid, name) { const v = ((spec.settings || {})[mid] || {})[name]; return v !== undefined ? v : defaultOf(mid, name); }
 const same = (a, b) => String(a) === String(b) || (isFinite(+a) && isFinite(+b) && String(a) !== "" && String(b) !== "" && Math.abs(+a - +b) < 1e-12);
@@ -862,9 +895,11 @@ function activeNames(run, marks) {
   return names;
 }
 function sharesWith(a, b) { if (!a || !b) return false; return (a.supplies || []).some(f => (b.reads || []).includes(f)) || (b.supplies || []).some(f => (a.reads || []).includes(f)); }
+const allModuleSupplies = () => new Set(Object.values(MODS).flatMap(m => m.supplies || []));
 function hubMod(names) {
   const supplied = new Set([...names].flatMap(n => MODS[n].supplies || []));
-  const fromLedger = [...new Set([...names].flatMap(n => MODS[n].reads || []))].filter(f => !supplied.has(f)).sort();
+  const modSup = allModuleSupplies();
+  const fromLedger = [...new Set([...names].flatMap(n => MODS[n].reads || []))].filter(f => !supplied.has(f) && !modSup.has(f)).sort();
   return { name: HUB, title: "List of firms", supplies: fromLedger, reads: [] };
 }
 function layout(names) {
@@ -1036,6 +1071,8 @@ function drawInspector() {
   kids.push(el("h2", { text: modName(n) }), el("p", { class: "kind", text: kind }), el("p", { class: "sum", text: modLine(n) }));
   if (marks.added.has(n)) kids.push(el("p", { class: "replaced-note", text: "Added in your set-up. Not run yet." }));
   if (marks.removed.has(n)) kids.push(el("p", { class: "replaced-note", text: "Removed in your set-up. Not run yet." }));
+  const doc = moduleDoc(m);
+  if (doc) kids.push(doc);
   kids.push(el("h3", {}, term("gain", "Gain")));
   if (!inA) kids.push(el("p", { class: "none", text: `Not in ${fullName(A)}.` }));
   else if (!hasGain(A, n)) kids.push(el("p", { class: "none", text: "It changes no firm's earnings directly. It acts through the figures it supplies." }));
@@ -1051,10 +1088,17 @@ function drawInspector() {
     sp.style.width = "100%"; sp.style.height = "60px"; sp.style.marginTop = "8px";
     kids.push(sp, el("div", { style: "display:flex;justify-content:space-between;color:var(--muted);font-size:12px" }, el("span", { text: String(A.rows[0].year) }), el("span", { text: "Gain each year" }), el("span", { text: String(A.rows[A.step].year) })));
   }
+  const modSup = allModuleSupplies();
   const readers = f => [...names].filter(x => x !== n && (MODS[x].reads || []).includes(f));
-  const suppliers = f => { const x = [...names].filter(y => y !== n && (MODS[y].supplies || []).includes(f)); return x.length ? x : [HUB]; };
+  const suppliers = f => {
+    const x = [...names].filter(y => y !== n && (MODS[y].supplies || []).includes(f));
+    if (x.length) return x.map(modName).join(", ");
+    if (!modSup.has(f)) return "the list of firms";
+    const inactive = Object.keys(MODS).filter(y => y !== n && (MODS[y].supplies || []).includes(f));
+    return inactive.length ? inactive.map(y => `${modName(y)} (not in this run)`).join(", ") : "another module";
+  };
   kids.push(el("h3", { text: "Reads" }),
-    (m.reads || []).length ? el("div", { class: "mp-chips" }, ...m.reads.map(f => mpChip(f, "from " + suppliers(f).map(x => x === HUB ? "the list of firms" : modName(x)).join(", ")))) : el("p", { class: "none", text: "No figures from other modules." }),
+    (m.reads || []).length ? el("div", { class: "mp-chips" }, ...m.reads.map(f => mpChip(f, "from " + suppliers(f)))) : el("p", { class: "none", text: "No figures from other modules." }),
     el("h3", { text: "Supplies" }),
     (m.supplies || []).length ? el("div", { class: "mp-chips" }, ...m.supplies.slice(0, 14).map(f => { const r = readers(f); return mpChip(f, r.length ? "to " + r.map(modName).join(", ") : "not read by a module on the map"); })) : el("p", { class: "none", text: "No figures. It changes firms' earnings directly." }));
   // Settings: edits go into the set-up draft.
@@ -1384,7 +1428,8 @@ const numeric = st => (st.kind === "float" || st.kind === "int") && typeof st.de
 const settingText = st => `${st.name} ${setLabel(st.name)} ${firmify(st.note || "")}`.toLowerCase();
 function modMatches(name, q) {
   const m = MODS[name]; if (!m) return false;
-  if (`${m.name} ${m.key || ""} ${modName(name)} ${modLine(name)} ${m.summary || ""}`.toLowerCase().includes(q)) return true;
+  const docTxt = ((m.sections || []).flatMap(s => [s.heading, ...(s.blocks || []).map(b => typeof b === "string" ? b : "")])).join(" ");
+  if (`${m.name} ${m.key || ""} ${modName(name)} ${modLine(name)} ${m.summary || ""} ${docTxt}`.toLowerCase().includes(q)) return true;
   return shownSettings(m, midOf(name)).some(st => settingText(st).includes(q));
 }
 function slotMatches(slot, rawQ) {
@@ -1487,6 +1532,8 @@ function renderBrowserPane(scrollTop) {
       whichSel,
       el("p", { class: "small muted", text: "Only one module for this job runs at a time." })));
   }
+  const doc = moduleDoc(m);
+  if (doc) kids.push(doc);
   if (off) {
     kids.push(el("div", { class: "mb-off-box" },
       el("p", { text: `Switched off. This run leaves ${modName(slot)} out, to test what it adds. The model is meant to run with every module.` })));

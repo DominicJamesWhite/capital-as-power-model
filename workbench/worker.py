@@ -235,8 +235,89 @@ def md_sections():
     return sections
 
 
+def _blocks_of(lines):
+    """Turn Markdown lines under a subheading into clean paragraphs, list items and tables."""
+    blocks, para, table = [], [], []
+
+    def flush_para():
+        if para:
+            text = clean(" ".join(para))
+            if text:
+                blocks.append(text)
+            para.clear()
+
+    def flush_table():
+        if not table:
+            return
+        rows = [[clean(c) for c in r.strip().strip("|").split("|")] for r in table]
+        table.clear()
+        if not rows:
+            return
+        head = rows[0]
+        body = [r for r in rows[1:] if not all(re.match(r"^:?-{2,}:?$", c.replace(" ", "")) for c in r)]
+        if head or body:
+            blocks.append({"kind": "table", "head": head, "rows": body})
+
+    for raw in lines:
+        s = raw.strip()
+        if s == "---":
+            break
+        if s.startswith("|") and s.endswith("|"):
+            flush_para()
+            table.append(s)
+            continue
+        flush_table()
+        if not s:
+            flush_para()
+            continue
+        if re.match(r"^(\d+\.|-)\s+", s):
+            flush_para()
+            para.append(s)
+            continue
+        para.append(s)
+    flush_para()
+    flush_table()
+    return blocks
+
+
+def _text_blocks(blocks):
+    """Plain-text list from structured blocks, for callers that read string lists."""
+    out = []
+    for b in blocks:
+        if isinstance(b, str):
+            out.append(b)
+        elif isinstance(b, dict) and b.get("kind") == "table":
+            for r in b.get("rows", ()):
+                row_txt = " — ".join(c for c in r if c)
+                if row_txt:
+                    out.append(row_txt)
+    return out
+
+
+def subsections_of(section):
+    """Ordered `### ` subsections of a module's section in modules.md, plus any lead-in lines."""
+    lines = section["lines"]
+    intro, subs, current = [], [], None
+    for line in lines:
+        if line.startswith("### "):
+            current = {"heading": line[4:].strip(), "lines": []}
+            subs.append(current)
+        elif current is not None:
+            current["lines"].append(line)
+        else:
+            if not re.match(r"\s*\**Name in the model", line, re.I):
+                intro.append(line)
+    intro_blocks = _blocks_of(intro)
+    parsed = [{"heading": s["heading"], "blocks": _blocks_of(s["lines"])} for s in subs]
+    return intro_blocks, parsed
+
+
 def part_of(section, label):
-    """The text under a bold label such as **Rule.**, as a list of paragraphs and list items."""
+    """The text under a `### ` subheading (or legacy `**Label.**`), as a list of clean strings."""
+    _, subs = subsections_of(section)
+    for s in subs:
+        if s["heading"].lower() == label.lower():
+            return _text_blocks(s["blocks"])
     lines = section["lines"]
     start = None
     for i, line in enumerate(lines):
@@ -245,24 +326,14 @@ def part_of(section, label):
             break
     if start is None:
         return []
-    out = []
     first = lines[start][len(f"**{label}.**"):].strip()
-    block = [first] if first else []
-    for line in lines[start + 1:]:
+    rest = ([first] if first else []) + lines[start + 1:]
+    taken = []
+    for line in rest:
         if re.match(r"\*\*[A-Z][^*]{0,60}\.\*\*", line) or line.strip() == "---":
             break
-        if not line.strip():
-            if block:
-                out.append(" ".join(block))
-                block = []
-            continue
-        if re.match(r"\s*(\d+\.|-)\s", line) and block:
-            out.append(" ".join(block))
-            block = []
-        block.append(line.strip())
-    if block:
-        out.append(" ".join(block))
-    return [clean(p) for p in out if p.strip()]
+        taken.append(line)
+    return _text_blocks(_blocks_of(taken))
 
 
 def sentences(text, n):
@@ -271,7 +342,7 @@ def sentences(text, n):
 
 
 def summary_from(rule):
-    """The first two sentences of the rule, leaving out a lead-in such as 'The rule has two steps.'"""
+    """The first two sentences of a description section, leaving out a lead-in such as 'The rule has two steps.'"""
     if not rule:
         return ""
     joined = " ".join(re.sub(r"^\s*(\d+\.|-)\s+", "", p) for p in rule)
@@ -300,6 +371,16 @@ def doc_paragraphs(obj):
     return [" ".join(p.split()) for p in doc.split("\n\n") if p.strip()]
 
 
+SUBHEADING_KEYS = (
+    ("about", "What it is about"),
+    ("book", "What the theory says"),
+    ("rule", "What the module does each year"),
+    ("io", "What it reads from other modules and what it gives them"),
+    ("changes", "What it changes in the default run"),
+    ("additions", "What is known to be wrong or untested"),
+)
+
+
 def describe(cls, registry_key, sections):
     """Title and plain description of a module, from modules.md where possible."""
     mod_doc = inspect.getmodule(cls).__doc__ or ""
@@ -321,16 +402,38 @@ def describe(cls, registry_key, sections):
             if pat.search(s["body"]):
                 section = s
                 break
-    out = {"title": "", "summary": "", "rule": [], "book": [], "additions": [], "class_note": "",
-           "doc_note": doc_note(cls)}
+    out = {"title": "", "summary": "", "about": [], "rule": [], "book": [], "io": [], "changes": [],
+           "additions": [], "sections": [], "class_note": "", "doc_note": doc_note(cls)}
     if cls.__dict__.get("__doc__"):
         out["class_note"] = " ".join(cls.__doc__.split())
     if section is not None:
         out["title"] = re.sub(r"^(Optional module:\s*|\d+\.\s*)", "", section["heading"])
-        out["rule"] = part_of(section, "Rule")
-        out["book"] = part_of(section, "What the book says") or part_of(section, "What the literature says")
-        out["additions"] = part_of(section, "Additions")
-        out["summary"] = summary_from(out["rule"])
+        intro_blocks, subs = subsections_of(section)
+        by_heading = {s["heading"].lower(): s["blocks"] for s in subs}
+        for field, heading in SUBHEADING_KEYS:
+            blocks = by_heading.get(heading.lower(), [])
+            if field == "about" and intro_blocks:
+                blocks = intro_blocks + list(blocks)
+            out[field] = _text_blocks(blocks)
+        if not out["rule"]:
+            out["rule"] = part_of(section, "Rule")
+        if not out["book"]:
+            out["book"] = part_of(section, "What the book says") or part_of(section, "What the literature says")
+        if not out["additions"]:
+            out["additions"] = part_of(section, "Additions")
+        shown_sections = []
+        used_intro = False
+        for s in subs:
+            if s["heading"].lower() == "settings":
+                continue
+            blocks = list(s["blocks"])
+            if not used_intro and intro_blocks:
+                blocks = intro_blocks + blocks
+                used_intro = True
+            if blocks:
+                shown_sections.append({"heading": s["heading"], "blocks": blocks})
+        out["sections"] = shown_sections
+        out["summary"] = summary_from(out["about"] or out["rule"])
     if not out["summary"]:
         paras = doc_paragraphs(inspect.getmodule(cls))
         if len(paras) > 1:
@@ -476,8 +579,9 @@ def catalogue():
     import importlib
     for key, (path, clsname) in optional.items():
         entry = {"id": "opt:" + key, "name": key, "class": clsname, "file": path, "settings": [],
-                 "replaces": [], "error": "", "title": "", "summary": "", "rule": [], "book": [],
-                 "additions": [], "class_note": "", "doc_note": "", "reads": [], "supplies": [], "figures": []}
+                 "replaces": [], "error": "", "title": "", "summary": "", "about": [], "rule": [], "book": [],
+                 "io": [], "changes": [], "additions": [], "sections": [], "class_note": "", "doc_note": "",
+                 "reads": [], "supplies": [], "figures": []}
         entry.update(images_of(key))
         try:
             cls = getattr(importlib.import_module(path), clsname)

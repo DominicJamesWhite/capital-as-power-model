@@ -1534,7 +1534,7 @@ def check_second_country_purchases():
 
     # When members of a body in the first country absorb members in the second country while larger firms in the
     # first country also buy at home, no firm that bought across the border is itself bought at home in the same year.
-    sc_body = SecondCountry(start_permeability=1.0, takeover=1.0)
+    sc_body = SecondCountry(sectors=1, start_permeability=1.0, takeover=1.0)
     Lb = Ledger(employees=[5000.0, 200.0, 200.0, 50.0, 50.0, 40.0], epe=0.15,
                 industry=[0, 0, 0, 1, 1, 1], sector_of_industry=[0, 1])
     Lb.add_attribute(MEMBER, [1.0, 1.0, 0.0, 1.0, 1.0, 0.0], 0.0)
@@ -7612,6 +7612,99 @@ def check_long_run_fiscal_and_share_stability():
           f"replacement startups {len(Lg_rep) - 1}.")
 
 
+def check_warnings_and_metadata():
+    """Runtime warnings, module reads/supplies declarations and workbench module descriptions (#79, #60, #61):
+    1. `_logmean` does not silence RuntimeWarnings (warns on <= 0) and emits none on positive close, equal or distinct
+       values; empty-country `SecondCountry`, empty-mask `readouts` and loss-year `Wants` emit zero RuntimeWarnings.
+    2. Every key published in `L.accounts` across default and replacement runs belongs to `Model.CORE_SUPPLIES` or an
+       active module's `supplies`, `cross_border`/`currencies`/`sovereign_funds` declare accurate `reads`, every `reads`
+       entry is supplied by `Model.CORE_SUPPLIES` or a registered module, and the three unread figures are removed.
+    3. `workbench.worker.catalogue()` populates `title`, `summary` and the `modules.md` subheadings for all 46 modules
+       without falling back on code docstrings."""
+    import inspect, warnings
+    import core, registry, starts
+    import workbench.worker as worker
+    from modules.second_country import SecondCountry
+    from modules.wants import Wants
+
+    # 1. Unsilenced _logmean and zero RuntimeWarnings on edge cases (#79).
+    assert "errstate" not in inspect.getsource(core._logmean)
+    with warnings.catch_warnings(record=True) as caught_bad:
+        warnings.simplefilter("always", RuntimeWarning)
+        core._logmean(np.array([-1.0, 2.0]), np.array([1.0, 2.0]))
+    assert any(issubclass(w.category, RuntimeWarning) for w in caught_bad)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        lm = core._logmean(np.array([1.0, 1.0 + 1e-16, 4.0]), np.array([1.0, 1.0, 1.0]))
+        assert np.all(np.isfinite(lm)) and np.isclose(lm[0], 1.0) and np.isclose(lm[1], 1.0)
+        # Empty mask in readouts and empty first country in SecondCountry (`sectors=2` on 2 sectors).
+        Lb = Ledger(employees=[5000.0, 200.0, 200.0, 50.0, 50.0, 40.0], epe=0.15,
+                    industry=[0, 0, 0, 1, 1, 1], sector_of_industry=[0, 1])
+        Lb.add_attribute(MEMBER, [1.0, 1.0, 0.0, 1.0, 1.0, 0.0], 0.0)
+        Lb.add_attribute(CONCERT, [0.5, 0.5, 0.0, 0.5, 0.5, 0.0], 0.0)
+        r_empty = readouts(Lb, 100, mask=np.zeros(len(Lb), dtype=bool))
+        assert r_empty["firms"] == 0 and np.all(np.isfinite([v for v in r_empty.values()]))
+        sc_empty = SecondCountry(sectors=2, start_permeability=1.0, takeover=1.0)
+        mb_empty = Model(Lb, [sc_empty], seed=0)
+        mb_empty.step()
+        # Loss-making top firms in Wants (`allow_losses=True` with negative `L.e`).
+        Lw = Ledger(employees=[800.0, 200.0, 100.0], epe=0.15, industry=[0, 0, 0], sector_of_industry=[0],
+                    risk=[2.5, 2.0, 1.5])
+        wm = Wants(top=2)
+        mw = Model(Lw, [wm], top=2, seed=0)
+        Lw.add_component("loss", "test", kind="income", values=[-0.40, -0.30, 0.05])
+        mw.step()
+        assert np.isfinite(Lw.accounts["wants_risk_relief"])
+
+    # 2. Module `reads` and `supplies` lists and removal of unread figures (#60).
+    removed_unread = {"public_debt_markup_part", "household_debt_markup_part", "household_debt_capital_share"}
+    all_keys = list(registry.MODULES) + list(registry.REPLACEMENTS)
+    all_classes = [registry.load(k) for k in all_keys]
+    universe_supplies = set(Model.CORE_SUPPLIES) | {s for cls in all_classes for s in cls.supplies}
+    assert not (removed_unread & universe_supplies)
+    for cls in all_classes:
+        assert not (removed_unread & set(getattr(cls, "figures", ())))
+        missing_r = set(cls.reads) - universe_supplies
+        assert not missing_r, f"{cls.__name__} reads unknown {missing_r}"
+    for key in ("cross_border", "currencies", "sovereign_funds"):
+        assert len(registry.load(key).reads) >= 2, key
+    assert {"party_flows", "transfers"} <= set(registry.load("sovereign_funds").reads)
+    assert {"border_open", "roadblocks", "new_hires"} <= set(registry.load("cross_border").reads)
+    assert {"cross_border_on", "cb_money_into_second", "second_money_inward"} <= set(registry.load("currencies").reads)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        m_def = Model(starts.starting_ledger(0, 300), registry.make(registry.plan()), seed=0)
+        m_def.step()
+        def_sup = set(Model.CORE_SUPPLIES) | {s for mod in m_def.modules for s in mod.supplies}
+        assert set(m_def.L.accounts) <= def_sup, set(m_def.L.accounts) - def_sup
+        assert not (removed_unread & set(m_def.L.accounts))
+        for swap_k in registry.REPLACEMENTS:
+            m_rep = Model(starts.starting_ledger(0, 250), registry.make(registry.plan(swap=[swap_k])), seed=0)
+            m_rep.step()
+            rep_sup = set(Model.CORE_SUPPLIES) | {s for mod in m_rep.modules for s in mod.supplies}
+            assert set(m_rep.L.accounts) <= rep_sup, (swap_k, set(m_rep.L.accounts) - rep_sup)
+        pillars = {"sabotage", "debt", "greenfield", "resistance", "boundary_contest", "regime_consensus", "second_country"}
+        for k_mod in registry.MODULES:
+            if k_mod not in pillars:
+                Model(starts.starting_ledger(0, 150), registry.make(registry.plan(without=[k_mod])), seed=0)
+
+    # 3. Workbench catalogue reads all six subheadings from modules.md for every module (#61).
+    cat = worker.catalogue()
+    assert not cat["problems"], cat["problems"]
+    entries = cat["core"] + cat["optional"]
+    assert len(entries) == len(all_keys) == 48
+    for e in entries:
+        for sub_key in ("about", "book", "rule", "io", "changes", "additions"):
+            assert len(e[sub_key]) >= 1, f"{e['name']} missing {sub_key}"
+        assert e["title"] and e["summary"] and len(e["sections"]) >= 6, e["name"]
+
+    print(f"84. Warnings and metadata: unsilenced _logmean warns on <= 0 and zero RuntimeWarnings fire across edge cases; "
+          f"all {len(m_def.L.accounts)} published accounts match declared supplies with 3 unread figures removed; "
+          f"and all {len(entries)} workbench catalogue entries load all 6 modules.md subheadings.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -7696,4 +7789,5 @@ if __name__ == "__main__":
     check_unsourced_limits_and_replacements()
     check_endogenous_and_neutral_settings()
     check_long_run_fiscal_and_share_stability()
-    print("All eighty-three checks passed.")
+    check_warnings_and_metadata()
+    print("All eighty-four checks passed.")

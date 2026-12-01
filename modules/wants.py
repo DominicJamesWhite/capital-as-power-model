@@ -317,16 +317,21 @@ class Wants:
         top = top_positions(L.cap(), np.arange(len(L)), self.top)
         small = np.ones(len(L), dtype=bool)
         small[top] = False
-        EH = E * L.h
+        e_pos = np.maximum(E, 0.0)
+        EH = e_pos * L.h
+        eh_top = float(EH[top].sum())
+        e_tot = float(e_pos.sum())
+        e_sm = float(e_pos[small].sum())
+        n_top = float(n[top].sum())
 
         def risk(dd):
-            return EH[top].sum() / (EH[top] / dd[top]).sum()
+            return eh_top / float((EH[top] / dd[top]).sum()) if eh_top > 0 else float(dd[top].mean())
 
-        out = {"wants_outlay_part": float((E * part).sum() / E.sum()),
-               "wants_outlay_small": float((E[small] * part[small]).sum() / max(E[small].sum(), 1e-300)),
-               "wants_lead": float((n[top] * (r[top] - 1)).sum() / n[top].sum()),
-               "wants_premium": float((n[top] * x[top]).sum() / n[top].sum()),
-               "wants_risk_relief": float(np.log(risk(d) / risk(new_d)))}
+        out = {"wants_outlay_part": float((e_pos * part).sum() / e_tot) if e_tot > 0 else self.customary,
+               "wants_outlay_small": float((e_pos[small] * part[small]).sum() / e_sm) if e_sm > 0 else self.customary,
+               "wants_lead": float((n[top] * (r[top] - 1)).sum() / n_top) if n_top > 0 else 0.0,
+               "wants_premium": float((n[top] * x[top]).sum() / n_top) if n_top > 0 else 0.0,
+               "wants_risk_relief": float(np.log(risk(d) / risk(new_d))) if top.size else 0.0}
 
         changes = [Scale(PART, new_part / part, self.name),
                    Scale(HOLD, new_hold / hold, self.name),

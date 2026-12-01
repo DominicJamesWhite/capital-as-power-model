@@ -111,10 +111,15 @@ class _View:
 class SecondCountry:
     name = "second_country"
     replaces = ("mergers",)      # this module applies the merger rule to each country, so only one of them runs
-    reads = ()
+    reads = ("roadblocks", "stagflation_intensity", "firms_bought", "bought_not_built",
+             "cross_border_on", "cross_border_inward", "cross_border_outward", "merger_hype",
+             "eruption_stops_buying", "line_barrier", "merger_appetite")
+    optional_reads = reads
     supplies = ("merger_volume", "pool_open", "firms_bought", "second_money_inward", "second_money_outward",
                 "second_country_held", "second_country_labour", "border_open", "second_conglomerate",
-                "second_roadblocks", "dk_home", "dk_second", "dk_both")
+                "second_roadblocks", "second_pool_open", "second_merger_volume", "bought_inward", "bought_outward",
+                "dk_home", "dk_second", "dk_both", "second_top_share", "home_top_share",
+                "second_depth", "home_depth", "second_firms", "second_part_of_employees")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "merger_volume": ("Merger volume", "rate", "Employees bought in the year in both countries, as a part of all employees."),
         'pool_open': ('Reach not yet held', 'share', "Part of the first country's top 100's reach that it does not yet hold."),
@@ -162,9 +167,16 @@ class SecondCountry:
         L.add_attribute(GROUP, 0.0, 0.0, owner=self.name)   # the sabotage module reads which firms hold an industry with the five
         self.local.start(L)
         out = dict(self.home.start(L))
+        in_sec = second[L.ind]
+        total = float(L.n.sum())
         out.update(second_country_held=np.zeros(second.size), second_country_labour=self.labour_shift * second,
                    border_open=self.permeability, second_conglomerate=0.0, second_roadblocks=0.0,
-                   second_money_inward=0.0, second_money_outward=0.0)
+                   second_pool_open=1.0, second_merger_volume=0.0, bought_inward=0.0, bought_outward=0.0,
+                   second_money_inward=0.0, second_money_outward=0.0,
+                   dk_home=0.0, dk_second=0.0, dk_both=0.0,
+                   second_top_share=0.0, home_top_share=0.0, second_depth=0.0, home_depth=0.0,
+                   second_firms=int(in_sec.sum()),
+                   second_part_of_employees=float(L.n[in_sec].sum()) / total if total > 0 else 0.0)
         return out
 
     @staticmethod
@@ -270,8 +282,10 @@ class SecondCountry:
             return published, b, t
 
         # A firm of the first country that has already bought across the border this year is not itself bought at home.
-        pub1, b1, t1 = apply(self.home, home_pos, L.shared, A,
-                             bought=np.isin(home_pos, cross_b) if cross_b else None)
+        pub1, b1, t1 = {}, np.zeros(0, int), np.zeros(0, int)
+        if home_pos.size:
+            pub1, b1, t1 = apply(self.home, home_pos, L.shared, A,
+                                 bought=np.isin(home_pos, cross_b) if cross_b else None)
         own = dict(A)
         own["roadblocks"] = self.roadblocks
         stay = sec_pos[~gone[sec_pos]]
@@ -288,7 +302,7 @@ class SecondCountry:
         inward = outward = 0.0
         ot = []                                          # the firms of the first country that firms of the second buy
         # the cross-border ownership module takes over these purchases and moves no employees; 0 without it
-        if p > 0 and sec_pos.size and not A.get("cross_border_on", 0.0):
+        if p > 0 and home_pos.size and sec_pos.size and n_home > 0 and n_second > 0 and not A.get("cross_border_on", 0.0):
             # a firm bought this year is not bought again or made a buyer, and a firm that bought this year
             # is not bought; the merger rule ranks each country's firms afresh, so its buyers and targets can
             # differ from top1 and top2 when firms tie in capitalization
@@ -363,17 +377,17 @@ class SecondCountry:
                 self.conglomerate = max(0.0, c - back)
 
         # what the other modules read
-        total = n.sum()
-        volume = (pub1.get("merger_volume", 0.0) * n_home + within + inward + outward) / total
+        total = float(n.sum())
+        volume = (pub1.get("merger_volume", 0.0) * n_home + within + inward + outward) / total if total > 0 else 0.0
         k = ind_second.size
         dominant2 = np.zeros(len(L), dtype=bool)
         dominant2[top2] = True
         n_ind = np.maximum(np.bincount(L.ind, n, k), 1e-12)
         held = np.where(ind_second, np.bincount(L.ind[dominant2], n[dominant2], k) / n_ind, 0.0)
-        r1 = readouts(L, 100, mask=~second)              # readouts only: the 100 largest firms of the first country
         empty = {"dk": 0.0, "top_share_employees": 0.0, "depth": 0.0, "firms": 0}
+        r1 = readouts(L, 100, mask=~second) if home_pos.size else empty   # readouts only: the 100 largest firms of the first country
         r2 = readouts(L, self.top, mask=second) if sec_pos.size else empty
-        both = readouts(L, 100)
+        both = readouts(L, 100) if len(L) else empty
         for key, value in (
                 ("merger_volume", volume),
                 ("second_money_inward", money_in),                    # paid by the first country's buyers for firms of the second
@@ -386,14 +400,14 @@ class SecondCountry:
                 ("second_roadblocks", self.roadblocks),
                 ("second_pool_open", pub2.get("pool_open", 1.0)),
                 ("second_merger_volume", self.within_made),           # last year's, once the core's record shows which purchases it made
-                ("bought_inward", self.bought_in / total),            # employees acquired across the border so far, as a part of all employees
-                ("bought_outward", self.bought_out / total),
+                ("bought_inward", self.bought_in / total if total > 0 else 0.0),   # employees acquired across the border so far, as a part of all employees
+                ("bought_outward", self.bought_out / total if total > 0 else 0.0),
                 ("dk_home", r1["dk"]), ("dk_second", r2["dk"]), ("dk_both", both["dk"]),
                 ("second_top_share", r2["top_share_employees"]),      # the five's part of their country's employees
                 ("home_top_share", r1["top_share_employees"]),
                 ("second_depth", r2["depth"]), ("home_depth", r1["depth"]),
                 ("second_firms", r2["firms"]),
-                ("second_part_of_employees", n_second / total)):
+                ("second_part_of_employees", n_second / total if total > 0 else 0.0)):
             changes.append(Publish(key, value, self.name))
         changes.append(SetAttribute(GROUP, dominant2.astype(float), self.name))
         # which firms were bought in either country or across the border, and by whom, as the merger module publishes it

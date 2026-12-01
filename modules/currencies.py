@@ -118,7 +118,9 @@ from core import Publish, top_positions
 
 class Currencies:
     name = "currencies"
-    reads = ()
+    reads = ("cross_border_on", "cb_money_into_second", "cb_money_into_home",
+             "second_money_inward", "second_money_outward")
+    optional_reads = reads
     supplies = ("currency_second", "currency_change", "currency_inflow",
                 "currency_shortfall_second", "currency_shortfall_home",
                 "currency_flight_1", "currency_flight_2", "currency_buying_1", "currency_buying_2",

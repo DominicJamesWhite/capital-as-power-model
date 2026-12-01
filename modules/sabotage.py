@@ -122,7 +122,8 @@ DUES_YEARS = 4.7
 class Sabotage:
     name = "sabotage"
     reads = ("unemployment", "industry_growth", "industry_sought")
-    supplies = ("hire_small", "hire_dominant", "entry_open", "body_share", "members_part", "members", "in_concert")
+    supplies = ("hire_small", "hire_dominant", "entry_open", "body_share", "members_part", "members", "in_concert",
+                "sabotage_normal", "sabotage_response")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "members_part": ("Employees of members of bodies", "share", "Part of all employees who work for firms that belong to their industry's body."),
         "members": ("Members of bodies", "number", "Firms that belong to their industry's body and pay for it."),

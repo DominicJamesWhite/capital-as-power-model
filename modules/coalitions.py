@@ -172,7 +172,8 @@ UNSET = -1          # a firm founded after the start; it takes the label of its 
 
 class Coalitions:
     name = "coalitions"
-    reads = ()                    # it reads in_concert from the sabotage module when that module runs; 0 without it
+    reads = ("in_concert", "stagflation_intensity", "moved_to", "moved_bought", "split_from")
+    optional_reads = ("in_concert", "stagflation_intensity")
     supplies = ("conflict", "conflict_spark", "merger_appetite", "danger_zone",
                 "coalition_conflict_share", "coalition_takeover_share",
                 "coalition_conflict_top", "coalition_takeover_top")

@@ -3070,7 +3070,13 @@ The private plans' figures are from the Department of Labor, Private Pension Pla
 
 It reads `retired`, `retiring_part` and `retired_death` from the ages module, the best paid one per cent's shares of pay and ownership income from the hierarchy module when `from_hierarchy` is on, and the insiders' position that the hype module keeps on each firm.
 
-It publishes, at the start of each year: `owners_indirect` (the part of all capitalization held through funds), `owners_indirect_top`, `owners_wide`, `owners_income_direct`, `owners_income_wage_funds`, `owners_income_profit_funds`, `owners_top_percent_cap`, `owners_top_percent_income`, `owners_reach`, `owners_placed`, `owners_fund_money`, `owners_pension_in`, `owners_pension_out` and `owners_pension_net` (what is paid into pension funds and accounts, what they pay out, and the difference, as parts of all income), `owners_funds_net`, `owners_insider_shift` and `owners_db_funded`. No other module reads them.
+It publishes, at the start of each year: `owners_indirect` (the part of all capitalization held through funds), `owners_indirect_top`, `owners_wide`, `owners_income_direct`, `owners_income_wage_funds`, `owners_income_profit_funds`, `owners_top_percent_cap`, `owners_top_percent_income`, `owners_reach`, `owners_placed`, `owners_fund_money`, `owners_pension_in`, `owners_pension_out` and `owners_pension_net` (what is paid into pension funds and accounts, what they pay out, and the difference, as parts of all income), `owners_funds_net`, `owners_insider_shift`, `owners_db_funded` and `owners_given_back`. No other module reads them.
+
+### What it changes in the default run
+
+Employer contributions to defined benefit plans and net pension payouts move income between firms, working households and retired households in the sales account. Leaving the module out moves unemployment over the last 20 years and differential capitalization slightly as retired households' pension spending and employer pension charges drop out.
+
+"What each module changes in the default run", near the start of this file, says how these figures were measured.
 
 ### What is known to be wrong or untested
 
@@ -3504,7 +3510,7 @@ It reads:
 
 When the privatisation module is on, the government repays the holders with what it receives for public services, so their holdings fall.
 
-It publishes fifteen numbers. Only `public_debt_service` is read by another module.
+It publishes fourteen numbers. Only `public_debt_service` is read by another module.
 
 | Name in the code | What it is |
 |---|---|
@@ -3519,7 +3525,6 @@ It publishes fifteen numbers. Only `public_debt_service` is read by another modu
 | `public_debt_net_wages` | The interest paid to wage earners less the tax on wages, as a part of all wages |
 | `public_debt_rich_households` | The part of all interest paid directly to the richest one per cent of households |
 | `public_debt_flight` | How far unemployment stands above 5 per cent, on a scale where 10 per cent is 1 |
-| `public_debt_markup_part` | For each industry, the part of earnings that does not come from the public debt |
 | `public_debt_service` | The part of last year's interest that the government was able to pay. It is 1 unless taxpayers could not pay in full. The risk shaping module reads it. |
 | `public_debt_top_holders` | The part of the firms' holdings that the largest 0.05 per cent of firms by capitalization hold. A result, to set beside Hager's 82 per cent for 2006 to 2010. |
 | `public_debt_coupon` | The effective coupon rate paid on the government's debt after rolling over maturing debt at the normal rate of return |
@@ -4647,7 +4652,7 @@ It reads:
 
 It keeps, for each firm, the money that households owe it (`"household debt held"`) and the household debt written off on its book this year (`"household debt lost"`), which the failure module reads.
 
-It publishes seventeen numbers.
+It publishes fifteen numbers.
 
 | Name in the code | What it is | Who reads it |
 |---|---|---|
@@ -4666,8 +4671,6 @@ It publishes seventeen numbers.
 | `household_debt_borrowing` | The year's new borrowing as a part of the wage bill | Nobody |
 | `household_debt_written_off` | The debt cancelled in the year as a part of the wage bill | Nobody |
 | `household_debt_dominant` | The part of the interest that goes to the 100 largest firms | Nobody |
-| `household_debt_capital_share` | The capitalist share of income, which is the earnings of all firms as a part of all income, with the interest counted once | Nobody |
-| `household_debt_markup_part` | For each industry, the part of its earnings that does not come from household interest | Nobody |
 
 The module owns the income named "household interest". The core fills it in from the payment of step 8, and the amount is replaced every year. The resistance module reads 0 for the number of step 9 when this module is off.
 
@@ -5693,7 +5696,8 @@ It publishes 22 numbers.
 | `second_country_labour` | For each industry, the setting `labour_shift` in the second country and 0 elsewhere | The sabotage module (module 1) |
 | `border_open` | The openness of the border | The cross-border ownership module |
 | `second_roadblocks` | The second country's roadblocks | The cross-border ownership module |
-| `bought_inward`, `bought_outward` | The employees bought across the border so far, into the second country and out of it, as a part of all employees | The currencies module |
+| `second_money_inward`, `second_money_outward` | The money paid for cross-border mergers in the year, into the second country and out of it | The currencies module |
+| `bought_inward`, `bought_outward` | The employees bought across the border so far, into the second country and out of it, as a part of all employees | Nobody |
 | `second_conglomerate` | The openness of the boundary between industries in the second country | Nobody |
 | `second_pool_open` | The part of their reach that the five do not yet hold | Nobody |
 | `second_merger_volume` | The employees bought inside the second country in the year before, in the purchases the core made, as a part of its employees at the start of that year | Nobody |
@@ -5816,8 +5820,8 @@ In the steps below, "the hundred" are the 100 firms of the first country with th
 It reads:
 
 - `border_open` and `second_roadblocks` from the second country module. Without that module it uses the setting `open_alone` and 0.
-- `roadblocks` from the resistance module (module 8)
-- `new_hires`, the number of people newly hired in the year, from the green-field module (module 3)
+- `roadblocks` from the resistance module (module 8) and `stagflation_intensity` from the regime module
+- `new_hires`, the number of people newly hired in the year, from the green-field module (module 3), and `moved_to`, which tracks closed firms, from the core
 - `merger_hype` from the hype module, taken as 1 when that module is off, and `eruption_stops_buying` from the eruptions module, taken as 0 when that module is off
 - from the currencies module, a multiplier on what each group seeks (`currency_buying_1`, `currency_buying_2`) and an added chance of sale (`currency_flight_1`, `currency_flight_2`). They are 1 and 0 when that module is off.
 - each firm's employees, industry, earnings and capitalization
@@ -5958,9 +5962,9 @@ Some years later, earnings for each employee in the two countries together are g
 
 It reads:
 
-- `cross_border_on`, `cb_flow_from_home` and `cb_flow_from_second` from the cross-border ownership module. The two flows are the net purchases of the hundred and of the five in the past year.
+- `cross_border_on`, `cb_money_into_second` and `cb_money_into_home` from the cross-border ownership module. The two money flows are the net payments for cross-border purchases by the hundred and by the five in the past year.
 - who owns each firm, which the cross-border ownership module keeps track of
-- `bought_inward` and `bought_outward` from the second country module. It uses these only when the cross-border ownership module is off.
+- `second_money_inward` and `second_money_outward` from the second country module. It uses these only when the cross-border ownership module is off.
 - each firm's employees, industry, earnings and capitalization
 
 It publishes 13 numbers.

@@ -100,7 +100,7 @@ def normal_below(z):
 
 class CostCutting:
     name = "cost cutting"
-    reads = ()
+    reads = ("moved_to", "moved_bought", "split_from")
     supplies = ()
     figures = {}           # nothing it supplies is a single yearly figure
 

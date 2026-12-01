@@ -201,7 +201,7 @@ LENT = "lent to the government for interest on the public debt"   # below 0 in a
 class PublicDebt:
     name = "public_debt"
     reads = ("government_debt", "unemployment")
-    supplies = ("public_debt_markup_part", "public_debt_dominant", "public_debt_dominant_of_firms",
+    supplies = ("public_debt_dominant", "public_debt_dominant_of_firms",
                 "public_debt_tax_dominant", "public_debt_tax_wages", "public_debt_relative_tax",
                 "public_debt_net_dominant", "public_debt_net_others", "public_debt_net_firms",
                 "public_debt_net_wages", "public_debt_rich_households", "public_debt_flight",
@@ -280,7 +280,6 @@ class PublicDebt:
         else:
             self.last_debt = float(L.accounts.get("government_debt", 0.0))
         out = {key: 0.0 for key in self.supplies}
-        out["public_debt_markup_part"] = np.ones(L.sector_of.size)
         out["public_debt_relative_tax"] = 1.0
         out["public_debt_service"] = 1.0
         out["public_debt_coupon"] = self.coupon
@@ -385,16 +384,12 @@ class PublicDebt:
         service = sum(last[label]["paid"] for label in INTEREST if label in last) / asked if asked > 0 else 1.0
 
         # part 8: readouts, worked out on the amounts asked for
-        after = base + received - paid
-        by_industry = np.bincount(L.ind, after, k)
-        markup_part = np.where(by_industry > 0, np.bincount(L.ind, base, k) / np.maximum(by_industry, 1e-300), 1.0)
         to_others = to_wages
 
         def part(a, b):         # a as a part of b; 0 when b is 0, as when no firm is left outside the top 100
             return float(a / b) if b > 0 else 0.0
 
         out = {
-            "public_debt_markup_part": markup_part,                                        # by industry; no module reads it
             "public_debt_dominant": part(of_firms * holding[top].sum(), interest),         # top 100's part of the whole public debt
             "public_debt_dominant_of_firms": float(holding[top].sum()),                   # top 100's part of what firms hold
             "public_debt_tax_dominant": part(paid[top].sum(), paid.sum() + wage_tax),     # part of the tax that the top 100 pay

@@ -579,7 +579,7 @@ def sale_of_firms(L, label, source, prices, payer):
     prices = np.broadcast_to(np.asarray(prices, dtype=float), len(L))
     held = stakes(L)
     total = sum((parts for _, parts in held), np.zeros(len(L)))
-    scale = np.where(total > 1.0, 1.0 / np.maximum(total, 1e-300), 1.0)    # parts that add up to more than the firm
+    scale = np.where(total > 1.0, 1.0 / np.where(total > 1.0, total, 1.0), 1.0)    # parts that add up to more than the firm
     shares = [(party, prices * parts * scale) for party, parts in held]
     shares.append((OWNERS, prices * np.maximum(1.0 - total * scale, 0.0)))
     out = []
@@ -1033,7 +1033,8 @@ class Ledger:
             s = self.extra["standing cost edge"]
             k = self.sector_of.size
             lvl = np.bincount(self.ind, self.n * s, k) / np.maximum(np.bincount(self.ind, self.n, k), 1e-12)
-            s_rel = np.where(lvl[self.ind] > 0, s / np.maximum(lvl[self.ind], 1e-300), 1.0)
+            lvl_i = lvl[self.ind]
+            s_rel = np.where(lvl_i > 0, s / np.where(lvl_i > 0, lvl_i, 1.0), 1.0)
         lead = np.zeros(self.n.size)
         cap = np.log1p(np.maximum(sm, 0.0))
         for attr in ("ahead of wages", "war gain"):
@@ -1344,12 +1345,23 @@ def readouts(L, top=100, mask=None, group=None):
     g = top_positions(K, members, top) if group is None else np.asarray(group)
     E, n, h, d = L.earnings(), L.n, L.h, L.d
 
+    def _ratio(num, den, default=0.0):
+        return float(num / den) if den != 0.0 else default
+
     def parts(idx):
+        if idx.size == 0:
+            return {"count": 0, "employees": 0.0, "epe": 0.0, "earnings": 0.0,
+                    "hype": 1.0, "risk": 1.0, "cap": 0.0}
         e_sum, n_sum = E[idx].sum(), n[idx].sum()
         expected = (E[idx] * h[idx]).sum()
-        return {"count": idx.size, "employees": n_sum / idx.size, "epe": e_sum / n_sum,
-                "earnings": e_sum / idx.size, "hype": expected / e_sum,
-                "risk": expected / (E[idx] * h[idx] / d[idx]).sum(), "cap": K[idx].mean()}
+        eh_over_d = (E[idx] * h[idx] / d[idx]).sum()
+        return {"count": idx.size,
+                "employees": n_sum / idx.size,
+                "epe": e_sum / n_sum if n_sum != 0.0 else 0.0,
+                "earnings": e_sum / idx.size,
+                "hype": expected / e_sum if e_sum != 0.0 else 1.0,
+                "risk": expected / eh_over_d if eh_over_d != 0.0 else 1.0,
+                "cap": K[idx].mean()}
 
     D, A = parts(g), parts(members)
     emp = n[members].sum()
@@ -1369,28 +1381,36 @@ def readouts(L, top=100, mask=None, group=None):
         else:
             cap_num = E[members].sum()
             total_income = primary_cap + w_mem
-        other_part, other_part_top = other[members].sum() / E[members].sum(), other[g].sum() / E[g].sum()
+        e_mem, e_top = E[members].sum(), E[g].sum()
+        other_part = other[members].sum() / e_mem if e_mem != 0.0 else 0.0
+        other_part_top = other[g].sum() / e_top if e_top != 0.0 else 0.0
     else:
         total_income = E[members].sum() + (wage * emp if not L.pays_own() else L.wage_bill(members))
         cap_num = E[members].sum()
         other_part = other_part_top = 0.0
     S = {"cap": spread(K[members]), "earnings": spread(E[members]), "employees": spread(n[members])}
     uc = L.unit_cost()[members]
-    with np.errstate(divide="ignore", invalid="ignore"):
-        pc = np.where(uc > 0, L.p[members] / np.where(uc > 0, uc, 1.0), np.nan)
+    pc = np.where(uc > 0, L.p[members] / np.where(uc > 0, uc, 1.0), np.nan)
     pc_p50, pc_p75, pc_p90 = weighted_quantiles(pc, np.where(uc > 0, n[members] * L.p[members], 0.0), (0.50, 0.75, 0.90))
+    k_mem = K[members].sum()
+    n_top = n[g].sum()
+    emp_top_pct = (np.partition(n[members], members.size - top_count)[-top_count:].sum() / emp
+                   if members.size > 0 and emp > 0 else 0.0)
+    cap_top_pct = (np.partition(K[members], members.size - top_count)[-top_count:].sum() / k_mem
+                   if members.size > 0 and k_mem > 0 else 0.0)
+    wf = L.shared["workforce"]
     return {
         "firms": members.size,
-        "dk": D["cap"] / A["cap"],                       # differential capitalization
-        "breadth": D["employees"] / A["employees"],      # differential employees
-        "depth": D["epe"] / A["epe"],                    # differential earnings per employee
-        "d_earnings": D["earnings"] / A["earnings"],
-        "d_hype": D["hype"] / A["hype"],
-        "d_risk": D["risk"] / A["risk"],
-        "top_share_employees": n[g].sum() / emp,
-        "top_share_cap": K[g].sum() / K[members].sum(),
-        "employees_top_percent": np.partition(n[members], members.size - top_count)[-top_count:].sum() / emp,
-        "cap_top_percent": np.partition(K[members], members.size - top_count)[-top_count:].sum() / K[members].sum(),
+        "dk": _ratio(D["cap"], A["cap"]),                # differential capitalization
+        "breadth": _ratio(D["employees"], A["employees"]),   # differential employees
+        "depth": _ratio(D["epe"], A["epe"]),             # differential earnings per employee
+        "d_earnings": _ratio(D["earnings"], A["earnings"]),
+        "d_hype": _ratio(D["hype"], A["hype"], 1.0),
+        "d_risk": _ratio(D["risk"], A["risk"], 1.0),
+        "top_share_employees": n_top / emp if emp > 0 else 0.0,
+        "top_share_cap": K[g].sum() / k_mem if k_mem > 0 else 0.0,
+        "employees_top_percent": emp_top_pct,
+        "cap_top_percent": cap_top_pct,
         # The spread over all firms (see spread). Differential capitalization above is the top 100's part of all
         # capitalization times the number of firms divided by 100, so it grows with the number of firms.
         "earnings_top_percent": S["earnings"]["percent"],
@@ -1399,14 +1419,14 @@ def readouts(L, top=100, mask=None, group=None):
         "employees_top_tenth_percent": S["employees"]["tenth_percent"],
         "gini_cap": S["cap"]["gini"], "gini_earnings": S["earnings"]["gini"], "gini_employees": S["employees"]["gini"],
         "hh_cap": S["cap"]["hh"], "hh_earnings": S["earnings"]["hh"], "hh_employees": S["employees"]["hh"],
-        "capital_share": cap_num / total_income,         # primary capitalist income as a part of National Income (NIPA Table 1.12)
-        "unemployment": 1.0 - emp / L.shared["workforce"],
-        "price_level": (L.p[members] * n[members]).sum() / emp,   # average price, weighted by employees
-        "other_costs": (L.costs()[members] * n[members]).sum() / emp,   # average cost other than the wage, counted in wages
-        "power_index": D["cap"] / wage,
+        "capital_share": cap_num / total_income if total_income != 0.0 else 0.0,   # primary capitalist income as a part of National Income (NIPA Table 1.12)
+        "unemployment": 1.0 - emp / wf if wf > 0 else 0.0,
+        "price_level": (L.p[members] * n[members]).sum() / emp if emp > 0 else 0.0,   # average price, weighted by employees
+        "other_costs": (L.costs()[members] * n[members]).sum() / emp if emp > 0 else 0.0,   # average cost other than the wage, counted in wages
+        "power_index": D["cap"] / wage if wage != 0.0 else 0.0,
         "employment": emp,
-        "markup": (n[members] * markup[members]).sum() / emp,        # average markup, weighted by employees
-        "markup_top": (n[g] * markup[g]).sum() / n[g].sum(),         # the same for the top group
+        "markup": (n[members] * markup[members]).sum() / emp if emp > 0 else 0.0,        # average markup, weighted by employees
+        "markup_top": (n[g] * markup[g]).sum() / n_top if n_top > 0 else 0.0,            # the same for the top group
         "price_over_cost_p50": pc_p50,                               # price divided by unit cost, percentiles weighted by sales
         "price_over_cost_p75": pc_p75,
         "price_over_cost_p90": pc_p90,
@@ -1418,10 +1438,9 @@ def readouts(L, top=100, mask=None, group=None):
 def _logmean(a, b):
     # Close is judged by the ratio alone: earnings per employee near 0 (a firm that paid out all it had)
     # can be far apart in ratio although both are tiny, and then only the true log mean divides exactly.
-    with np.errstate(divide="ignore", invalid="ignore"):
-        diff_ln = np.log(a) - np.log(b)
-        out = np.where(np.isclose(a, b, atol=0.0) | (diff_ln == 0.0), a, (a - b) / np.where(diff_ln == 0.0, 1.0, diff_ln))
-    return out
+    diff_ln = np.log(a) - np.log(b)
+    same = np.isclose(a, b, atol=0.0) | (diff_ln == 0.0)
+    return np.where(same, a, (a - b) / np.where(same, 1.0, diff_ln))
 
 
 # ---------------------------------------------------------------- the model
@@ -1446,7 +1465,7 @@ class Model:
     alphabetical order of their names.
     """
     CORE_SUPPLIES = ("unemployment", "capital_share", "concentration", "transfers", "wage_earners_net", "party_flows", "government",
-                     "exchanges")
+                     "exchanges", "moved_to", "moved_bought", "split_from")
 
     def __init__(self, ledger, modules=(), top=100, seed=0, overlap=None, netting=True, discounts_overlap=(),
                  privileges="worth"):
@@ -1477,7 +1496,8 @@ class Model:
         for m in self.modules:
             supplied.update(getattr(m, "supplies", ()))
         for m in self.modules:
-            missing = [r for r in getattr(m, "reads", ()) if r not in supplied]
+            optional = set(getattr(m, "optional_reads", ()))
+            missing = [r for r in getattr(m, "reads", ()) if r not in supplied and r not in optional]
             if missing:
                 raise ValueError(f"module '{m.name}' reads {missing}, which no active module supplies")
         self._core_accounts()
@@ -2237,7 +2257,8 @@ class Model:
                 if not asks1:
                     return np.zeros(count), np.zeros(count)
                 ask1 = sum((a for _, a in asks1), np.zeros(count))
-                able1 = np.where(ask1 > cur_means, cur_means / np.maximum(ask1, 1e-300), 1.0)
+                over1 = (ask1 > cur_means) & (ask1 > 0)
+                able1 = np.where(over1, cur_means / np.where(over1, ask1, 1.0), 1.0)
                 paid1 = ask1 * able1
                 got1 = np.zeros(count)
                 for t, a in asks1:
@@ -2282,13 +2303,15 @@ class Model:
                 taxes_f = [(t, np.broadcast_to(np.asarray(t.payer, dtype=float), count))
                            for t in transfers if _is_corp_tax(t)]
                 ask_tax = sum((np.where(closing, 0.0, a) for _, a in taxes_f), np.zeros(count))
-                able_tax = np.where(ask_tax > means_after1, means_after1 / np.maximum(ask_tax, 1e-300), 1.0)
+                over_tax = (ask_tax > means_after1) & (ask_tax > 0)
+                able_tax = np.where(over_tax, means_after1 / np.where(over_tax, ask_tax, 1.0), 1.0)
                 paid_tax = ask_tax * able_tax
                 means_after_tax = np.maximum(means_after1 - paid_tax, 0.0)
                 after_f = [(t, np.broadcast_to(np.asarray(t.payer, dtype=float), count))
                            for t in transfers if _is_aftertax_outlay(t)]
                 ask_after = sum((np.where(closing, 0.0, a) for _, a in after_f), np.zeros(count))
-                able_after = np.where(ask_after > means_after_tax, means_after_tax / np.maximum(ask_after, 1e-300), 1.0)
+                over_after = (ask_after > means_after_tax) & (ask_after > 0)
+                able_after = np.where(over_after, means_after_tax / np.where(over_after, ask_after, 1.0), 1.0)
                 paid_after = ask_after * able_after
                 base_left = np.maximum(means_after_tax - paid_after, 0.0)
                 uncollected = (sum(float(a.sum() - (np.where(closing, 0.0, a) * able_tax).sum())
@@ -2309,7 +2332,8 @@ class Model:
                             for t in transfers if not isinstance(t.payer, str) and not t.sale
                             and not t.first]
                 asked_all = sum((np.where(closing, 0.0, ask) for _, ask in by_firms), np.zeros(count))
-                able = np.where(asked_all > means_w, means_w / np.maximum(asked_all, 1e-300), 1.0)
+                over_all = (asked_all > means_w) & (asked_all > 0)
+                able = np.where(over_all, means_w / np.where(over_all, asked_all, 1.0), 1.0)
                 uncollected = sum(float(ask.sum() - (np.where(closing, 0.0, ask) * able).sum())
                                   for t, ask in by_firms if isinstance(t.receiver, str) and t.receiver == GOVERNMENT
                                   and not t.loan)
@@ -2737,7 +2761,8 @@ class Model:
         asks = [(t, np.where(closing, 0.0, np.broadcast_to(np.asarray(t.payer, dtype=float), count)))
                 for t in firsts if not isinstance(t.payer, str)]
         asked0 = sum((ask for _, ask in asks), np.zeros(count))
-        able0 = np.where(asked0 > means, means / np.maximum(asked0, 1e-300), 1.0)
+        over0 = (asked0 > means) & (asked0 > 0)
+        able0 = np.where(over0, means / np.where(over0, asked0, 1.0), 1.0)
         paid0, got0 = np.zeros(count), np.zeros(count)
 
         def receive(t, paid_by_firms, total):
@@ -2977,7 +3002,8 @@ class Model:
                 give(row, row["asked"] * able_w0)
         wage_bill_left = max(wage_bill - asked_w0 * able_w0, 0.0)
         asked0 = sum((row["ask"] for row in firsts if row["ask"] is not None), np.zeros(count))
-        able0 = np.where(asked0 > means, means / np.maximum(asked0, 1e-300), 1.0)
+        over0 = (asked0 > means) & (asked0 > 0)
+        able0 = np.where(over0, means / np.where(over0, asked0, 1.0), 1.0)
         paid0 = np.zeros(count)
         for row in firsts:
             if row["ask"] is not None:
@@ -3037,7 +3063,8 @@ class Model:
                         and (t.to_owner or t.price or t.loan))
 
             ask1 = sum((row["ask"] for row in rows if is_pretax_row(row)), np.zeros(count))
-            able1 = np.where(ask1 > means, means / np.maximum(ask1, 1e-300), 1.0)
+            over1 = (ask1 > means) & (ask1 > 0)
+            able1 = np.where(over1, means / np.where(over1, ask1, 1.0), 1.0)
             paid1 = np.zeros(count)
             for row in rows:
                 if is_pretax_row(row):
@@ -3052,7 +3079,8 @@ class Model:
             means = np.maximum(means + received1 * (1.0 - ROUNDING) - paid1, 0.0)
 
             ask_tax = sum((row["ask"] for row in rows if is_tax_row(row)), np.zeros(count))
-            able_tax = np.where(ask_tax > means, means / np.maximum(ask_tax, 1e-300), 1.0)
+            over_tax = (ask_tax > means) & (ask_tax > 0)
+            able_tax = np.where(over_tax, means / np.where(over_tax, ask_tax, 1.0), 1.0)
             paid_tax = np.zeros(count)
             for row in rows:
                 if is_tax_row(row):
@@ -3064,7 +3092,8 @@ class Model:
             means = np.maximum(means - paid_tax, 0.0)
 
             ask_after = sum((row["ask"] for row in rows if is_aftertax_row(row)), np.zeros(count))
-            able_after = np.where(ask_after > means, means / np.maximum(ask_after, 1e-300), 1.0)
+            over_after = (ask_after > means) & (ask_after > 0)
+            able_after = np.where(over_after, means / np.where(over_after, ask_after, 1.0), 1.0)
             paid_after = np.zeros(count)
             for row in rows:
                 if row["ask"] is not None and not row["t"].first and not is_gov_loan(row):
@@ -3085,7 +3114,8 @@ class Model:
             for row in rows:
                 if row["ask"] is not None and not row["t"].sale and not row["t"].first and not is_gov_loan(row):
                     asked_of_firms = asked_of_firms + row["ask"]
-            able = np.where(asked_of_firms > means, means / np.maximum(asked_of_firms, 1e-300), 1.0)
+            over_firms = (asked_of_firms > means) & (asked_of_firms > 0)
+            able = np.where(over_firms, means / np.where(over_firms, asked_of_firms, 1.0), 1.0)
             paid_firms_pre = np.zeros(count)
             for row in rows:
                 if row["ask"] is not None and not row["t"].first and not is_gov_loan(row):
@@ -3130,7 +3160,8 @@ class Model:
                     alpha_gov = max(0.0, min(1.0, (c_pre + float(base_left.sum())) / max(gov_others_ask - g_lend, 1e-300)))
                 left_firm = base_left + alpha_gov * g_vec * (1.0 - ROUNDING)
                 asked_gl = sum((row["ask"] for row in gov_loans), np.zeros(count))
-                able_gl = np.where(asked_gl > left_firm, left_firm / np.maximum(asked_gl, 1e-300), 1.0)
+                over_gl = (asked_gl > left_firm) & (asked_gl > 0)
+                able_gl = np.where(over_gl, left_firm / np.where(over_gl, asked_gl, 1.0), 1.0)
                 for row in gov_loans:
                     paid_gl = row["ask"] * able_gl
                     give(row, paid_gl.sum(), paid_gl)
@@ -3230,7 +3261,7 @@ class Model:
             L.holds[p] = L.holds[p] + received[p] - paid_out[p]
         for source, amounts in net.items():
             name = L.transfer_component(source)
-            L.components[name] = np.where(L.n > 0, amounts / np.maximum(L.n, 1e-300), 0.0)
+            L.components[name] = np.where(L.n > 0, amounts / np.where(L.n > 0, L.n, 1.0), 0.0)
         L.refresh()
         # What each firm paid as a price, less what it received as one. In a merger the buyer takes the sum.
         if PAID_AS_PRICE not in L.extra and any(row["t"].price and (row["ask"] is not None or row["parts"] is not None)
@@ -3571,7 +3602,7 @@ class Model:
         avail = np.full(count, np.inf) if L.cash_rule is None else np.maximum(np.asarray(L.cash_rule(L), dtype=float), 0.0)
         held = stakes(L)
         total = sum((parts for _, parts in held), np.zeros(count))
-        scale = np.where(total > 1.0, 1.0 / np.maximum(total, 1e-300), 1.0)
+        scale = np.where(total > 1.0, 1.0 / np.where(total > 1.0, total, 1.0), 1.0)
         direct = np.maximum(1.0 - total * scale, 0.0)
         label = "firms bought in mergers"
         for c in sorted(merges, key=lambda c: c.source):
@@ -3709,8 +3740,9 @@ class Model:
             if c.epe is None:
                 n_j = np.bincount(L.ind, L.n, L.sector_of.size)
                 b_j = np.bincount(L.ind, L.n * L.components[BASE], L.sector_of.size)
-                overall = (L.n * L.components[BASE]).sum() / L.n.sum()
-                new[BASE] = np.where(n_j[ind] > 0, b_j[ind] / np.maximum(n_j[ind], 1e-300), overall)
+                overall = (L.n * L.components[BASE]).sum() / L.n.sum() if L.n.sum() > 0 else 1.0
+                n_ind = n_j[ind]
+                new[BASE] = np.where(n_ind > 0, b_j[ind] / np.where(n_ind > 0, n_ind, 1.0), overall)
             else:
                 new[BASE] = np.ones(k)
         old_size = len(L)

@@ -164,7 +164,8 @@ PREMIUM = "protection premium"    # this module's part of the markup; one of the
 
 class Protections:
     name = "protections"
-    reads = ()
+    reads = ("resistance",)
+    optional_reads = ("resistance",)
     supplies = ("protection_open", "protected_share", "protected_top", "protection_tie_top",
                 "protection_premium", "protection_grants", "protection_renewals", "protection_lapses")
     figures = {                   # what the workbench calls each published number: label, unit, note
