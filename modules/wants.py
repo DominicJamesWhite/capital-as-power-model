@@ -46,13 +46,15 @@ of the capacity, and it puts the outlay of the industry into the industry's pric
   6. The price. The average outlay of an industry is a cost that every seller puts into the
      price. The module owns one cost component, the outlay on wants. Each year it sets that
      cost, for every firm of an industry, to the industry's average outlay part times the
-     industry's markup. The result is the industry's outlay for each employee, counted in
-     wages. The core (the part of the code in core.py that keeps the list of firms and does
-     the bookkeeping) adds it to the wage and the markup when it works out the price. The price
-     of every firm in the industry therefore rises when the industry's outlay rises and falls
-     when it falls. Buyers pay for their own persuasion. The cost is a level, so
-     the usual outlay is in the price from the first year, and the cost moves with the
-     industry's markup as well as with the outlay part.
+     industry's priced markup (`priced_outlay` on: the markup that counts in prices, with
+     overridden premiums and unpriced sales shortfalls excluded). Newly founded firms inherit
+     their industry's outlay from their first year (`newcomer_outlay` on). The result is the
+     industry's outlay for each employee, counted in wages. The core (the part of the code in
+     core.py that keeps the list of firms and does the bookkeeping) adds it to the wage and the
+     markup when it works out the price. The price of every firm in the industry therefore rises
+     when the industry's outlay rises and falls when it falls. Buyers pay for their own
+     persuasion. The cost is a level, so the usual outlay is in the price from the first year,
+     and the cost moves with the industry's markup as well as with the outlay part.
   7. The risk. Buyers who are held are predictable. Each year a firm with `r > 1` loses a part of
      the amount by which its risk is above 1: with `bounded_lead` on, the rate `steady` times
      `1 - 1 / r` (the excess share of its held buyers beyond its share of capacity, naturally in
@@ -184,7 +186,8 @@ class Wants:
     }
 
     def __init__(self, customary=1 / 3, ceiling=0.5, step=0.10, ease=0.05, reach=1.25, build=0.2,
-                 tilt=0.2, most_lead=1.0, steady=0.1, top=100, fade=1.0, bounded_lead=True):
+                 tilt=0.2, most_lead=1.0, steady=0.1, top=100, fade=1.0, bounded_lead=True,
+                 priced_outlay=True, newcomer_outlay=True):
         self.customary = customary   # usual outlay as a part of earnings. The value is this model's own choice, worked out from chapter 9,
                                      # which prints no such ratio. The book says that capitalists worldwide spend "up to $600 billion"
                                      # a year on advertising, and its "roughly 5 per cent" implies net corporate income of 1,800 billion.
@@ -205,6 +208,8 @@ class Wants:
                                      # hold and the outlay call for (no source). 1 is the rule: the
                                      # difference is set afresh each year, so it ends in the year the hold is lost. A value
                                      # below 1 is for comparisons: the difference then fades over years. No source gives a rate.
+        self.priced_outlay = bool(priced_outlay)      # True: calculate OUTLAY on the markup that counts in prices (L.priced_markup()); False: L.markup()
+        self.newcomer_outlay = bool(newcomer_outlay)  # True: newly founded firms carry their industry's advertising cost from their first year; False: 0 until next year
 
     # ------------------------------------------------------------------ helpers
 
@@ -237,9 +242,11 @@ class Wants:
         # The core calls this before the start() of any module, so that every module reads the
         # same opening prices whatever the order in which the modules are listed.
         n_j = np.bincount(L.ind, L.n, L.sector_of.size)
-        M = np.bincount(L.ind, L.n * L.markup(), L.sector_of.size) / np.maximum(n_j, 1e-12)
+        m0 = L.priced_markup() if self.priced_outlay else L.markup()
+        M = np.bincount(L.ind, L.n * m0, L.sector_of.size) / np.maximum(n_j, 1e-12)
         # The outlay is spent on what firms sell: the sellers of persuasion are in the list of firms.
-        L.add_component(OUTLAY, self.name, kind="cost", values=(self.customary * M)[L.ind], bought_from_firms=True)
+        L.add_component(OUTLAY, self.name, kind="cost", values=(self.customary * M)[L.ind],
+                        bought_from_firms=True, industry_default=self.newcomer_outlay)
 
     def start(self, L):
         part = np.full(len(L), self.customary)
@@ -305,8 +312,10 @@ class Wants:
             L._raw_zero_sum = getattr(L, "_raw_zero_sum", {})
             L._raw_zero_sum[PREMIUM] = raw
 
-        # part 6: the industry's average outlay is a cost in its price, for each employee and counted in wages
-        outlay = np.where(n_j > 0, M * avg_part, 0.0)
+        # part 6: the industry's average outlay is a cost in its price, for each employee and counted in wages,
+        # worked out on the markup that counts in prices (priced_markup: overriding holds only, without unpriced shortfalls)
+        M_cost = np.maximum(np.bincount(ind, n * L.priced_markup(), k) / safe, 1e-12) if self.priced_outlay else M
+        outlay = np.where(n_j > 0, M_cost * avg_part, 0.0)
 
         # part 7: held buyers are predictable buyers
         d = L.d

@@ -167,7 +167,8 @@ class Synchronisation:
                     (b["cty"], 2, "p_cty", self.country_mergers, self.country_prices)):
                 employees = np.maximum(np.bincount(groups, b["n"], k), 1e-12)
                 mergers.append(np.bincount(groups[gone], b["n"][gone], k) / employees)
-                prices.append(np.log(np.maximum(now[p_key], 1e-300) / np.maximum(b[p_key], 1e-300)))
+                both_p = (now[p_key] > 0) & (b[p_key] > 0)
+                prices.append(np.where(both_p, np.log(np.where(both_p, now[p_key], 1.0) / np.where(both_p, b[p_key], 1.0)), 0.0))
             # part 3: the two indices of Figure 17.1 for the whole economy
             hires = float(np.sum(A.get("new_hires", 0.0)))
             acquired = float(A["merger_volume"]) * b["n"].sum()

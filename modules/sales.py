@@ -716,7 +716,7 @@ class Sales:
             L.add_money(MONEY, self.name, self.money_state)
         L.add_component(PRICE_CUT, self.name)
         L.add_component(SHORTFALL, self.name, group=SHORTFALL, unpriced=True)
-        L.add_component(CARRIED, self.name, kind="cost")
+        L.add_component(CARRIED, self.name, kind="cost", unpriced=True)
         L.add_component(LOSS_BEYOND, self.name, kind="income")
         L.add_component(BENEFIT_TAX, self.name, kind="income", transfers=True)
         self.prev_out_of_work = max(float(L.shared["workforce"] - L.n.sum()), 0.0)

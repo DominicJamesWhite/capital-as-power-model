@@ -678,6 +678,8 @@ class Component:
                                     # industry and leaves each industry's total priced markup unchanged (see Model._balance_overlap_groups)
     market_wide: bool = True        # markup component only: True for an industry-wide price condition that newcomers inherit in full,
                                     # False for an advantage built up by specific firms
+    industry_default: bool = False  # True when a newly founded firm takes the employee-weighted average of its industry
+                                    # (or of all firms if its industry is empty) instead of `default`
 
 
 def group_value(values, part, discounts_overlap=False):
@@ -741,6 +743,7 @@ class Ledger:
         self.linear_squeeze = True       # True: a fall of the markup subtracts in full down to ROUNDING; False: earlier sqrt(m^2 + F^2) - F curve
         self.allow_losses = True         # True: firms book negative earnings when costs or unsold goods exceed sales; False: clamp above zero
         self.national_income_share = True  # True: capital_share is primary operating surplus over National Income (BEA NIPA Table 1.12); False: legacy after-transfer E / total_income
+        self.merge_by_base = True        # True: mergers weight multiplying markup gains by employees times base so the buyer's base stays between the merged firms' bases; False: legacy markup-earnings weight
         # Components of earnings per employee. At the start the whole markup is the base markup.
         base = np.broadcast_to(np.asarray(epe, dtype=float), size) / self.shared["wage"]
         self.components = {BASE: base.copy()}
@@ -912,7 +915,7 @@ class Ledger:
 
     def add_component(self, name, owner, kind="markup", group=None, default=None, values=None,
                       paid_from_wages=False, transfers=False, bought_from_firms=False, unpriced=False, wages=False,
-                      zero_sum=False, market_wide=None):
+                      zero_sum=False, market_wide=None, industry_default=False):
         """Register a component of earnings per employee. A module calls this in its start().
 
         kind    "markup" (neutral value 1), "income" (neutral value 0, in money per employee) or
@@ -928,9 +931,10 @@ class Ledger:
                 changes, for each employee. The owner cannot set it directly.
         bought_from_firms  cost component only: firms spend this cost on what other firms in the
                 model sell, so the money is part of other firms' sales.
-        unpriced  markup component only, in a group of its own: the part of the markup that
-                firms did not receive, while their price stays as it was. A rule that sets a price
-                works on the markup without it (priced_markup).
+        unpriced  either a markup component in a group of its own (the part of the markup that
+                firms did not receive while their price stayed as it was; `priced_markup` leaves it
+                out) or a cost component that offsets that unpriced shortfall (`priced_costs` leaves
+                it out).
         wages   cost component only: what the firm pays its own employees above the wage, counted in
                 wages (below it if negative). It is in the price like any cost, and it is part of the
                 wage bill, so wage earners receive it (wage_bill, own_pay).
@@ -938,6 +942,9 @@ class Ledger:
                 firms of an industry and leaves each industry's total priced markup unchanged.
         market_wide  markup component only: True for an industry-wide condition (defaults to True when
                 `group is None`, False in a group), False for a firm-specific advantage.
+        industry_default  True when a newly founded firm takes its industry's employee-weighted
+                average of this component (or the economy-wide average if its industry has no open
+                firms) instead of `default`.
         The base markup exists from the start; registering it gives it its owner."""
         if kind not in ("markup", "income", "cost"):
             raise LedgerError(f"component '{name}': kind must be 'markup', 'income' or 'cost'")
@@ -956,16 +963,19 @@ class Ledger:
             raise LedgerError(f"component '{name}': only a markup component can be in an overlap group")
         if bought_from_firms and kind != "cost":
             raise LedgerError(f"component '{name}': only a cost component can be laid out on what firms sell")
-        if unpriced and (kind != "markup" or group != name):
-            raise LedgerError(f"component '{name}': only a markup component in an overlap group of its own can be unpriced")
+        if unpriced and not ((kind == "markup" and group == name) or kind == "cost"):
+            raise LedgerError(f"component '{name}': only a cost component or a markup component in an overlap group of its own can be unpriced")
         if wages and (kind != "cost" or bought_from_firms):
             raise LedgerError(f"component '{name}': only a cost component that is not laid out on what firms sell can be pay")
         if zero_sum and (kind != "markup" or group is None or unpriced):
             raise LedgerError(f"component '{name}': only a priced markup component in an overlap group can be zero_sum")
+        if industry_default and transfers:
+            raise LedgerError(f"component '{name}': a component that records transfers cannot take an industry default")
         is_market_wide = (kind == "markup" and group is None) if market_wide is None else bool(market_wide)
         self.info[name] = Component(kind, owner, neutral, neutral if default is None else float(default),
                                     group, bool(paid_from_wages), bool(transfers), bool(bought_from_firms),
-                                    bool(unpriced), bool(wages), bool(zero_sum), is_market_wide)
+                                    bool(unpriced), bool(wages), bool(zero_sum), is_market_wide,
+                                    bool(industry_default))
         start = neutral if values is None else values
         self.components[name] = np.broadcast_to(np.asarray(start, dtype=float), self.n.size).copy()
         if group is not None:
@@ -1064,6 +1074,17 @@ class Ledger:
         out = np.zeros(self.n.size)
         for name in sorted(self.components):
             if self.info[name].kind == "cost":
+                out = out + self.components[name]
+        return out
+
+    def priced_costs(self):
+        """Costs other than the wage that belong to the price asked, for each employee, counted in wages:
+        the sum of the cost components without any entry (`unpriced=True`) that only offsets an unpriced
+        sales shortfall."""
+        out = np.zeros(self.n.size)
+        for name in sorted(self.components):
+            c = self.info[name]
+            if c.kind == "cost" and not c.unpriced:
                 out = out + self.components[name]
         return out
 
@@ -2412,6 +2433,11 @@ class Model:
                     L.extra[HELD] = np.maximum(L.extra[HELD] + self.settlement["lent_by_firm"], 0.0)
                 for p, change in sorted(self.settlement["lent_by_party"].items()):    # the same for parties other than firms
                     L.public_debt_of_parties[p] = max(L.public_debt_of_parties.get(p, 0.0) + change, 0.0)
+                for m in self.modules:
+                    if hasattr(m, "after_settle"):
+                        extra_pub = m.after_settle(L, self.settlement, closing)
+                        if extra_pub:
+                            changes.extend(extra_pub)
             for name in old:
                 touch(L.info[name].owner, L.components[name] != old[name])
             # Divide the change in the logarithm of earnings per employee among the sources, exactly.
@@ -2495,6 +2521,19 @@ class Model:
         structural = [c for c in changes if isinstance(c, (Merge, Found, Dissolve))]
         rank = {Merge: 0, Dissolve: 1, Found: 2}
         structural.sort(key=lambda c: (rank[type(c)], c.source))
+        ind_defaults = None
+        if any(isinstance(c, Found) and len(c.employees) for c in structural):
+            ind_names = [nm for nm, info in L.info.items() if info.industry_default]
+            if ind_names:
+                ind_defaults = {}
+                open_n = np.where(closing, 0.0, L.n)
+                n_j_def = np.bincount(L.ind, open_n, L.sector_of.size)
+                tot_open_n = float(open_n.sum())
+                for nm in ind_names:
+                    vals = L.components[nm]
+                    c_j = np.bincount(L.ind, open_n * vals, L.sector_of.size)
+                    overall = float((open_n * vals).sum() / tot_open_n) if tot_open_n > 0 else L.info[nm].default
+                    ind_defaults[nm] = np.where(n_j_def > 0, c_j / np.where(n_j_def > 0, n_j_def, 1.0), overall)
         remove = np.zeros(len(L), dtype=bool)
         for c in structural:
             if isinstance(c, Merge):
@@ -2547,7 +2586,8 @@ class Model:
                     parent_now = np.where(remove[c.parent], -1, where[c.parent])
                     split_from.append((np.arange(len(L), len(L) + k), parent_now, np.asarray(c.part, dtype=float),
                                        tuple(c.split)))
-                self._found(c, None if c.parent is None else np.where(remove[c.parent], -1, where[c.parent]))
+                self._found(c, None if c.parent is None else np.where(remove[c.parent], -1, where[c.parent]),
+                            ind_defaults=ind_defaults)
                 touched = {s: np.concatenate([mask, np.zeros(k, dtype=bool)]) for s, mask in touched.items()}
                 touch(c.source, np.arange(len(L)) >= len(L) - k)
                 ln_after = self._lndk()
@@ -3677,9 +3717,10 @@ class Model:
     def _merge(self, c, remove):
         """Buyers absorb targets. Employees, earnings and expected earnings add, so totals are kept.
         Each income component adds, and so does each cost component, so the value of what the two
-        firms sell is kept as well. Each markup component other than the base becomes the average
-        of the two firms' values, weighted by their earnings from the markup. The base markup is
-        then set so that the buyer's markup earnings are exactly the sum of the two."""
+        firms sell is kept as well. With `merge_by_base` on, each multiplying markup component other
+        than the base is weighted by employees times base, each overlap-group component is weighted by
+        earnings from the markup, and the buyer's base markup stays between the merged firms' bases
+        while keeping total markup earnings unchanged."""
         L = self.L
         b, t = np.asarray(c.buyers), np.asarray(c.targets)
         if t.size == 0:
@@ -3697,18 +3738,97 @@ class Model:
             return total
 
         K_sum, EC_sum, EH_sum, n_sum, ME_sum = (summed(x) for x in (K, EC, EH, L.n, ME))
-        for name in sorted(L.components):
-            info = L.info[name]
-            if name == BASE:
-                continue
-            weight, total = (ME, ME_sum) if info.kind == "markup" else (L.n, n_sum)
-            L.components[name][ub] = summed(weight * L.components[name])[ub] / total[ub]
+        if L.merge_by_base:
+            b_pre = L.components[BASE]
+            b_low, b_high = b_pre.copy(), b_pre.copy()
+            np.minimum.at(b_low, b, b_pre[t])
+            np.maximum.at(b_high, b, b_pre[t])
+            NB = np.maximum(L.n * b_pre, 1e-300)
+            NB_sum = summed(NB)
+            for name in sorted(L.components):
+                info = L.info[name]
+                if name == BASE:
+                    continue
+                if info.kind == "markup":
+                    weight, total = (NB, NB_sum) if info.group is None else (ME, ME_sum)
+                else:
+                    weight, total = (L.n, n_sum)
+                L.components[name][ub] = summed(weight * L.components[name])[ub] / total[ub]
+        else:
+            for name in sorted(L.components):
+                info = L.info[name]
+                if name == BASE:
+                    continue
+                weight, total = (ME, ME_sum) if info.kind == "markup" else (L.n, n_sum)
+                L.components[name][ub] = summed(weight * L.components[name])[ub] / total[ub]
         for name in sorted(L.extra_adds):                   # a debt, for example: the buyer takes on its targets'
             L.extra[name][ub] = summed(L.extra[name])[ub]
         L.n[ub] = n_sum[ub]
         L.components[BASE][ub] = 1.0
         rest = L.markup()[ub]                               # the buyer's markup apart from its base
-        L.components[BASE][ub] = ME_sum[ub] / (wage * n_sum[ub]) / rest
+        b_raw = ME_sum[ub] / (wage * n_sum[ub]) / rest
+        if L.merge_by_base:
+            b_new = np.clip(b_raw, b_low[ub], b_high[ub])
+            L.components[BASE][ub] = b_new
+            need = b_new != b_raw
+            if need.any():
+                ub_n = ub[need]
+                q = b_raw[need] / b_new[need]
+                stack_others = sorted(nm for nm, info in L.info.items()
+                                      if info.kind == "markup" and info.group is None and nm != BASE)
+                if stack_others:
+                    # Target product of BASE and stack_others is target_m / group_mult, avoiding subnormal products.
+                    saved_stack = {nm: L.components[nm][ub_n].copy() for nm in stack_others}
+                    L.components[BASE][ub_n] = 1.0
+                    for nm in stack_others:
+                        L.components[nm][ub_n] = 1.0
+                    group_mult = L.markup()[ub_n]
+                    L.components[BASE][ub_n] = b_new[need]
+                    for nm in stack_others:
+                        L.components[nm][ub_n] = saved_stack[nm]
+                    stack_target = ME_sum[ub_n] / (wage * n_sum[ub_n]) / group_mult
+                    if len(stack_others) > 1:
+                        log_q = np.log(q)
+                        X = np.abs(np.log(np.stack([L.components[nm][ub_n] for nm in stack_others])))
+                        x_sum = X.sum(axis=0)
+                        has_x = x_sum > 1e-12
+                        shares = np.where(has_x, X / np.where(has_x, x_sum, 1.0), 1.0 / len(stack_others))
+                        for idx, nm in enumerate(stack_others[:-1]):
+                            L.components[nm][ub_n] *= np.exp(shares[idx] * log_q)
+                    last_nm = stack_others[-1]
+                    prod_ex = b_new[need].copy()
+                    for nm in stack_others[:-1]:
+                        prod_ex = prod_ex * L.components[nm][ub_n]
+                    normal_range = np.isfinite(prod_ex) & (prod_ex > 1e-290) & (prod_ex < 1e290)
+                    if normal_range.all():
+                        L.components[last_nm][ub_n] = stack_target / prod_ex
+                    else:
+                        log_others = np.log(b_new[need])
+                        for nm in stack_others[:-1]:
+                            log_others = log_others + np.log(L.components[nm][ub_n])
+                        log_fb = np.exp(np.log(stack_target) - log_others)
+                        L.components[last_nm][ub_n] = np.where(normal_range, stack_target / np.where(normal_range, prod_ex, 1.0), log_fb)
+                else:
+                    # Only overlap-group components exist alongside BASE: scale premiums/discounts from 1 where possible.
+                    grp_names = [nm for nm, info in L.info.items() if info.kind == "markup" and info.group is not None]
+                    if grp_names and all(L.overlap.get(L.info[nm].group, 0.0) == 0.0 for nm in grp_names):
+                        for pos, qi in zip(ub_n, q):
+                            if qi > 1.0:
+                                ups = [nm for nm in grp_names if L.components[nm][pos] > 1.0]
+                                if ups:
+                                    top_u = max(L.components[nm][pos] for nm in ups)
+                                    scale_u = (top_u * qi - 1.0) / (top_u - 1.0)
+                                    for nm in ups:
+                                        L.components[nm][pos] = 1.0 + (L.components[nm][pos] - 1.0) * scale_u
+                                else:
+                                    L.components[grp_names[0]][pos] *= qi
+                            else:
+                                L.components[grp_names[0]][pos] *= qi
+                    L.components[BASE][ub_n] = 1.0
+                    rest_adj = L.markup()[ub_n]
+                    L.components[BASE][ub_n] = ME_sum[ub_n] / (wage * n_sum[ub_n]) / rest_adj
+        else:
+            L.components[BASE][ub] = b_raw
         if L.has_income():
             L.e[ub] = (wage * L.markup() + L.other_income())[ub]
         else:
@@ -3719,11 +3839,12 @@ class Model:
         L.d[ub] = np.maximum(EH_sum[ub] / (nrr * K_sum[ub]) * c.risk_factor, 1.0)
         remove[t] = True
 
-    def _found(self, c, parent=None):
-        """Add new firms. Each component takes the value the Found change gives, or its default. A
-        component that records transfers starts at 0: the core sets it from the next year's transfers.
-        The base markup takes the average of the industry entered, weighted by employees, unless
-        the change gives earnings per employee; it is then set to produce exactly those earnings."""
+    def _found(self, c, parent=None, ind_defaults=None):
+        """Add new firms. Each component takes the value the Found change gives, its industry average
+        when marked `industry_default`, or its default. A component that records transfers starts at 0:
+        the core sets it from the next year's transfers. The base markup takes the average of the
+        industry entered, weighted by employees, unless the change gives earnings per employee; it is
+        then set to produce exactly those earnings."""
         L = self.L
         k = len(c.employees)
         given = c.components or {}
@@ -3734,6 +3855,15 @@ class Model:
                 new[name] = np.zeros(k)
             elif name in given:
                 new[name] = np.broadcast_to(np.asarray(given[name], dtype=float), k).copy()
+            elif info.industry_default:
+                if ind_defaults is not None and name in ind_defaults:
+                    new[name] = ind_defaults[name][ind].copy()
+                else:
+                    n_j = np.bincount(L.ind, L.n, L.sector_of.size)
+                    c_j = np.bincount(L.ind, L.n * L.components[name], L.sector_of.size)
+                    overall = float((L.n * L.components[name]).sum() / L.n.sum()) if L.n.sum() > 0 else info.default
+                    n_ind = n_j[ind]
+                    new[name] = np.where(n_ind > 0, c_j[ind] / np.where(n_ind > 0, n_ind, 1.0), overall)
             elif name != BASE:
                 new[name] = np.full(k, info.default)
         if BASE not in new:

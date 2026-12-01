@@ -10,7 +10,13 @@ feeds resistance.
 
 WHO GETS THE PRICE RISE (setting by_concert, on by default)
 
-Each firm passes on the year's rise in the wage. It gets the part of the remaining rise in concert
+Each firm passes on the year's rise in the wage and in any priced non-wage costs counted in
+wages (`include_costs` on: `Ledger.priced_costs`, leaving out unpriced carried-shortfall
+entries). In chapter 16 (opening and "Input prices"), one actor's prices are another's costs and
+firms have limited control over universal input prices, and in Nitzan ("Inflation as
+Restructuring", 1992, chapter 9, section 9.3) an inflationary spark ripples through prices and
+wages across the economy, raising costs per employee rather than leaving non-wage costs frozen in
+nominal money. Each firm then gets the part of the remaining rise in concert
 that matches its concert (core.concert_of: the part of its industry with which it sets its price,
 from the bodies of the sabotage module). A firm that sets its price with the whole of its industry
 gets the full rise in concert. A firm alone with a negligible share of its industry passes on the
@@ -194,7 +200,7 @@ class Stagflation:
                  catch_up=0.03, slack=2.0, usual_unemployment=0.05, by_concert=True, wage_catch_up=0.65,
                  deflation=True, max_fall=0.10, glut_fall=0.5, glut_floor=0.015, slump_fall=0.5,
                  deflation_wage_part=0.35, deflation_risk=1.0, general_risk=2.5, calm_risk=0.15,
-                 excessive_at=0.10, excessive_damp=10.0):
+                 excessive_at=0.10, excessive_damp=10.0, include_costs=True):
         self.max_rise = max_rise            # yearly price rise, at full intensity, of a firm that sets its price with its whole industry
         self.small_part = small_part        # with by_concert off: part of that rise that a firm alone obtains at the start of a period
         self.wage_part = wage_part          # part of this year's rise in concert that wages obtain in the same year; near 1 where labour is strong
@@ -216,6 +222,7 @@ class Stagflation:
         self.deflation_risk = deflation_risk            # rise in firm risk per unit of deflationary price fall, scaled by concert (postscript: "the rulers' confidence fizzles")
         self.excessive_at = excessive_at                # unemployment beyond which excessive sabotage weakens concerted price rises (Bichler and Nitzan 2014)
         self.excessive_damp = excessive_damp            # fall in concerted price push per unit of unemployment above excessive_at (reaches 0 at 0.20; 0 switches damping off)
+        self.include_costs = bool(include_costs)        # True: scale price moves on wage plus priced non-wage costs plus priced markup; False: legacy 1 + priced markup
         self.years = 0                      # how long the present period of stagflation has lasted
         self.wage_lag = 0.0                 # remaining log gap between past concerted price rises and wages
         self.employment = None              # total employment at the start of last year, for measuring contraction
@@ -297,7 +304,8 @@ class Stagflation:
                     price_rise = wage_rise - (drop + wage_rise) * concert
                 wage = L.shared["wage"]
                 markup = L.priced_markup()
-                move = (1 + markup) * ((1 + price_rise) / (1 + wage_rise) - 1)
+                priced_base = 1 + markup + (L.priced_costs() if self.include_costs else 0.0)
+                move = priced_base * ((1 + price_rise) / (1 + wage_rise) - 1)
                 changes += [MoveMarkup(LEAD, move, self.name),
                             Set("wage", wage * (1 + wage_rise), self.name)]
             if has_mark:
@@ -373,11 +381,12 @@ class Stagflation:
             caught_i = self.wage_catch_up * ahead
             delta = firm_gain - caught_i
             new_ahead = (1 - self.wage_catch_up) * ahead + ahead_gain
-            # The rule moves prices, so it works on the markup that each firm's price asks. Where goods were unsold
-            # (another module), a firm received less than that this year, and the part it did not receive is no
-            # part of its price.
+            # The rule moves prices, so it works on the markup and non-wage costs that each firm's price asks. Where
+            # goods were unsold (another module), a firm received less than that this year, and the part it did not
+            # receive (together with the balancing entry for unsold goods carried) is no part of its price.
             markup = L.priced_markup()
-            move = (1 + markup) * np.expm1(delta)
+            priced_base = 1 + markup + (L.priced_costs() if self.include_costs else 0.0)
+            move = priced_base * np.expm1(delta)
             wage = L.shared["wage"]
             if has_ahead:
                 changes.append(SetAttribute(AHEAD, new_ahead, self.name))

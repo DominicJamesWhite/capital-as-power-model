@@ -491,15 +491,13 @@ def check_levels():
             assert np.isclose(a["attribution"].get(key, 0.0), b["attribution"].get(key, 0.0), rtol=1e-6, atol=1e-9), key
     # 2. No firm ends a year with a gain standing beside a loss.
     assert on["beside"] < 1e-9
-    # 3. No part of the markup moves further than the markups themselves. No firm's base lies above the highest
-    #    markup seen in the run, and no other part stands further from 1 than the ratio of the highest of
-    #    those markups to the lowest.
-    #    The lowest base is printed and not tested, because a base may lie below the lowest markup seen.
-    #    A merger gives the buyer the average of the two firms' gains, weighted by earnings, and sets the
-    #    buyer's base to whatever then gives the right earnings. That base can lie below the bases of both firms.
+    # 3. No part of the markup moves further than the markups themselves. No firm's base lies outside the
+    #    lowest and highest multiplying markups seen in the run, and no other part stands further from 1 than
+    #    the ratio of the highest of those markups to the lowest.
     width = on["high"] / on["low"]
-    assert on["base_high"] <= on["high"]
-    assert on["furthest"] <= width
+    assert on["base_low"] >= on["low"] * (1.0 - 1e-12)
+    assert on["base_high"] <= on["high"] * (1.0 + 1e-12)
+    assert on["furthest"] <= width * (1.0 + 1e-12)
     # 4. The test can fail: without the netting the run does not pass part 2, and its parts stand further
     #    from 1.
     assert off["beside"] > 1.0 and off["furthest"] > 8 * on["furthest"]
@@ -7056,13 +7054,13 @@ def check_mergers_stagflation_alternation():
     p_cr_off = {c.key: c.value for c in cr_off.propose(L_reg, np.random.default_rng(10)) if isinstance(c, Publish)}
     assert p_cr_on["stagflation_intensity"] > 0.015 and p_cr_off["stagflation_intensity"] == 0.0
 
-    # 5. All four regime modules alternate mergers and stagflation over 60 years (6,000 firms, seeds 0 and 2).
+    # 5. All four regime modules alternate mergers and stagflation over 60 years (6,000 firms, seeds 0, 1 and 2).
     corrs, ends = {}, {}
     ma5 = lambda x: np.convolve(x, np.ones(5) / 5.0, mode="valid")
     for rkey, swap in [("consensus", ()), ("regime", ("regime",)), ("targets", ("regime_targets",)), ("ahead", ("regime_ahead",))]:
         mvs, sis, pos = [], [], []
         end_cnt = 0
-        for s in (0, 2):
+        for s in (0, 1, 2):
             cond = starts.conditions("stated", s)
             mods = registry.make(registry.plan(swap=swap))
             starts.apply(cond, mods)
@@ -7705,6 +7703,140 @@ def check_warnings_and_metadata():
           f"and all {len(entries)} workbench catalogue entries load all 6 modules.md subheadings.")
 
 
+def check_tax_merger_stagflation_wants():
+    """Check 85: settled public-debt tax readouts (#44), base-preserving merger weights (#48),
+    stagflation price moves with non-wage costs (#50), and advertising costs on priced markups and newcomers (#38)."""
+    from core import Dissolve
+    from modules.public_debt import PublicDebt, TAX_EARNINGS, TAX_WAGES, TO_FIRMS, TO_WAGES, TO_RICH
+    from modules.stagflation import Stagflation
+    from modules.wants import Wants, OUTLAY, PREMIUM as WANTS_PREM
+    from modules.greenfield import Greenfield
+    from modules.sabotage import Sabotage
+
+    # 1. #44: PublicDebt reports settled tax and interest paid rather than start-of-year requested amounts.
+    class MidYearDrop:
+        name, supplies = "mid_drop", ("government_debt",)
+
+        def start(self, L):
+            L.add_component(BASE, self.name)
+            return {"government_debt": 500.0}
+
+        def propose(self, L, rng):
+            # Halve the top firm's markup mid-year and close the last firm so settled tax differs from start-of-year ask.
+            fac = np.ones(len(L))
+            fac[0] = 0.25
+            return [ScaleComponent(BASE, fac, self.name), Dissolve(positions=np.array([len(L) - 1]), source=self.name)]
+
+    def run_pd(report_paid):
+        L = Ledger(employees=np.array([500.0, 200.0, 200.0, 100.0]), epe=0.20,
+                   industry=[0, 1, 2, 3], sector_of_industry=[0, 0, 1, 1])
+        m = Model(L, [MidYearDrop(), PublicDebt(top=1, tax_advantage=0.0, report_paid=report_paid)], top=1, seed=0)
+        return m.step()
+
+    r_paid = run_pd(True)
+    r_req = run_pd(False)
+    tr_by_lbl = {t["label"]: t for t in r_paid["transfers"]}
+    tot_tax_paid = tr_by_lbl[TAX_EARNINGS]["paid"] + tr_by_lbl[TAX_WAGES]["paid"]
+    assert np.isclose(r_paid["published"]["public_debt_tax_wages"],
+                      tr_by_lbl[TAX_WAGES]["paid"] / tot_tax_paid, rtol=1e-12)
+    assert np.isclose(r_paid["published"]["public_debt_tax_dominant"] + r_paid["published"]["public_debt_tax_wages"],
+                      tr_by_lbl[TAX_WAGES]["paid"] / tot_tax_paid + (tr_by_lbl[TAX_EARNINGS]["paid"] - (r_paid["transfers"][0]["paid"] - tr_by_lbl[TAX_EARNINGS]["paid"])) * 0 + r_paid["published"]["public_debt_tax_dominant"], rtol=1e-12)
+    # Top firm's markup dropped to a quarter mid-year, so its settled share of tax is strictly below its start-of-year requested share.
+    assert r_paid["published"]["public_debt_tax_dominant"] < r_req["published"]["public_debt_tax_dominant"] - 0.01
+    wages_open = 1.0 * (500.0 + 200.0 + 200.0)
+    assert np.isclose(r_paid["published"]["public_debt_net_wages"],
+                      (tr_by_lbl[TO_WAGES]["paid"] - tr_by_lbl[TAX_WAGES]["paid"]) / wages_open, rtol=1e-12)
+
+    # 2. #48: Merger keeps buyer's base between buyer's and target's bases while conserving markup earnings and sales.
+    def run_merge_case(merge_by_base, b0=0.08, b1=0.10):
+        L = Ledger(employees=[10.0, 1000.0], epe=[b0, b1], industry=[0, 0], sector_of_industry=[0])
+        L.merge_by_base = merge_by_base
+        L.add_component("edge", "cc", values=[10.0, 1.0])
+        L.add_component("lead", "st", values=[2.0, 1.0])
+        L.add_component("prem_a", "pa", group=HOLD_ON_BUYERS, values=[2.5, 1.0])
+        L.add_component("prem_b", "pb", group=HOLD_ON_BUYERS, values=[1.0, 1.4])
+        me_before = float(L.markup_earnings().sum())
+        sales_before = float((L.n * L.p).sum())
+        m = Model(L, [Fixed("m", lambda L: [Merge(buyers=np.array([0]), targets=np.array([1]), source="m")])],
+                  top=1, netting=False)
+        m.step()
+        return float(L.components[BASE][0]), float(L.markup_earnings().sum()), me_before, float((L.n * L.p).sum()), sales_before
+
+    b_new, me_new, me_ref, s_new, s_ref = run_merge_case(True, 0.08, 0.10)
+    b_old, _, _, _, _ = run_merge_case(False, 0.08, 0.10)
+    assert 0.08 - 1e-12 <= b_new <= 0.10 + 1e-12, b_new
+    assert b_old < 0.06, b_old
+    assert np.isclose(me_new, me_ref, rtol=1e-12) and np.isclose(s_new, s_ref, rtol=1e-12)
+    b_eq, me_eq, me_eq_ref, _, _ = run_merge_case(True, 0.10, 0.10)
+    assert np.isclose(b_eq, 0.10, rtol=1e-12) and np.isclose(me_eq, me_eq_ref, rtol=1e-12)
+
+    # 3. #50: Stagflation moves prices by the exact intended rise when non-wage priced costs (and unpriced carried costs) exist.
+    def run_stag_price(include_costs, by_concert=True):
+        L = Ledger(employees=[900.0, 100.0], epe=0.10, industry=[0, 0], sector_of_industry=[0])
+        L.add_component("outlay", "w", kind="cost", values=[0.25, 0.25], bought_from_firms=True)
+        L.add_component("own pay", "h", kind="cost", values=[0.15, -0.05], wages=True)
+        L.add_component("short", "s", group="short", unpriced=True, values=[0.5, 1.0])
+        L.add_component("carried", "s", kind="cost", unpriced=True, values=[0.05, 0.0])
+        p0 = L.shared["wage"] * (1.0 + L.priced_costs() + L.priced_markup())
+        s = Stagflation(by_concert=by_concert, wage_catch_up=0.65 if by_concert else 0.0, include_costs=include_costs)
+        reg = Fixed("reg", lambda L: [])
+        reg.supplies = ("stagflation_intensity",)
+        m = Model(L, [reg, s], top=1)
+        m.L.accounts.update(stagflation_intensity=1.0, unemployment=0.05, resistance=0.0)
+        m.step()
+        p1 = m.L.shared["wage"] * (1.0 + m.L.priced_costs() + m.L.priced_markup())
+        assert np.isclose(m.L.p[1], p1[1], rtol=1e-15)
+        return p0, p1
+
+    p0_on, p1_on = run_stag_price(True, by_concert=True)
+    p0_off, p1_off = run_stag_price(False, by_concert=True)
+    # Concerted rise: wage rises 5%, firm 0 has concert 0.9 so target price ratio is 1.05 * (1.10 / 1.05) ** 0.9.
+    target_ratio = 1.05 * (1.10 / 1.05) ** np.array([0.9, 0.1])
+    assert np.allclose(p1_on / p0_on, target_ratio, rtol=1e-12)
+    assert not np.allclose(p1_off / p0_off, target_ratio, rtol=1e-3)
+    p0_leg, p1_leg = run_stag_price(True, by_concert=False)
+    target_leg = 1.0 + 0.10 * (0.63 + 0.37 * np.array([0.9, 0.1]))
+    assert np.allclose(p1_leg / p0_leg, target_leg, rtol=1e-12)
+
+    # 4. #38: Wants calculates OUTLAY on priced_markup (ignoring overridden premiums and unpriced shortfalls)
+    #    and gives newly founded firms their industry's OUTLAY in their first year.
+    def run_wants_case(priced_outlay, newcomer_outlay):
+        L = Ledger(employees=np.full(20, 50.0), epe=0.10, industry=np.zeros(20, dtype=int),
+                   sector_of_industry=np.array([0]), shared={"workforce": 1200.0, "workforce_growth": 0.05})
+        holder = Fixed("prot", lambda L: [],
+                       begin=lambda L: (L.add_component("prot prem", "prot", group=HOLD_ON_BUYERS, values=1.5),
+                                        L.add_component("short", "prot", group="short", unpriced=True, values=0.5),
+                                        L.add_component("carried", "prot", kind="cost", unpriced=True, values=0.075)))
+        w = Wants(top=2, priced_outlay=priced_outlay, newcomer_outlay=newcomer_outlay)
+        g = Greenfield(census_sizes=False, new_firm_size=0.10)
+        m = Model(L, [Sabotage(), g, holder, w], top=2, seed=0)
+        # Set wants premium to 1.2 (overridden by prot prem = 1.5) before stepping so step 1 tests both overlap and shortfall.
+        m.L.components[WANTS_PREM][:] = 1.2
+        m.L.refresh()
+        n_before = len(m.L)
+        m.step()
+        new_idx = np.arange(n_before, len(m.L))
+        return m.L, new_idx
+
+    Lw_on, new_on = run_wants_case(True, True)
+    Lw_off, new_off = run_wants_case(False, False)
+    assert new_on.size > 0
+    # Priced markup at start of step 1 was 0.10 * max(1.5, 1.2) = 0.15 (overridden 1.2 and unpriced 0.5 excluded).
+    expected_outlay = 0.15 * (1.0 / 3.0)
+    assert np.allclose(Lw_on.components[OUTLAY][:20], expected_outlay, rtol=1e-12)
+    assert np.allclose(Lw_on.components[OUTLAY][new_on], expected_outlay, rtol=1e-12)
+    assert np.allclose(Lw_on.p[new_on],
+                       Lw_on.shared["wage"] * (1.0 + Lw_on.priced_markup()[new_on] + expected_outlay), rtol=1e-12)
+    # Legacy off: OUTLAY used received markup 0.075 and left newly founded firms at 0.0 in year 1.
+    assert np.allclose(Lw_off.components[OUTLAY][:20], 0.075 * (1.0 / 3.0), rtol=1e-12)
+    assert np.allclose(Lw_off.components[OUTLAY][new_off], 0.0, atol=1e-15)
+
+    print(f"85. Tax, mergers, stagflation and wants: public_debt reports settled tax share "
+          f"{r_paid['published']['public_debt_tax_dominant']:.3f} vs requested {r_req['published']['public_debt_tax_dominant']:.3f}; "
+          f"merger base stays at {b_new:.4f} in [0.08, 0.10] (vs {b_old:.4f} legacy); "
+          f"stagflation price rise matches target with non-wage costs; and wants sets newcomer outlay to {expected_outlay:.3f}.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -7790,4 +7922,5 @@ if __name__ == "__main__":
     check_endogenous_and_neutral_settings()
     check_long_run_fiscal_and_share_stability()
     check_warnings_and_metadata()
-    print("All eighty-four checks passed.")
+    check_tax_merger_stagflation_wants()
+    print("All eighty-five checks passed.")

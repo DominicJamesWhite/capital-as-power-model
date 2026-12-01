@@ -71,19 +71,18 @@ rules produce the crisis, the concentration and the resistance.
      received less the tax paid in a part of income that this module owns. The core
      replaces the amount each year and never adds it twice. The income is not a markup, and
      the core keeps it apart from the markup.
-  8. Readouts. The module publishes who holds, who receives and who pays (listed in
-     `supplies` below). It also publishes, for each industry, the part of earnings that comes
-     from sources other than public-debt income. No module reads that number. A readout that
-     is a part of something that is 0 is 0. An example is the gain of the firms outside the
-     top 100 when there are none.
+  8. Readouts. After the core settles the year's transfers (`report_paid` on), the module
+     publishes who holds, who received and who paid from the settled payment record (listed in
+     `supplies` below). A readout that is a part of something that is 0 is 0. An example is the
+     gain of the firms outside the top 100 when there are none.
 
 The wage in the list of firms does not change. Wage earners are a party to the transfers:
 the core records what they pay and what they receive, and no entry in the list represents
 them.
 
-The module also publishes the part of last year's interest that the government was able to
-pay. It is 1 unless the taxpayers could not pay the tax in full. The risk shaping module
-reads it.
+The module also publishes the part of the year's interest that the government was able to
+pay (`public_debt_service`). It is 1 unless the taxpayers and lenders could not cover the
+interest in full. The risk shaping module reads it in the following year.
 
 WHAT IT IS BASED ON
 
@@ -218,7 +217,7 @@ class PublicDebt:
         "public_debt_net_wages": ("Net gain of households from public debt", "number", "Interest to households outside the richest 1%, less the tax on wages, as a part of the wage bill."),
         "public_debt_rich_households": ("Interest paid to the richest 1%", "share", "Part of all interest paid directly to the richest 1% of households."),
         "public_debt_flight": ("Flight to safety", "index", "The level of crisis that drives the flight to safety."),
-        'public_debt_service': ('Interest paid by the government', 'share', "Part of last year's interest that the government was able to pay."),
+        'public_debt_service': ('Interest paid by the government', 'share', "Part of the year's interest that the government was able to pay."),
         "public_debt_top_holders": ("Largest firms' part of firms' public debt", "share", "The part of the public debt held by firms that the largest 0.05 per cent of firms by capitalization hold. Hager counts 82 per cent for the largest corporations by assets in 2006 to 2010."),
         "public_debt_coupon": ("Effective interest rate on public debt", "rate", "Average coupon rate paid on the government's debt after rolling over maturing debt at the normal rate of return."),
     }
@@ -226,7 +225,7 @@ class PublicDebt:
     def __init__(self, firms_part=0.50, household_part=0.40, rich_households=0.25,
                  flight_weight=2.0, usual_unemployment=0.05, crisis_span=0.05,
                  tax_advantage=0.5, wage_tax=1.0, top=100, by_holdings=True, top_holders=0.0005,
-                 from_hierarchy=True, term=5.0):
+                 from_hierarchy=True, term=5.0, report_paid=True):
         self.by_holdings = by_holdings          # pay firms interest by the public debt each holds (the debt module's record); False: by capitalization, with the flight to safety
         self.top_holders = top_holders          # for a readout only: the part of all firms counted as the largest holders (Hager 2015, Table 1: 2,675 corporations, 0.05 per cent of all, in 2006 to 2010)
         self.firms_part = firms_part            # opening part of the public debt held by the firms in the list (no source; 0.50 is a neutral opening split)
@@ -234,6 +233,7 @@ class PublicDebt:
         self.rich_households = rich_households  # fallback part of household holdings owned by the richest 1 per cent when from_hierarchy is False or hierarchy is off (no source; 0.25 is a neutral fallback)
         self.from_hierarchy = from_hierarchy    # True: read the richest 1 per cent's share of household public-debt holdings from the hierarchy module's ownership-income gradient
         self.term = float(term)                 # average years to maturity over which historical public debt rolls over to the current normal rate of return (5.0, matching Bohn 2011 Table 2 and Hager 2016 Appendix p. 109; 1.0 reprices 100 per cent each year)
+        self.report_paid = bool(report_paid)    # True: publish actual settled tax and interest paid from core settlement; False: legacy start-of-year requested amounts
         self.flight_weight = flight_weight      # in a complete crisis (with by_holdings False) a unit of capitalization of a firm acting with its whole industry holds this many times the debt of a firm alone (no source; 2.0 is a neutral doubling)
         self.usual_unemployment = usual_unemployment   # unemployment at which there is no flight to safety
         self.crisis_span = crisis_span          # points of unemployment above the usual level that count as a complete crisis
@@ -246,6 +246,8 @@ class PublicDebt:
         self.wage_rate = None                   # the rate on wages: wage_tax times the rate on earnings when set, then changed when module 2 (debt) asks
         self.coupon = None                      # effective coupon rate on the outstanding stock of public debt
         self.last_debt = None                   # outstanding public debt at the start of the previous year
+        self._paid_tax_vec = None
+        self._step_ctx = None
 
     def rich_part(self, L):
         """Part of household public-debt holdings owned by the richest 1 per cent: from the hierarchy
@@ -366,8 +368,12 @@ class PublicDebt:
 
         # part 7: the transfers. The tax goes to the government, and the government pays the interest
         # out of it. The core limits each payment to what its payer has.
+        if self.report_paid:
+            self._paid_tax_vec = np.zeros(count)
+            self._step_ctx = (top, dominant, holding, relative_firm, rate)
         transfers = [Transfer(TAX_EARNINGS, payer=paid, receiver=GOVERNMENT, source=self.name,
-                              tax_rate=rate * relative_firm),
+                              tax_rate=rate * relative_firm,
+                              on_paid=self._record_paid_tax if self.report_paid else None),
                      Transfer(TAX_WAGES, payer=WAGE_EARNERS, receiver=GOVERNMENT, source=self.name, amount=wage_tax),
                      Transfer(TO_FIRMS, payer=GOVERNMENT, receiver=holding, source=self.name, amount=of_firms),
                      Transfer(TO_WAGES, payer=GOVERNMENT, receiver=WAGE_EARNERS, source=self.name, amount=to_wages),
@@ -378,12 +384,12 @@ class PublicDebt:
         taxed = (rate * liable.sum(), wage_tax)
         tax = rate * taxable if same else sum(taxed)
         transfers += lend_to_government(LENT, float(interest - tax), L, GOVERNMENT, self.name, taxed, (base.sum(), wages))
-        # The part of last year's interest that the government was able to pay (1 in the first year).
+        # Provisional values before settlement; with report_paid on, after_settle replaces them from the settled record.
         last = A.get("transfers", {})
         asked = sum(last[label]["asked"] for label in INTEREST if label in last)
         service = sum(last[label]["paid"] for label in INTEREST if label in last) / asked if asked > 0 else 1.0
 
-        # part 8: readouts, worked out on the amounts asked for
+        # part 8: readouts (replaced from settled amounts in after_settle when report_paid is on)
         to_others = to_wages
 
         def part(a, b):         # a as a part of b; 0 when b is 0, as when no firm is left outside the top 100
@@ -402,7 +408,62 @@ class PublicDebt:
             "public_debt_rich_households": part(to_rich, interest),                        # part of all interest paid directly to the richest 1 per cent of households
             "public_debt_flight": crisis,                                                  # the level of crisis that drives the flight to safety
             "public_debt_top_holders": top_holders,                                        # the largest firms' part of what firms hold; a result
-            "public_debt_service": float(service),                                         # the part of last year's interest that was paid; read by the risk shaping module
+            "public_debt_service": float(service),                                         # the part of the year's interest that was paid; read by the risk shaping module
             "public_debt_coupon": float(eff_rate),                                         # average coupon rate paid on the government's debt
         }
         return [Publish(key, value, self.name) for key, value in out.items()] + transfers
+
+    def _record_paid_tax(self, paid_vec):
+        self._paid_tax_vec = np.asarray(paid_vec, dtype=float).copy()
+
+    def after_settle(self, L, settlement, closing):
+        """Publish the year's tax and interest readouts from the settled payment record in `core.py`."""
+        if not self.report_paid or self._step_ctx is None:
+            return []
+        top, dominant, holding, relative_firm, rate = self._step_ctx
+        paid_firms_vec = self._paid_tax_vec if self._paid_tax_vec is not None else np.zeros(len(L))
+        self._step_ctx = None
+        self._paid_tax_vec = None
+        by_label = {}
+        for t in settlement["transfers"]:
+            if t["source"] == self.name:
+                p, a = by_label.get(t["label"], (0.0, 0.0))
+                by_label[t["label"]] = (p + float(t["paid"]), a + float(t["asked"]))
+        paid_firms_tot = float(paid_firms_vec.sum())
+        paid_wage_tax = by_label.get(TAX_WAGES, (0.0, 0.0))[0]
+        paid_to_firms = by_label.get(TO_FIRMS, (0.0, 0.0))[0]
+        paid_to_wages = by_label.get(TO_WAGES, (0.0, 0.0))[0]
+        paid_to_rich = by_label.get(TO_RICH, (0.0, 0.0))[0]
+        int_paid = sum(by_label.get(lbl, (0.0, 0.0))[0] for lbl in INTEREST)
+        int_asked = sum(by_label.get(lbl, (0.0, 0.0))[1] for lbl in INTEREST)
+
+        takes_part = ~closing & (L.n > 0)
+        h_open = np.where(takes_part, holding, 0.0)
+        h_sum = float(h_open.sum())
+        got_firms = paid_to_firms * (h_open / h_sum) if h_sum > 0 else np.zeros(len(L))
+        base_end = np.where(closing, 0.0, np.maximum(L.n * (L.e - L.components[INCOME]), 0.0))
+        wages_end = float(L.wages_taxed(~closing))
+
+        def part(a, b):
+            return float(a / b) if b > 0 else 0.0
+
+        base_top = float(base_end[top].sum())
+        if rate > 0 and base_top > 0:
+            relative = float((paid_firms_vec[top].sum() / base_top) / rate)
+        elif base_top > 0:
+            relative = float((base_end[top] * relative_firm[top]).sum() / base_top)
+        else:
+            relative = 1.0
+
+        updated = {
+            "public_debt_tax_dominant": part(paid_firms_vec[top].sum(), paid_firms_tot + paid_wage_tax),
+            "public_debt_tax_wages": part(paid_wage_tax, paid_firms_tot + paid_wage_tax),
+            "public_debt_relative_tax": relative,
+            "public_debt_net_dominant": part((got_firms[top] - paid_firms_vec[top]).sum(), base_top),
+            "public_debt_net_others": part((got_firms[~dominant] - paid_firms_vec[~dominant]).sum(), float(base_end[~dominant].sum())),
+            "public_debt_net_firms": part((got_firms - paid_firms_vec).sum(), float(base_end.sum()) + wages_end),
+            "public_debt_net_wages": part(paid_to_wages - paid_wage_tax, wages_end),
+            "public_debt_rich_households": part(paid_to_rich, int_paid),
+            "public_debt_service": float(int_paid / int_asked) if int_asked > 0 else 1.0,
+        }
+        return [Publish(key, val, self.name) for key, val in updated.items()]
