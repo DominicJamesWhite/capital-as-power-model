@@ -1753,13 +1753,16 @@ class Sales:
         borrows `small_debt_part`, one in the largest tenth `large_debt_part`, and one in between `middle_debt_part`.
         In the first year of a run no firm counts as new. With `debt_by_size` off, every firm borrows `debt_part`."""
         if not self.debt_by_size or not len(L):
-            return np.full(len(L), self.debt_part)
-        last = L.extra[LAST_PRICE]
-        new = (last <= 0) & (last > 0).any()               # founded last year: it has no price of a year before
-        small_below, large_from = np.quantile(held, [0.5, 0.9])
-        by_size = np.where(held >= large_from, self.large_debt_part,
-                           np.where(held < small_below, self.small_debt_part, self.middle_debt_part))
-        return np.where(new, self.debt_part, by_size)
+            out = np.full(len(L), self.debt_part)
+        else:
+            last = L.extra[LAST_PRICE]
+            new = (last <= 0) & (last > 0).any()               # founded last year: it has no price of a year before
+            small_below, large_from = np.quantile(held, [0.5, 0.9])
+            by_size = np.where(held >= large_from, self.large_debt_part,
+                               np.where(held < small_below, self.small_debt_part, self.middle_debt_part))
+            out = np.where(new, self.debt_part, by_size)
+        bl = float(L.accounts.get("boundary_lending", 1.0))
+        return out * bl if bl != 1.0 else out
 
     def pay_out_of_work(self, L):
         """Part 3a: pay to people out of work, from a tax at a rate set in law in the first year."""

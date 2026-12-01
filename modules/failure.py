@@ -686,6 +686,9 @@ class Failure:
                 debt, interest = L.extra[DEBT].copy(), L.extra[INTEREST].copy()
         g = self.groups(L)
         lends = self.lend[g] * L.n * L.p              # what lenders lend against the firm's sales
+        boundary_lending = float(L.accounts.get("boundary_lending", 1.0))
+        if boundary_lending != 1.0:
+            lends = lends * boundary_lending
         if credit is None and self.main is not None and self.cut is not None:
             to = L.accounts.get("moved_to")
             if to is not None and to.size == self.main.size:

@@ -58,9 +58,56 @@ disinflation.
     take 0.47 of a price rise in the same year and 0.54 of the remaining gap in each following
     year.
 
-With no source in the book: the size of the price rises, the same-year part obtained by wages, the
-cut in hiring, and the rise in risk. With `by_concert` off, a firm alone obtains `small_part` of
-the rise in concert, plus `catch_up` for each year the period has lasted, both unsourced.
+DEFLATION (setting deflation, on by default)
+
+In the book, ordinary unemployment with intact coordination produces stagflation, not deflation.
+Prices fall in nominal terms only when concerted price rises fail to ignite or are overwhelmed by a
+glut of unsold goods or by a contraction in employment when capitalized power nears its ceiling and
+the rulers' confidence in obedience wavers:
+
+  - Chapter 16, "The imperative of crisis": "unless it manages to cap overall growth, coordination
+    is bound to disintegrate into a price war, leading to disinflation or even outright deflation".
+    Bichler and Nitzan, "Dominant Capital and the New Wars" (2004, section 9) and "New Imperialism
+    or New Capitalism?" (2006, pages 50-51 and 69-70): prolonged breadth expansion creates a glut,
+    and when mergers stall with pricing power weak, falling prices threaten differential
+    decumulation and debt deflation.
+  - Chapter 17, January 2009 postscript: "In modern capitalism, this certainty is manifested in the
+    ability of capitalists to control and systematize the upward movement of prices. And it is this
+    ability - along with its associated confidence in obedience - that is totally lost during
+    deflation. When prices start falling and the architecture of power begins to disintegrate, the
+    rulers' confidence fizzles", "If disinflation turned into outright deflation, dominant capital
+    would be bound to suffer differential decumulation", and "Deflation threatened to bring down
+    the entire chain of debt obligations". A Middle East conflict spark from the coalitions module
+    can raise `push` above the downward pull and avert deflation, as in the postscript's account of
+    2002-2003.
+  - Bichler and Nitzan, "Still About Oil?" (2015, section 8), and "A CasP Model of the Stock
+    Market" (2016): when the power index nears its historical ceiling (`power_fear` from the fear
+    module, as in 1929, 2000 and 2008), forward-looking confidence weakens and overcapitalized
+    claims face the threat of debt deflation.
+  - Triggers in the rule: unsold output beyond frictional slack (`unsold - glut_floor`, `glut_floor`
+    0.015, scaled by `glut_fall`, 0.5, and muted by `in_concert` unless `power_fear` or an eruption
+    has loosened pricing grip, matching chapter 12 on concentrated sectors holding prices better
+    than unconcerted ones), plus employment contraction when `power_fear` is positive (`slump_fall`,
+    0.5). When that downward pull exceeds `push`, nominal prices in concert fall by `drop` (capped
+    at `max_fall`, 0.10: in BEA NIPA series `A191RD` and BLS `CPIAUCNS`, peak single-year US
+    deflation was 10.3 to 11.7 per cent in 1921 and 1931-1932, against 0.4 to 2.9 per cent in 1938,
+    1939, 1949 and 2009).
+  - Consequences in the rule: (1) nominal wages fall more slowly than prices (`deflation_wage_part`,
+    0.35, reduced by worker resistance and raised by unemployment slack: Grigsby, Hurst and
+    Yildirmaz 2021 find nominal base-pay cuts for only 2 to 6 per cent of job-stayers, so average
+    nominal wages absorb roughly a third of price drops via bonuses, turnover and new hires); (2)
+    firms acting in concert lose markup against unconcerted firms (`MoveMarkup` on `LEAD`,
+    suffering differential decumulation as in chapter 16, Figure 16.3, and the postscript); (3)
+    lower nominal wages and prices shrink nominal sales and earnings against fixed nominal corporate,
+    household and public debts on the books of the failure, household debt and debt modules,
+    raising interest burdens, payment shortfalls, bank lending cuts and closures; and (4) firm risk
+    rises by `deflation_risk * drop * concert` (`deflation_risk`, 1.0) as rulers' confidence
+    fizzles.
+
+With no source in the book: the size of the price rises and falls, `glut_floor`, `glut_fall`,
+`slump_fall`, `deflation_risk`, the same-year part obtained by wages, the cut in hiring, and the
+rise in risk. With `by_concert` off, a firm alone obtains `small_part` of the rise in concert, plus
+`catch_up` for each year the period has lasted, both unsourced.
 """
 import numpy as np
 from core import Scale, MoveMarkup, Set, Publish, SetAttribute, concert_of
@@ -80,14 +127,17 @@ AHEAD = "ahead of wages"
 class Stagflation:
     name = "stagflation"
     reads = ("stagflation_intensity", "unemployment")
-    supplies = ("crisis", "inflation_push")
+    supplies = ("crisis", "inflation_push", "deflation")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "crisis": ("Cut in hiring from stagflation", "rate", "The cut in every hiring rate in the year."),
         'inflation_push': ('Price rise in concert', 'rate', "Yearly price rise of a firm that sets its price with its whole industry."),
+        "deflation": ("Price fall in deflation", "rate", "Yearly price fall of a firm that sets its price with its whole industry when concerted rises fail to hold back a glut or a fearful contraction."),
     }
 
     def __init__(self, max_rise=0.10, small_part=0.6, wage_part=0.5, crisis=0.06, risk_rise=0.5,
-                 catch_up=0.03, slack=2.0, usual_unemployment=0.05, by_concert=True, wage_catch_up=0.65):
+                 catch_up=0.03, slack=2.0, usual_unemployment=0.05, by_concert=True, wage_catch_up=0.65,
+                 deflation=True, max_fall=0.10, glut_fall=0.5, glut_floor=0.015, slump_fall=0.5,
+                 deflation_wage_part=0.35, deflation_risk=1.0):
         self.max_rise = max_rise            # yearly price rise, at full intensity, of a firm that sets its price with its whole industry
         self.small_part = small_part        # with by_concert off: part of that rise that a firm alone obtains at the start of a period
         self.wage_part = wage_part          # part of this year's rise in concert that wages obtain in the same year; near 1 where labour is strong
@@ -98,38 +148,71 @@ class Stagflation:
         self.usual_unemployment = usual_unemployment
         self.by_concert = by_concert        # True: each firm passes on the wage rise and gets concert of the rest; False: small_part rule
         self.wage_catch_up = wage_catch_up  # part of the remaining gap between past concerted rises and wages that wages recover each year (Grigsby, Hurst and Yildirmaz 2021)
+        self.deflation = deflation          # True: nominal prices and wages fall when a glut or fearful contraction overwhelms concerted pricing (chapter 17, postscript)
+        self.max_fall = max_fall            # cap on yearly nominal price fall in deflation (NIPA A191RD and BLS CPIAUCNS peak single-year drops, 1921 and 1931-1932: 0.10 to 0.12)
+        self.glut_fall = glut_fall          # downward price pull per unit of unsold share above glut_floor
+        self.glut_floor = glut_floor        # frictional unsold share absorbed before nominal deflation begins
+        self.slump_fall = slump_fall        # downward price pull per unit of employment contraction when power_fear is positive
+        self.deflation_wage_part = deflation_wage_part  # baseline share of a deflationary price fall passed into nominal wages in the same year (downward nominal wage stickiness, Grigsby, Hurst and Yildirmaz 2021)
+        self.deflation_risk = deflation_risk            # rise in firm risk per unit of deflationary price fall, scaled by concert (postscript: "the rulers' confidence fizzles")
         self.years = 0                      # how long the present period of stagflation has lasted
         self.wage_lag = 0.0                 # remaining log gap between past concerted price rises and wages
+        self.employment = None              # total employment at the start of last year, for measuring contraction
 
     def start(self, L):
         L.add_component(LEAD, self.name, market_wide=False)
         if self.wage_catch_up > 0:
             L.add_attribute(AHEAD, 0.0, 0.0, owner=self.name)
-        return {"crisis": 0.0, "inflation_push": 0.0}
+        return {"crisis": 0.0, "inflation_push": 0.0, "deflation": 0.0}
 
     def propose(self, L, rng):
         x = max(L.accounts["stagflation_intensity"], L.accounts.get("conflict_spark", 0.0))   # a coalition's spark (another module)
         x = x * (1 - L.accounts.get("eruption_stops_price_rises", 0.0))   # an eruption suspends concerted price rises (another module); 0 without it
         push = self.max_rise * x
+        if self.deflation:
+            now = float(L.n.sum())
+            emp_growth = 0.0 if self.employment is None or self.employment <= 0 else now / self.employment - 1.0
+            self.employment = now
+            in_c = float(L.accounts.get("in_concert", 0.0))
+            unsold = max(0.0, float(L.accounts.get("unsold", 0.0)))
+            pf = float(np.clip(L.accounts.get("power_fear", 0.0), 0.0, 1.0))
+            fear = float(np.clip(max(pf, L.accounts.get("eruption_frees_markups", 0.0) if unsold > self.glut_floor else 0.0), 0.0, 1.0))
+            excess_glut = max(0.0, unsold - self.glut_floor)
+            emp_drop = max(0.0, -emp_growth)
+            pull = self.glut_fall * excess_glut * (1.0 - in_c * (1.0 - fear)) + self.slump_fall * emp_drop * pf
+            net = push - pull
+            eff_push = max(0.0, net)
+            drop = float(min(self.max_fall, max(0.0, -net)))
+        else:
+            eff_push = push
+            drop = 0.0
         changes = [Publish("crisis", self.crisis * x, self.name),
-                   Publish("inflation_push", push, self.name)]
-        self.years = self.years + 1 if x > 0 else 0
+                   Publish("inflation_push", eff_push, self.name),
+                   Publish("deflation", drop, self.name)]
+        self.years = self.years + 1 if eff_push > 0 else 0
 
         if not self.by_concert and self.wage_catch_up <= 0:
-            if x <= 0:
+            if eff_push <= 0 and drop <= 0:
                 return changes
             concert = concert_of(L)
             resistance = min(1.0, L.accounts.get("labour_strength", L.accounts.get("resistance", 0.0)))
             weak = self.slack * max(0.0, L.accounts["unemployment"] - self.usual_unemployment)
-            wp = np.clip(self.wage_part + (1 - self.wage_part) * resistance - weak, 0.0, 1.0)
-            sp = min(1.0, self.small_part + self.catch_up * self.years)
-            wage_rise = push * wp
-            price_rise = push * (sp + (1 - sp) * concert)
+            if eff_push > 0:
+                wp = np.clip(self.wage_part + (1 - self.wage_part) * resistance - weak, 0.0, 1.0)
+                sp = min(1.0, self.small_part + self.catch_up * self.years)
+                wage_rise = eff_push * wp
+                price_rise = eff_push * (sp + (1 - sp) * concert)
+                risk_scale = 1 + self.risk_rise * eff_push * concert
+            else:
+                wp_down = float(np.clip(self.deflation_wage_part * (1.0 - resistance) + 0.5 * weak, 0.0, 1.0))
+                wage_rise = -drop * wp_down
+                price_rise = wage_rise - (drop + wage_rise) * concert
+                risk_scale = 1 + self.deflation_risk * drop * concert
             wage = L.shared["wage"]
             markup = L.priced_markup()
             move = (1 + markup) * ((1 + price_rise) / (1 + wage_rise) - 1)
             changes += [MoveMarkup(LEAD, move, self.name),
-                        Scale("risk", 1 + self.risk_rise * push * concert, self.name),
+                        Scale("risk", risk_scale, self.name),
                         Set("wage", wage * (1 + wage_rise), self.name)]
             return changes
 
@@ -140,14 +223,14 @@ class Stagflation:
                 ok = parent >= 0
                 ahead[child[ok]] = ahead[parent[ok]]
 
-        if x <= 0 and self.wage_lag <= 1e-15 and not np.any(ahead > 1e-15):
+        if eff_push <= 0 and drop <= 0 and self.wage_lag <= 1e-15 and not np.any(ahead > 1e-15):
             if has_ahead and (self.wage_lag != 0.0 or np.any(ahead != 0.0)):
                 self.wage_lag = 0.0
                 changes.append(SetAttribute(AHEAD, np.zeros(len(L)), self.name))
             return changes
 
         concert = concert_of(L)       # the part of its industry with which each firm sets its price
-        if x > 0:
+        if eff_push > 0:
             # The strength of organised labour (another module) takes the place of popular resistance here.
             resistance = min(1.0, L.accounts.get("labour_strength", L.accounts.get("resistance", 0.0)))
             # The parts are not fixed: the outcome depends on "the relative power of the leading firms,
@@ -155,26 +238,37 @@ class Stagflation:
             # high and worse where unemployment is high.
             weak = self.slack * max(0.0, L.accounts["unemployment"] - self.usual_unemployment)
             wp = float(np.clip(self.wage_part + (1 - self.wage_part) * resistance - weak, 0.0, 1.0))
-            same_rise = push * wp
-            gap_added = float(np.log((1 + push) / (1 + same_rise)))
+            same_rise = eff_push * wp
+            gap_added = float(np.log((1 + eff_push) / (1 + same_rise)))
+            defl_gap = 0.0
+        elif drop > 0:
+            resistance = min(1.0, L.accounts.get("labour_strength", L.accounts.get("resistance", 0.0)))
+            weak = self.slack * max(0.0, L.accounts["unemployment"] - self.usual_unemployment)
+            wp_down = float(np.clip(self.deflation_wage_part * (1.0 - resistance) + 0.5 * weak, 0.0, 1.0))
+            same_rise = -drop * wp_down
+            gap_added = 0.0
+            defl_gap = float(np.log(max(1.0 - drop, 1e-6) / max(1.0 + same_rise, 1e-6)))
         else:
             same_rise = 0.0
             gap_added = 0.0
+            defl_gap = 0.0
 
         caught = self.wage_catch_up * self.wage_lag
         wage_rise = (1 + same_rise) * float(np.exp(caught)) - 1.0
         self.wage_lag = (1 - self.wage_catch_up) * self.wage_lag + gap_added
 
         if self.by_concert:
-            firm_gain = concert * gap_added
+            ahead_gain = concert * gap_added
+            firm_gain = ahead_gain + concert * defl_gap
         else:
-            sp = min(1.0, self.small_part + self.catch_up * self.years) if x > 0 else 1.0
-            price_push = push * (sp + (1 - sp) * concert) if x > 0 else 0.0
-            firm_gain = np.log((1 + price_push) / (1 + same_rise)) if x > 0 else np.zeros(len(L))
+            sp = min(1.0, self.small_part + self.catch_up * self.years) if eff_push > 0 else 1.0
+            price_push = eff_push * (sp + (1 - sp) * concert) if eff_push > 0 else 0.0
+            ahead_gain = np.log((1 + price_push) / (1 + same_rise)) if eff_push > 0 else np.zeros(len(L))
+            firm_gain = ahead_gain + (concert * defl_gap if drop > 0 else 0.0)
 
         caught_i = self.wage_catch_up * ahead
         delta = firm_gain - caught_i
-        new_ahead = (1 - self.wage_catch_up) * ahead + firm_gain
+        new_ahead = (1 - self.wage_catch_up) * ahead + ahead_gain
         # The rule moves prices, so it works on the markup that each firm's price asks. Where goods were unsold
         # (another module), a firm received less than that this year, and the part it did not receive is no
         # part of its price.
@@ -185,6 +279,8 @@ class Stagflation:
             changes.append(SetAttribute(AHEAD, new_ahead, self.name))
         changes += [MoveMarkup(LEAD, move, self.name),
                     Set("wage", wage * (1 + wage_rise), self.name)]
-        if x > 0:
-            changes.append(Scale("risk", 1 + self.risk_rise * push * concert, self.name))
+        if eff_push > 0:
+            changes.append(Scale("risk", 1 + self.risk_rise * eff_push * concert, self.name))
+        elif drop > 0 and self.deflation_risk > 0:
+            changes.append(Scale("risk", 1 + self.deflation_risk * drop * concert, self.name))
         return changes

@@ -6465,6 +6465,127 @@ def check_capacity_parts():
           f"at {Capacity().wear:.3f}; present start begins at {100*idle_pres:.2f}% idle capacity.")
 
 
+def check_deflation_and_boundary_lending():
+    """Issue 29: when a glut or an asymptotic-fear contraction hits without concerted inflation, nominal prices and
+    wages fall (wages more slowly under downward stickiness), concerted firms lose markup and face higher risk, a
+    coalition spark can avert deflation, nominal corporate debt burdens rise on `failure`'s book, and `debt`'s optional
+    `open_lending_fall` lowers corporate borrowing as boundaries open while leaving default runs at 1.0."""
+    from starts import starting_ledger
+    from modules.stagflation import Stagflation
+    from modules.debt import Debt
+    from modules.failure import Failure
+    from modules.sales import Sales, LAST_PRICE
+
+    class GlutSignal:
+        name = "glut_sig"
+        supplies = ("stagflation_intensity", "unsold", "in_concert", "power_fear", "conflict_spark", "resistance")
+
+        def __init__(self, unsold=0.115, in_concert=0.0, power_fear=0.0, spark=0.0, resistance=0.0):
+            self.v = dict(stagflation_intensity=0.0, unsold=unsold, in_concert=in_concert,
+                          power_fear=power_fear, conflict_spark=spark, resistance=resistance)
+
+        def start(self, L):
+            return dict(self.v)
+
+        def propose(self, L, rng):
+            return [Publish(k, val, self.name) for k, val in self.v.items()]
+
+    def two_firm_ledger():
+        L = Ledger(employees=[500.0, 1.0, 1e6], epe=[0.25, 0.10, 0.20], industry=[0, 1, 1], sector_of_industry=[0, 0])
+        L.shared["workforce"] = L.n.sum() / 0.95
+        L.shared["workforce_growth"] = 0.0
+        L.add_attribute(CONCERT, [1.0, 0.0, 1.0], 0.0)
+        return L
+
+    # 1. Glut deflation (`unsold = 0.115` -> `excess_glut = 0.10`, `pull = 0.05`) vs `deflation=False`, labour defence,
+    # and a coalition `conflict_spark` (`0.6 -> push = 0.06 > pull = 0.05`) averting deflation.
+    m_on = Model(two_firm_ledger(), [GlutSignal(unsold=0.115, resistance=0.0), Stagflation()], seed=0)
+    m_off = Model(two_firm_ledger(), [GlutSignal(unsold=0.115, resistance=0.0), Stagflation(deflation=False)], seed=0)
+    m_strong = Model(two_firm_ledger(), [GlutSignal(unsold=0.115, resistance=1.0), Stagflation()], seed=0)
+    m_spark = Model(two_firm_ledger(), [GlutSignal(unsold=0.115, spark=0.6), Stagflation()], seed=0)
+    r_on = m_on.step()
+    r_off = m_off.step()
+    m_strong.step()
+    r_spark = m_spark.step()
+
+    # With `deflation=on`, drop = 5%, wage falls 5% * 0.35 = 1.75%, concerted firm markup falls from 0.25 to
+    # `1.25 * 0.95 / 0.9825 - 1 = 0.20865`, unconcerted firm keeps markup 0.10, and concerted risk rises 5%.
+    assert np.isclose(r_on["published"]["deflation"], 0.05) and r_on["published"]["inflation_push"] == 0.0
+    assert np.isclose(m_on.L.shared["wage"], 1.0 - 0.05 * 0.35)
+    assert np.isclose(m_on.L.markup()[0], 1.25 * 0.95 / (1.0 - 0.05 * 0.35) - 1.0)
+    assert np.isclose(m_on.L.markup()[1], 0.10, atol=1e-6)
+    assert np.isclose(m_on.L.d[0], 1.05) and np.isclose(m_on.L.d[1], 1.0, atol=1e-6)
+    # With `deflation=False`, nothing moves.
+    assert r_off["published"]["deflation"] == 0.0 and m_off.L.shared["wage"] == 1.0
+    assert np.isclose(m_off.L.markup()[0], 0.25) and np.isclose(m_off.L.d[0], 1.0)
+    # Strong worker resistance defends nominal wages (`wage == 1.0` at usual unemployment), deepening margin loss.
+    assert np.isclose(m_strong.L.shared["wage"], 1.0) and m_strong.L.markup()[0] < m_on.L.markup()[0]
+    # Coalition spark (`push = 0.06 > pull = 0.05`) averts deflation (`eff_push = 0.01`).
+    assert r_spark["published"]["deflation"] == 0.0 and np.isclose(r_spark["published"]["inflation_push"], 0.01)
+    assert m_spark.L.markup()[0] > 0.25
+
+    # Asymptotic `power_fear` + employment contraction triggers deflation even with `unsold = 0.0`.
+    Lf = two_firm_ledger()
+    mf = Model(Lf, [GlutSignal(unsold=0.0, power_fear=1.0), Stagflation()], seed=0)
+    mf.step()
+    Lf.n[:] *= 0.92          # 8% employment contraction -> pull = 0.5 * 0.08 * 1.0 = 0.04
+    rf2 = mf.step()
+    assert np.isclose(rf2["published"]["deflation"], 0.04) and mf.L.shared["wage"] < 1.0
+
+    # 2. Debt deflation on `Failure`'s book: nominal debt and interest stay fixed in money as nominal wages and prices
+    # fall, raising corporate interest burdens (`interest_owed`) and lender tightening (`lenders_cut`).
+    def debt_run(defl_on):
+        Ld = starting_ledger(0, 200)
+        Ld.shared["workforce_growth"] = 0.0
+        md = Model(Ld, [GlutSignal(unsold=0.215, resistance=0.0), Debt(start=0.55), Failure(),
+                        Stagflation(deflation=defl_on, deflation_wage_part=0.8)], seed=0)
+        for _ in range(3):
+            rd = md.step()
+        return md, rd
+
+    md_on, rd_on = debt_run(True)
+    md_off, rd_off = debt_run(False)
+    assert md_on.L.shared["wage"] < 0.80 and md_off.L.shared["wage"] == 1.0
+    assert rd_on["published"]["interest_owed"] > rd_off["published"]["interest_owed"] + 0.05
+    assert rd_on["published"]["short_of_cover"] >= rd_off["published"]["short_of_cover"]
+
+    # 3. Boundary-opening corporate lending (`Debt.open_lending_fall`, 0.0 by default).
+    Lb0 = two_firm_ledger()
+    Lb0.shared.update(perm_sector=1.0, perm_nation=1.0)
+    assert Debt().accounts(Lb0)["boundary_lending"] == 1.0
+    d_open = Debt(open_lending_fall=0.4)
+    Lb_half = two_firm_ledger()
+    Lb_half.shared.update(perm_sector=1.0, perm_nation=0.0)
+    assert np.isclose(d_open.accounts(Lb_half)["boundary_lending"], 0.8)
+    assert np.isclose(d_open.accounts(Lb0)["boundary_lending"], 0.6)
+    assert np.isclose(d_open.accounts(Lb0)["corporate_debt"], 0.6 * Debt().accounts(Lb0)["corporate_debt"])
+
+    # `Sales.debt_parts` and `Failure.year` both scale corporate borrowing by `boundary_lending` when < 1.0.
+    Ls = starting_ledger(0, 60)
+    Ls.add_attribute(LAST_PRICE, np.ones(len(Ls)), 0.0)
+    sa = Sales()
+    dp_base = sa.debt_parts(Ls, Ls.n.copy())
+    Ls.accounts["boundary_lending"] = 0.6
+    assert np.allclose(sa.debt_parts(Ls, Ls.n.copy()), 0.6 * dp_base)
+
+    Lf_def = starting_ledger(0, 80)
+    Lf_open = starting_ledger(0, 80)
+    Lf_def.shared.update(perm_sector=1.0, perm_nation=1.0, workforce_growth=0.0)
+    Lf_open.shared.update(perm_sector=1.0, perm_nation=1.0, workforce_growth=0.0)
+    mf_def = Model(Lf_def, [Debt(open_lending_fall=0.0), Failure()], seed=0)
+    mf_open = Model(Lf_open, [Debt(open_lending_fall=0.5), Failure()], seed=0)
+    for _ in range(3):
+        rf_def = mf_def.step()
+        rf_open = mf_open.step()
+    assert rf_open["published"]["debt_owed"] < rf_def["published"]["debt_owed"]
+
+    print(f"74. Deflation and boundary lending: a glut drops concerted prices {100*r_on['published']['deflation']:.1f}%, "
+          f"wages {100*(1-m_on.L.shared['wage']):.2f}% and concerted markup 0.250->{m_on.L.markup()[0]:.3f} (averted to "
+          f"{m_spark.L.markup()[0]:.3f} by a conflict spark), lifts corporate interest share "
+          f"{rd_off['published']['interest_owed']:.3f}->{rd_on['published']['interest_owed']:.3f}, and optional "
+          f"open_lending_fall cuts rolled-over debt {rf_def['published']['debt_owed']:.1f}->{rf_open['published']['debt_owed']:.1f}.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -6539,4 +6660,5 @@ if __name__ == "__main__":
     check_benefit_time_limit()
     check_credit_leads_investment()
     check_capacity_parts()
-    print("All seventy-three checks passed.")
+    check_deflation_and_boundary_lending()
+    print("All seventy-four checks passed.")

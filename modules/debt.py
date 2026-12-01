@@ -192,8 +192,27 @@ received by corporations and averaged 0.192 of nonfinancial corporate profit plu
 module sets gross interest owed on corporate debt while public-debt interest received and financial
 lending margins are booked separately.
 
+The book's chapter 12 ("The maturity of capitalism", Figure 12.4) argues that when globalization and
+the opening of boundaries loosen settled business conventions, "debt becomes relatively more
+difficult to issue and the more risky equity investment again is used as the primary vehicle of
+capitalization". In the Federal Reserve's Financial Accounts for nonfinancial corporate business
+(`S11_1_s.csv` and `S11_1_t.csv`) and `data/corporate_debt.csv`, corporate debt as a share of gross
+domestic product rose across both openings (24.5 per cent in 1950-1960, 28.6 in 1961-1969, 34.0 in
+1970-1984 and 42.3 in 1985-2000), and net corporate debt borrowing as a share of capital expenditure
+also held up or rose (0.214 in 1952-1960, 0.272 in 1961-1969, 0.316 in 1970-1983 and 0.305 in
+1984-2000). What fell when boundaries opened was debt's share of total corporate capitalization
+(0.314 to 0.272 in 1961-1969 and 0.438 to 0.291 in 1994-2000, as mergers were increasingly paid in
+shares; Andrade, Mitchell and Stafford, Journal of Economic Perspectives, 2001, Table 1) and the
+ratio of net interest to profit after the mid-1980s (0.73 in 1985-2000 to 0.40 in 2001-2008 and 0.23
+in 2009-2019 in `data/capitalist_share.csv`, as interest rates fell and profits expanded). The model
+already produces higher equity valuations in breadth and lower interest rates through the policy rate
+module, so `open_lending_fall` is 0.0 by default (`boundary_lending` stays 1.0); setting
+`open_lending_fall` above 0 lowers `boundary_lending` as `perm_sector` and `perm_nation` open,
+trimming corporate borrowing against sales (`failure`), equipment debt shares (`sales`) and fallback
+interest (`debt`).
+
 With no source in the book: the first year's corporate interest share (taken from the Integrated
-Macroeconomic Accounts as above), the first year's public debt as the
+Macroeconomic Accounts as above), `open_lending_fall`, the first year's public debt as the
 government's interest in that year priced at the normal rate of return, the tax pressed by the
 holders of the added debt and its single rate on all income, the number of years of falling
 unemployment before they press, the first year's holdings in proportion to capitalization, and the form of the rise as a part of what is kept.
@@ -213,7 +232,7 @@ class Debt:
     name = "debt"
     reads = ("transfers", "unemployment")
     supplies = ("interest_share", "corporate_debt", "government_debt", "government_debt_dominant",
-                "tax_kept_earnings", "tax_kept_wages", "government_debt_pressing")
+                "tax_kept_earnings", "tax_kept_wages", "government_debt_pressing", "boundary_lending")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "interest_share": ("Interest terms", "share", "Interest that firms owe, as a part of their earnings (the failure module); without it, the part of the first year."),
         "corporate_debt": ("Corporate debt", "number", "The debt that firms owe, in money (the failure module); without it, the interest capitalized at the normal rate of return."),
@@ -222,12 +241,14 @@ class Debt:
         "tax_kept_earnings": ("Rate on earnings kept", "share", "Each rate of tax in law on firms' earnings next year, as a part of this year's: below 1 after a surplus, above 1 after a deficit."),
         "tax_kept_wages": ("Rate on wages kept", "share", "Each rate of tax in law on wages next year, as a part of this year's: below 1 after a surplus, above 1 after a deficit."),
         "government_debt_pressing": ("Public debt pressing for repayment", "number", "What firms hold of the public debt above what each held in the first year, in money. Its holders press for repayment in a lasting recovery."),
+        "boundary_lending": ("Lending kept as boundaries open", "share", "Part of usual corporate borrowing kept as sectoral and national boundaries open (1 by default; optional open_lending_fall)."),
     }
 
     def __init__(self, government_part=0.02, start=0.36, holders_press=0.05, cut_surplus=True, owners_pace=2.3,
                  cut_part=0.24, rise_part=0.045, rise_pace=5.2, owners_resist=0.039, recovery_years=2,
                  rise_kept=True, kept_earnings=0.155, kept_wages=0.054, war_earnings=1.80, war_wages=0.25,
-                 holdings=True, war_by_orders=True, press_by_holdings=True):
+                 holdings=True, war_by_orders=True, press_by_holdings=True, open_lending_fall=0.0):
+        self.open_lending_fall = open_lending_fall     # optional drop in corporate borrowing when both sectoral and national boundaries open (0.0 by default: US Z.1 corporate debt/GDP and net debt flow/capital expenditure rose across both openings)
         self.press_by_holdings = press_by_holdings   # with the record of holdings: each firm presses by what it holds above its first holdings (True), or all holders by the debt added since the first year (False)
         self.war_by_orders = war_by_orders   # measure war by module 17's military orders as a part of all income (True), or by its military jobs as a part of the working population (False)
         self.holdings = holdings             # keep each firm's holdings of the public debt, so that firms are repaid and paid interest by what they lent
@@ -273,11 +294,15 @@ class Debt:
             dominant = float((weight * concert_of(L)).sum() / weight.sum()) * government if weight.sum() > 0 else 0.0
             if government < 0:            # repayments exceed the whole debt: there is no debt, and the rest waits in self.added
                 government = dominant = 0.0
+        openness = 0.5 * (float(L.shared.get("perm_sector", 0.0)) + float(L.shared.get("perm_nation", 0.0)))
+        boundary_lending = float(np.clip(1.0 - self.open_lending_fall * openness, 0.0, 1.0)) if self.open_lending_fall else 1.0
+        eff_share = self.share if self.debt is not None else self.share * boundary_lending
         return {"government_debt_dominant": dominant,
-                "interest_share": self.share,
+                "interest_share": eff_share,
                 # the debt firms owe; without the failure module, a promised return at a risk of one
-                "corporate_debt": self.debt if self.debt is not None else self.share * capitalist / nrr,
-                "government_debt": government}
+                "corporate_debt": self.debt if self.debt is not None else eff_share * capitalist / nrr,
+                "government_debt": government,
+                "boundary_lending": boundary_lending}
 
     def start(self, L):
         L.add_component(PRESSED, self.name, kind="income", transfers=True)
