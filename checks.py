@@ -5973,6 +5973,73 @@ def check_operating_losses_and_owner_equity():
           f"with identical results in either module order.")
 
 
+def check_earnings_pay_link():
+    """69. A firm's bottom-rank pay rises with its value added per employee above the zero-surplus floor, keeps all
+    employees averaging the wage, leaves room for industry pay agreements, and gives order-independent results."""
+    from modules.hierarchy import Hierarchy
+    from modules.costcutting import CostCutting, COST_LOSS
+
+    # 1. Elasticity is against value added per worker (wage + e), not profit (e), and all employees average the wage.
+    L = Ledger(employees=[100.0, 100.0], epe=[0.64, 0.40], industry=[0, 0], sector_of_industry=[0],
+               shared={"wage": 2.0, "workforce": 200.0})
+    H = Hierarchy()
+    assert np.isclose(H.earnings_link, 0.075)
+    H.register(L)
+    pay = L.own_pay()
+    assert np.isclose(pay[0] / pay[1], (2.64 / 2.40) ** 0.075, rtol=1e-12)
+    assert not np.isclose(pay[0] / pay[1], (0.64 / 0.40) ** 0.075, rtol=1e-3)
+    assert np.isclose(L.wage_bill(), 2.0 * L.n.sum(), rtol=1e-12)
+
+    L_off = Ledger(employees=[100.0, 100.0], epe=[0.64, 0.40], industry=[0, 0], sector_of_industry=[0],
+                   shared={"wage": 2.0, "workforce": 200.0})
+    Hierarchy(earnings_link=0.0).register(L_off)
+    assert np.allclose(L_off.own_pay(), 1.0)
+
+    # 2. Loss-making firms sit at the zero-surplus floor alongside zero-earnings firms, never zero or NaN.
+    L_loss = Ledger(employees=[50.0, 50.0, 50.0], epe=[0.0, 0.0, 0.50], industry=[0, 0, 0], sector_of_industry=[0],
+                    shared={"wage": 1.0, "workforce": 150.0})
+    L_loss.add_component(COST_LOSS, "cost_cutting", kind="income", values=np.array([-0.40, 0.0, 0.0]))
+    H.register(L_loss)
+    pl = L_loss.own_pay()
+    assert L_loss.e[0] < 0 and np.all(np.isfinite(pl)) and np.all(pl > 0.9)
+    assert np.isclose(pl[0], pl[1], rtol=1e-12)
+    assert np.isclose(pl[2] / pl[1], 1.50 ** 0.075, rtol=1e-12)
+    assert np.isclose(L_loss.wage_bill(), L_loss.n.sum(), rtol=1e-12)
+
+    # 3. Industry pay agreement slot multiplies bottom-rank pay before overall normalization.
+    L_ag = Ledger(employees=[100.0, 100.0, 100.0], epe=[0.20, 0.20, 0.20], industry=[0, 1, 1],
+                  sector_of_industry=[0, 0], shared={"wage": 1.5, "workforce": 300.0})
+    L_ag.accounts["industry_pay_factor"] = np.array([0.90, 1.08])
+    pa = H.extra_pay(L_ag) + 1.0
+    assert np.isclose(pa[0] / pa[1], 0.90 / 1.08, rtol=1e-12) and np.isclose(pa[1], pa[2], rtol=1e-12)
+    assert np.isclose((L_ag.n * pa).sum(), L_ag.n.sum(), rtol=1e-12)
+
+    # 4. Multi-step run with CostCutting in both module orders raises base-pay Gini above 0 identically.
+    ginis, states = [], []
+    for rev in (False, True):
+        Lc = make_ledger(count=300, seed=11)
+        mods = [Hierarchy(), CostCutting()]
+        if rev:
+            mods.reverse()
+        mc = Model(Lc, mods, seed=11)
+        for _ in range(8):
+            res = mc.step()
+        ginis.append(res["published"]["hierarchy_base_pay_gini"])
+        states.append((Lc.e.copy(), Lc.p.copy(), Lc.own_pay().copy()))
+    Lc0 = make_ledger(count=300, seed=11)
+    mc0 = Model(Lc0, [Hierarchy(earnings_link=0.0), CostCutting()], seed=11)
+    for _ in range(8):
+        res0 = mc0.step()
+    assert res0["published"]["hierarchy_base_pay_gini"] < 1e-12 and ginis[0] > 0.004
+    assert np.isclose(ginis[0], ginis[1], rtol=1e-12)
+    for j in range(3):
+        assert np.allclose(states[0][j], states[1][j], rtol=1e-12)
+
+    print(f"69. Earnings-to-pay link: +10% value added per worker raises pay by {100*(pay[0]/pay[1]-1):.2f}% "
+          f"(elasticity 0.075), loss-making firms hold at {pl[0]:.3f} == zero-surplus {pl[1]:.3f}, and 8 steps with "
+          f"cost cutting lift bottom-rank Gini from 0 to {ginis[0]:.4f} in either module order.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -6042,4 +6109,5 @@ if __name__ == "__main__":
     check_lender_trouble_and_spread()
     check_linear_squeeze_and_own_hiring()
     check_operating_losses_and_owner_equity()
-    print("All sixty-eight checks passed.")
+    check_earnings_pay_link()
+    print("All sixty-nine checks passed.")

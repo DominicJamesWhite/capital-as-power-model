@@ -49,6 +49,15 @@ changes nothing, and every other figure of a run is the same with the module on 
      firms still average the wage. Organised employees gain against other employees and not
      against owners. The labour module acts against owners through the markup.
      Without the labour module, or with `union_premium` 0, this part does nothing.
+ 4b. Earnings per employee. A firm that earns more per employee pays its bottom rank more, and
+     every higher rank rises in step with it. Each firm's bottom-rank pay is multiplied by
+     (1 + max(e, 0) / wage) ** earnings_link, where wage + max(e, 0) is the firm's value added
+     per employee above the zero-surplus floor. Loss-making firms sit at 1 and do not push wages
+     toward zero. All employees of all firms still average the wage. With `earnings_link` 0,
+     this part does nothing.
+ 4c. Industry pay agreements. When a module publishes `industry_pay_factor` by industry for employer
+     agreements on pay or hiring, each firm's bottom-rank pay multiplies by its industry's factor
+     before setting the overall wage level. When nothing publishes it, the factor is 1.
   5. The pay of the top rank. The pay of the top rank divided by the average pay of the firm
      is the ratio Fix calls the CEO pay ratio (his equation 25). The module reports it as a
      multiple of the wage.
@@ -140,6 +149,14 @@ WHAT IT IS BASED ON
     lower income brackets". Part 4a gives the second of these. The book, chapter 14,
     "Government capitalized", says a firm's differential earnings "depend on the relative
     strength of DaimlerChrysler's labour unions".
+  - Part 4b. David Card, Ana Rute Cardoso, Joerg Heining and Patrick Kline, "Firms and Labor
+    Market Inequality: Evidence and Some Theory" (Journal of Labor Economics, 2018, S13-S70),
+    survey matched worker-firm studies of rent sharing. Across third-generation studies that
+    control for who the employees are, the elasticity of wages with respect to value added per
+    worker lies between 0.05 and 0.10 (Table 1 and section II; 0.075 is the middle of that
+    range), with a flat floor at the zero-surplus threshold where firms have no positive surplus
+    to share (Card, Cardoso and Kline 2016; Card and others 2018, section II.B). No study splits
+    this elasticity by whether employees are organised, so the same elasticity applies across firms.
   - Part 8. Fix (2018), sections 3.4 and 3.5: "I define the CEO capitalist income fraction as the
     portion of total income received from stock options". From about 40,000 US chief
     executives in 1992 to 2015 he fits "Kfrac = 0.05 ln(P)". He reports that his model with
@@ -160,7 +177,11 @@ and draw the fitted values in charts, and neither prints them as figures.
   - Fix also draws the pay of every firm's bottom rank from a gamma distribution fitted to the
     same database, whose Gini index between firms is "roughly 0.35". The module draws neither
     number. Both are fitted to what firms paid, which is an outcome, and a random draw would
-    give no cause for it. Firms differ in pay by size and by the organisation of their industry.
+    give no cause for it. Firms differ in pay by size, by the organisation of their industry
+    and by their value added per employee.
+  - Applying `earnings_link` uniformly across all ranks of a firm (through its bottom-rank pay)
+    and measuring value added per worker holding worker composition fixed at `wage + max(e, 0)`
+    is this model's own choice.
   - The module applies the union premium to the organised part of every rank, top ranks
     included. The sources measure it for households and not by rank.
   - The module sets the level of pay so that all employees of firms average the wage. This keeps
@@ -176,10 +197,13 @@ and draw the fitted values in charts, and neither prints them as figures.
 WHAT IS MISSING
 
 Pay does not differ inside a rank, so the tail of the distribution is a set of steps and the
-fitted exponent is rougher than Fix's. Pay differs between firms only by size and by the
-organised part of the industry. Bottom-rank pay differs between firms far less than in Fix's
-listed firms: its Gini index is about 0.006 in a default run, against his 0.35. Agreements
-between the firms of an industry on pay and hiring are not in the rule. The pay-scaling
+fitted exponent is rougher than Fix's. Pay differs between firms by size, by the organised part
+of the industry and by value added per employee, without worker sorting by skill or occupation
+across industries and firms. Bottom-rank pay therefore still differs between firms far less than
+in Fix's listed firms: its Gini index is about 0.022 to 0.030 in a default run, against his 0.35
+(which covers listed firms only and understates all firms). Agreements
+between the firms of an industry on pay and hiring have a slot (`industry_pay_factor`) that no
+module yet fills. The pay-scaling
 parameter is fixed, so the module cannot show what Fix calls
 hierarchical redistribution, in which that parameter rose in the United States after 1980
 together with the capitalist share of income. Tying the parameter to the markup or to the
@@ -223,13 +247,15 @@ class Hierarchy:
         "hierarchy_pay_dominant": ("Pay in the top 100", "times", "Average pay in the top 100 firms divided by the average pay of all employees of firms."),
         "hierarchy_ownership_share": ("Income from ownership, by Fix's gradient", "share", "Part of employees' income that would come from ownership if it rose with hierarchical power as Fix finds. Not paid: a readout."),
         "hierarchy_ownership_top_percent": ("Income from ownership of the best paid 1%, by Fix's gradient", "share", "The same part for the best paid 1% of employees."),
-        "hierarchy_base_pay_gini": ("Gini index of bottom-rank pay between firms", "index", "Each firm counted once. 0 is the same pay in every firm."),
+        "hierarchy_base_pay_gini": ("Gini index of bottom-rank pay between firms", "index", "Each firm counted once. 0 is the same pay in every firm. Fix (2018) fits about 0.35 on US listed firms."),
     }
 
     def __init__(self, span_a=1.2, span_b=0.125, pay_scaling=1.1, tail=0.01, largest_firm=1e10,
-                 grid=4000, top=100, own_pay=True, large=500, small=20, union_premium=0.15, gradient_slope=0.05):
+                 grid=4000, top=100, own_pay=True, large=500, small=20, union_premium=0.15, gradient_slope=0.05,
+                 earnings_link=0.075):
         self.own_pay = own_pay          # each firm pays its employees the average pay of its ranks (part 4); False: every firm pays the wage
         self.union_premium = union_premium  # organised employees are paid this many log points more than others of the same rank (part 4a); "the premium remains somewhere between ten and twenty log points" over 1936 to 2016 (Farber, Herbst, Kuziemko and Naidu 2021); 0 switches it off
+        self.earnings_link = earnings_link  # elasticity of a firm's bottom-rank pay with respect to its value added per employee, wage + max(e, 0) (part 4b); 0.05 to 0.10 in matched worker-firm studies that allow for who the employees are (Card, Cardoso, Heining and Kline 2018); 0.075 is the middle of that range; 0 switches it off
         self.gradient_slope = gradient_slope  # part of a person's income from ownership per unit of the logarithm of hierarchical power, a readout only (part 8); "Kfrac = 0.05 ln(P)", Fix's fit to the stock options of about 40,000 US chief executives, 1992 to 2015 (Fix 2018, equation 3)
         self.large = large              # the smallest firm counted as large in the readout of the pay gap (Statistics of US Businesses: 500 or more employees)
         self.small = small              # firms below this many employees count as small in that readout (the same tables: fewer than 20)
@@ -242,6 +268,8 @@ class Hierarchy:
         self.top = top                  # the number of largest firms counted as dominant capital
         if span_a * np.exp(2 * span_b) <= 1.0 or span_b < 0:
             raise ValueError("each rank must hold fewer people than the rank below it")
+        if earnings_link < 0:
+            raise ValueError("earnings_link cannot be negative")
         # the part of the bottom rank that each rank holds, before rounding down (Fix, equation 16)
         part = [1.0]
         while part[-1] * largest_firm >= 1.0:
@@ -290,14 +318,32 @@ class Hierarchy:
             return np.ones(L.n.size)
         return 1.0 + (np.exp(self.union_premium) - 1.0) * np.asarray(org, dtype=float)[L.ind]
 
+    def from_earnings(self, L):
+        """Part 4b: each firm's bottom-rank pay rises with its value added per employee, wage + max(e, 0),
+        as a power earnings_link (Card, Cardoso, Heining and Kline 2018). Loss-making firms sit at 1."""
+        if self.earnings_link == 0:
+            return np.ones(L.n.size)
+        wage = L.shared["wage"]
+        if wage <= 0:
+            return np.ones(L.n.size)
+        return (1.0 + np.maximum(L.e, 0.0) / wage) ** self.earnings_link
+
+    def agreed_pay(self, L):
+        """Part 4c: room for industry agreements on pay and hiring, read from `industry_pay_factor` by
+        industry when a module publishes it, before setting the overall wage level."""
+        factor = L.accounts.get("industry_pay_factor")
+        if factor is None:
+            return np.ones(L.n.size)
+        return np.asarray(factor, dtype=float)[L.ind]
+
     def extra_pay(self, L):
-        """Part 4: what each firm pays above the wage, counted in wages. The bottom rank is paid the
-        same in every firm apart from the premium of organised employees (part 4a), at the level at
-        which all employees of firms average the wage."""
+        """Part 4: what each firm pays above the wage, counted in wages. Each firm's bottom rank varies by
+        organised labour (part 4a), value added per employee (part 4b) and any industry agreement (part 4c),
+        at the level at which all employees of firms average the wage."""
         n = L.n
         if n.size == 0 or n.sum() <= 0:
             return np.zeros(n.size)
-        M = self.multiples(n) * self.organised(L)
+        M = self.multiples(n) * self.organised(L) * self.from_earnings(L) * self.agreed_pay(L)
         return M * (n.sum() / (n * M).sum()) - 1.0
 
     def gradient(self, firm, people, pay, count, n):
