@@ -104,10 +104,50 @@ the rulers' confidence in obedience wavers:
     rises by `deflation_risk * drop * concert` (`deflation_risk`, 1.0) as rulers' confidence
     fizzles.
 
+CAPITALIZATION RISK UNDER INFLATION (settings general_risk, risk_rise, calm_risk)
+
+In chapter 16 ("The hazards of inflation", "Capitalization risk" and "The politics of inflation"),
+inflation boosts differential earnings in the short run, yet threatens capitalization both across
+the business sector and, in sustained or intense bouts, for dominant capital itself:
+
+  - Economy-wide price-architecture risk (`general_risk`, 2.5): "Inflation destabilizes society.
+    The architecture of capitalist power is denominated in prices; and inflation, by changing
+    absolute and relative prices, constantly alters that architecture." "The stability of the
+    currency, measurement habits, the law, morals and justice are all thrown into question." Every
+    firm's capitalization is denominated in money prices, so ongoing inflation (`eff_push`) raises
+    risk across all firms by `general_risk * eff_push` even where a firm has no concert of its own.
+    In chapter 10 (Figure 10.4), during the 1940s and 1970s "when the dollar value of 'real assets'
+    expanded the fastest, capitalists saw their capitalization growth dwindle."
+  - Differential risk on firms in concert (`risk_rise`, 4.0): "in small doses it boosts
+    accumulation; in overdoses it can easily undermine it." "If the perceived increase in risk for
+    dominant capital exceeds that of the business sector, the negative effect can outweigh the
+    positive gain in differential earnings, causing differential capitalization to decline." "The
+    underlying population, impartial to breadth, is almost always hostile to depth. It starts to
+    resist and fight back; it calls for political changes; it demands to rein in the leading
+    corporations." Each year of concerted inflation adds a further `risk_rise * concert * eff_push`
+    to the risk multiplier. Because `wage_catch_up` (0.65) caps how far concerted markups can pull
+    ahead of wages in steady inflation, a brief or mild bout can lift differential capitalization,
+    whereas a prolonged or high-inflation bout compounds differential risk past the bounded markup
+    lead. In US data (`data/dominant_capital.csv`, 1977 to 1981), top-100 differential net profit
+    rose 68 per cent (`7,661` to `12,853`) while top-100 differential capitalization rose less than
+    3 per cent (`24.4` to `25.1`), an implied 63 per cent rise in differential risk over hype across
+    0.41 log points of cumulative consumer price inflation (`CPIAUCNS`).
+  - Unwinding in disinflation (`calm_risk`, 0.15): each firm carries in `INFLATION_RISK` the
+    inflation-risk multiplier above 1 accumulated under this module (inherited on splits, and set to
+    the economy-wide average on newly founded firms to match `greenfield`). Each year `calm_risk`
+    (0.15, a half-life of about 4.3 years) of `mark - 1` subsides before any new inflationary push
+    is applied. Above roughly 4 per cent concerted inflation, risk compounds upward (more than
+    doubling over a 1973–1981-length wave, matching the 2.1 to 2.5 times rise of the S&P 500
+    earnings yield from 5.5 per cent in 1965 to 13.6 per cent in 1979 and 11.7 per cent in 1981 in
+    `sources/bn_archives/casp_model_2016.xlsx`); once inflation slows or stops, the accumulated
+    inflation risk unwinds over the following decade, matching the 1982 to 1991 normalization of
+    US earnings yields. Setting `general_risk=0.0, risk_rise=0.5, calm_risk=0.0` restores the
+    one-way concerted-only risk step.
+
 With no source in the book: the size of the price rises and falls, `glut_floor`, `glut_fall`,
-`slump_fall`, `deflation_risk`, the same-year part obtained by wages, the cut in hiring, and the
-rise in risk. With `by_concert` off, a firm alone obtains `small_part` of the rise in concert, plus
-`catch_up` for each year the period has lasted, both unsourced.
+`slump_fall`, `deflation_risk`, the same-year part obtained by wages, and the cut in hiring. With
+`by_concert` off, a firm alone obtains `small_part` of the rise in concert, plus `catch_up` for
+each year the period has lasted, both unsourced.
 """
 import numpy as np
 from core import Scale, MoveMarkup, Set, Publish, SetAttribute, concert_of
@@ -122,6 +162,9 @@ LEAD = "stagflation lead"
 # merger the buyer keeps its own, a new firm starts at 0, and a firm split off under a barrier
 # inherits its parent's value.
 AHEAD = "ahead of wages"
+# The inflation-risk multiplier on each firm (1 when price stability holds), kept when calm_risk > 0
+# so disinflation gradually unwinds the capitalization risk accumulated during an inflationary bout.
+INFLATION_RISK = "stagflation risk"
 
 
 class Stagflation:
@@ -134,15 +177,17 @@ class Stagflation:
         "deflation": ("Price fall in deflation", "rate", "Yearly price fall of a firm that sets its price with its whole industry when concerted rises fail to hold back a glut or a fearful contraction."),
     }
 
-    def __init__(self, max_rise=0.10, small_part=0.6, wage_part=0.5, crisis=0.06, risk_rise=0.5,
+    def __init__(self, max_rise=0.10, small_part=0.6, wage_part=0.5, crisis=0.06, risk_rise=4.0,
                  catch_up=0.03, slack=2.0, usual_unemployment=0.05, by_concert=True, wage_catch_up=0.65,
                  deflation=True, max_fall=0.10, glut_fall=0.5, glut_floor=0.015, slump_fall=0.5,
-                 deflation_wage_part=0.35, deflation_risk=1.0):
+                 deflation_wage_part=0.35, deflation_risk=1.0, general_risk=2.5, calm_risk=0.15):
         self.max_rise = max_rise            # yearly price rise, at full intensity, of a firm that sets its price with its whole industry
         self.small_part = small_part        # with by_concert off: part of that rise that a firm alone obtains at the start of a period
         self.wage_part = wage_part          # part of this year's rise in concert that wages obtain in the same year; near 1 where labour is strong
         self.crisis = crisis                # cut in every hiring rate at full intensity
-        self.risk_rise = risk_rise          # rise in the risk of a firm that sets its price with its whole industry, per unit of its price rise; a firm with less concert, in proportion
+        self.general_risk = general_risk    # economy-wide rise in firm risk per unit of inflation_push (chapter 16, "The politics of inflation"; 0 switches economy-wide inflation risk off)
+        self.risk_rise = risk_rise          # extra rise in the risk of a firm that sets its price with its whole industry, per unit of inflation_push; a firm with less concert, in proportion (chapter 16, "Capitalization risk"; US 1977-1981 differential profit vs capitalization)
+        self.calm_risk = calm_risk          # yearly share of accumulated inflation risk above 1 that subsides as price stability returns (1982-1991 US earnings-yield normalization; 0 keeps risk steps permanent)
         self.catch_up = catch_up            # with by_concert off: yearly rise in the part small firms obtain while a period of stagflation lasts
         self.slack = slack                  # fall in the same-year wage part per unit of unemployment above usual
         self.usual_unemployment = usual_unemployment
@@ -163,6 +208,8 @@ class Stagflation:
         L.add_component(LEAD, self.name, market_wide=False)
         if self.wage_catch_up > 0:
             L.add_attribute(AHEAD, 0.0, 0.0, owner=self.name)
+        if self.calm_risk > 0:
+            L.add_attribute(INFLATION_RISK, 1.0, -1.0, owner=self.name)
         return {"crisis": 0.0, "inflation_push": 0.0, "deflation": 0.0}
 
     def propose(self, L, rng):
@@ -191,29 +238,62 @@ class Stagflation:
                    Publish("deflation", drop, self.name)]
         self.years = self.years + 1 if eff_push > 0 else 0
 
+        has_mark = self.calm_risk > 0 and INFLATION_RISK in L.extra
+        if has_mark:
+            raw_mark = L.extra[INFLATION_RISK].copy()
+            for child, parent, _, _ in L.accounts.get("split_from", []):
+                ok = parent >= 0
+                raw_mark[child[ok]] = raw_mark[parent[ok]]
+            new_firms = raw_mark < 0.0
+            if np.any(new_firms):
+                old_ok = ~new_firms
+                if np.any(old_ok):
+                    EH = (L.n * L.expected_epe() if L.allow_losses else L.earnings()) * L.h
+                    w = np.maximum(EH[old_ok], 1e-12)
+                    avg_mark = float(w.sum() / (w / np.maximum(raw_mark[old_ok], 1.0)).sum())
+                else:
+                    avg_mark = 1.0
+                raw_mark[new_firms] = avg_mark
+            mark = np.maximum(raw_mark, 1.0)
+        else:
+            raw_mark = mark = None
+
         if not self.by_concert and self.wage_catch_up <= 0:
-            if eff_push <= 0 and drop <= 0:
+            need_calm_legacy = has_mark and (eff_push > 0 or drop > 0 or np.any(mark > 1.0 + 1e-12) or np.any(raw_mark < 0.0))
+            if eff_push <= 0 and drop <= 0 and not need_calm_legacy:
+                if has_mark and np.any(raw_mark != 1.0):
+                    changes.append(SetAttribute(INFLATION_RISK, np.ones(len(L)), self.name))
                 return changes
             concert = concert_of(L)
-            resistance = min(1.0, L.accounts.get("labour_strength", L.accounts.get("resistance", 0.0)))
-            weak = self.slack * max(0.0, L.accounts["unemployment"] - self.usual_unemployment)
-            if eff_push > 0:
-                wp = np.clip(self.wage_part + (1 - self.wage_part) * resistance - weak, 0.0, 1.0)
-                sp = min(1.0, self.small_part + self.catch_up * self.years)
-                wage_rise = eff_push * wp
-                price_rise = eff_push * (sp + (1 - sp) * concert)
-                risk_scale = 1 + self.risk_rise * eff_push * concert
+            if eff_push > 0 or drop > 0:
+                resistance = min(1.0, L.accounts.get("labour_strength", L.accounts.get("resistance", 0.0)))
+                weak = self.slack * max(0.0, L.accounts["unemployment"] - self.usual_unemployment)
+                if eff_push > 0:
+                    wp = np.clip(self.wage_part + (1 - self.wage_part) * resistance - weak, 0.0, 1.0)
+                    sp = min(1.0, self.small_part + self.catch_up * self.years)
+                    wage_rise = eff_push * wp
+                    price_rise = eff_push * (sp + (1 - sp) * concert)
+                else:
+                    wp_down = float(np.clip(self.deflation_wage_part * (1.0 - resistance) + 0.5 * weak, 0.0, 1.0))
+                    wage_rise = -drop * wp_down
+                    price_rise = wage_rise - (drop + wage_rise) * concert
+                wage = L.shared["wage"]
+                markup = L.priced_markup()
+                move = (1 + markup) * ((1 + price_rise) / (1 + wage_rise) - 1)
+                changes += [MoveMarkup(LEAD, move, self.name),
+                            Set("wage", wage * (1 + wage_rise), self.name)]
+            if has_mark:
+                calmed = 1.0 + (mark - 1.0) * (1.0 - self.calm_risk)
+                new_mark = calmed * (1.0 + (self.general_risk + self.risk_rise * concert) * eff_push) if eff_push > 0 else calmed
+                risk_scale = new_mark / mark
+                if drop > 0 and self.deflation_risk > 0:
+                    risk_scale = risk_scale * (1.0 + self.deflation_risk * drop * concert)
+                changes.append(SetAttribute(INFLATION_RISK, new_mark, self.name))
+                if not np.allclose(risk_scale, 1.0, rtol=0, atol=1e-12):
+                    changes.append(Scale("risk", risk_scale, self.name))
             else:
-                wp_down = float(np.clip(self.deflation_wage_part * (1.0 - resistance) + 0.5 * weak, 0.0, 1.0))
-                wage_rise = -drop * wp_down
-                price_rise = wage_rise - (drop + wage_rise) * concert
-                risk_scale = 1 + self.deflation_risk * drop * concert
-            wage = L.shared["wage"]
-            markup = L.priced_markup()
-            move = (1 + markup) * ((1 + price_rise) / (1 + wage_rise) - 1)
-            changes += [MoveMarkup(LEAD, move, self.name),
-                        Scale("risk", risk_scale, self.name),
-                        Set("wage", wage * (1 + wage_rise), self.name)]
+                risk_scale = 1 + (self.general_risk + self.risk_rise * concert) * eff_push if eff_push > 0 else 1 + self.deflation_risk * drop * concert
+                changes.append(Scale("risk", risk_scale, self.name))
             return changes
 
         has_ahead = self.wage_catch_up > 0 and AHEAD in L.extra
@@ -223,64 +303,84 @@ class Stagflation:
                 ok = parent >= 0
                 ahead[child[ok]] = ahead[parent[ok]]
 
-        if eff_push <= 0 and drop <= 0 and self.wage_lag <= 1e-15 and not np.any(ahead > 1e-15):
+        need_wage = eff_push > 0 or drop > 0 or self.wage_lag > 1e-15 or np.any(ahead > 1e-15)
+        need_calm = has_mark and (eff_push > 0 or drop > 0 or np.any(mark > 1.0 + 1e-12) or np.any(raw_mark < 0.0))
+
+        if not need_wage and not need_calm:
             if has_ahead and (self.wage_lag != 0.0 or np.any(ahead != 0.0)):
                 self.wage_lag = 0.0
                 changes.append(SetAttribute(AHEAD, np.zeros(len(L)), self.name))
+            if has_mark and np.any(raw_mark != 1.0):
+                changes.append(SetAttribute(INFLATION_RISK, np.ones(len(L)), self.name))
             return changes
 
         concert = concert_of(L)       # the part of its industry with which each firm sets its price
-        if eff_push > 0:
-            # The strength of organised labour (another module) takes the place of popular resistance here.
-            resistance = min(1.0, L.accounts.get("labour_strength", L.accounts.get("resistance", 0.0)))
-            # The parts are not fixed: the outcome depends on "the relative power of the leading firms,
-            # capital in general and labour groups" (chapter 16). Wages do better where resistance is
-            # high and worse where unemployment is high.
-            weak = self.slack * max(0.0, L.accounts["unemployment"] - self.usual_unemployment)
-            wp = float(np.clip(self.wage_part + (1 - self.wage_part) * resistance - weak, 0.0, 1.0))
-            same_rise = eff_push * wp
-            gap_added = float(np.log((1 + eff_push) / (1 + same_rise)))
-            defl_gap = 0.0
-        elif drop > 0:
-            resistance = min(1.0, L.accounts.get("labour_strength", L.accounts.get("resistance", 0.0)))
-            weak = self.slack * max(0.0, L.accounts["unemployment"] - self.usual_unemployment)
-            wp_down = float(np.clip(self.deflation_wage_part * (1.0 - resistance) + 0.5 * weak, 0.0, 1.0))
-            same_rise = -drop * wp_down
-            gap_added = 0.0
-            defl_gap = float(np.log(max(1.0 - drop, 1e-6) / max(1.0 + same_rise, 1e-6)))
+        if need_wage:
+            if eff_push > 0:
+                # The strength of organised labour (another module) takes the place of popular resistance here.
+                resistance = min(1.0, L.accounts.get("labour_strength", L.accounts.get("resistance", 0.0)))
+                # The parts are not fixed: the outcome depends on "the relative power of the leading firms,
+                # capital in general and labour groups" (chapter 16). Wages do better where resistance is
+                # high and worse where unemployment is high.
+                weak = self.slack * max(0.0, L.accounts["unemployment"] - self.usual_unemployment)
+                wp = float(np.clip(self.wage_part + (1 - self.wage_part) * resistance - weak, 0.0, 1.0))
+                same_rise = eff_push * wp
+                gap_added = float(np.log((1 + eff_push) / (1 + same_rise)))
+                defl_gap = 0.0
+            elif drop > 0:
+                resistance = min(1.0, L.accounts.get("labour_strength", L.accounts.get("resistance", 0.0)))
+                weak = self.slack * max(0.0, L.accounts["unemployment"] - self.usual_unemployment)
+                wp_down = float(np.clip(self.deflation_wage_part * (1.0 - resistance) + 0.5 * weak, 0.0, 1.0))
+                same_rise = -drop * wp_down
+                gap_added = 0.0
+                defl_gap = float(np.log(max(1.0 - drop, 1e-6) / max(1.0 + same_rise, 1e-6)))
+            else:
+                same_rise = 0.0
+                gap_added = 0.0
+                defl_gap = 0.0
+
+            caught = self.wage_catch_up * self.wage_lag
+            wage_rise = (1 + same_rise) * float(np.exp(caught)) - 1.0
+            self.wage_lag = (1 - self.wage_catch_up) * self.wage_lag + gap_added
+
+            if self.by_concert:
+                ahead_gain = concert * gap_added
+                firm_gain = ahead_gain + concert * defl_gap
+            else:
+                sp = min(1.0, self.small_part + self.catch_up * self.years) if eff_push > 0 else 1.0
+                price_push = eff_push * (sp + (1 - sp) * concert) if eff_push > 0 else 0.0
+                ahead_gain = np.log((1 + price_push) / (1 + same_rise)) if eff_push > 0 else np.zeros(len(L))
+                firm_gain = ahead_gain + (concert * defl_gap if drop > 0 else 0.0)
+
+            caught_i = self.wage_catch_up * ahead
+            delta = firm_gain - caught_i
+            new_ahead = (1 - self.wage_catch_up) * ahead + ahead_gain
+            # The rule moves prices, so it works on the markup that each firm's price asks. Where goods were unsold
+            # (another module), a firm received less than that this year, and the part it did not receive is no
+            # part of its price.
+            markup = L.priced_markup()
+            move = (1 + markup) * np.expm1(delta)
+            wage = L.shared["wage"]
+            if has_ahead:
+                changes.append(SetAttribute(AHEAD, new_ahead, self.name))
+            changes += [MoveMarkup(LEAD, move, self.name),
+                        Set("wage", wage * (1 + wage_rise), self.name)]
+        elif has_ahead and (self.wage_lag != 0.0 or np.any(ahead != 0.0)):
+            self.wage_lag = 0.0
+            changes.append(SetAttribute(AHEAD, np.zeros(len(L)), self.name))
+
+        if has_mark:
+            calmed = 1.0 + (mark - 1.0) * (1.0 - self.calm_risk)
+            new_mark = calmed * (1.0 + (self.general_risk + self.risk_rise * concert) * eff_push) if eff_push > 0 else calmed
+            risk_factor = new_mark / mark
+            if drop > 0 and self.deflation_risk > 0:
+                risk_factor = risk_factor * (1.0 + self.deflation_risk * drop * concert)
+            changes.append(SetAttribute(INFLATION_RISK, new_mark, self.name))
+            if not np.allclose(risk_factor, 1.0, rtol=0, atol=1e-12):
+                changes.append(Scale("risk", risk_factor, self.name))
         else:
-            same_rise = 0.0
-            gap_added = 0.0
-            defl_gap = 0.0
-
-        caught = self.wage_catch_up * self.wage_lag
-        wage_rise = (1 + same_rise) * float(np.exp(caught)) - 1.0
-        self.wage_lag = (1 - self.wage_catch_up) * self.wage_lag + gap_added
-
-        if self.by_concert:
-            ahead_gain = concert * gap_added
-            firm_gain = ahead_gain + concert * defl_gap
-        else:
-            sp = min(1.0, self.small_part + self.catch_up * self.years) if eff_push > 0 else 1.0
-            price_push = eff_push * (sp + (1 - sp) * concert) if eff_push > 0 else 0.0
-            ahead_gain = np.log((1 + price_push) / (1 + same_rise)) if eff_push > 0 else np.zeros(len(L))
-            firm_gain = ahead_gain + (concert * defl_gap if drop > 0 else 0.0)
-
-        caught_i = self.wage_catch_up * ahead
-        delta = firm_gain - caught_i
-        new_ahead = (1 - self.wage_catch_up) * ahead + ahead_gain
-        # The rule moves prices, so it works on the markup that each firm's price asks. Where goods were unsold
-        # (another module), a firm received less than that this year, and the part it did not receive is no
-        # part of its price.
-        markup = L.priced_markup()
-        move = (1 + markup) * np.expm1(delta)
-        wage = L.shared["wage"]
-        if has_ahead:
-            changes.append(SetAttribute(AHEAD, new_ahead, self.name))
-        changes += [MoveMarkup(LEAD, move, self.name),
-                    Set("wage", wage * (1 + wage_rise), self.name)]
-        if eff_push > 0:
-            changes.append(Scale("risk", 1 + self.risk_rise * eff_push * concert, self.name))
-        elif drop > 0 and self.deflation_risk > 0:
-            changes.append(Scale("risk", 1 + self.deflation_risk * drop * concert, self.name))
+            if eff_push > 0:
+                changes.append(Scale("risk", 1 + (self.general_risk + self.risk_rise * concert) * eff_push, self.name))
+            elif drop > 0 and self.deflation_risk > 0:
+                changes.append(Scale("risk", 1 + self.deflation_risk * drop * concert, self.name))
         return changes

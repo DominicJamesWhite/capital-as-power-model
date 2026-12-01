@@ -6766,6 +6766,154 @@ def check_slump_interventions_and_law_erosion():
           f"and slump military demand lifts force to {rf_on['published']['force']:.3f} ({rf_on['published']['force_orders']:.2%} orders).")
 
 
+def check_stagflation_capitalization_risk():
+    """Inflation raises capitalization risk across the economy and faster in concert, lifts the policy benchmark yield,
+    withholds equity-risk bailouts during stagflation, does not fool hype with nominal wage drift, and turns the
+    capitalization-versus-equipment growth correlation negative (#17)."""
+    import registry, starts
+    from modules.stagflation import Stagflation, INFLATION_RISK
+    from modules.policy_rate import PolicyRate
+    from modules.risk_shaping import RiskShaping
+    from modules.hype import Hype
+    from modules.failure import INTEREST
+
+    # 1. Stagflation risk: brief dose vs prolonged overdose, disinflation unwinding, and legacy parity.
+    class Driver:
+        name = "driver"
+        supplies = ("stagflation_intensity", "resistance")
+
+        def __init__(self, plan):
+            self.plan, self.t = plan, 0
+
+        def start(self, L):
+            return {"stagflation_intensity": 0.0, "resistance": 0.0}
+
+        def propose(self, L, rng):
+            x = self.plan[self.t] if self.t < len(self.plan) else 0.0
+            self.t += 1
+            return [Publish("stagflation_intensity", x, self.name)]
+
+    def make_two():
+        # Industry 0: one concerted monopolist (concert 1.0); industry 1: 500 small unconcerted firms (concert 0.002).
+        n = [1000.0] + [2.0] * 500
+        epe = [0.20] + [0.15] * 500
+        ind = [0] + [1] * 500
+        L = Ledger(employees=n, epe=epe, industry=ind, sector_of_industry=[0, 0])
+        L.shared["workforce"] = L.n.sum() / 0.95
+        L.add_attribute(CONCERT, [1.0] + [0.0] * 500, 0.0)
+        return L
+
+    def real_cap_and_dk(L):
+        K = L.cap()
+        price = float((L.p * L.n).sum() / L.n.sum())
+        return float(K.sum()) / price, float(K[0] / K.mean())
+
+    m = Model(make_two(), [Driver([1.0] * 6 + [0.0] * 36), Stagflation()], top=1, seed=0)
+    m.step()                                   # year 1: intensity 0 read, publishes 1.0
+    kp0, dk0 = real_cap_and_dk(m.L)
+    m.step()                                   # first year of 10% concerted inflation ("small dose")
+    kp1, dk1 = real_cap_and_dk(m.L)
+    assert kp1 < kp0 and m.L.d[0] > m.L.d[1] > 1.20
+    for _ in range(5):
+        m.step()                               # 5 more years of 10% inflation ("overdose")
+    kp6, dk6 = real_cap_and_dk(m.L)
+    assert kp6 < 0.55 * kp0 and dk6 < dk0      # prolonged inflation undermines both real K/P and differential K
+    mark_peak = m.L.extra[INFLATION_RISK].copy()
+    assert mark_peak[0] > 3.0 and mark_peak[1] > 1.8
+    for _ in range(34):
+        m.step()                               # disinflation unwinds INFLATION_RISK toward 1.0
+    assert np.all(m.L.extra[INFLATION_RISK] < 1.05) and np.all(m.L.d < 1.05)
+
+    # Legacy switch-off: no INFLATION_RISK attribute, unconcerted firm untouched (`d ~= 1.0`).
+    m_leg = Model(make_two(), [Driver([1.0, 0.0]), Stagflation(general_risk=0.0, risk_rise=0.5, calm_risk=0.0)], top=1, seed=0)
+    m_leg.step(); m_leg.step()
+    assert INFLATION_RISK not in m_leg.L.extra and np.isclose(m_leg.L.d[0], 1.05) and np.isclose(m_leg.L.d[1], 1.0, atol=2e-4)
+
+    # 2. PolicyRate responds to trailing price inflation (`inflation_slope = 0.74`) and switches off at 0.0.
+    class ResPrice:
+        name, supplies = "res_price", ("resistance",)
+        start = lambda self, L: {"resistance": 0.5}
+        propose = lambda self, L, rng: [Set("wage", L.shared["wage"] * 1.10, self.name)]
+
+    Lp_on, Lp_off = make_two(), make_two()
+    Lp_on.shared["hiring_growth"] = Lp_off.shared["hiring_growth"] = 0.0
+    mp_on = Model(Lp_on, [ResPrice(), PolicyRate(materialize=1)], top=1, seed=0)
+    mp_off = Model(Lp_off, [ResPrice(), PolicyRate(materialize=1, inflation_slope=0.0)], top=1, seed=0)
+    for _ in range(3):
+        rp_on = mp_on.step()
+        rp_off = mp_off.step()
+    assert np.isclose(rp_on["published"]["policy_rate"], 0.05 + 0.74 * 0.10)
+    assert np.isclose(rp_off["published"]["policy_rate"], 0.05)
+    assert rp_on["published"]["policy_rate_markup"] > 1.0
+
+    # 3. RiskShaping withholds valuation-risk bailouts under stagflation while preserving insolvent cash rescues.
+    class StagState:
+        name = "stag_state"
+        supplies = ("stagflation_intensity", "inflation_push", "resistance")
+        start = lambda self, L: {"stagflation_intensity": 1.0, "inflation_push": 0.08, "resistance": 0.0}
+        propose = lambda self, L, rng: []
+
+    Lr = make_two()
+    Lr.allow_losses = True
+    Lr.d[:] = 2.2
+    Lr.shared["workforce"] = Lr.n.sum() / 0.90     # 10% unemployment
+    Lr.add_attribute(INTEREST, [400.0] + [0.0] * 500, 0.0)   # firm 0 has operating shortfall (400 > 200)
+    mr = Model(Lr, [StagState(), RiskShaping(top=1)], top=1, seed=0)
+    rr = mr.step()
+    assert rr["published"]["crisis_level"] == 0.0 and rr["published"]["risk_relief_bailout"] == 0.0
+    assert rr["published"]["bailout_paid"] > 0.0
+
+    # 4. Hype (`real_surprise=True`) ignores pure nominal wage-price inflation, while `False` misreads it.
+    class WageDrift:
+        name, supplies = "wage_drift", ("merger_volume", "cohesion")
+        start = lambda self, L: {"merger_volume": 0.0, "cohesion": 0.5}
+        propose = lambda self, L, rng: [Set("wage", L.shared["wage"] * 1.20, self.name)]
+
+    Lh_on, Lh_off = make_two(), make_two()
+    mh_on = Model(Lh_on, [WageDrift(), Hype(top=1, real_surprise=True)], top=1, seed=0)
+    mh_off = Model(Lh_off, [WageDrift(), Hype(top=1, real_surprise=False)], top=1, seed=0)
+    for _ in range(2):
+        rh_on = mh_on.step()
+        rh_off = mh_off.step()
+    assert np.isclose(rh_on["published"]["hype_revealed"], 1.0) and np.allclose(mh_on.L.h, 1.0)
+    assert rh_off["published"]["hype_revealed"] < 0.90 and mh_off.L.h[0] > 1.05
+
+    # 5. BASIC + plant (5,000 firms, 60 steps): stagflation lowers real capitalization and turns Figure 10.4 strongly negative.
+    mods_new = registry.basic() + registry.make(["plant"])
+    mods_old = registry.basic() + registry.make(["plant"])
+    for mod in mods_old:
+        if isinstance(mod, Stagflation):
+            mod.general_risk, mod.risk_rise, mod.calm_risk = 0.0, 0.5, 0.0
+    m_new = Model(starts.starting_ledger(0, 5_000), mods_new, seed=0)
+    m_old = Model(starts.starting_ledger(0, 5_000), mods_old, seed=0)
+    caps_new, caps_old = [], []
+    for _ in range(60):
+        m_new.step(); m_old.step()
+        caps_new.append(float(m_new.L.cap().sum()))
+        caps_old.append(float(m_old.L.cap().sum()))
+    inf_new = np.array([row["published"].get("inflation_push", 0.0) for row in m_new.history])
+    inf_old = np.array([row["published"].get("inflation_push", 0.0) for row in m_old.history])
+    pl_new = np.array([row["price_level"] for row in m_new.history])
+    pl_old = np.array([row["price_level"] for row in m_old.history])
+    dlog_k_new = np.diff(np.log(caps_new))
+    dlog_k_old = np.diff(np.log(caps_old))
+    dkp_new = dlog_k_new - np.diff(np.log(pl_new))
+    dkp_old = dlog_k_old - np.diff(np.log(pl_old))
+    stag_new = inf_new[1:] > 0.005
+    stag_old = inf_old[1:] > 0.005
+    corr_new = m_new.history[-1]["published"]["plant_growth_correlation"]
+    corr_old = m_old.history[-1]["published"]["plant_growth_correlation"]
+    assert stag_new.any() and dlog_k_new[stag_new].mean() < -0.05 and dlog_k_old[stag_old].mean() > 0.0
+    assert dkp_new[stag_new].mean() < dkp_old[stag_old].mean() - 0.10
+    assert corr_new < -0.50 and corr_new < corr_old - 0.50
+
+    print(f"77. Stagflation capitalization risk: 6y 10% inflation drops real K/P {kp0:,.0f}->{kp6:,.0f} and dk "
+          f"{dk0:.2f}->{dk6:.2f} then unwinds mark {mark_peak[0]:.2f}->1.00, lifts policy rate to "
+          f"{rp_on['published']['policy_rate']:.2%}, holds stagflation bailout relief at 0.0 while paying "
+          f"{rr['published']['bailout_paid']:.2%} distress rescue, keeps pure-inflation hype at 1.000 (vs "
+          f"{mh_off.L.h[0]:.3f} nominal), and turns BASIC+plant Figure 10.4 correlation {corr_old:+.2f}->{corr_new:+.2f}.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -6843,4 +6991,5 @@ if __name__ == "__main__":
     check_deflation_and_boundary_lending()
     check_debt_tax_rules()
     check_slump_interventions_and_law_erosion()
-    print("All seventy-six checks passed.")
+    check_stagflation_capitalization_risk()
+    print("All seventy-seven checks passed.")

@@ -23,11 +23,15 @@ comes from inside the model. Other rules produce the tie, the crisis and the res
      Municipalities", GGD-84-34, 1984). For Continental Illinois the reason was "systemic risk":
      "almost 2,300" banks had funds in it, 66 of them more than all their own capital (FDIC,
      History of the Eighties, chapter 7). No firm is tied to government by its rank.
-  2. The crisis. The level of crisis in a year is the largest of three numbers, each between
-     0 and 1:
-       - unemployment above its usual level, where 5 points above counts as a complete crisis
-       - the intensity of stagflation (rising prices with falling output)
+  2. The crisis. For guarantees that compress risk across dominant capital (part 5), the level of
+     crisis in a year is the larger of two numbers, each between 0 and 1:
+       - unemployment above its usual level (where 5 points above counts as 1), damped down to 0
+         as concerted inflation (`inflation_push`) reaches 5 per cent, because under stagflation
+         policy tightens into the slowdown rather than guaranteeing valuations (`bailout_in_stagflation`
+         False by default)
        - the level of systemic fear, if the eruptions module is on
+     For cash rescues of distressed firms that suffer operating or loan losses (part 5c, such as
+     Lockheed in 1971 or Chrysler in 1979), unemployment slack counts without the inflation damping.
   3. Popular resistance. Government agencies protect dominant capital less when popular
      resistance is high. The module multiplies the protection by 1 minus the level of
      popular resistance.
@@ -213,10 +217,11 @@ class RiskShaping:
     }
 
     def __init__(self, routine=0.05, bailout=0.5, anger=1.0, usual_unemployment=0.05,
-                 crisis_span=0.05, top=100, rescue_part=0.80):
+                 crisis_span=0.05, top=100, rescue_part=0.80, bailout_in_stagflation=False):
         self.routine = routine     # yearly part of a dominant firm's risk above 1 that routine protection removes, at a complete tie and with no resistance (this model's own choice)
         self.bailout = bailout     # further yearly part removed in a complete crisis, at a complete tie and with no resistance (this model's own choice)
         self.rescue_part = rescue_part   # share of a tied firm's crisis cash shortfall covered by deficit-financed government rescue at full crisis and full tie (Curry and Shibut 2000, Table 4: 0.80; 0 switches paid rescues off)
+        self.bailout_in_stagflation = bailout_in_stagflation   # False (default): stagflation tightens policy rather than triggering risk-compressing bailouts (chapter 16); True restores the older stagflation_intensity trigger
         self.anger = anger         # rise in popular resistance per unit fall in the logarithm of dominant capital's risk that bailouts bring (this model's own choice)
         self.usual_unemployment = usual_unemployment   # unemployment that counts as no crisis; the same setting as in the resistance module (this model's own choice)
         self.crisis_span = crisis_span   # points of unemployment above the usual level that count as a complete crisis; the same figure as in the version of module 15 that waits for a consensus (this model's own choice)
@@ -255,8 +260,14 @@ class RiskShaping:
         tie = float((Kpos * tie_firm).sum() / Kpos.sum()) if Kpos.sum() > 0 else 0.0
         # part 2: the crises that the model itself produces
         slack = (A["unemployment"] - self.usual_unemployment) / self.crisis_span
-        crisis = float(np.clip(max(slack, A.get("stagflation_intensity", 0.0),
-                                   A.get("systemic_fear", 0.0)), 0.0, 1.0))
+        if self.bailout_in_stagflation:
+            crisis = float(np.clip(max(slack, A.get("stagflation_intensity", 0.0),
+                                       A.get("systemic_fear", 0.0)), 0.0, 1.0))
+            distress_crisis = crisis
+        else:
+            inf_restraint = float(np.clip(1.0 - A.get("inflation_push", 0.0) / 0.05, 0.0, 1.0))
+            crisis = float(np.clip(max(slack * inf_restraint, A.get("systemic_fear", 0.0)), 0.0, 1.0))
+            distress_crisis = float(np.clip(max(slack, A.get("systemic_fear", 0.0)), 0.0, 1.0))
         # part 3: popular resistance limits what government agencies can grant
         allowed = 1.0 - min(1.0, max(0.0, A.get("resistance", 0.0)))
 
@@ -280,13 +291,13 @@ class RiskShaping:
         payout_total = 0.0
         payout = None
         income = float(L.earnings().sum()) + L.wage_bill()
-        if self.rescue_part > 0 and crisis > 0 and count > 0:
+        if self.rescue_part > 0 and distress_crisis > 0 and count > 0:
             pre_transfer = L.n * (L.shared["wage"] * L.markup() + L.other_income(only_outside_wages=True))
             interest_owed = L.extra.get(INTEREST, 0.0)
             op_shortfall = np.maximum(0.0, interest_owed - pre_transfer)
             loan_losses = L.extra.get(LENDER_LOST, 0.0) + L.extra.get(HOUSEHOLD_LOSS, 0.0)
             distress = np.where(L.n > 0, op_shortfall + loan_losses, 0.0)
-            rescue_share = np.minimum(1.0, self.rescue_part * crisis * tie_firm * allowed * backed)
+            rescue_share = np.minimum(1.0, self.rescue_part * distress_crisis * tie_firm * allowed * backed)
             payout = rescue_share * distress
             payout_total = float(payout.sum())
 

@@ -28,9 +28,12 @@ short sale.
 THE RULE IN PLAIN WORDS
 
   1. Revealed error. For each firm the module remembers the earnings per employee of a year
-     ago. A firm's revealed hype is last year's multiple, times the earnings per employee of
-     a year ago, divided by the earnings per employee now. The revealed hype of the whole
-     economy is the same ratio for all firms taken together.
+     ago, measured in wage units (`real_surprise`, on by default, as in the power index of
+     Bichler and Nitzan 2016) so that pure nominal wage-price inflation is not mistaken for a
+     redistributive surprise. A firm's revealed hype is last year's multiple, times the
+     wage-unit earnings per employee of a year ago, divided by the wage-unit earnings per
+     employee now. The revealed hype of the whole economy is the same ratio for all firms
+     taken together.
   2. Forecasters follow each other. Each year all forecasters revise all multiples by one
      common amount. That amount removes a fixed part of the error that the arrived earnings
      revealed for all firms together. The forecasters correct only part of the error, and a
@@ -286,7 +289,7 @@ class Hype:
     }
 
     def __init__(self, herd=0.5, own=0.2, trade=1.0, bound=0.10, lever=1.0, goodwill=0.5,
-                 takeover=1.0, top=100):
+                 takeover=1.0, top=100, real_surprise=True):
         self.herd = herd           # part of the common revealed error that all forecasters remove from every multiple each year (this model's own choice; "painfully lethargic")
         self.own = own             # part of a firm's own revealed error, beyond the common one, that the module removes each year (this model's own choice; forecasters attend to each other more than to the facts)
         self.trade = trade         # part of a firm that insiders buy in a year for each unit by which the logarithm of its revealed hype is below zero, and sell for each unit above (this model's own choice)
@@ -295,6 +298,7 @@ class Hype:
         self.goodwill = goodwill   # push on the multiples of dominant capital per unit of employees it bought last year, as a part of its own (this model's own choice)
         self.takeover = takeover   # per cent change in what buyers seek for each per cent by which the hype of dominant capital exceeds the hype of all firms (this model's own choice)
         self.top = top             # for the readouts of the 100 largest firms only
+        self.real_surprise = real_surprise   # True (default): measure earnings per employee in wage units (Bichler and Nitzan 2016) so general wage-price inflation does not mimic an earnings surprise; False uses nominal epe
         self.passed = 0.0          # running sum of the yearly parts of all capitalization that passed from outsiders to insiders
         self.passed_dominant = 0.0  # the same, with each year measured against the capitalization of dominant capital
         self.talk_insiders = 0.0   # running sum of the insiders' part of the change in capitalization that their talk brought
@@ -335,17 +339,19 @@ class Hype:
         dominant = acts_in_concert(L)        # the firms whose shares insiders trade: members of a body of their industry
 
         # part 1: what was expected a year ago over what arrived (a firm on the core's zero-earnings rounding allowance had no earnings)
+        unit = float(L.shared["wage"]) if self.real_surprise and L.shared.get("wage", 0.0) > 0 else 1.0
+        e_unit = e / unit
         settled = sum((L.components[k] for k, c in L.info.items() if c.settled), np.zeros(len(L)))
         earning = e > 10.0 * ROUNDING * np.maximum(e - settled, L.p)
         known = (seen > 0) & earning
-        revealed = np.where(known, h * np.where(known, seen, 1.0) / np.where(known, e, 1.0), 1.0)
+        revealed = np.where(known, h * np.where(known, seen, 1.0) / np.where(known, e_unit, 1.0), 1.0)
         if L.allow_losses:
-            expected = E * revealed if earning.all() else np.where(seen > 0, n * h * np.where(seen > 0, seen, 1.0), np.maximum(E, 0.0))
+            expected = E * revealed if earning.all() else np.where(seen > 0, n * h * unit * np.where(seen > 0, seen, 1.0), np.maximum(E, 0.0))
             e_tot = float(E[earning].sum()) if not earning.all() and earning.any() else float(E.sum())
             exp_tot = float(expected[earning].sum()) if not earning.all() and earning.any() else float(expected.sum())
             herd_revealed = exp_tot / e_tot if e_tot > 0 and exp_tot > 0 else 1.0
         else:
-            expected = E * revealed if earning.all() else np.where(seen > 0, n * h * np.where(seen > 0, seen, 1.0), E)
+            expected = E * revealed if earning.all() else np.where(seen > 0, n * h * unit * np.where(seen > 0, seen, 1.0), E)
             herd_revealed = float(expected.sum() / E.sum())
         err, herd_err = np.log(revealed), np.log(herd_revealed)
 
@@ -396,7 +402,7 @@ class Hype:
         hype_dominant = float((E * h * conc).sum() / (E * conc).sum()) if (E * conc).sum() > 0 else 1.0
         hype_average = float((E * h).sum() / E.sum())
         changes = [Scale("hype", factor, self.name),
-                   Scale(SEEN, np.where(earning, e, -1.0) / seen, self.name),   # remember this year's earnings per employee
+                   Scale(SEEN, np.where(earning, e_unit, -1.0) / seen, self.name),   # remember this year's wage-unit earnings per employee
                    Scale(BOOK, (1.0 + position) / (1.0 + held), self.name)]
 
         # part 9: with the owners module on, that module moves the shares and books the money, the next year

@@ -16,14 +16,15 @@ the change of policy (part 2).
      is above a set level, government agencies start a policy of leaning against the
      growth of employment. They never give it up. The strength of the policy grows in equal yearly steps
      and is complete after 20 years.
-  3. The rate follows employment. Each year the module takes the yearly growth of
-     employment averaged over 10 years, as that average stood 5 years earlier. It subtracts
-     the growth of the working population. The normal rate of return is the starting rate
-     plus that difference, times a setting called the slope, times the strength of the
-     policy. The slope says how many points the rate moves for each point of employment
-     growth. So slower growth of employment leads, 5 years later, to a lower normal rate of
-     return, and faster growth to a higher one. The rate stays between a lowest and a
-     highest level.
+  3. The rate follows employment and inflation. Each year the module takes the yearly growth of
+     employment averaged over 10 years, as that average stood 5 years earlier, and subtracts
+     the growth of the working population. It also takes the yearly rise in the average price of
+     all firms over the last `inflation_window` (5) years. The normal rate of return is the
+     starting rate plus the employment difference times `slope`, plus the trailing inflation rate
+     times `inflation_slope` (0.74), both multiplied by the strength of the policy. So slower
+     growth of employment leads, 5 years later, to a lower normal rate of return, while sustained
+     inflation pushes the rate up and disinflation brings it back down. The rate stays between a
+     lowest and a highest level.
   4. The rate changes hiring. The sabotage module has a markup at which small firms neither
      grow nor cut back. This module publishes a number that multiplies that markup. The
      number is 1 at the starting rate. If the rate is above the starting rate by some
@@ -130,9 +131,6 @@ The literature gives a correlation and a lead of 5 years. It gives no rule and n
 
 WHAT IS MISSING
 
-  - Inflation does not move the rate here. Chapter 16 says that the normal rate of return is
-    among the things "affected by inflation", and the high yields of the 1970s and 1980s
-    came with inflation.
   - The module has one rate. Chapter 13 says that each type of instrument had "its own
     'benchmark' and 'normal rate of return'".
   - The bond market does not appear as a set of holders who push the rate. The rule states
@@ -144,6 +142,24 @@ WHAT IS MISSING
   - Module 2 (debt) works out the government's debt as a fixed interest payment divided by
     the normal rate of return. So a lower rate makes that debt larger without changing the
     interest paid on it.
+
+INFLATION AND THE BENCHMARK YIELD (settings inflation_slope, inflation_window)
+
+  - Chapter 16, "Capitalization risk": "hype, risk and the normal rate of return. These
+    particles are also affected by inflation - though sometimes in ways that dominant capital
+    doesn't find attractive."
+  - Chapter 16, "Policy autonomy and the capitalist creorder": when the economy turns
+    stagflationary, "Policy is 'tightened', presumably in order to rein in inflation; but the
+    consequence tends to be the exact opposite: the pace of growth slows, heightening the
+    crisis that dominant capital needs in order to keep inflation going."
+  - Empirical relation in US data (`sources/bn_archives/papers/us_policy_episodes/GS10.csv`,
+    `CPIAUCNS.csv` and `sources/bn_archives/casp_model_2016.xlsx`, 1955 to 2015, n = 61):
+    regressing the ten-year Treasury yield (`GS10`) jointly on the 5-year-lagged 10-year
+    employment growth rate (Figure 12 of the 2016 paper) and trailing 5-year consumer price
+    inflation (`inflation_window = 5`) raises R^2 from 0.60 to 0.81 and gives an inflation
+    slope of `0.74` (t = 7.8; univariate slope 1.02, r = +0.87, matching the rise of `GS10`
+    from 4.28 per cent in 1965 to 13.91 per cent in 1981 and its fall to 5.64 per cent in
+    1999). Setting `inflation_slope = 0.0` switches the inflation response off.
 """
 import numpy as np
 from core import Set, Publish, top_positions
@@ -164,7 +180,8 @@ class PolicyRate:
     }
 
     def __init__(self, slope=1.0, lag=5, window=10, established_at=0.3, materialize=20,
-                 hiring=0.25, lowest=0.01, highest=0.20, top=100):
+                 hiring=0.25, lowest=0.01, highest=0.20, top=100,
+                 inflation_slope=0.74, inflation_window=5):
         self.slope = slope                    # points of the normal rate of return per point of employment growth. A plain setting with no source: the 2016 paper gives the direction and no size. The default of 1 is the simplest value and comes from no data
         self.lag = lag                        # years by which the rate follows employment growth (2016 paper, Figure 12: five)
         self.window = window                  # years over which employment growth is averaged. This model's own choice: Figure 12 of the 2016 paper uses yearly growth, and only its Figure 11, against the power index, averages it over ten years
@@ -174,11 +191,15 @@ class PolicyRate:
         self.lowest = lowest                  # the normal rate of return cannot fall below this (a plain setting with no source)
         self.highest = highest                # the normal rate of return cannot rise above this (a plain setting with no source)
         self.top = top
+        self.inflation_slope = inflation_slope    # points of the normal rate of return per point of trailing price inflation once policy is active (US GS10 on lagged employment growth and 5-year CPI inflation, 1955-2015: 0.74; 0 switches off)
+        self.inflation_window = inflation_window  # years over which yearly price inflation is averaged (5; matches the multi-year persistence of bond inflation expectations in 1965-1984)
         self.customary = None                 # the starting rate: the rate in the list of firms at the start of the run
         self.force = 0.0                      # strength of the policy: 0 before the change of policy, 1 when the policy is complete
         self.established = False
         self.last_employment = None
+        self.last_price = None
         self.growth = []                      # yearly growth of employment, oldest first
+        self.inflations = []                  # yearly rise in the average price of all firms, oldest first
 
     def power_index(self, L, nrr):
         K = L.cap() * L.shared["nrr"] / nrr
@@ -199,17 +220,28 @@ class PolicyRate:
         self.last_employment = employment
         self.growth = self.growth[-(self.lag + self.window):]
 
+        if self.inflation_slope != 0.0:
+            price = float((L.p * L.n).sum() / employment) if employment > 0 else 1.0
+            if self.last_price is not None and self.last_price > 0:
+                self.inflations.append(price / self.last_price - 1.0)
+                self.inflations = self.inflations[-self.inflation_window:]
+            self.last_price = price
+            inf_avg = float(np.mean(self.inflations)) if self.inflations else 0.0
+        else:
+            inf_avg = 0.0
+
         # part 2: the change of policy, brought about by popular resistance
         if not self.established and A["resistance"] > self.established_at:
             self.established = True
         if self.established:
             self.force = min(1.0, self.force + 1.0 / self.materialize)
 
-        # part 3: the rate follows the growth of employment of five years earlier
+        # part 3: the rate follows the growth of employment of five years earlier and trailing price inflation
         usual = L.shared["hiring_growth"]
         past = self.growth[:-self.lag] if self.lag else self.growth
         lagged = float(np.mean(past)) if past else usual
-        rate = float(np.clip(self.customary + self.slope * self.force * (lagged - usual),
+        rate = float(np.clip(self.customary + self.slope * self.force * (lagged - usual)
+                             + self.inflation_slope * self.force * inf_avg,
                              self.lowest, self.highest))
 
         # part 4: activity is conditional on earning the normal rate of return
