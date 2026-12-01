@@ -42,7 +42,9 @@ units of the yearly wage.
      each firm. Each year each firm has a chance of a disaster in proportion to its own
      stock. No date is entered and no event comes from outside: the chance is produced by
      what the firm itself has shifted. A disaster puts the firm's whole burden on later
-     years back on its books, multiplies its risk by a factor, and empties its stock. The
+     years back on its books, raises its risk in proportion to the built-up stock released
+     against its earnings (`by_stock` on, using the same `return_risk` sensitivity as part 5;
+     with `by_stock` off, multiplies risk by `strike_risk`), and empties its stock. The
      emptied stock falls on the communities in that year.
   7. Risk fades. The rise in risk that this module has given a firm fades by a part each
      year. The module keeps a mark on each firm so that it takes back only what it gave.
@@ -137,8 +139,10 @@ these statements into numbers is this model's own choice:
   - The rate of return, its doubling for the most powerful firms, and the rise in risk for
     each unit of earnings lost.
   - The chance of a disaster, its form, and the rule that the stock falls on communities.
-  - The factor of 1.8 on risk. It makes the capitalization of a struck firm fall to about
-    0.55 of its level, which is Cochrane's "just over half" for BP. One case is not a rate.
+  - Sizing the risk rise of a disaster from the firm's own accumulated stock of unbooked
+    burdens over its earnings (`by_stock` on, with `return_risk`), rather than copying the
+    0.55 trough of one company (`strike_risk` defaults to a neutral unsourced 2.0 when
+    `by_stock` is off).
   - The fading of the added risk, and the rate of the grievance.
   - In a merger the buyer keeps its own burden for each employee, as if it carried its own
     practice into what it bought. A new firm starts with nothing off the books.
@@ -196,17 +200,18 @@ class Externalisation:
 
     def __init__(self, attempt=0.0015, ceiling=0.015, open_to_all=0.3, labour_helpless_at=0.10,
                  return_rate=0.2, focus=1.0, return_risk=1.0, hazard=0.05, largest_chance=0.05,
-                 strike_risk=1.8, calm=0.2, deepest_cut=0.5, grievance=0.3, top=100):
+                 strike_risk=2.0, calm=0.2, deepest_cut=0.5, grievance=0.3, top=100, by_stock=True):
         self.attempt = attempt                  # burden a firm with full power shifts onto a fully weak bearer in a year, per employee, as a part of the wage; no source
         self.ceiling = ceiling                  # the largest burden per employee that one bearer can be made to carry, as a part of the wage; no source
         self.open_to_all = open_to_all          # part of the power to shift that every firm has whatever its size (chapter 16: benefits "spill over to other firms"); the number has no source
         self.labour_helpless_at = labour_helpless_at   # unemployment at which employees cannot refuse a burden at all; no source
         self.return_rate = return_rate          # part of the burdens on employees and communities that returns to the books in a year at full popular resistance, for a firm without power; no source
         self.focus = focus                      # how much more is returned from a firm with full power (1 doubles it); the direction is from Monaghan and Cochrane on Nike, the number has no source
-        self.return_risk = return_risk          # rise in a firm's risk per unit of the part of its earnings that a return takes away; no source
+        self.return_risk = return_risk          # rise in a firm's risk per unit of the part of its earnings that a return or released disaster stock takes away; no source
         self.hazard = hazard                    # yearly chance of a disaster per unit of a firm's built-up burden on later years (in years of the wage per employee); no source
         self.largest_chance = largest_chance    # the yearly chance of a disaster never exceeds this; no source
-        self.strike_risk = strike_risk          # a disaster multiplies the firm's risk by this; 1.8 lowers capitalization to about 0.55, after Cochrane (2020): BP fell to "just over half its pre-disaster value"; the value is this model's own choice: it copies the lowest point of one company after one disaster, and the literature gives no general figure
+        self.strike_risk = strike_risk          # fixed risk multiplier when by_stock is False (no source; 2.0 is a neutral doubling)
+        self.by_stock = by_stock                # True: disaster risk rise scales with the firm's released stock of burdens over earnings (`1 + return_risk * released * wage / max(e_ref, 0.05 * wage)`); False: fixed strike_risk multiplier
         self.calm = calm                        # part of the risk added by this module that fades each year; Cochrane (2020) reports a partial recovery within weeks, the number has no source
         self.deepest_cut = deepest_cut          # the largest part of a firm's earnings per employee that returns can take away in one year; this model's own choice, which keeps earnings positive
         self.grievance = grievance              # rise in popular resistance per unit of burden borne by employees and communities, per member of the working population, in units of the wage; no source
@@ -281,7 +286,9 @@ class Externalisation:
         e_ref = L.expected_epe() if L.allow_losses else e
         new_mark = 1.0 + (mark - 1.0) * (1.0 - self.calm)
         new_mark = new_mark * (1.0 + self.return_risk * np.minimum(loss_people / np.maximum(e_ref, 1e-300), self.deepest_cut))
-        new_mark = np.where(struck, new_mark * self.strike_risk, new_mark)
+        disaster_mult = (1.0 + self.return_risk * released * wage / np.maximum(e_ref, 0.05 * wage)
+                         if self.by_stock else self.strike_risk)
+        new_mark = np.where(struck, new_mark * disaster_mult, new_mark)
 
         changes = [SetComponent(INCOME, income, self.name),
                    Transfer(BORNE, payer=WAGE_EARNERS, receiver=n * paid, source=self.name,

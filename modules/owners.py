@@ -63,6 +63,12 @@ moves money into and out of the funds, and shares between the funds and the dire
      it holds. The model does not build their voting. Pensions are deferred pay, held for use.
  11. The module traces each firm's capitalization and earnings to its direct owners or to the
      funds, and from there to two groups of households, the richest 1 per cent and everyone else.
+     With `from_hierarchy` on and the hierarchy module active, the richest 1 per cent's share of
+     pension funds and accounts comes from `hierarchy_top_percent_share` (pensions are deferred
+     pay), and its share of directly held stock and owners' funds comes from
+     `hierarchy_top_percent_ownership` (Fix's capitalist-income gradient applied to the hierarchy
+     of firms). When `from_hierarchy` is off or the hierarchy module is off, neutral unsourced
+     fallback shares (`rich_direct`, `rich_wage_funds`, `rich_profit_funds`) apply.
  12. It publishes the readouts listed in `figures`, measured at the start of the year.
 
 Ownership does not change what firms decide. This follows the literature (see chapter 13
@@ -187,6 +193,10 @@ source:
     beyond what they usually offer
   - the start part of the defined contribution accounts held by retired people
   - each fund's shares are the same part of every firm
+  - splitting household holdings between the richest 1 per cent and everyone else from the
+    hierarchy module's top-1% pay share (for pension funds) and top-1% ownership-income share
+    (for directly held stock and owners' funds), with neutral unsourced fallback shares when
+    `from_hierarchy` is off or the hierarchy module is off
   - insiders trade with the owners' funds only
 
 WHAT IS MISSING
@@ -249,7 +259,8 @@ class Owners:
     def __init__(self, sell_rate=0.05, control_block=0.10, db_in=0.0071, db_firms_part=0.970,
                  db_out=0.0168, dc_in=0.0368, dc_out=0.0390, dc_start_retired=None, of_in=0.265,
                  of_out=0.261, start_db=0.0172, start_dc=0.0328, start_of=0.2238, db_bonds=0.0162, dc_bonds=0.0102,
-                 db_access=(0.06, 0.13, 0.36), rich_direct=0.513, rich_wage_funds=0.153, rich_profit_funds=0.47, top=100):
+                 db_access=(0.06, 0.13, 0.36), rich_direct=0.50, rich_wage_funds=0.10, rich_profit_funds=0.50,
+                 top=100, from_hierarchy=True):
         self.db_access = db_access           # part of private workers with a defined benefit plan in establishments of under 100, 100 to 499 and 500 or more workers (BLS, March 2025)
         self.sell_rate = sell_rate           # part of their holding above the controlling block that direct owners of a listed firm offer each year
         self.control_block = control_block   # the block that direct owners never sell; 10 per cent is the upper figure Baines and Hager report from Zeitlin
@@ -265,13 +276,29 @@ class Owners:
         # held (Financial Accounts, end of 2019). Funds start with no money.
         self.start_parts = {DB: start_db, DC: start_dc, OF: start_of}
         self.start_bonds = {DB: db_bonds, DC: dc_bonds}
-        self.rich_direct = rich_direct              # part of directly held shares that the richest 1 per cent own (Hager 2013, Table 2, corporate stocks, 2010); holding it fixed is this model's own choice
-        self.rich_wage_funds = rich_wage_funds      # part of pension assets that the richest 1 per cent own (Hager 2013, Table 2, 2010)
-        self.rich_profit_funds = rich_profit_funds  # part of mutual fund assets that the richest 1 per cent own (Hager 2015, for 2010)
+        self.rich_direct = rich_direct              # fallback part of directly held shares owned by the richest 1 per cent when from_hierarchy is False or hierarchy is off (no source; 0.50 is a neutral fallback)
+        self.rich_wage_funds = rich_wage_funds      # fallback part of pension assets owned by the richest 1 per cent when from_hierarchy is False or hierarchy is off (no source; 0.10 is a neutral fallback)
+        self.rich_profit_funds = rich_profit_funds  # fallback part of owners' fund assets owned by the richest 1 per cent when from_hierarchy is False or hierarchy is off (no source; 0.50 is a neutral fallback)
+        self.from_hierarchy = from_hierarchy        # True: read the richest 1 per cent's shares from the hierarchy module's top-1% pay share (pension funds) and ownership-income share (direct stock and owners' funds)
         self.top = top
         self.mix = {f: 0.0 for f in FUNDS}   # each fund's part of the shares that funds hold
         self.dc_retired = 0.0                # the part of the accounts that belongs to retired people
         self.shift = 0.0                     # running sum of what insiders' trades moved into direct holdings
+
+    def rich_parts(self, L):
+        """Top 1 per cent shares of directly held stock, pension funds and owners' funds."""
+        if self.from_hierarchy:
+            fn = getattr(L, "_top_shares_fn", None)
+            if fn is not None:
+                pair = fn()
+                if pair is not None:
+                    r_pay, r_own = pair
+                    return r_own, r_pay, r_own
+            if "hierarchy_top_percent_share" in L.accounts and "hierarchy_top_percent_ownership" in L.accounts:
+                r_pay = float(L.accounts["hierarchy_top_percent_share"])
+                r_own = float(L.accounts["hierarchy_top_percent_ownership"])
+                return r_own, r_pay, r_own
+        return self.rich_direct, self.rich_wage_funds, self.rich_profit_funds
 
     def listed(self, L, K):
         """The listed firms: those whose shares are traded (LISTED). Every firm of the first year is listed, because the
@@ -292,7 +319,8 @@ class Owners:
         top = top_positions(K, np.arange(len(L)), self.top)
         through = 1.0 - d                                    # part of each firm held through funds
         wide = self.mix[DB] + self.mix[DC]
-        rich = d * self.rich_direct + through * (wide * self.rich_wage_funds + self.mix[OF] * self.rich_profit_funds)
+        r_direct, r_wage, r_profit = self.rich_parts(L)
+        rich = d * r_direct + through * (wide * r_wage + self.mix[OF] * r_profit)
         income = E.sum() + L.wage_bill()
         e_through = float((through * E).sum() / E.sum())
         return {"owners_indirect": float((through * K).sum() / K.sum()),

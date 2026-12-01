@@ -87,15 +87,21 @@ changes nothing, and every other figure of a run is the same with the module on 
                                      counted once
        hierarchy_ownership_share     part of employees' income that comes from ownership, by part 8
        hierarchy_ownership_top_percent  the same part for the best paid one per cent of employees
+       hierarchy_top_percent_ownership  part of all employees' ownership income (by part 8) that goes
+                                     to the best paid one per cent of employees
   8. Income from ownership. Fix proposes that the part of a person's income that comes from
      owning firms rises with their hierarchical power: 0.05 times its logarithm (his equation
-     3). The module applies this to every rank as a readout only. It treats a rank's pay as the
+     3). The module applies this to every rank. It treats a rank's pay as the
      income that does not come from ownership, so a person whose part from ownership is k has
-     an income of pay / (1 - k). This part pays nothing. The readout can be compared with
-     the capitalist share of income that the model's owners receive.
+     an income of pay / (1 - k). This part pays nothing directly to ranks, and its overall share
+     can be compared with the capitalist share of income that the model's owners receive. When
+     `from_hierarchy` is on in `public_debt` or `owners`, those modules read
+     `hierarchy_top_percent_share` and `hierarchy_top_percent_ownership` to split household
+     pension and property holdings between the richest 1 per cent and other households from the
+     hierarchy of firms rather than from a fixed historical year.
 
-No other module reads these numbers. A firm's own pay changes its price and the wage bill.
-It changes no firm's earnings or capitalization directly.
+A firm's own pay changes its price and the wage bill. It changes no firm's earnings or
+capitalization directly.
 
 WHAT IT IS BASED ON
 
@@ -208,10 +214,11 @@ parameter is fixed, so the module cannot show what Fix calls
 hierarchical redistribution, in which that parameter rose in the United States after 1980
 together with the capitalist share of income. Tying the parameter to the markup or to the
 capitalist share would be a rule that Fix does not give. Income from ownership by
-hierarchical power (part 8) is a readout: the earnings of a firm are not handed to its top
-ranks, and owners stay one party. Government agencies and unincorporated
-businesses are not in the list of firms, so their hierarchies are not counted. Nothing in the model
-reads the readouts, so resistance does not respond to the pay of the top rank.
+hierarchical power (part 8) does not hand a firm's earnings to its top
+ranks, and owners stay one party, though `public_debt` and `owners` can read the top 1 per cent's
+shares of pay and ownership income to split household holdings. Government agencies and unincorporated
+businesses are not in the list of firms, so their hierarchies are not counted. Resistance does not
+respond to the pay of the top rank.
 """
 import numpy as np
 from core import Publish, SetComponent, top_positions
@@ -224,7 +231,8 @@ PAY = "own pay"
 class Hierarchy:
     name = "hierarchy"
     reads = ()                    # it also reads labour_organisation_by_industry when the labour module runs
-    supplies = ("hierarchy_ownership_share", "hierarchy_ownership_top_percent", "hierarchy_base_pay_gini",
+    supplies = ("hierarchy_ownership_share", "hierarchy_ownership_top_percent", "hierarchy_top_percent_ownership",
+                "hierarchy_base_pay_gini",
                 "hierarchy_ranks_average", "hierarchy_ranks_dominant", "hierarchy_ranks_most",
                 "hierarchy_top_pay_median", "hierarchy_top_pay_99", "hierarchy_top_pay_dominant",
                 "hierarchy_top_pay_highest", "hierarchy_power_dominant", "hierarchy_top_percent_share",
@@ -247,6 +255,7 @@ class Hierarchy:
         "hierarchy_pay_dominant": ("Pay in the top 100", "times", "Average pay in the top 100 firms divided by the average pay of all employees of firms."),
         "hierarchy_ownership_share": ("Income from ownership, by Fix's gradient", "share", "Part of employees' income that would come from ownership if it rose with hierarchical power as Fix finds. Not paid: a readout."),
         "hierarchy_ownership_top_percent": ("Income from ownership of the best paid 1%, by Fix's gradient", "share", "The same part for the best paid 1% of employees."),
+        "hierarchy_top_percent_ownership": ("Ownership income to the best paid 1%, by Fix's gradient", "share", "Part of all ownership income (by Fix's gradient) that goes to the best paid 1% of employees."),
         "hierarchy_base_pay_gini": ("Gini index of bottom-rank pay between firms", "index", "Each firm counted once. 0 is the same pay in every firm. Fix (2018) fits about 0.35 on US listed firms."),
     }
 
@@ -409,6 +418,11 @@ class Hierarchy:
             whole = weight * x / (1.0 - kk)
             return float((whole * kk).sum() / whole.sum())
 
+        kk_all = np.minimum(k_, 0.999)
+        own_all = float((w * x * kk_all / (1.0 - kk_all)).sum())
+        own_top = float((inside * x * kk_all / (1.0 - kk_all)).sum())
+        top_own_share = own_top / own_all if own_all > 0 else 0.0
+
         # the Gini index of bottom-rank pay between firms, each firm counted once
         b = np.sort(base_pay)
         base_gini = float(1.0 - 2.0 * (np.cumsum(b) - 0.5 * b).sum() / (b.size * b.sum())) if b.sum() > 0 else 0.0
@@ -416,6 +430,7 @@ class Hierarchy:
         return {"hierarchy_pay_large_small": gap, "hierarchy_pay_dominant": top100,
                 "hierarchy_ownership_share": from_ownership(w),
                 "hierarchy_ownership_top_percent": from_ownership(inside),
+                "hierarchy_top_percent_ownership": top_own_share,
                 "hierarchy_base_pay_gini": base_gini,
                 "hierarchy_ranks_average": float((ranks * n).sum() / n.sum()),
                 "hierarchy_ranks_dominant": float(ranks[dominant].mean()),
@@ -430,11 +445,21 @@ class Hierarchy:
                 "hierarchy_gini": float(gini),
                 "hierarchy_tail_exponent": float(1.0 + inside.sum() / logs) if logs > 0 else float("nan")}   # Fix, equation 5
 
+    def top_shares(self, L):
+        """Start-of-step top 1 per cent shares of employee pay and of Fix-gradient ownership income,
+        for modules (`public_debt`, `owners`) that split household holdings without module-order dependence."""
+        if len(L) == 0 or L.n.sum() <= 0:
+            return None
+        m = self.measure(L)
+        return m["hierarchy_top_percent_share"], m["hierarchy_top_percent_ownership"]
+
     # ------------------------------------------------------------------ start and yearly step
 
     def register(self, L):
-        # Registered before any module starts, so that every module's first reading of prices and of
-        # the wage bill includes each firm's own pay. A new firm pays the wage until the next year.
+        # Registered before any module starts, so that every module's first reading of prices, of the
+        # wage bill, and of the top 1 per cent's shares is identical regardless of module order.
+        # A new firm pays the wage until the next year.
+        L._top_shares_fn = lambda L=L: self.top_shares(L)
         if self.own_pay:
             L.add_component(PAY, self.name, kind="cost", values=self.extra_pay(L), wages=True)
             L._own_pay_fn = lambda L=L: 1.0 + self.extra_pay(L)

@@ -12,8 +12,10 @@ rules produce the crisis, the concentration and the resistance.
   1. The interest. Each holder is paid the normal rate of return on what it holds at the start
      of the year. All holdings together are the government debt that module 2 publishes.
   2. Three groups of holders. In the first year:
-       - the firms in the list hold 52 per cent of the debt
-       - households hold 31 per cent directly
+       - the firms in the list hold `firms_part` of the debt (50 per cent by default)
+       - households hold `household_part` directly (40 per cent by default), split between the
+         richest 1 per cent and other households from the hierarchy module's ownership-income
+         gradient (`from_hierarchy` on, or `rich_households` when off)
        - government agencies and holders abroad hold the rest, and the module does not follow
          what they receive
      The module gives households and the others their parts of the first year's debt before
@@ -40,14 +42,15 @@ rules produce the crisis, the concentration and the resistance.
      are below 0 (because it paid other modules more than it now earns) pays none. A firm
      whose capitalization is below 0 holds no debt.
   6. The tax advantage. A firm pays a lower rate as far as it acts with others to press the
-     state. Its rate, as a part of the rate in law, is 1 minus its concert (core.concert_of: the
-     part of its industry with which it sets its price, from the bodies firms join and pay for,
-     whose lobbying is one thing they do). The advantage shrinks when popular resistance is
-     high. Wage earners and the other firms make up what such firms do not pay. Hager and Baines
-     (2020) find US listed firms in the largest tenth by revenue paying 0.70 of the federal rate
-     of the rest in 2010 to 2018, and leave the cause open; a study they cite finds that "firms
-     spending more on lobbying face a lower worldwide ETR in the following year". The figure
-     0.70 is a result to compare, not an input. No firm pays less because of its rank.
+     state. Its rate, as a part of the rate in law, is 1 minus `tax_advantage` times its concert
+     (core.concert_of: the part of its industry with which it sets its price, from the bodies
+     firms join and pay for, whose lobbying is one thing they do). The advantage shrinks when
+     popular resistance is high. Wage earners and the other firms make up what such firms do not
+     pay. Hager and Baines (2020) find US listed firms in the largest tenth by revenue paying
+     0.70 of the federal rate of the rest in 2010 to 2018, and leave the cause open; a study
+     they cite finds that "firms spending more on lobbying face a lower worldwide ETR in the
+     following year". The figure 0.70 is a result to compare, not an input. No firm pays less
+     because of its rank.
   7. The payments. The module proposes 6 transfers. The core, the part of the code in
      core.py that keeps the list of firms and does the bookkeeping, settles them (see "The
      record of transfers" in modules.md). Two are the tax:
@@ -115,7 +118,7 @@ WHAT IT IS BASED ON
     overwhelmingly large corporations at the top of the business hierarchy that have enjoyed
     the current 'flight to safety'". Part 4 is based on this. In the 1950s "US households
     owned on average 31 percent of the US public debt, US businesses 52 percent and the rest
-    of the world only three percent". Part 2 uses these figures. "Corporate income taxes make
+    of the world only three percent" (figures for comparison, not fixed inputs). "Corporate income taxes make
     up only 10 percent of total US federal revenues", and the largest 2,500 corporations paid
     68 per cent of them. Their effective tax rate was 45 per cent in 1956-61 and 22 to 23 per
     cent afterwards. Hager takes from Wolfgang Streeck that tax stagnation is due to "the
@@ -137,26 +140,26 @@ WHAT IT IS BASED ON
 RULES MADE FOR THIS MODEL
 
 The literature measures who holds the public debt and what large owners pay in tax at certain
-dates. It gives no rule that moves either. Four numbers come from figures in the literature:
-  - the firms' part of the debt (52 per cent, for the 1950s)
-  - the households' part (31 per cent, for the 1950s)
-  - the richest 1 per cent's part of household holdings (42 per cent, for 2010)
-  - the weight of 1.83 in a complete crisis, which turns a part of 77 per cent into a part
-    of 86 per cent
-These are this model's own choices:
-  - Giving the first three to the first year's debt, and none of them to later loans.
-    Hager shows that they moved.
-  - Applying the weight of 2006-10 to every crisis, and measuring crisis by unemployment.
-  - The form of part 6. The literature says that the tax rate of large corporations falls
-    as their power rises, and gives no formula. With the setting of 1.0, a top 100 that
-    holds a third of all capitalization pays about two thirds of the rate of others. This
-    is near 28 against 41.
-  - Letting popular resistance shrink the advantage.
-  - Paying all interest from the taxes of the same year.
-  - Taxing earnings before public-debt income is added.
-  - Using the 100 largest firms where Hager uses the 2,500 largest corporations.
-  - Counting the households outside the richest 1 per cent as wage earners.
-  - Applying the enacted rate to each firm's pre-tax earnings of the year after the year's
+dates. It gives no rule that moves either. These are this model's own choices, with no source
+for the five numeric settings below:
+  - the opening shares of the debt held by firms (`firms_part = 0.50`) and directly by
+    households (`household_part = 0.40`), leaving 0.10 to government agencies and holders
+    abroad; from the first year on, only firms lend and every holder is repaid in proportion
+    to what it holds
+  - splitting household holdings between the richest 1 per cent and other households from the
+    hierarchy module's ownership-income gradient (`from_hierarchy` on), with a neutral
+    unsourced fallback (`rich_households = 0.25`) when `from_hierarchy` is off or the hierarchy
+    module is off
+  - the neutral unsourced crisis weight `flight_weight = 2.0` when `by_holdings` is off, and
+    measuring crisis by unemployment
+  - the form and neutral unsourced slope `tax_advantage = 0.5` of part 6: the literature says
+    that the tax rate of large corporations falls as their power rises, and gives no formula
+  - letting popular resistance shrink the advantage
+  - paying all interest from the taxes of the same year
+  - taxing earnings before public-debt income is added
+  - using the 100 largest firms where Hager uses the 2,500 largest corporations
+  - counting the households outside the richest 1 per cent as wage earners
+  - applying the enacted rate to each firm's pre-tax earnings of the year after the year's
     changes in employees, markups and wages.
 
 WHAT IS MISSING
@@ -215,24 +218,39 @@ class PublicDebt:
         "public_debt_top_holders": ("Largest firms' part of firms' public debt", "share", "The part of the public debt held by firms that the largest 0.05 per cent of firms by capitalization hold. Hager counts 82 per cent for the largest corporations by assets in 2006 to 2010."),
     }
 
-    def __init__(self, firms_part=0.52, household_part=0.31, rich_households=0.42,
-                 flight_weight=1.83, usual_unemployment=0.05, crisis_span=0.05,
-                 tax_advantage=1.0, wage_tax=1.0, top=100, by_holdings=True, top_holders=0.0005):
+    def __init__(self, firms_part=0.50, household_part=0.40, rich_households=0.25,
+                 flight_weight=2.0, usual_unemployment=0.05, crisis_span=0.05,
+                 tax_advantage=0.5, wage_tax=1.0, top=100, by_holdings=True, top_holders=0.0005,
+                 from_hierarchy=True):
         self.by_holdings = by_holdings          # pay firms interest by the public debt each holds (the debt module's record); False: by capitalization, with the flight to safety
         self.top_holders = top_holders          # for a readout only: the part of all firms counted as the largest holders (Hager 2015, Table 1: 2,675 corporations, 0.05 per cent of all, in 2006 to 2010)
-        self.firms_part = firms_part          # part of the public debt held by the firms in the list (Hager 2015, note 1: US businesses in the 1950s); holding one decade's average fixed for the whole run is this model's own choice, and the same note gives 23 per cent for 2009 to 2014
-        self.household_part = household_part    # part held directly by households (Hager 2015, note 1, the 1950s); holding it fixed for the whole run is this model's own choice, and the note gives 9 per cent for 2009 to 2014
-        self.rich_households = rich_households  # part of household holdings that the richest 1 per cent own (Hager 2013, Table 2, for 2010); holding one year's figure fixed for the whole run is this model's own choice, and the table gives 24.6 per cent for 1962
-        self.flight_weight = flight_weight      # in a complete crisis a unit of capitalization of a firm acting with its whole industry holds this many times the debt of a firm alone (this model's own choice: Hager 2015 prints no such weight; this module works it out from his report that the largest 2,500 corporations held 77 per cent of the corporate share of the debt in 2006 and 86 per cent in 2010, which is one crisis and a different group from the 100 largest firms)
+        self.firms_part = firms_part            # opening part of the public debt held by the firms in the list (no source; 0.50 is a neutral opening split)
+        self.household_part = household_part    # opening part held directly by households (no source; 0.40 is a neutral opening split, leaving 0.10 to government agencies and holders abroad)
+        self.rich_households = rich_households  # fallback part of household holdings owned by the richest 1 per cent when from_hierarchy is False or hierarchy is off (no source; 0.25 is a neutral fallback)
+        self.from_hierarchy = from_hierarchy    # True: read the richest 1 per cent's share of household public-debt holdings from the hierarchy module's ownership-income gradient
+        self.flight_weight = flight_weight      # in a complete crisis (with by_holdings False) a unit of capitalization of a firm acting with its whole industry holds this many times the debt of a firm alone (no source; 2.0 is a neutral doubling)
         self.usual_unemployment = usual_unemployment   # unemployment at which there is no flight to safety
         self.crisis_span = crisis_span          # points of unemployment above the usual level that count as a complete crisis
-        self.tax_advantage = tax_advantage      # fall in a firm's tax rate, as a part of the rate in law, per unit of its concert (this model's own choice)
+        self.tax_advantage = tax_advantage      # fall in a firm's tax rate, as a part of the rate in law, per unit of its concert (no source; 0.5 is a neutral slope)
         self.wage_tax = wage_tax                # the rate on wages as a part of the rate on earnings; 1 means one rate on all income. 1: US federal taxes
                                                 # on labour income against those on capital income, 1951 to 2017, median of the yearly ratios (NIPA tables 1.12,
                                                 # 2.1 and 3.2, with personal income tax shared by income; average 0.94, range 0.45 to 1.47)
         self.top = top                          # for the readouts of the 100 largest firms only
         self.rate = None                        # the rate of tax on earnings for interest, set in law in the first year and then changed only when module 2 (debt) asks
         self.wage_rate = None                   # the rate on wages: wage_tax times the rate on earnings when set, then changed when module 2 (debt) asks
+
+    def rich_part(self, L):
+        """Part of household public-debt holdings owned by the richest 1 per cent: from the hierarchy
+        module's ownership-income gradient when `from_hierarchy` is on and `hierarchy` runs, else `rich_households`."""
+        if self.from_hierarchy:
+            fn = getattr(L, "_top_shares_fn", None)
+            if fn is not None:
+                pair = fn()
+                if pair is not None:
+                    return pair[1]
+            if "hierarchy_top_percent_ownership" in L.accounts:
+                return float(L.accounts["hierarchy_top_percent_ownership"])
+        return self.rich_households
 
     def start(self, L):
         # No firm, old or new, starts with public-debt income. The core sets this part of income each year
@@ -242,10 +260,11 @@ class PublicDebt:
         L.add_party(REST)
         if HELD in L.extra:
             # The debt module's record of holdings: households and the holders the module does not follow hold their
-            # parts of the first year's debt (Hager 2015, note 1), and firms keep the rest. From then on the core
-            # changes each holder's holdings by what it lends and is repaid, and this module pays interest by them.
-            L.hand_public_debt({WAGE_EARNERS: self.household_part * (1.0 - self.rich_households),
-                                RICH: self.household_part * self.rich_households,
+            # opening parts of the first year's debt, and firms keep the rest. From then on the core changes each
+            # holder's holdings by what it lends and is repaid, and this module pays interest by them.
+            rh = self.rich_part(L)
+            L.hand_public_debt({WAGE_EARNERS: self.household_part * (1.0 - rh),
+                                RICH: self.household_part * rh,
                                 REST: max(1.0 - self.firms_part - self.household_part, 0.0)})
         out = {key: 0.0 for key in self.supplies}
         out["public_debt_markup_part"] = np.ones(L.sector_of.size)
@@ -279,10 +298,11 @@ class PublicDebt:
             # any other party that holds part of the debt, such as a pension fund (owners module), is paid on it too
             to_other = {p: nrr * max(v, 0.0) for p, v in sorted(others.items()) if p not in (WAGE_EARNERS, RICH, REST) and v > 0}
         else:
+            rh = self.rich_part(L)
             whole = float(A["government_debt"]) * nrr
             of_firms = self.firms_part * whole
-            to_wages = self.household_part * (1.0 - self.rich_households) * whole
-            to_rich = self.household_part * self.rich_households * whole
+            to_wages = self.household_part * (1.0 - rh) * whole
+            to_rich = self.household_part * rh * whole
             to_rest = (1.0 - self.firms_part - self.household_part) * whole
             to_other = {}
         interest = of_firms + to_wages + to_rich + to_rest + sum(to_other.values())

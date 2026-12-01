@@ -72,14 +72,18 @@ RULE
      over the last ten years, between the yearly change of the logarithm of the price and the
      yearly change of the logarithm of the earnings. A reading near 1 means that capitalization
      followed current earnings. A reading near 0 means that it did not.
-  5. Fear passed to the hype module. The module publishes a number between 0 and 1 named "power_fear". The number is 0
-     when the power index is at or below its mean. It rises in a straight line with the distance
-     of part 2 and is 1 at the ceiling. The hype module multiplies every change that the year
+  5. Fear passed to the hype module. The module publishes a number between 0 and 1 named "power_fear".
+     With `by_ceiling` off (the default), the number is 0 when the power index is at or below its
+     mean, and `(index - mean) / index` (`1 - mean / index`, naturally in `[0, 1)`) above its mean,
+     so systemic fear grows smoothly as capitalized power stretches past its historical average without
+     entering a two-standard-deviation ceiling (`power_distance` in standard deviations stays a pure
+     readout). With `by_ceiling` on, the number rises in a straight line with the distance of part 2
+     and reaches 1 at `ceiling` standard deviations. The hype module multiplies every change that the year
      would bring to a multiple by one minus the number. This covers the corrections of the herd,
      the rise from mergers and the effect of insiders, upward and downward alike. The multiple of
-     a firm is the earnings that owners expect divided by the earnings that have arrived. At
-     the ceiling the multiple stands still, so owners price each firm on its current earnings
-     alone and capitalization follows current earnings. The number has no effect on anything
+     a firm is the earnings that owners expect divided by the earnings that have arrived. When
+     `power_fear` approaches 1 the multiple stands nearly still, so owners price each firm on its current
+     earnings and capitalization follows current earnings. The number has no effect on anything
      when the hype module is off.
 
 The module acts on nothing else. Every reading describes the year before, because a module sees
@@ -138,9 +142,10 @@ class Fear:
         "power_years_at_ceiling": ("Years at the ceiling", "number", ""),
     }
 
-    def __init__(self, ceiling=2.0, calm=0.0, least_years=30, window=10, link=1.0, top=100):
-        self.ceiling = ceiling          # standard deviations above the mean at which the power index meets its limit: the paper's "two standard deviations above the mean is the historical asymptote". Its use as a setting is this model's own choice: the paper says "it seems", it describes three moments in US data, and the index here is the model's own, measured against the history of the run
-        self.calm = calm                # standard deviations from the mean at or below which there is no fear (this model's own choice; the paper reports fear near zero in the decades when the index stood below its mean)
+    def __init__(self, ceiling=2.0, calm=0.0, least_years=30, window=10, link=1.0, top=100, by_ceiling=False):
+        self.ceiling = ceiling          # diagnostic standard-deviation mark for gap / years_at_ceiling readouts, and the limit used when by_ceiling is True (no general source; 2.0 was read off US S&P 500 data in Bichler and Nitzan 2016)
+        self.by_ceiling = by_ceiling    # False: power_fear is max(0, 1 - mean / index) * link without any SD ceiling; True: legacy straight-line ramp reaching 1 at ceiling SDs
+        self.calm = calm                # standard deviations from the mean at or below which there is no fear when by_ceiling is True (no source)
         self.least_years = least_years  # readings needed before the mean and the standard deviation are used (this model's own choice)
         self.window = window            # years over which price and current earnings are correlated: the paper's ten-year average (its use on yearly changes is this model's own choice)
         self.link = link                # part of the fear that is passed to the hype module; 0 leaves the module measuring only (this model's own choice)
@@ -186,8 +191,12 @@ class Fear:
                 if dp.std() > 1e-12 and de.std() > 1e-12:
                     measured = float(np.corrcoef(dp, de)[0, 1])
 
-        # part 5: fear rises in a straight line from the mean to the ceiling
-        fear = float(np.clip((distance - self.calm) / (self.ceiling - self.calm), 0.0, 1.0)) * self.link
+        # part 5: fear rises smoothly above the mean without a standard-deviation ceiling (or ramps to ceiling when by_ceiling is True)
+        if self.by_ceiling:
+            fear = float(np.clip((distance - self.calm) / (self.ceiling - self.calm), 0.0, 1.0)) * self.link
+        else:
+            fear = (max(0.0, 1.0 - float(readings.mean()) / index) * self.link
+                    if readings.size >= self.least_years and index > 0 else 0.0)
 
         out = {"power_index": index, "power_index_100": 100.0 * index / float(readings.mean()),
                "power_distance": distance, "power_ceiling_gap": gap, "power_fear": fear,

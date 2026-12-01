@@ -17,7 +17,7 @@ which is what the book says is capitalized.
      A firm's worth does not enter its tie, so no firm wins a protection because it ranks high.
   2. Grants. Each year a firm that holds no protection gets one with a small probability.
      The probability has a part that every firm has and a part in proportion to the tie.
-     A protection lasts 15 years.
+     A protection lasts `term` years (10 by default).
   3. What a protection does to the markup. The module owns one part of the markup, the
      protection premium. Each year it sets the premium of a protected firm to a fixed number
      above 1, and the premium of every other firm to 1. The premium multiplies the firm's
@@ -33,8 +33,8 @@ which is what the book says is capitalized.
        - the sabotage module allows less of the extra hiring that a high markup would
          otherwise bring
      Both modules read the number, and it is 1 when this module is off.
-  5. Lapse and renewal. When the 15 years are over, the protection is renewed for another
-     15 with a probability equal to the firm's tie. Otherwise it lapses. The premium of a
+  5. Lapse and renewal. When the term is over, the protection is renewed for another
+     `term` years with a probability equal to the firm's tie. Otherwise it lapses. The premium of a
      firm whose protection lapses goes back to 1 at once.
   6. Enforcement. A protection is worth what its enforcement is worth. The module multiplies
      the extra markup in part 3 and the limit on entry in part 4 by 1 minus the level of
@@ -134,11 +134,10 @@ RULES MADE FOR THIS MODEL
 
 The literature says four things. A protection is what is capitalized. It works by keeping
 others out. It depends on enforcement by government agencies. Earnings collapse when it is
-taken away. The literature gives no rule and no rate for who gets a protection, how much it
-raises a markup, or how often it is renewed. So the form of every part is this model's own
-choice, and so is every number except the term of 15 years. That term is the term of one
-Israeli cable licence, applied to every protection. These are also this model's own
-choices:
+taken away. The literature gives no rule and no rate for who gets a protection, how long it lasts, how
+much it raises a markup, or how often it is renewed. So the form of every part and every
+number (including the default `term` of 10 years) is this model's own choice, with no source.
+These are also this model's own choices:
   - measuring a firm's tie for a firm-specific protection by its own share of its industry's
     employees
   - letting popular resistance weaken enforcement, in the same form that the sabotage
@@ -178,11 +177,11 @@ class Protections:
         "protection_lapses": ("Protections lapsed", "number", "Number lapsed in the year."),
     }
 
-    def __init__(self, premium=0.5, term=15, grant_any=0.002, grant_tied=0.10, renew=1.0,
+    def __init__(self, premium=0.5, term=10, grant_any=0.002, grant_tied=0.10, renew=1.0,
                  bar=1.0, volume_cost=0.5, top=100, against="own", tie_by_own_share=True):
         self.premium = premium        # excess of a protected firm's markup over what its markup would be without the protection, as a fraction
                                       # of that, under full enforcement (0.5 means one and a half times) (this model's own choice)
-        self.term = int(term)         # years a protection lasts. The value is this model's own choice: 15 years is the renewal that the Israeli cable companies sought for one licence in Bichler and Nitzan (2002), which is one case, and the literature gives no general term
+        self.term = int(term)         # years a protection lasts (no source; 10 is a neutral default)
         self.grant_any = grant_any    # yearly probability that any unprotected firm obtains a protection, whatever its tie (this model's own choice)
         self.grant_tied = grant_tied  # further yearly probability at a complete tie to government agencies (this model's own choice)
         self.renew = renew            # probability that a lapsing protection is renewed, at a complete tie (this model's own choice)

@@ -137,9 +137,8 @@ no rule. These things are this model's own choices:
     1995 paper says both that a rapid rise needs "a tight institutional framework" and that
     crisis kept prices up without "tight producer coordination". The rule follows the second.
   - Making the atmosphere rise with the yearly rise in violence and fade at a fixed rate.
-  - Using the "three to four times" of the late 1980s as the price at full cohesion. The
-    1995 paper also reports an "eighteen-fold rise" of the money price from 1972 to 1982, so
-    3.5 is a low reading.
+  - Setting `price_multiple` to a neutral 2.0 (no source; the 1995 paper's "three to four
+    times" compared one historical period of crude oil with another, and not a general limit).
   - Moving each resource firm's own priced markup toward its industry's cohesion aim (`MoveMarkup`),
     at the speed `speed`, with the employees given up for a price rise (the figure of the sabotage
     module), and the linear form of parts 5 and 7.
@@ -197,13 +196,13 @@ class Nature:
     }
 
     def __init__(self, industries=None, part=3 / 400, core_owners=7, free_flow_markup=0.10,
-                 price_multiple=3.5, speed=0.25, alarm=1.0, diffusion=0.3, volume_cost=0.5,
+                 price_multiple=2.0, speed=0.25, alarm=1.0, diffusion=0.3, volume_cost=0.5,
                  keep=0.5, top=100, per_firm_aim=True):
         self.industries = None if industries is None else tuple(industries)   # BEA codes, names or indices of the resource industries; None: industries.RESOURCE_CODES (211, 212, 213, 324)
         self.part = part                           # fallback part of all industries on hand-made test ledgers with no industry table
         self.core_owners = core_owners             # the number of largest firms whose part of the industry measures tight ownership; 7 for the "Seven Sisters" (1995 paper); the measure is this model's own, and so is the number: seven is the count of one historical group of oil companies, and the paper does not give it as a measure of tight ownership
         self.free_flow_markup = free_flow_markup   # markup of a resource industry whose owners have no cohesion; the normal markup of the sabotage module; this model's own choice
-        self.price_multiple = price_multiple       # price at full cohesion as a multiple of the free-flow price. The value is this model's own choice: "three to four times higher" (1995 paper, section 5) compares the real price of crude oil in the late 1980s and early 1990s with the 1960s, which is one observation, and the paper does not give it as the price that full cohesion brings
+        self.price_multiple = price_multiple       # price at full cohesion as a multiple of the free-flow price (no source; 2.0 is a neutral doubling)
         self.speed = speed                         # part of the gap between the markup and the owners' aim that is closed in a year; this model's own choice
         self.alarm = alarm                         # rise in the atmosphere of crisis per unit of yearly rise in violence; this model's own choice
         self.diffusion = diffusion                 # part of the atmosphere of crisis that is lost each year; this model's own choice

@@ -230,7 +230,7 @@ class Force:
         "force_orders": ("Military orders", "share", "What the armed forces ordered in the year, from all firms, as a part of all income."),
     }
 
-    def __init__(self, arms_industries=None, arms_sectors=None, lag=3.0, fade=0.15, military_part=0.15, top_part=0.67,
+    def __init__(self, arms_industries=None, arms_sectors=None, lag=3.0, fade=0.15, military_part=0.10, top_part=0.67,
                  take=0.5, repress=0.15, hold=0.1, floor=0.0, top=100, smaller_orders=True, by_income=True, wage_tax=1.0,
                  slump_force=2.2, usual_unemployment=0.05):
         self.slump_force = slump_force              # slump demand for military force per unit of employment gap at full concert (US peacetime defence outlays 1949-2017: +0.108 of income/yr ÷ 0.05 = 2.2; 0 switches slump military orders off)
@@ -246,7 +246,7 @@ class Force:
         self.arms_sectors = arms_sectors    # optional sector numbers for comparisons with numbered sectors; None uses industries.arms_firms
         self.lag = lag                      # years from contract to delivery: the level of force closes 1 part in this many of a gap each year (chapter 17, footnote)
         self.fade = fade                    # part of the gap closed each year while the demand for force is below the level
-        self.military_part = military_part  # military spending as a part of all income at full force. The value is this model's own choice. 15 per cent is the figure for the First World War and for Korea in one chart of US spending, in which the Second World War is 43 per cent. The literature does not give it as the level that full force brings
+        self.military_part = military_part  # military spending as a part of all income at full force (no source; 0.10 is a neutral round default; US wars ranged from 9.5 per cent in Vietnam and 15 per cent in Korea and the First World War to 43 per cent in the Second World War)
         self.top_part = top_part            # part of military orders that goes to the contractors of the top 100. The value is this model's own choice. 62 to 72 per cent is the part of prime contract awards that the 100 largest military contractors received from 1966 to 1991. That is a different group from the arms firms among the 100 largest firms. 0.67 is the middle of that range
         self.take = take                    # the most that one year's military hiring may take of the people out of work
         self.repress = repress              # part of popular resistance removed in a year at full force
