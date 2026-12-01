@@ -7,8 +7,9 @@ Owners press to weaken the law. The law stays in force after resistance fades, u
 weakened it.
 
   1. The law. The module keeps one law (modules/laws.py). Each year last year's popular resistance
-     wins a part of what is not yet law, and the cohesion of the top 100 takes away a part of what
-     is law, slowed by the resistance that is left.
+     wins a part of what is not yet law, and firms acting in concert (`in_concert`, through their
+     industry bodies and concentrated industry shares) take away a part of what is law, slowed by
+     the resistance that is left.
   2. The rate. The law taxes every firm's earnings at `full_rate` times its strength. With the
      law at 0.5 the rate is 0.26 × 0.5, 0.13 of earnings. Wages pay nothing to this tax. A firm
      with no earnings pays nothing.
@@ -24,7 +25,9 @@ Wage earners spend what they receive (the sales module), and owners spend only a
 earnings. So the law moves spending from owners to wage earners, as well as income.
 
 Nothing in the rule comes from outside the model. Resistance comes from the resistance module and
-cohesion from modules 7 and 15, which choose between buying firms and raising prices.
+firms' concerted share (`in_concert`) comes from the sabotage module's industry bodies and firm
+shares (unlike `cohesion` in modules 7 and 15, which measures inflationary price-setting collusion
+in slumps and already multiplies by one minus resistance).
 
 WHAT IT IS BASED ON
 
@@ -79,7 +82,7 @@ PAID = "transfers to wage earners"
 
 class Redistribution:
     name = "redistribution"
-    reads = ("resistance", "cohesion")
+    reads = ("resistance",)
     supplies = ("redistribution_law", "redistribution_rate", "redistribution_paid")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "redistribution_law": ("Strength of the law of redistribution", "index", "The part of what popular resistance presses for that is law, from 0 to 1."),
@@ -87,8 +90,9 @@ class Redistribution:
         "redistribution_paid": ("Transfers to wage earners", "share", "What the law pays wage earners, as a part of all income."),
     }
 
-    def __init__(self, full_rate=0.26, win=0.25, erode=0.047, strength=0.0):
+    def __init__(self, full_rate=0.26, win=0.05, erode=0.11, strength=0.0, by_concert=True):
         self.full_rate = full_rate    # rate on firms' earnings at full strength (US federal taxes on corporate profits less those on compensation, 1950s, over the top rate of the income tax); 0 switches the module off
+        self.by_concert = by_concert  # True: owners weaken the law by `in_concert` (industry bodies and share); False: use `cohesion` (stagflationary price collusion)
         self.law = Law(win=win, erode=erode, strength=strength)
 
     @property
@@ -122,7 +126,8 @@ class Redistribution:
 
     def propose(self, L, rng):
         A = L.accounts
-        s = self.law.step(A.get("resistance", 0.0), A.get("cohesion", 0.0))      # part 1
+        owners_power = A.get("in_concert", 0.0) if self.by_concert else A.get("cohesion", 0.0)
+        s = self.law.step(A.get("resistance", 0.0), owners_power)                  # part 1
         rate = self.full_rate * s                                                  # part 2
         base = np.maximum(L.earnings() - L.n * L.components[COMPONENT], 0.0)
         tax = rate * base

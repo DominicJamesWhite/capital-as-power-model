@@ -32,31 +32,37 @@ comes from inside the model. Other rules produce the tie, the crisis and the res
      resistance is high. The module multiplies the protection by 1 minus the level of
      popular resistance.
   4. Routine protection. Each year every firm loses a small part of the amount by which its
-     risk is above 1. The part is a routine rate, times its own tie, times the number in part 3. This represents the regulation, policy and stabilisation that the
-     firms and government agencies, fused together, set for themselves.
-  5. Guarantees and bailouts. In a crisis every firm loses a further part of the amount by
+     risk is above 1. The part is a routine rate, times its own tie, times the number in part 3.
+     This represents the regulation, policy and stabilisation that the firms and government
+     agencies, fused together, set for themselves.
+  5. Guarantees and rescues. In a crisis every firm loses a further part of the amount by
      which its risk is above 1. The part is a bailout rate, times the level of crisis, times its
      own tie, times the number in part 3. A firm with a small share of its industry and no
      lending receives almost nothing.
-  5a. What a bailout is. A bailout is a guarantee by government agencies, and it works by
-     lowering risk: the owners of the firms tied to government become more confident of the
-     earnings they expect. Part 5 books it once, as that fall in risk, and their capitalization
-     rises with it. No money moves in the year, so nobody pays, nobody receives and the
-     government does not borrow. The module works out what the guarantee is worth, the amount
-     by which part 5 raises the capitalization of all firms in the year, and publishes
-     it as a readout only.
+  5a. What the guarantee is worth. A guarantee by government agencies lowers risk: the owners of
+     the firms tied to government become more confident of the earnings they expect, and their
+     capitalization rises with it. The module works out the capitalization added by part 5 and
+     publishes it as `bailout_worth`.
   5b. A guarantee is worth what the taxes behind it are worth. The public debt module
      publishes the part of last year's interest that the government was able to pay. The
-     module multiplies the bailout in part 5 by that part. It is 1 when every taxpayer could
-     pay, and the module takes it as 1 when the public debt module is off.
+     module multiplies both the risk cut in part 5 and the cash rescue in part 5c by that part.
+     It is 1 when every taxpayer could pay, and the module takes it as 1 when the public debt
+     module is off.
+  5c. Paid rescues when a guarantee is called on. When a firm tied to government suffers an
+     operating loss, falls short of the interest on its debt, or takes loan write-offs on its
+     lending book in a crisis, the government pays out cash to cover a share of that shortfall:
+     `rescue_part` (0.80) times the crisis level, times the firm's tie, times `1 - resistance`
+     and the backing in part 5b. For example, if a major manufacturer or lender with a tie of
+     0.5 faces a shortfall of 100 in a crisis of 0.6 with resistance at 0.3, the government
+     borrows and pays it 0.80 × 0.6 × 0.5 × 0.7 × 100 = 16.8. Owners lend the government the
+     exact amount (`lend_to_government`), adding to public debt, and the government transfers
+     the money to the distressed tied firms (`bailout_paid`). Small untied firms receive almost
+     nothing and bear their own losses.
   6. Anger at the bailout. The module works out how far part 5 alone lowered the risk of
      all firms in the year, as a fall in the logarithm of their risk, weighted as the core
-     weights it. It
-     publishes that fall times an anger rate. The resistance module adds the published
-     number to the yearly rise of popular resistance. This is the only change to another
-     module, and the number is 0 when this module is off. Popular resistance then weakens
-     the next year's protection through part 3. The resistance module also raises the risk
-     of dominant capital, as it does for any rise in resistance.
+     weights it. It publishes that fall times an anger rate. The resistance module adds the
+     published number to the yearly rise of popular resistance. Popular resistance then weakens
+     the next year's protection through part 3.
   7. Readouts. The module publishes:
        - the tie, averaged over all firms by capitalization
        - the level of crisis
@@ -64,8 +70,7 @@ comes from inside the model. Other rules produce the tie, the crisis and the res
        - the anger
        - the risk of dominant capital divided by the risk of all firms
        - what the guarantee in part 5a is worth
-
-The module changes only the risk term, through Scale. The core does not let risk fall below 1.
+       - what the government borrowed and paid out in cash rescues in part 5c, as a share of income
 
 WHAT IT IS BASED ON
 
@@ -116,16 +121,9 @@ WHAT IT IS BASED ON
     crash finally came, dominant capital was bailed out by the government, whereas most of
     the less fortunate investors, including some moderately big players, realised they were
     left out". "To prevent a decumulation meltdown, the government stepped in with a massive
-    bailout plan, which turned the banking stocks into government bonds". "But capitalist
-    confidence was seriously shaken, and with the middle class badly hurt and no longer
-    willing to hold shares, the income redistribution mechanism from labour to capital was
-    beginning to crack." Chapter 1 of that book adds that "those who benefit from instability
-    are often different from those who foot up the bill". Part 5a is based on the words
-    "turned the banking stocks into government bonds": the owners gave up shares that had lost
-    their worth, and took bonds in their place. Their worth was the worth of the bonds, once,
-    and not the worth of the shares and of the bonds together. Part 5a books a bailout once in
-    the same way. The model has no government that holds firms' shares, so the bailout is
-    booked as what the guarantee does to the shares: it lowers their risk.
+    bailout plan, which turned the banking stocks into government bonds". Chapter 1 of that
+    book adds that "those who benefit from instability are often different from those who foot
+    up the bill".
   - Capital as Power, chapter 13, "The government bond". The bond "marks the first systematic
     capitalization of power, namely, the power of government to tax". Part 5b is based on
     this: a guarantee by the government is a promise of future taxes, and it is worth what the
@@ -134,6 +132,24 @@ WHAT IT IS BASED ON
     of 2007 and 2008 "the claims of capital or creditors were the first honored, even if
     that required taxpayer bailouts, or the taking of money from other public resources
     (e.g., education health and welfare) or from labor's share of the national income".
+  - Empirical rescue outlays and public loss shares (part 5c):
+      - Timothy Curry and Lynn Shibut, "The Cost of the Savings and Loan Crisis: Truth and
+        Consequences" (FDIC Banking Review, 2000, vol. 13, no. 2, Table 4, page 31): out of
+        $145.7 billion in direct resolution losses from 1986 to 1995 ($152.9 billion including
+        indirect costs), the US public sector bore $116.5 billion, 0.80 of direct losses (0.81
+        of total costs, $123.8 billion), financed by federal borrowing while the budget was in
+        deficit. `rescue_part = 0.80` takes this public loss share at a full tie and full crisis.
+      - GAO, "Guidelines for Rescuing Large Failing Firms and Municipalities" (GGD-84-34, 1984):
+        direct federal assistance of $7.0 billion to Conrail, $1.2 billion in loan guarantees to
+        Chrysler and $250 million to Lockheed.
+      - FDIC, History of the Eighties (1997), chapter 7: $4.5 billion emergency assistance package
+        for Continental Illinois in 1984 ($1.1 billion net FDIC loss), protecting all creditors of
+        the seventh-largest US bank while smaller failed banks received modified payoffs.
+      - Congressional Budget Office, Final Report on the Troubled Asset Relief Program (April
+        2024, Table 1): $444 billion in federal cash disbursements ($313 billion to financial
+        institutions including AIG, Citigroup and Bank of America, and $80 billion to automotive
+        manufacturers), with $31 billion in net realized taxpayer subsidy cost ($15 billion for
+        AIG, $12 billion for automotive firms, $31 billion for mortgage relief, less bank gains).
   - Bichler and Nitzan, "Systemic Fear, Modern Finance and the Future of Capitalism" (2010):
     "the broader consolidation of power relations and the establishment of capital-friendly
     regulations and macro stabilization policies helped them reduce earning volatility - and,
@@ -150,46 +166,41 @@ WHAT IT IS BASED ON
 RULES MADE FOR THIS MODEL
 
 The literature says four things. Large owners shape their risk. They do it through size and
-through fusion with government. Bailouts go to dominant capital. Power meets resistance. It
-gives no rule and no rate. So the whole form of the rule, and every number in it, is this
-model's own choice. In particular:
+through fusion with government. Bailouts go to dominant capital. Power meets resistance.
   - Measuring the tie by the larger of a firm's share of its industry and its part of its industry's lending, and
     weighting the two alike, is this model's own choice; the GAO and FDIC give the grounds and no weights.
   - Working out crisis from unemployment, the intensity of stagflation and systemic fear is
     this model's own choice.
   - No passage in the literature says that bailouts raise popular resistance. Part 6 applies
-    the general statements about power and resistance to bailouts. It is the least supported
-    part of the rule.
-  - For part 5a, the literature says that the government guarantees dominant capital in a
-    crisis and that taxpayers and wage earners bear the cost. In the Israeli case the bonds
-    took the place of the shares. Booking the bailout as a fall in risk alone, with no debt,
-    is this model's own choice. Taking its worth to be the rise in capitalization that it
-    brings is also this model's own choice, and it uses no number.
-  - The book gives no rule for part 5b.
+    the general statements about power and resistance to bailouts.
+  - Taking the public loss share from the savings and loan cleanup (`rescue_part = 0.80`, Curry
+    and Shibut 2000) and multiplying it by crisis, tie and `1 - resistance` on operating,
+    interest and loan write-off shortfalls is a modelling choice.
 
 WHAT IS MISSING
 
-  - A guarantee is never called on. The government never pays out on it, so no tax and no
-    public debt ever pays for a bailout, although the literature says that taxpayers bear it.
-    Booking that cost would need a payment by the government to the guaranteed firms, made
-    when their earnings fall, and a loan to the government that matches it.
-  - The rule does not pass risk on to smaller firms, although the Israeli case suggests that
-    smaller owners were left with the losses.
-  - The rule protects all 100 firms alike. No single firm is more closely tied to government
-    than another.
+  - Cash rescues are grants rather than preferred shares or loans that rescued banks later
+    repay with dividends (as in the Capital Purchase Program of the TARP, CBO 2024). Instead,
+    holders of the added public debt press all taxpayers, firms and wage earners alike, for
+    repayment once unemployment falls in recovery (the debt module).
   - The rule lowers the risk coefficient directly. It does not lower the year-to-year
     variation of earnings, which is what Figure 13.1 measures.
 """
 import numpy as np
-from core import Scale, Publish, top_positions
-from modules.failure import FUNDING
+from core import Scale, Publish, Transfer, lend_to_government, top_positions, GOVERNMENT
+from modules.failure import FUNDING, INTEREST, LENDER_LOST
+from modules.household_debt import LOST as HOUSEHOLD_LOSS
+
+RESCUE = "government rescue payments"
+PAID_RESCUE = "government rescue payments to distressed firms"
+LENT_RESCUE = "lent to the government for firm rescues"
 
 
 class RiskShaping:
     name = "risk shaping"
     reads = ("unemployment",)
     supplies = ("government_tie", "crisis_level", "risk_relief_routine", "risk_relief_bailout",
-                "protection_anger", "risk_differential", "bailout_worth")
+                "protection_anger", "risk_differential", "bailout_worth", "bailout_paid")
     figures = {                   # what the workbench calls each published number: label, unit, note
         'government_tie': ('Tie to government', 'share', "Each firm's tie, averaged over all firms by capitalization."),
         "crisis_level": ("Level of crisis", "index", ""),
@@ -197,22 +208,25 @@ class RiskShaping:
         'risk_relief_bailout': ('Risk relief from bailouts', 'rate', "Yearly fall in all firms' risk from bailouts, on a log scale."),
         "protection_anger": ("Anger at bailouts", "number", "Rise in popular resistance caused by bailouts."),
         "risk_differential": ("Differential risk", "times", "Risk of the top 100 divided by the risk of all firms: a readout."),
-        "bailout_worth": ("Worth of the bailout", "number", "What the year's bailout adds to all firms' capitalization, in money. Nobody pays it and the government does not borrow it."),
+        "bailout_worth": ("Worth of the bailout", "number", "What the year's bailout guarantee adds to all firms' capitalization, in money."),
+        "bailout_paid": ("Rescue payments to firms", "share", "What the government borrowed and paid in cash to distressed firms tied to it, as a part of all income."),
     }
 
     def __init__(self, routine=0.05, bailout=0.5, anger=1.0, usual_unemployment=0.05,
-                 crisis_span=0.05, top=100):
+                 crisis_span=0.05, top=100, rescue_part=0.80):
         self.routine = routine     # yearly part of a dominant firm's risk above 1 that routine protection removes, at a complete tie and with no resistance (this model's own choice)
         self.bailout = bailout     # further yearly part removed in a complete crisis, at a complete tie and with no resistance (this model's own choice)
+        self.rescue_part = rescue_part   # share of a tied firm's crisis cash shortfall covered by deficit-financed government rescue at full crisis and full tie (Curry and Shibut 2000, Table 4: 0.80; 0 switches paid rescues off)
         self.anger = anger         # rise in popular resistance per unit fall in the logarithm of dominant capital's risk that bailouts bring (this model's own choice)
         self.usual_unemployment = usual_unemployment   # unemployment that counts as no crisis; the same setting as in the resistance module (this model's own choice)
         self.crisis_span = crisis_span   # points of unemployment above the usual level that count as a complete crisis; the same figure as in the version of module 15 that waits for a consensus (this model's own choice)
         self.top = top             # for the readout of differential risk only: the 100 largest firms by worth
 
     def start(self, L):
+        L.add_component(RESCUE, self.name, kind="income", transfers=True)
         return {"government_tie": 0.0, "crisis_level": 0.0, "risk_relief_routine": 0.0,
                 "risk_relief_bailout": 0.0, "protection_anger": 0.0, "risk_differential": 1.0,
-                "bailout_worth": 0.0}
+                "bailout_worth": 0.0, "bailout_paid": 0.0}
 
     @staticmethod
     def _risk(EH, d, idx):
@@ -259,8 +273,22 @@ class RiskShaping:
         before = self._risk(EH, d, everyone)
         relief_routine = float(np.log(before / self._risk(EH, after_routine, everyone)))
         relief_bailout = float(np.log(before / self._risk(EH, after_bailout, everyone)))
-        # part 5a: what the guarantee is worth is the capitalization it adds; a readout only, as no money moves
+        # part 5a: what the guarantee is worth is the capitalization it adds
         worth = float((K * (d / after_both - d / after_routine)).sum())
+
+        # part 5c: paid rescues when tied firms suffer operating/interest shortfalls or loan write-offs in a crisis
+        payout_total = 0.0
+        payout = None
+        income = float(L.earnings().sum()) + L.wage_bill()
+        if self.rescue_part > 0 and crisis > 0 and count > 0:
+            pre_transfer = L.n * (L.shared["wage"] * L.markup() + L.other_income(only_outside_wages=True))
+            interest_owed = L.extra.get(INTEREST, 0.0)
+            op_shortfall = np.maximum(0.0, interest_owed - pre_transfer)
+            loan_losses = L.extra.get(LENDER_LOST, 0.0) + L.extra.get(HOUSEHOLD_LOSS, 0.0)
+            distress = np.where(L.n > 0, op_shortfall + loan_losses, 0.0)
+            rescue_share = np.minimum(1.0, self.rescue_part * crisis * tie_firm * allowed * backed)
+            payout = rescue_share * distress
+            payout_total = float(payout.sum())
 
         changes = [Publish("government_tie", tie, self.name),
                    Publish("crisis_level", crisis, self.name),
@@ -269,7 +297,11 @@ class RiskShaping:
                    # part 6: the bailout is seen, and it is resented
                    Publish("protection_anger", self.anger * relief_bailout, self.name),
                    Publish("risk_differential", float(self._risk(EH, d, top) / before), self.name),
-                   Publish("bailout_worth", worth, self.name)]      # a readout; no module reads it
+                   Publish("bailout_worth", worth, self.name),
+                   Publish("bailout_paid", payout_total / income if income > 0 else 0.0, self.name)]
         if (cut_routine + cut_bailout).max() > 0:
             changes.append(Scale("risk", after_both / d, self.name))
+        if payout is not None and payout_total > 0:
+            changes += lend_to_government(LENT_RESCUE, payout_total, L, GOVERNMENT, self.name)
+            changes.append(Transfer(PAID_RESCUE, payer=GOVERNMENT, receiver=payout, source=self.name, amount=payout_total))
         return changes

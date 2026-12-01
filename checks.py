@@ -6667,6 +6667,105 @@ def check_debt_tax_rules():
           f"repayment press ({pressed_tot:.2f} on {r5['published']['government_debt_pressing']:.2f}).")
 
 
+def check_slump_interventions_and_law_erosion():
+    """76. Slump rescues, slump tax cuts, slump military orders, and peacetime erosion of redistribution."""
+    from modules.laws import Law
+    from modules.redistribution import Redistribution
+    from modules.risk_shaping import RiskShaping, PAID_RESCUE
+    from modules.debt import Debt
+    from modules.force import Force
+    from modules.public_debt import PublicDebt
+
+    # 1. Law erosion under peacetime concert and resistance, and gain under high resistance.
+    law = Law(strength=0.94)
+    assert law.win == 0.05 and law.erode == 0.11
+    for _ in range(60):
+        law.step(0.35, 0.72)
+    s_peace = law.strength
+    assert 0.20 < s_peace < 0.36, f"expected 0.94 law to erode by ~two thirds, got {s_peace}"
+    law_crisis = Law(strength=0.20)
+    for _ in range(20):
+        law_crisis.step(0.80, 0.72)
+    assert law_crisis.strength > 0.45
+
+    # Redistribution reads in_concert by default and falls back to cohesion when by_concert=False.
+    def make_l_red():
+        return Ledger(employees=[100.0, 100.0], epe=0.20, industry=[0, 1], sector_of_industry=[0, 0],
+                      shared={"workforce": 210.0})
+    class PubState:
+        name, supplies = "pub_state", ("resistance", "in_concert", "cohesion")
+        def start(self, L): return {"resistance": 0.30, "in_concert": 0.80, "cohesion": 0.10}
+        def propose(self, L, rng):
+            return [Publish("resistance", 0.30, self.name), Publish("in_concert", 0.80, self.name),
+                    Publish("cohesion", 0.10, self.name)]
+    m_on = Model(make_l_red(), [PubState(), Redistribution(strength=0.94)], seed=0)
+    m_off = Model(make_l_red(), [PubState(), Redistribution(strength=0.94, by_concert=False)], seed=0)
+    r_on, r_off = m_on.step(), m_off.step()
+    assert r_on["published"]["redistribution_law"] < r_off["published"]["redistribution_law"]
+
+    # 2. Paid rescues in RiskShaping: distressed tied firm receives borrowed cash, profitable peer receives 0.
+    # Firm 0 holds 0.80 of industry 0 and owes 50 of interest against 10 of earnings (shortfall 40);
+    # Firm 1 holds 0.20 of industry 0 and earns 40 with 0 interest; Firm 2 in industry 1 earns 200 to lend to government.
+    def make_l_res():
+        L = Ledger(employees=[80.0, 20.0, 200.0], epe=[0.125, 2.0, 1.0], industry=[0, 0, 1],
+                   sector_of_industry=[0, 0], risk=[2.0, 2.0, 1.2], shared={"workforce": 340.0})
+        L.add_attribute("interest", np.array([50.0, 0.0, 0.0]), 0.0, adds=True)
+        return L
+    m_res = Model(make_l_res(), [Debt(), RiskShaping()], seed=0)
+    rr1 = m_res.step()
+    # Workforce 340, employed 300 => u = 40/340 = 0.1176 >= 0.10 => crisis = 1.0, resistance = 0, backed = 1.
+    # Firm 0 tie = 0.80, shortfall = 50 - 10 = 40 => rescue = min(1, 0.80 * 1.0 * 0.80) * 40 = 0.64 * 40 = 25.6.
+    tr_res = {t["label"]: t for t in rr1["transfers"]}
+    assert PAID_RESCUE in tr_res
+    paid_res = tr_res[PAID_RESCUE]["paid"]
+    assert np.isclose(paid_res, 25.6, rtol=1e-6), f"got {paid_res}"
+    rr2 = m_res.step()
+    # Public debt rose by 25.6 from step 1's rescue loan.
+    g0 = m_res.history[0]["published"]["government_debt"]
+    assert np.isclose(rr2["published"]["government_debt"] - g0, 25.6, rtol=1e-6)
+    # Switched off (rescue_part=0.0): no rescue transfer and no added public debt.
+    m_res_off = Model(make_l_res(), [Debt(), RiskShaping(rescue_part=0.0)], seed=0)
+    ro1 = m_res_off.step()
+    assert PAID_RESCUE not in {t["label"] for t in ro1["transfers"]} and ro1["published"]["bailout_paid"] == 0.0
+
+    # 3. Slump tax cuts in Debt: cut earnings faster than wages and unwind after unemployment recovers.
+    d_cut = Debt(owners_resist=0.0)
+    G_bal = {"taxed_earnings": 100.0, "taxed_wages": 200.0, "rate_earnings": 0.25, "rate_wages": 0.10, "gaps": {}}
+    out1 = {c.key: c.value for c in d_cut.order_cut(G_bal, income=1000.0, armed=0.0, gap=0.05, concert_press=0.8)}
+    assert out1["tax_kept_earnings"] < out1["tax_kept_wages"] < 1.0
+    assert np.isclose(np.log(out1["tax_kept_earnings"]) / np.log(out1["tax_kept_wages"]), d_cut.owners_pace, rtol=1e-5)
+    # When the slump ends (gap=0), sunsetting unwinds the temporary cut back toward 1 (ratios > 1).
+    out2 = {c.key: c.value for c in d_cut.order_cut(G_bal, income=1000.0, armed=0.0, gap=0.0, concert_press=0.8)}
+    assert out2["tax_kept_earnings"] > 1.0 and out2["tax_kept_wages"] > 1.0
+    d_off = Debt(owners_resist=0.0, slump_cut=0.0)
+    out_off = {c.key: c.value for c in d_off.order_cut(G_bal, income=1000.0, armed=0.0, gap=0.05, concert_press=0.8)}
+    assert out_off["tax_kept_earnings"] == 1.0 and out_off["tax_kept_wages"] == 1.0
+
+    # 4. Slump military orders in Force when stagflation_intensity is 0.
+    def make_l_f():
+        L = Ledger(employees=[100.0, 100.0], epe=0.20, industry=[0, 1], sector_of_industry=[0, 1],
+                   shared={"workforce": 240.0})
+        L.add_attribute(CONCERT, np.array([0.8, 0.8]), 0.0)
+        return L
+    class ZeroStag:
+        name, supplies = "zero_stag", ("stagflation_intensity", "in_concert")
+        def start(self, L): return {"stagflation_intensity": 0.0, "in_concert": 0.8}
+        def propose(self, L, rng):
+            return [Publish("stagflation_intensity", 0.0, self.name), Publish("in_concert", 0.8, self.name)]
+    mf_on = Model(make_l_f(), [ZeroStag(), Force(arms_sectors=[0])], seed=0)
+    mf_off = Model(make_l_f(), [ZeroStag(), Force(arms_sectors=[0], slump_force=0.0)], seed=0)
+    for _ in range(3):
+        rf_on, rf_off = mf_on.step(), mf_off.step()
+    assert rf_on["published"]["force"] > 0.05 and rf_on["published"]["force_orders"] > 0.0
+    assert rf_off["published"]["force"] == 0.0 and rf_off["published"]["force_orders"] == 0.0
+
+    print(f"76. Slump interventions and law erosion: 0.94 redistribution law erodes to {s_peace:.3f} over 60 peacetime "
+          f"years (rises to {law_crisis.strength:.3f} at 0.80 resistance), paid rescue transfers {paid_res:.1f} to "
+          f"distressed tied firm and adds {paid_res:.1f} to public debt, slump tax cut trims rates to "
+          f"{out1['tax_kept_earnings']:.3f}x/{out1['tax_kept_wages']:.3f}x then unwinds ({out2['tax_kept_earnings']:.3f}x), "
+          f"and slump military demand lifts force to {rf_on['published']['force']:.3f} ({rf_on['published']['force_orders']:.2%} orders).")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -6743,4 +6842,5 @@ if __name__ == "__main__":
     check_capacity_parts()
     check_deflation_and_boundary_lending()
     check_debt_tax_rules()
-    print("All seventy-five checks passed.")
+    check_slump_interventions_and_law_erosion()
+    print("All seventy-six checks passed.")

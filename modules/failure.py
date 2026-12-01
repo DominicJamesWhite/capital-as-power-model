@@ -421,6 +421,7 @@ from modules.household_debt import HOLDS as HOUSEHOLD_HOLDS, LOST as HOUSEHOLD_L
 DEBT = "debt"            # each firm's debt, in money
 INTEREST = "interest"    # the interest a firm owes on it in a year, in money, at the rates at which it was lent
 HELD_LOANS = "corporate loans held"               # principal of corporate loans held by each firm at year-end
+LENDER_LOST = "corporate write-offs"              # corporate loan principal written off on each lender's book last year
 LOSS_EQUITY = "owners' equity for losses"         # new money owners pay into loss-making firms for new shares (when sales is off)
 CORP_NET_CASH = "net cash from corporate loans"   # net cash each surviving firm drew on corporate rollovers less maturing debt repaid
 HAS_BANK = "bank share of new loans"              # each firm's bank share of new loans (1 - outside_part if it has a bank, else 0)
@@ -584,6 +585,7 @@ class Failure:
         L.add_attribute(HAS_BANK, 0.0, 0.0, owner=self.name)
         L.add_attribute(LENDER_CUT, 1.0, 1.0, owner=self.name)
         L.add_attribute(HELD_LOANS, 0.0, 0.0, adds=True, owner=self.name)
+        L.add_attribute(LENDER_LOST, 0.0, 0.0, adds=True, owner=self.name)
 
     def start(self, L):
         if self.on:
@@ -1383,6 +1385,7 @@ class Failure:
         changes += [SetAttribute(DEBT, debt, self.name), SetAttribute(INTEREST, owed, self.name),
                     SetAttribute(FUNDING, np.bincount(self.fb, self.fp, count), self.name),
                     SetAttribute(HELD_LOANS, held_end, self.name),
+                    SetAttribute(LENDER_LOST, lost_firms, self.name),
                     SetAttribute(CORP_NET_CASH, corp_net_cash, self.name),
                     SetAttribute(HAS_BANK, has_bank_attr, self.name),
                     SetAttribute(LENDER_CUT, lender_cut_attr, self.name),

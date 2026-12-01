@@ -9,9 +9,14 @@ number from outside the model. It follows the depth regime that dominant capital
 Dominant capital is the 100 largest firms. In a depth regime they grow by raising prices rather
 than by buying firms or hiring.
 
-  1. The demand for force. In a year it is the intensity of stagflation. If the coalitions module
-     is on, it is the intensity of stagflation or that module's level of conflict, whichever is
-     higher.
+  1. The demand for force. In a year it is the largest of three numbers: the intensity of
+     stagflation, the coalitions module's level of conflict (when that module is on), and concerted
+     firms' slump demand for military orders (`slump_force` times the employment gap above
+     `usual_unemployment` times `in_concert`). In Kalecki's "military Keynesianism" (Nitzan and
+     Bichler, The Global Political Economy of Israel, 2002, chapter 5, pages 206-209), big business
+     opposes civilian full-employment spending that competes with private firms and empowers workers,
+     and presses instead for defence orders that flow to concerted arms contractors without cutting
+     markups while repression offsets tighter labour markets.
   2. The level of force. While the demand is above the level, the level closes one third of the
      gap each year, because arms contracts take about 3 years to become deliveries. While the
      demand is below the level, the level closes a smaller part of the gap each year (`fade`),
@@ -126,10 +131,18 @@ WHAT IT IS BASED ON
     Gencorp". Part 9 is based on this: the rest of the orders goes to firms that make arms and
     are not among the largest.
   - Nitzan and Bichler, The Global Political Economy of Israel (2002), chapter 5, reporting
-    Kalecki. Military spending "might have lessened the disciplinary impact of unemployment",
-    but "the 'shortfall' was more than compensated for by the direct use of force and
-    violence in the name national security". In Kalecki's fascist model "full employment was
-    sustained by military spending in preparation for war". Parts 4 and 6 are based on this.
+    Kalecki ("Political Aspects of Full Employment", 1943, and "Vietnam and U.S. Big Business",
+    1967), Baran and Sweezy (1966) and Gold (1977). Civilian slump spending was politically
+    unwelcome to business leaders because full employment undermined factory discipline, whereas
+    military spending did not compete directly with private interests, channeled guaranteed orders
+    to the "Arma-Core" and compensated for lower unemployment through direct force and repression.
+    In US national accounts (`A824RC`, 1949 to 2017 peacetime excluding the Korean and Vietnam war
+    mobilizations, 56 years), nominal federal defence outlays rose by `0.108` of `income` per year
+    (SE `0.050`, t = `2.17`; defence share of `income` rose by `0.125`, SE `0.054`, t = `2.31`) per
+    unit of employment gap above 5 per cent unemployment. Because `level` closes `1 / lag` (`1 / 3`)
+    of a gap each year toward `military_part` (`0.15`), `0.108 ÷ (0.15 / 3) = 2.16` gives
+    `slump_force = 2.2` at full concert (`0` switches slump military demand off). Parts 1, 4 and 6
+    are based on this.
   - Bichler and Nitzan, "Dominant Capital and the New Wars" (2004). Figure 16 gives US military
     spending as a part of gross domestic product: 15 per cent in the First World War, 43 per
     cent in the Second, 15 per cent in the Korean war, 10 per cent in the Vietnam war, 7.5 per
@@ -218,7 +231,10 @@ class Force:
     }
 
     def __init__(self, arms_industries=None, arms_sectors=None, lag=3.0, fade=0.15, military_part=0.15, top_part=0.67,
-                 take=0.5, repress=0.15, hold=0.1, floor=0.005, top=100, smaller_orders=True, by_income=True, wage_tax=1.0):
+                 take=0.5, repress=0.15, hold=0.1, floor=0.005, top=100, smaller_orders=True, by_income=True, wage_tax=1.0,
+                 slump_force=2.2, usual_unemployment=0.05):
+        self.slump_force = slump_force              # slump demand for military force per unit of employment gap at full concert (US peacetime defence outlays 1949-2017: +0.108 of income/yr ÷ 0.05 = 2.2; 0 switches slump military orders off)
+        self.usual_unemployment = usual_unemployment  # baseline unemployment rate above which an employment gap opens
         self.by_income = by_income          # the military jobs called for are what the contractors' part of the orders pays for at their prices, with the
                                             # orders `military_part` of all income at full force (True); False: they are that part of the working population
         self.wage_tax = wage_tax            # the rate on wages, as a part of the rate on earnings, when the rate is set in law. 1: US federal taxes on labour
@@ -333,7 +349,10 @@ class Force:
         self.jobs += done
 
         # Parts 1 and 2: the demand for force and the level of force.
-        call = float(np.clip(max(A.get("stagflation_intensity", 0.0), A.get("conflict", 0.0)), 0.0, 1.0))
+        unemp = float(A.get("unemployment", 0.0))
+        emp_gap = max(unemp - self.usual_unemployment, 0.0) / (1.0 - self.usual_unemployment)
+        slump_call = self.slump_force * emp_gap * float(A.get("in_concert", 0.0))
+        call = float(np.clip(max(A.get("stagflation_intensity", 0.0), A.get("conflict", 0.0), slump_call), 0.0, 1.0))
         gap = call - self.level
         self.level = float(np.clip(self.level + gap * (1 / self.lag if gap > 0 else self.fade), 0.0, 1.0))
 

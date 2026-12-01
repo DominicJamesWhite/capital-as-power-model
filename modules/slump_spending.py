@@ -50,6 +50,17 @@ THEORETICAL AND EMPIRICAL BASIS
   - Sandy Brian Hager, Public Debt, Inequality, and Power (2016), Chapters 1 and 6: debt-financed
     full-employment policy faces opposition from large business and major bondholders, whose
     interests favour fiscal retrenchment.
+  - Frances Fox Piven and Richard A. Cloward, Regulating the Poor: The Functions of Public Welfare
+    (1971) and Poor People's Movements (1977), tested quantitatively by Larry W. Isaac and William
+    R. Kelly, "Racial Insurgency, the State, and Welfare Expansion: Local and National Level
+    Evidence from the Postwar United States" (American Journal of Sociology, 1981, vol. 86, no. 6,
+    pages 1348-1386): unemployment alone does not force governments to expand relief and civilian
+    spending; mass insurgency, strikes and civil disruption compel relief expansions to restore
+    legitimacy, while spending is wound back once disruption subsides. Jacopo Ponticelli and
+    Hans-Joachim Voth, "Austerity and Anarchy: Budget Cuts and Social Unrest in Europe, 1919-2008"
+    (Journal of Comparative Economics, 2020, vol. 48, no. 1, pages 1-19), show the converse across
+    a century of European budgets: expenditure cuts directly provoke riots, general strikes and
+    demonstrations. Step 2 therefore scales discretionary civilian spending by popular `resistance`.
   - Alan Auerbach and Danny Yagan, "Robust Fiscal Stabilization" (Brookings Papers on Economic
     Activity, 2024), Table 2 and Appendix Table A-1 (primary outlays, 1984–2024 excluding the
     first pandemic half-year):
