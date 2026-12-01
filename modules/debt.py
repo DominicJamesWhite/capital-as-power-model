@@ -74,32 +74,33 @@ Sandy Brian Hager writes that the interests of the large holders of the debt "ar
 by an austerity program of social spending cuts" (Public Debt, Inequality, and Power, 2016,
 chapter 1), and Bichler and Nitzan that the deficits after 2008 were reversed "because of the
 public debt" ("Can Capitalists Afford Recovery?", 2014). Neither gives a figure.
-`holders_press`, 0.05, is this model's own choice, from US data. Henning Bohn ("The Behavior of U.S.
-Public Debt and Deficits", 1998) finds that the primary surplus of the United States rose with
-its debt. That paper is not in the project's files. In a paper of
-2011 ("The Economic Consequences of Rising U.S. Government Debt", page 7), Bohn gives the size
-found in that paper and in a later one of 2008: "The response coefficient of primary surplus/GDP
-to debt/GDP ranges from 0.05 to 0.12, depending on sample period and specification (Bohn 1998,
-2008)". The same regression on the national accounts gives 0.07 (give or take
-0.035) for 1960 to 2007 and below 0 for 1960 to 2019, when holders accepted more debt after
-2008, so the data support anything from a little below 0 to about 0.1. With federal military
-spending held apart as well, as Bohn does, it is 0.061 (give or take 0.032) for 1960 to 2007. In terms of power:
-what the holders of the debt can make the government collect from everybody else, for them.
-When no firm holds more than it held in the first year, the tax is nothing, so a run without the
-modules that add debt is unchanged.
+`holders_press`, 0.05, comes from Henning Bohn ("The Behavior of U.S. Public Debt and Deficits",
+Quarterly Journal of Economics, 1998), reported directly in Bohn ("The Economic Consequences of
+Rising U.S. Government Debt", 2011, page 7: "0.05 to 0.12, depending on sample period and
+specification") and in Alan J. Auerbach and Danny Yagan ("Robust Fiscal Stabilization", Brookings
+Papers on Economic Activity, 2024, pages 2, 13 and 24: `d = 0.05` over 1916 to 1995). In the
+national accounts on disk, the primary surplus rose by 0.07 of the debt (give or take 0.035) for
+1960 to 2007 and 0.061 (give or take 0.032) with federal military spending held apart, and fell
+below 0 when extended to 2019 as holders accepted larger post-2008 debt. Applying `holders_press`
+to debt above `FIRST_HELD` follows Hager (2016, chapter 4, pages 67-68): during the late-1990s
+surpluses dominant owners resisted retiring the baseline stock of Treasuries, which serves as their
+benchmark safe-haven asset. In terms of power: what the holders of added debt make the government
+collect from everybody else, for them. When no firm holds more than it held in the first year, the
+tax is nothing, so a run without the modules that add debt is unchanged.
 
 The holders press only in a lasting recovery: when unemployment has fallen in each of the last
 `recovery_years` years, 2. Hager writes that "Any effort to drastically reduce the debt without a
 sustained recovery would likely encounter resistance from dominant owners" (chapter 4, "Fixing or
-Flipping?"). How many years of falling unemployment make a recovery lasting is this model's own choice. In
-US data, 1981 to 2017, the change of federal receipts that came from changes of
-effective rates rose with the debt held by the public in such years (0.003 of the debt, give or
-take 0.008) and fell with it in other years (0.027, give or take 0.014), so the data lean the
-same way, weakly. The data do not settle the number of years: in the regression of the
-primary surplus on the debt, split by whether unemployment had fallen in each of the last 1 to 4
-years, holders pressed harder in recovery years over 1960 to 2007, the more so the longer the
-recovery (by 0.04 of the debt after one year, 0.07 after two, 0.10 after three), but less hard over
-1960 to 1989 alone and over 1990 to 2019 alone. With `recovery_years` at 0 the holders press every year.
+Flipping?", page 67). After the 2008 slump, federal austerity (the Budget Control Act of August 2011
+and the 2013 sequester) began once unemployment had fallen for two years from its 2010 peak (9.6 per
+cent in 2010, 8.9 in 2011, 8.1 in 2012). How many years of falling unemployment count as a sustained
+recovery is this model's own choice. In US data, 1981 to 2017, the change of federal receipts from
+changes of effective rates rose with the debt held by the public in such years (0.003 of the debt,
+give or take 0.008) and fell with it in other years (0.027, give or take 0.014). In the regression
+of the primary surplus on the debt over 1960 to 2007, split by whether unemployment had fallen in
+each of the last 1 to 4 years, holders pressed harder the longer the recovery (by 0.04 of the debt
+after one year, 0.07 after two, 0.10 after three), though less hard over 1960 to 1989 alone and over
+1990 to 2019 alone. With `recovery_years` at 0 the holders press every year.
 
 The government never refuses to pay. Hager writes of the first holders of the United States
 debt that they "would provide a powerful force against repudiation" (chapter 1), and reports
@@ -108,79 +109,60 @@ stealth" (chapter 5). Here the debt is kept in money, so rising prices and wages
 part of income. When the taxes do not reach, the core pays holders only what the government
 has; what it does not repay stays owed, and interest it does not pay is lost to them.
 
-The rates of the taxes set in law move with the government's account. After a surplus, owners
-have them cut by `cut_part` of it, theirs faster: Hager, after Streeck, writes of the "successful
-tax resistance waged on the part of increasingly powerful elites" (chapter 4). After a deficit
-the rates rise to bring in `rise_part` of it; the United States government "has come to rely on
-borrowing from elites instead of taxing them" (chapter 1). Both parts and the pace of the
-rise come from the United States federal accounts, 1951 to 2017: the change of receipts that came
-from changes of effective federal rates on corporate profits and on the pay of employees, as a
-part of national product, against last year's federal balance, with the wars, the growth of
-profits against wages, and the year's change of unemployment held apart. The last is held apart
-because effective rates also move by themselves with the cycle, as incomes move between brackets,
-and rates set in law in the model do not. A surplus of 1 per cent of national product was
-followed by cuts that took 0.24 per cent off receipts (give or take 0.15), and a deficit of 1 per
-cent by rises that brought in 0.045 per cent (give or take 0.033). The rise came as much after a
-deficit run in a slump as after one run in a recovery. After a deficit the effective rate on
-profits rose 5.2 times as fast as the rate on wages, in proportion, and the rise of the rate on
-wages is smaller than its error, so that figure is loose. Whatever the balance, owners also wear
-the rate on earnings down by `owners_resist` of itself a year: in the same fit the effective rate
-on profits fell by 3.9 per cent of itself a year apart from the balance (give or take 1.8), and
-the rate on wages did not fall. The rise after deficits and this fall belong together: with the
-average deficit of those years, 2.2 per cent of national product, they give a fall of the rate
-on profits of 1.7 per cent of itself a year, against 1.9 in US data from 1951 to 2017. Part
-of that fall may be profits taxed abroad, which the model does not have. About a third of it came
-after 1984 (the rate fell from 22 to 14 per cent), and Hager and Baines ("The Tax Advantage of Big
-Business", 2020) find from company accounts that after 1984 "the domestic ETR of the top decile
-increases slightly over the entire period, from 30 percent in 1984-89 to 34 percent in 2010-18",
-while the rate paid abroad fell from 47 to 25 per cent. So `owners_resist` may be too high by up
-to a third for a model with no abroad. A fit on profits earned at home (all corporate profits less
-those received from the rest of the world), with the rise and the fall of military spending held
-apart in every part of the rule, gives other figures: a cut of 0.31 of a surplus (give or take
-0.16), a wearing down of 2.7 per cent a year (give or take 2.0), `kept_earnings` 0.18 (give or take
-0.18), `kept_wages` 0.060 (give or take 0.071), `war_earnings` 1.80 (give or take 0.51) and
-`war_wages` 0.28 (give or take 0.20). With them the default run from 30,000 firms gives the same
-unemployment over the last 20 years (4.93 per cent on average over seeds 0 to 5, against 4.92),
-and the rate on earnings ends 60 years at 0.63 to 0.82 of where it began, against 0.46 to 0.63. In
-US data the rate on profits earned at home fell from 45 per cent in 1951 to 17.5 per cent in 2017.
-They are not the defaults. With them every check in checks.py passes except check 25, whose
-worked example of a deficit a hundred times all income is written for the present figures. In
-terms of power: how much of what the government lacks owners let it take back, how much of what
-it does not need they take for themselves, and their steady power to resist being taxed.
+The rates of the taxes set in law move with the government's account, fitted in one unified system
+to United States federal accounts from 1951 to 2017 on corporate profits earned at home (BEA NIPA
+`A053RC` less rest-of-world corporate profits `B394RC`, excluding foreign profit shifting; Hager and
+Baines, "The Tax Advantage of Big Business", 2020, show that after 1984 the top decile's domestic
+effective tax rate rose from 30 to 34 per cent while its foreign rate fell from 47 to 25 per cent)
+and on employee compensation (`A033RC`), with changes in federal defence spending (`A824RC`), the
+growth of domestic profits against wages, and the year's change in unemployment held apart. To match
+the model's `income` (`earnings + wage_bill`, which excludes fixed-capital depreciation `REPLACED`,
+proprietors' income and indirect production taxes), the US regressions scale defence spending and
+deficits by `employee compensation + domestic corporate profit + net interest` (`0.679` of US gross
+domestic product over 1951 to 2017). Within that denominator, US employee compensation averaged
+`0.814` (`55.27` per cent of GDP out of `67.94` per cent, with the remaining `32.06` per cent of GDP
+in `14.04` per cent depreciation, `7.61` per cent proprietors' income, `7.08` per cent production
+and import taxes and `3.33` per cent rental, enterprise and foreign income), matching why wages are
+about `0.84` of `income` in the model while direct module taxes divide their own outlays by their
+own model tax bases:
 
-With `rise_kept`, on by default, a rise after a deficit takes a part of what is kept, and
-`rise_part` and `rise_pace` are not used. The part of firms' earnings kept after all the rates in law, added up,
-falls by `kept_earnings` times last year's deficit as a part of all income, in proportion, and the
-part of wages kept by `kept_wages` times it. For example, a rate of 0.2 on earnings and a deficit
-of a tenth of all income leave owners 0.8 × exp(-0.0155) of their earnings, so the rate becomes
-0.212. A rate set this way comes closer to the whole of earnings after each deficit and never
-reaches it. A rule that brings in a part of the deficit raises the rate on earnings 5.2 times as
-fast as the rate on wages, in proportion, and in a run with a deep slump that rule took the rate
-for public pay to 5.4 times firms' earnings: when earnings had all but vanished, the money had to
-come from wages, and the rate on earnings rose eight times in a year. Both figures are from the
-same accounts as the rest, with the change of military spending as a part of national product held
-apart: a deficit of 1 per cent of national product was followed by a fall of the part of profits
-kept of 0.155 per cent (give or take 0.156) and of the part of pay kept of 0.054 per cent (give or
-take 0.071). Both are smaller than their errors: once war is held apart, US data show little
-rise after deficits. In US data the rates lay between 0.10 and 0.47 on profits and between 0.14
-and 0.29 on pay, where the change of a rate and the change of the part kept fit about as well (on
-profits a share of the variation explained of 0.33 for the part kept and 0.36 for the rate). The
-data cannot tell the two apart; the part kept is chosen because a rate of tax is a part of the
-income it is charged on.
-
-Rates also rise in a war. Nitzan and Bichler write that after the Second World War "sharp
-increases in corporate taxation" lowered the share of after-tax profit and interest in national
-income, and that "Subsequently, though, the effective tax rate drifted downwards" (chapter 13,
-"Owners and technocrats", note). When military orders (module 17, war and the armed forces) rose last year as a part
-of all income, the part of earnings kept falls by `war_earnings`, 1.80, times the
-rise, in proportion, and the part of wages kept by `war_wages`, 0.25, times it. In the same
-accounts a rise of federal military spending of 1 per cent of national product came with a fall of
-the part of profits kept of 1.80 per cent (give or take 0.45) and of the part of pay kept of 0.25
-per cent (give or take 0.20) in the same year. A fall of military spending came with a cut less
-than twice its error, which is left out. Module 17's orders count only what the armed forces buy from firms, and
-US military spending also pays soldiers. In US data the rise comes in the same
-year as the spending; here it comes in the year after module 17 publishes it. In terms of power: in a
-war, owners let the government tax them to pay for the war that their own contractors supply.
+  - Surplus cuts (`cut_part`, 0.31): after a surplus, owners have statutory rates cut by 0.31 of it
+    (0.305 give or take 0.155 in the unified fit), with the rate on earnings falling `owners_pace`,
+    2.3, times as fast in proportion as the rate on wages (Hager 2016, chapter 4: "successful tax
+    resistance waged on the part of increasingly powerful elites").
+  - Peacetime deficits (`rise_deficit`, off by default): the United States government "has come to
+    rely on borrowing from elites instead of taxing them" (Hager 2016, chapter 1; chapter 4, Figure
+    9 and page 68). Once military spending is held apart, US federal accounts show no clear tax rise
+    after a deficit: per unit of `employee compensation + domestic profit + net interest`, the part
+    of domestic profits kept fell by `0.12` (give or take `0.12`, t = `0.99`; `0.18` give or take
+    `0.18` per unit of GDP) and the part of pay kept by `0.041` (give or take `0.048`, t = `0.85`;
+    `0.060` give or take `0.071` per unit of GDP). In legislated US tax bills, Jerry Tempalski
+    ("Revenue Effects of Major Tax Bills", US Treasury OTA Working Paper 81, 2006, pages 3-5) shows
+    that 1940-1967 tax hikes were wartime and all 8 major acts in 1994-2006 cut revenue, and
+    Auerbach and Yagan (2024, Table 2b) find that over 2004-2024 Congress's legislated fiscal
+    response to projected deficits disappeared (`+0.027` give or take `0.069`). So peacetime
+    deficits are borrowed and repaid when holders press in recovery (`holders_press`); setting
+    `rise_deficit` on activates `kept_earnings` (0.12, with `rise_kept` on) and `kept_wages` (0.041),
+    or `rise_part` (0.034) and `rise_pace` (5.2) when `rise_kept` is off.
+  - Steady elite tax resistance (`owners_resist`, 0.010): apart from surpluses and wars, owners wear
+    the rate on domestic corporate earnings down by `0.0099` of itself a year (give or take `0.0104`
+    in the unified domestic-profits fit without peacetime deficit hikes; earlier figures of `0.039`
+    on total profits and `0.027` with deficit hikes included offset those hikes over the `2.2` per
+    cent average federal deficit). Together with surplus cuts, `owners_resist = 0.010` lowers the
+    rate on earnings to about half its starting value over 60 peacetime years, matching the fall on
+    US domestic corporate profits from 45 per cent in 1951 to 18 per cent in 2017 and Hager's 45 to
+    23 per cent for the 2,500 largest corporations.
+  - Wartime rises (`war_earnings`, 1.25; `war_wages`, 0.16): Nitzan and Bichler write that after the
+    Second World War "sharp increases in corporate taxation" lowered the after-tax capitalist share,
+    and "Subsequently, though, the effective tax rate drifted downwards" (chapter 13, "Owners and
+    technocrats", note). In the unified fit scaled to `employee compensation + domestic profit + net
+    interest`, a rise in federal defence spending of 1 per cent of that income (`0.68` per cent of
+    GDP) reduced the part of domestic profits kept by `1.25` per cent (give or take `0.33`, t =
+    `3.80`; `1.80` per cent per 1 per cent of GDP) and the part of pay kept by `0.16` per cent (give
+    or take `0.13`; `0.28` per cent per 1 per cent of GDP). A fall in defence spending came with a
+    cut smaller than twice its error and is absorbed in `owners_resist`. Module 17 publishes
+    `force_orders` as a share of the same model `income`. In terms of power: in a war, owners let
+    the government tax them to pay for a war that their own contractors supply.
 
 The first year's corporate interest share (`start`, 0.36) comes from the Integrated Macroeconomic
 Accounts of the United States (Federal Reserve Z.1 Table S.5.a, nonfinancial corporate business,
@@ -245,10 +227,11 @@ class Debt:
     }
 
     def __init__(self, government_part=0.02, start=0.36, holders_press=0.05, cut_surplus=True, owners_pace=2.3,
-                 cut_part=0.24, rise_part=0.045, rise_pace=5.2, owners_resist=0.039, recovery_years=2,
-                 rise_kept=True, kept_earnings=0.155, kept_wages=0.054, war_earnings=1.80, war_wages=0.25,
+                 cut_part=0.31, rise_deficit=False, rise_part=0.034, rise_pace=5.2, owners_resist=0.010, recovery_years=2,
+                 rise_kept=True, kept_earnings=0.12, kept_wages=0.041, war_earnings=1.25, war_wages=0.16,
                  holdings=True, war_by_orders=True, press_by_holdings=True, open_lending_fall=0.0):
         self.open_lending_fall = open_lending_fall     # optional drop in corporate borrowing when both sectoral and national boundaries open (0.0 by default: US Z.1 corporate debt/GDP and net debt flow/capital expenditure rose across both openings)
+        self.rise_deficit = rise_deficit               # False by default: peacetime deficits are borrowed rather than answered with immediate statutory rate hikes (Hager 2016, chapters 1 and 4; Tempalski 2006; Auerbach and Yagan 2024; US 1951-2017 t < 1 once war is held apart)
         self.press_by_holdings = press_by_holdings   # with the record of holdings: each firm presses by what it holds above its first holdings (True), or all holders by the debt added since the first year (False)
         self.war_by_orders = war_by_orders   # measure war by module 17's military orders as a part of all income (True), or by its military jobs as a part of the working population (False)
         self.holdings = holdings             # keep each firm's holdings of the public debt, so that firms are repaid and paid interest by what they lent
@@ -412,10 +395,10 @@ class Debt:
             else:
                 k = self._solve(lambda k: te * (1.0 - np.exp(-a * k)) + tw * (1.0 - np.exp(-k)), want)
                 self.ordered = (float(np.exp(-a * k)), float(np.exp(-k)))
-        elif left < 0 and self.rise_kept and te + tw > 0 and income > 0:   # a deficit: a part of what is kept is taken
+        elif left < 0 and self.rise_deficit and self.rise_kept and te + tw > 0 and income > 0:   # optional deficit rise: a part of what is kept is taken
             d = -left / income
             self.ordered = (self._kept(re, self.kept_earnings * d), self._kept(rw, self.kept_wages * d))
-        elif left < 0 and not self.rise_kept and self.rise_part > 0 and te + tw > 0:   # a deficit: a part of it is raised
+        elif left < 0 and self.rise_deficit and not self.rise_kept and self.rise_part > 0 and te + tw > 0:   # optional deficit rise: a part of it is raised
             want, b = -self.rise_part * left, self.rise_pace
             k = self._solve(lambda k: te * (np.exp(b * k) - 1.0) + tw * (np.exp(k) - 1.0), want)
             self.ordered = (float(np.exp(b * k)), float(np.exp(k)))

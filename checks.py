@@ -2047,21 +2047,23 @@ def check_tax_cut():
     # The next year's figures were made before that cut acted: the cut ordered then is for what that one leaves.
     ke2, kw2 = (c.value for c in d.order_cut(G))
     assert np.isclose(taken(ke2, kw2), d.cut_part * (30.0 - taken(ke, kw)))
-    # Without rise_kept, a deficit of 40 raises the rates to bring in a part of it, the rate on earnings faster.
+    # By default (`rise_deficit` off), a peacetime deficit leaves statutory rates unchanged so the government borrows;
+    # with `rise_deficit` on and `rise_kept` off, a deficit of 40 raises rates to bring in `rise_part` of it.
     D = {"gaps": {"x": 40.0}, "taxed_earnings": 100.0, "taxed_wages": 200.0}
-    re_, rw_ = (c.value for c in Debt(owners_resist=0.0, rise_kept=False).order_cut(D))
+    assert [c.value for c in Debt(owners_resist=0.0).order_cut(D, income=400.0)] == [1.0, 1.0]
+    re_, rw_ = (c.value for c in Debt(owners_resist=0.0, rise_deficit=True, rise_kept=False).order_cut(D))
     assert re_ > rw_ > 1.0 and np.isclose(-taken(re_, rw_), Debt().rise_part * 40.0)
     assert np.isclose(np.log(re_), Debt().rise_pace * np.log(rw_))
-    # With rise_kept, the same deficit in an income of 400, with the rates in law adding up to 0.2 on earnings and
-    # 0.1 on wages: the part of earnings kept, 0.8, falls by kept_earnings times 0.1 in proportion; of wages likewise.
+    # With `rise_deficit` and `rise_kept` on, the same deficit in an income of 400, with the rates in law adding up to
+    # 0.2 on earnings and 0.1 on wages: the part of earnings kept, 0.8, falls by kept_earnings times 0.1 in proportion.
     K = dict(D, rate_earnings=0.2, rate_wages=0.1)
-    k = Debt(owners_resist=0.0)
+    k = Debt(owners_resist=0.0, rise_deficit=True)
     ce, cw = (c.value for c in k.order_cut(K, income=400.0))
     assert np.isclose(1 - 0.2 * ce, 0.8 * np.exp(-k.kept_earnings * 0.1)) and np.isclose(1 - 0.1 * cw, 0.9 * np.exp(-k.kept_wages * 0.1))
     # A deficit a hundred times all income, with the rate on earnings already at 0.9: the rate comes closer to the
     # whole of earnings and does not pass it. The next order starts from the rate as it now stands.
     H = dict(K, gaps={"x": 40000.0}, rate_earnings=0.9)
-    h = Debt(owners_resist=0.0)
+    h = Debt(owners_resist=0.0, rise_deficit=True)
     he, _ = (c.value for c in h.order_cut(H, income=400.0))
     he2, _ = (c.value for c in h.order_cut(H, income=400.0))
     assert 0.9 < 0.9 * he < 1.0 and 0.9 * he < 0.9 * he * he2 < 1.0
@@ -6586,6 +6588,85 @@ def check_deflation_and_boundary_lending():
           f"open_lending_fall cuts rolled-over debt {rf_def['published']['debt_owed']:.1f}->{rf_open['published']['debt_owed']:.1f}.")
 
 
+def check_debt_tax_rules():
+    """Issue 2: unified domestic-profits tax fit in `debt` (`cut_part = 0.31`, `rise_deficit = False` by default,
+    `owners_resist = 0.010`, `war_earnings = 1.25`, `war_wages = 0.16`, `holders_press = 0.05`, `recovery_years = 2`).
+    Peacetime deficits are borrowed without ratcheting statutory rates up in slumps, wartime military surges still
+    raise rates on domestic earnings and wages, steady elite resistance wears corporate rates down by about 45% over
+    60 peacetime years, and holders press 0.05 of added holdings after two years of falling unemployment."""
+    from modules.debt import Debt
+    from modules.public_debt import PublicDebt
+    from starts import starting_ledger
+
+    d0 = Debt()
+    assert np.isclose(d0.cut_part, 0.31) and d0.rise_deficit is False
+    assert np.isclose(d0.owners_resist, 0.010)
+    assert np.isclose(d0.war_earnings, 1.25) and np.isclose(d0.war_wages, 0.16)
+    assert np.isclose(d0.kept_earnings, 0.12) and np.isclose(d0.kept_wages, 0.041)
+    assert np.isclose(d0.holders_press, 0.05) and d0.recovery_years == 2
+
+    # 1. Peacetime deficit vs wartime surge vs surplus cut.
+    G_def = {"gaps": {"x": 40.0}, "taxed_earnings": 80.0, "taxed_wages": 200.0, "rate_earnings": 0.25, "rate_wages": 0.15}
+    ke_def, kw_def = (c.value for c in Debt().order_cut(G_def, income=500.0, armed=0.0))
+    assert np.isclose(ke_def, np.exp(-0.010)) and np.isclose(kw_def, 1.0)
+    ke_war, kw_war = (c.value for c in Debt(owners_resist=0.0).order_cut(G_def, income=500.0, armed=0.04))
+    assert np.isclose(1.0 - 0.25 * ke_war, 0.75 * np.exp(-1.25 * 0.04))
+    assert np.isclose(1.0 - 0.15 * kw_war, 0.85 * np.exp(-0.16 * 0.04))
+
+    # 2. Over 60 peacetime years without surpluses or wars, `owners_resist = 0.010` lowers corporate rates to 0.549 of
+    # start (`exp(-0.60)`), against `exp(-2.34) = 0.096` at legacy 0.039.
+    d_peace = Debt()
+    cum_re = 1.0
+    for _ in range(60):
+        re_step, rw_step = (c.value for c in d_peace.order_cut({}))
+        cum_re *= re_step
+        assert rw_step == 1.0
+    assert np.isclose(cum_re, np.exp(-0.60), rtol=1e-9)
+
+    # 3. Full integrated check: in a peacetime slump deficit, default `rise_deficit=False` borrows from firms (`HELD`
+    # rises) without hiking statutory rates (`PublicDebt` rates fall slightly on earnings via `owners_resist` and stay
+    # flat on wages), and once unemployment falls for two consecutive years `holders_press = 0.05` collects 5% of
+    # `government_debt_pressing` to repay holders.
+    class SlumpBorrow:
+        name = "slump_b"
+
+        def __init__(self, gaps):
+            self.gaps, self.t = gaps, 0
+
+        def propose(self, L, rng):
+            g = self.gaps[self.t] if self.t < len(self.gaps) else 0.0
+            self.t += 1
+            if g <= 0:
+                return []
+            return [Transfer("slump_out", payer=GOVERNMENT, receiver=WAGE_EARNERS, source=self.name, amount=g)] + \
+                lend_to_government("slump_gap", g, L, GOVERNMENT, self.name, (20.0, 40.0))
+
+    L = starting_ledger(0, 80)
+    L.shared["workforce"] = float(L.n.sum()) / 0.90     # 10% unemployment in step 1
+    L.shared["workforce_growth"] = 0.0
+    m = Model(L, [Debt(), PublicDebt(top=5), SlumpBorrow([100.0, 100.0, 0.0, 0.0])], seed=0)
+    r1 = m.step()                                       # u = 10.0%, borrows 100
+    r2 = m.step()                                       # u = 10.0% (not falling), borrows 100; peacetime deficit -> no rate hike
+    assert r2["published"]["tax_kept_wages"] == 1.0 and r2["published"]["tax_kept_earnings"] < 1.0
+    L.n[:] *= 1.03                                      # u falls 10% -> 7.3% (1st year of fall)
+    r3 = m.step()
+    pressing3 = r3["published"]["government_debt_pressing"]
+    assert pressing3 > 50.0 and "tax on wages pressed by the holders of the public debt" not in L.accounts["transfers"]
+    L.n[:] *= 1.02                                      # u falls 7.3% -> 5.45% (published at end of step 4)
+    r4 = m.step()
+    assert "tax on earnings pressed by the holders of the public debt" not in L.accounts["transfers"]
+    r5 = m.step()                                       # Debt reads the 2nd consecutive fall -> holders press!
+    tr5 = L.accounts["transfers"]
+    pressed_tot = (tr5["tax on earnings pressed by the holders of the public debt"]["asked"]
+                   + tr5["tax on wages pressed by the holders of the public debt"]["asked"])
+    assert np.isclose(pressed_tot, 0.05 * r5["published"]["government_debt_pressing"], rtol=1e-6)
+
+    print(f"75. Debt tax rules: cut_part=0.31, rise_deficit=False, owners_resist=0.010 (60y peacetime ratio "
+          f"{cum_re:.3f}), war_earnings=1.25/war_wages=0.16 (4% war surge -> {ke_war:.3f}x/{kw_war:.3f}x), peacetime "
+          f"deficit keeps wage rate at {r2['published']['tax_kept_wages']:.3f}x, and two recovery years trigger 5% "
+          f"repayment press ({pressed_tot:.2f} on {r5['published']['government_debt_pressing']:.2f}).")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -6661,4 +6742,5 @@ if __name__ == "__main__":
     check_credit_leads_investment()
     check_capacity_parts()
     check_deflation_and_boundary_lending()
-    print("All seventy-four checks passed.")
+    check_debt_tax_rules()
+    print("All seventy-five checks passed.")
