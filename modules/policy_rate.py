@@ -18,13 +18,17 @@ the change of policy (part 2).
      and is complete after 20 years.
   3. The rate follows employment and inflation. Each year the module takes the yearly growth of
      employment averaged over 10 years, as that average stood 5 years earlier, and subtracts
-     the growth of the working population. It also takes the yearly rise in the average price of
-     all firms over the last `inflation_window` (5) years. The normal rate of return is the
-     starting rate plus the employment difference times `slope`, plus the trailing inflation rate
-     times `inflation_slope` (0.74), both multiplied by the strength of the policy. So slower
+     the growth of the working population. It also takes the continuous-compounded rise in the
+     average price of all firms over the last `inflation_window` (5) years (`ln(P_t / P_{t-w}) / w`
+     with `log_inflation` on, so symmetric price bounces leave no upward bias). The target rate is
+     the starting rate plus the employment difference times `slope`, plus the trailing inflation rate
+     times `inflation_slope` (0.74), both multiplied by the strength of the policy, kept between
+     `lowest` (1 per cent) and `highest` (14 per cent, matching the 13.91 per cent 1981 peak of annual
+     US 10-year Treasury yields). With `rate_window` (10) above 1, the normal rate of return is the
+     trailing `rate_window`-year average of that target yield, matching the 10-year moving average of
+     bond yields in Bichler and Nitzan's 2016 workbook (`casp_model_2016.xlsx`, column AV2). So slower
      growth of employment leads, 5 years later, to a lower normal rate of return, while sustained
-     inflation pushes the rate up and disinflation brings it back down. The rate stays between a
-     lowest and a highest level.
+     inflation pushes the rate up and disinflation brings it back down.
   4. The rate changes hiring. The sabotage module has a markup at which small firms neither
      grow nor cut back. This module publishes a number that multiplies that markup. The
      number is 1 at the starting rate. If the rate is above the starting rate by some
@@ -119,9 +123,12 @@ The literature gives a correlation and a lead of 5 years. It gives no rule and n
     model's own choice. The paper does not say what the growth of employment is measured
     against.
   - Using the rate at the start of the run as the starting point is this model's own choice.
-  - The lowest rate of 1 per cent and the highest of 20 per cent are plain settings with no
-    source. They exist because capitalization is divided by the rate, so the rate must stay
-    above 0.
+  - The lowest rate of 1 per cent has no source and exists because capitalization is divided by
+    the rate, so the rate must stay above 0. The highest rate of 14 per cent (`highest = 0.14`,
+    `0.20` legacy) matches the 13.91 per cent 1981 peak of annual US ten-year Treasury yields
+    (`GS10.csv`, 1953 to 2026). Smoothing the target yield over `rate_window = 10` years (`1`
+    disables smoothing) matches the 10-year moving average of government bond yields in
+    `casp_model_2016.xlsx` (`AV2`).
   - The form of part 4 and its strength of one quarter are this model's own choices. The
     book says that activity depends on the normal rate of return, and the paper says that
     tighter policy may lower employment growth. Neither gives a rule.
@@ -180,26 +187,30 @@ class PolicyRate:
     }
 
     def __init__(self, slope=1.0, lag=5, window=10, established_at=0.3, materialize=20,
-                 hiring=0.25, lowest=0.01, highest=0.20, top=100,
-                 inflation_slope=0.74, inflation_window=5):
+                 hiring=0.25, lowest=0.01, highest=0.14, top=100,
+                 inflation_slope=0.74, inflation_window=5, log_inflation=True, rate_window=10):
         self.slope = slope                    # points of the normal rate of return per point of employment growth. A plain setting with no source: the 2016 paper gives the direction and no size. The default of 1 is the simplest value and comes from no data
         self.lag = lag                        # years by which the rate follows employment growth (2016 paper, Figure 12: five)
-        self.window = window                  # years over which employment growth is averaged. This model's own choice: Figure 12 of the 2016 paper uses yearly growth, and only its Figure 11, against the power index, averages it over ten years
+        self.window = window                  # years over which employment growth is averaged (casp_model_2016.xlsx AW2: 10-year trailing average, lagged 5 years)
         self.established_at = established_at  # level of popular resistance at which government agencies start the policy of leaning against employment growth (this model's own choice)
         self.materialize = materialize        # years from the change of policy until the policy has its full strength. The value is this model's own choice: 20 years is the time from 1939 to the early 1960s in the 2016 paper's account of the US, which is one episode, and the paper gives no general length
         self.hiring = hiring                  # proportional change in the markup at which small firms neither grow nor cut back, per unit of proportional change in the rate (this model's own choice)
         self.lowest = lowest                  # the normal rate of return cannot fall below this (a plain setting with no source)
-        self.highest = highest                # the normal rate of return cannot rise above this (a plain setting with no source)
+        self.highest = highest                # the normal rate of return cannot rise above this (0.14 matches the 13.91 per cent 1981 peak of annual US GS10 over 1953-2026)
         self.top = top
         self.inflation_slope = inflation_slope    # points of the normal rate of return per point of trailing price inflation once policy is active (US GS10 on lagged employment growth and 5-year CPI inflation, 1955-2015: 0.74; 0 switches off)
         self.inflation_window = inflation_window  # years over which yearly price inflation is averaged (5; matches the multi-year persistence of bond inflation expectations in 1965-1984)
+        self.log_inflation = log_inflation        # True: measure trailing inflation as ln(P_t / P_{t-w}) / w so price bounces have zero Jensen bias; False: mean of annual ratios
+        self.rate_window = int(rate_window)       # trailing years over which the benchmark yield is smoothed (10 in casp_model_2016.xlsx AV2; 1 disables smoothing)
         self.customary = None                 # the starting rate: the rate in the list of firms at the start of the run
         self.force = 0.0                      # strength of the policy: 0 before the change of policy, 1 when the policy is complete
         self.established = False
         self.last_employment = None
         self.last_price = None
         self.growth = []                      # yearly growth of employment, oldest first
-        self.inflations = []                  # yearly rise in the average price of all firms, oldest first
+        self.inflations = []                  # yearly rise in the average price of all firms (when log_inflation is False)
+        self.prices = []                      # price level readings over the inflation window (when log_inflation is True)
+        self.targets = []                     # recent target yields for benchmark smoothing (casp_model_2016.xlsx AV2)
 
     def power_index(self, L, nrr):
         K = L.cap() * L.shared["nrr"] / nrr
@@ -222,11 +233,18 @@ class PolicyRate:
 
         if self.inflation_slope != 0.0:
             price = float((L.p * L.n).sum() / employment) if employment > 0 else 1.0
-            if self.last_price is not None and self.last_price > 0:
-                self.inflations.append(price / self.last_price - 1.0)
-                self.inflations = self.inflations[-self.inflation_window:]
-            self.last_price = price
-            inf_avg = float(np.mean(self.inflations)) if self.inflations else 0.0
+            if self.log_inflation:
+                if price > 0.0:
+                    self.prices.append(price)
+                    self.prices = self.prices[-(self.inflation_window + 1):]
+                inf_avg = (float(np.log(self.prices[-1] / self.prices[0]) / (len(self.prices) - 1))
+                           if len(self.prices) >= 2 and self.prices[0] > 0.0 else 0.0)
+            else:
+                if self.last_price is not None and self.last_price > 0:
+                    self.inflations.append(price / self.last_price - 1.0)
+                    self.inflations = self.inflations[-self.inflation_window:]
+                self.last_price = price
+                inf_avg = float(np.mean(self.inflations)) if self.inflations else 0.0
         else:
             inf_avg = 0.0
 
@@ -240,9 +258,17 @@ class PolicyRate:
         usual = L.shared["hiring_growth"]
         past = self.growth[:-self.lag] if self.lag else self.growth
         lagged = float(np.mean(past)) if past else usual
-        rate = float(np.clip(self.customary + self.slope * self.force * (lagged - usual)
-                             + self.inflation_slope * self.force * inf_avg,
-                             self.lowest, self.highest))
+        target = float(np.clip(self.customary + self.slope * self.force * (lagged - usual)
+                               + self.inflation_slope * self.force * inf_avg,
+                               self.lowest, self.highest))
+        if self.rate_window > 1:
+            if not self.targets:
+                self.targets = [self.customary] * (self.rate_window - 1)
+            self.targets.append(target)
+            self.targets = self.targets[-self.rate_window:]
+            rate = float(np.clip(np.mean(self.targets), self.lowest, self.highest))
+        else:
+            rate = target
 
         # part 4: activity is conditional on earning the normal rate of return
         markup = max(0.0, 1.0 + self.hiring * (rate / self.customary - 1.0))

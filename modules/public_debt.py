@@ -9,8 +9,12 @@ receives, less the tax it pays toward all interest, becomes part of its earnings
 to the rule comes from inside the model. Module 2 and the core keep the holdings, and other
 rules produce the crisis, the concentration and the resistance.
 
-  1. The interest. Each holder is paid the normal rate of return on what it holds at the start
-     of the year. All holdings together are the government debt that module 2 publishes.
+  1. The interest. With `term = 5.0` (matching the roughly 5-year average maturity of US marketable
+     Treasury debt in Bohn 2011, Table 2, and Hager 2016, Appendix p. 109; `term = 1.0` reprices the
+     whole stock every year), `1 / term` of historical public debt rolls over to the current normal
+     rate of return each year while newly added debt enters at the current yield, giving an effective
+     coupon rate (`public_debt_coupon`). Each holder is paid that coupon rate on what it holds at the
+     start of the year. All holdings together are the government debt that module 2 publishes.
   2. Three groups of holders. In the first year:
        - the firms in the list hold `firms_part` of the debt (50 per cent by default)
        - households hold `household_part` directly (40 per cent by default), split between the
@@ -201,7 +205,7 @@ class PublicDebt:
                 "public_debt_tax_dominant", "public_debt_tax_wages", "public_debt_relative_tax",
                 "public_debt_net_dominant", "public_debt_net_others", "public_debt_net_firms",
                 "public_debt_net_wages", "public_debt_rich_households", "public_debt_flight",
-                "public_debt_service", "public_debt_top_holders")
+                "public_debt_service", "public_debt_top_holders", "public_debt_coupon")
     figures = {                   # what the workbench calls each published number: label, unit, note
         'public_debt_dominant': ('Public debt held by the top 100', 'share', "The top 100's part of the whole public debt."),
         'public_debt_dominant_of_firms': ("Top 100's part of firms' public debt", 'share', "The top 100's part of the public debt that firms hold."),
@@ -216,18 +220,20 @@ class PublicDebt:
         "public_debt_flight": ("Flight to safety", "index", "The level of crisis that drives the flight to safety."),
         'public_debt_service': ('Interest paid by the government', 'share', "Part of last year's interest that the government was able to pay."),
         "public_debt_top_holders": ("Largest firms' part of firms' public debt", "share", "The part of the public debt held by firms that the largest 0.05 per cent of firms by capitalization hold. Hager counts 82 per cent for the largest corporations by assets in 2006 to 2010."),
+        "public_debt_coupon": ("Effective interest rate on public debt", "rate", "Average coupon rate paid on the government's debt after rolling over maturing debt at the normal rate of return."),
     }
 
     def __init__(self, firms_part=0.50, household_part=0.40, rich_households=0.25,
                  flight_weight=2.0, usual_unemployment=0.05, crisis_span=0.05,
                  tax_advantage=0.5, wage_tax=1.0, top=100, by_holdings=True, top_holders=0.0005,
-                 from_hierarchy=True):
+                 from_hierarchy=True, term=5.0):
         self.by_holdings = by_holdings          # pay firms interest by the public debt each holds (the debt module's record); False: by capitalization, with the flight to safety
         self.top_holders = top_holders          # for a readout only: the part of all firms counted as the largest holders (Hager 2015, Table 1: 2,675 corporations, 0.05 per cent of all, in 2006 to 2010)
         self.firms_part = firms_part            # opening part of the public debt held by the firms in the list (no source; 0.50 is a neutral opening split)
         self.household_part = household_part    # opening part held directly by households (no source; 0.40 is a neutral opening split, leaving 0.10 to government agencies and holders abroad)
         self.rich_households = rich_households  # fallback part of household holdings owned by the richest 1 per cent when from_hierarchy is False or hierarchy is off (no source; 0.25 is a neutral fallback)
         self.from_hierarchy = from_hierarchy    # True: read the richest 1 per cent's share of household public-debt holdings from the hierarchy module's ownership-income gradient
+        self.term = float(term)                 # average years to maturity over which historical public debt rolls over to the current normal rate of return (5.0, matching Bohn 2011 Table 2 and Hager 2016 Appendix p. 109; 1.0 reprices 100 per cent each year)
         self.flight_weight = flight_weight      # in a complete crisis (with by_holdings False) a unit of capitalization of a firm acting with its whole industry holds this many times the debt of a firm alone (no source; 2.0 is a neutral doubling)
         self.usual_unemployment = usual_unemployment   # unemployment at which there is no flight to safety
         self.crisis_span = crisis_span          # points of unemployment above the usual level that count as a complete crisis
@@ -238,6 +244,8 @@ class PublicDebt:
         self.top = top                          # for the readouts of the 100 largest firms only
         self.rate = None                        # the rate of tax on earnings for interest, set in law in the first year and then changed only when module 2 (debt) asks
         self.wage_rate = None                   # the rate on wages: wage_tax times the rate on earnings when set, then changed when module 2 (debt) asks
+        self.coupon = None                      # effective coupon rate on the outstanding stock of public debt
+        self.last_debt = None                   # outstanding public debt at the start of the previous year
 
     def rich_part(self, L):
         """Part of household public-debt holdings owned by the richest 1 per cent: from the hierarchy
@@ -266,10 +274,16 @@ class PublicDebt:
             L.hand_public_debt({WAGE_EARNERS: self.household_part * (1.0 - rh),
                                 RICH: self.household_part * rh,
                                 REST: max(1.0 - self.firms_part - self.household_part, 0.0)})
+        self.coupon = float(L.shared["nrr"])
+        if HELD in L.extra:
+            self.last_debt = float(L.extra[HELD].sum()) + sum(L.public_debt_of_parties.values())
+        else:
+            self.last_debt = float(L.accounts.get("government_debt", 0.0))
         out = {key: 0.0 for key in self.supplies}
         out["public_debt_markup_part"] = np.ones(L.sector_of.size)
         out["public_debt_relative_tax"] = 1.0
         out["public_debt_service"] = 1.0
+        out["public_debt_coupon"] = self.coupon
         return out
 
     def propose(self, L, rng):
@@ -286,20 +300,32 @@ class PublicDebt:
         dominant[top] = True
         concert = concert_of(L)
 
-        # parts 1 and 2: the interest of the year, to each group of holders. With the debt module's record, each
-        # holder is paid the normal rate of return on what it holds at the start of the year. Without it, the
-        # interest is the debt that the debt module published, times that rate, in fixed parts.
-        nrr = L.shared["nrr"]
+        # parts 1 and 2: the interest of the year, to each group of holders. With `term > 1`, `1 / term` of
+        # historical public debt rolls over to the current normal rate of return each year and newly added debt
+        # enters at the current yield (Bohn 2011, Table 2; Hager 2016, Appendix p. 109).
+        nrr = float(L.shared["nrr"])
         record = L.extra.get(HELD)
         if record is not None:
             others = L.public_debt_of_parties
-            of_firms = nrr * max(float(record.sum()), 0.0)
-            to_wages, to_rich, to_rest = (nrr * max(others.get(p, 0.0), 0.0) for p in (WAGE_EARNERS, RICH, REST))
+            total_debt = max(float(record.sum()), 0.0) + sum(max(float(v), 0.0) for v in others.values())
+        else:
+            total_debt = max(float(A["government_debt"]), 0.0)
+        if self.term <= 1.0 or self.coupon is None or total_debt <= 0.0:
+            self.coupon = nrr
+        else:
+            prev_d = total_debt if self.last_debt is None or self.last_debt <= 0.0 else self.last_debt
+            kept_old = min(total_debt, prev_d) * max(0.0, 1.0 - 1.0 / self.term)
+            self.coupon = (kept_old * self.coupon + (total_debt - kept_old) * nrr) / total_debt
+        self.last_debt = total_debt
+        eff_rate = self.coupon
+        if record is not None:
+            of_firms = eff_rate * max(float(record.sum()), 0.0)
+            to_wages, to_rich, to_rest = (eff_rate * max(others.get(p, 0.0), 0.0) for p in (WAGE_EARNERS, RICH, REST))
             # any other party that holds part of the debt, such as a pension fund (owners module), is paid on it too
-            to_other = {p: nrr * max(v, 0.0) for p, v in sorted(others.items()) if p not in (WAGE_EARNERS, RICH, REST) and v > 0}
+            to_other = {p: eff_rate * max(v, 0.0) for p, v in sorted(others.items()) if p not in (WAGE_EARNERS, RICH, REST) and v > 0}
         else:
             rh = self.rich_part(L)
-            whole = float(A["government_debt"]) * nrr
+            whole = float(A["government_debt"]) * eff_rate
             of_firms = self.firms_part * whole
             to_wages = self.household_part * (1.0 - rh) * whole
             to_rich = self.household_part * rh * whole
@@ -382,5 +408,6 @@ class PublicDebt:
             "public_debt_flight": crisis,                                                  # the level of crisis that drives the flight to safety
             "public_debt_top_holders": top_holders,                                        # the largest firms' part of what firms hold; a result
             "public_debt_service": float(service),                                         # the part of last year's interest that was paid; read by the risk shaping module
+            "public_debt_coupon": float(eff_rate),                                         # average coupon rate paid on the government's debt
         }
         return [Publish(key, value, self.name) for key, value in out.items()] + transfers

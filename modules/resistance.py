@@ -8,7 +8,10 @@ contradictions and counter-forces" of another kind: institutions that cannot ada
 The module holds one level of each. Popular resistance rises under stagflation, when unemployment
 is above its usual level, and when working households lose a larger share of their wages to net
 taxes, benefit cuts and debt interest (`wage_earners_net`; Nitzan and Bichler 2002; Di Muzio and
-Robbins 2016; Ponticelli and Voth 2020). It lets wages keep up with prices, lowers the cohesion
+Robbins 2016; Ponticelli and Voth 2020). With `cushion_income` on, net performing household credit
+(`household_debt_placation`) cushions accumulated real-wage and purchasing-power grievance (Hager
+2016, chapter 5) without erasing resistance driven by unemployment, bailouts or externalised
+burdens. Popular resistance lets wages keep up with prices, lowers the cohesion
 of dominant capital, and raises the risk of each firm in proportion to its concert (the part of its
 industry with which it sets its price, from the sabotage module's bodies). Roadblocks rise with the volume of mergers: "as
 amalgamation builds up momentum, it also generates higher and higher roadblocks" (chapter 15,
@@ -37,9 +40,10 @@ class Resistance:
     }
 
     def __init__(self, from_inflation=0.6, from_mergers=3.0, from_unemployment=0.5, from_power=0.02, usual_unemployment=0.05,
-                 fade=0.08, risk=0.5, start=0.0, from_income_loss=0.6):
+                 fade=0.08, risk=0.5, start=0.0, from_income_loss=0.6, cushion_income=True):
         self.from_inflation = from_inflation        # rise per unit of dominant capital's yearly price rise
         self.from_income_loss = from_income_loss    # rise per unit yearly fall in the part of wages kept after net taxes, transfers and household interest (matched to from_inflation on purchasing power; Ponticelli and Voth 2020; 0 switches it off)
+        self.cushion_income = cushion_income        # True: net performing household credit cushions real-wage / purchasing-power grievance only; False: legacy multiplicative placation on total resistance
         self.from_mergers = from_mergers            # rise per unit of merger volume
         self.from_unemployment = from_unemployment  # rise per unit of unemployment above its usual level
         self.usual_unemployment = usual_unemployment
@@ -49,9 +53,11 @@ class Resistance:
         self.level = start
         self.roadblocks = 0.0
         self.last_kept = 1.0
+        self.wage_grievance = 0.0
 
     def start(self, L):
         self.last_kept = L.kept_wage_share()
+        self.wage_grievance = 0.0
         return {"resistance": self.level, "roadblocks": self.roadblocks}
 
     def propose(self, L, rng):
@@ -59,8 +65,8 @@ class Resistance:
         kept = L.kept_wage_share()
         income_drop = max(0.0, min(self.last_kept, 1.0) - kept) if self.from_income_loss > 0 else 0.0
         self.last_kept = kept
-        rise = (self.from_inflation * A.get("inflation_push", 0.0)
-                + self.from_income_loss * income_drop
+        wage_loss_rise = self.from_inflation * A.get("inflation_push", 0.0) + self.from_income_loss * income_drop
+        rise = (wage_loss_rise
                 + self.from_unemployment * max(0.0, A["unemployment"] - self.usual_unemployment)
                 + self.from_power * A["in_concert"]
                 + A.get("protection_anger", 0.0)                # anger at bailouts of dominant capital (another module); 0 without it
@@ -68,7 +74,13 @@ class Resistance:
                 + A.get("externalisation_grievance", 0.0))      # burdens shifted off the books onto employees and communities (another module); 0 without it
         repressed = A.get("repression", 0.0) * self.level       # the armed forces wear resistance down (another module)
         repressed = repressed * (1 - A.get("eruption_stays_force", 0.0))   # an eruption stays the hand of force (another module); 0 without it
-        repressed = repressed + A.get("household_debt_placation", 0.0) * self.level   # new borrowing dampens resentment (another module); 0 without it
+        if self.cushion_income:
+            avail_grievance = self.wage_grievance * (1.0 - self.fade) + wage_loss_rise
+            credit_cushion = min(A.get("household_debt_placation", 0.0) * self.level, avail_grievance)
+            self.wage_grievance = avail_grievance - credit_cushion
+            repressed = repressed + credit_cushion
+        else:
+            repressed = repressed + A.get("household_debt_placation", 0.0) * self.level   # legacy multiplicative placation
         new = float(np.clip(self.level + rise - self.fade * self.level - repressed, 0.0, 1.0))
         self.roadblocks = float(np.clip(self.roadblocks + self.from_mergers * A.get("merger_volume", 0.0)
                                         - self.fade * self.roadblocks

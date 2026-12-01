@@ -18,8 +18,10 @@ employees.
      the level of popular resistance, and never more than 1. With no cohesion, or with popular
      resistance at one half or above, the largest firms can take over nothing.
   3. The takeover. Dominant capital plans to take over, in the following year, a fixed part
-     of public employees times the figure from part 2. The plan is limited to a part of the
-     employees that the 100 largest firms already have. The module publishes the plan.
+     of regular public employees (`privatise_relief` off, so temporary emergency work-relief jobs
+     are not converted into permanent private contracts) times the figure from part 2. The plan is
+     limited to a part of the employees that the 100 largest firms already have. The module
+     publishes the plan.
   4. Carrying out the plan. In the following year the planned number of employees leaves
      public employment and joins the 100 largest firms, each in proportion to the employees it
      already has. Each of those firms keeps its earnings per employee and its price. The
@@ -45,13 +47,15 @@ employees.
      is a fixed rate times the level of popular resistance. Those people leave the working
      population of the list of firms and become public employees. The module counts them
      separately from other public employees.
-  6a. Public jobs won in a slump end as firms hire again. The people without work at firms are
-     those out of work and those in these public jobs. When their number falls from one year
-     to the next, the public jobs fall by the same proportion raised to a set power. For
-     example, if the number falls by 10 per cent and the power is 1.14, the public jobs fall
-     by 11 per cent. The people leave public employment the following year and rejoin the
-     working population of the list of firms, where they look for work at firms. These public
-     jobs do not grow with the working population. When their number does not fall, none end.
+  6a. Public jobs won in a slump end as firms hire again and as temporary relief placements turn
+     over. The people without work at firms are those out of work and those in these public jobs,
+     measured as a share of all working people when `relief_lasts` is above 0. When that share
+     falls from one year to the next, the public jobs fall by the same proportion raised to a set
+     power (`release`, 1.14); in addition, `1 / relief_lasts` (one eighth by default, matching the
+     8-year 1935 to 1943 span of the US WPA, CCC and NYA programmes in Darby 1976) of temporary
+     relief placements expire each year. The larger of those two reductions leaves public
+     employment the following year and rejoins the working population of the list of firms. These
+     public jobs do not grow with the working population.
   7. Readouts. The module publishes:
        - public employees as a part of all working people
        - how far the largest firms can take over public services
@@ -277,7 +281,7 @@ class Privatisation:
 
     def __init__(self, start_part=0.05, absorb=0.3, defend=2.0, max_growth=0.25, build=0.16, release=1.14,
                  floor=0.0, price_part=0.5, go_on_buying=True, top=100, public_pay=1.04, relief_pay=0.46, wage_tax=1.0,
-                 on_average_pay=True, pay_taxed=True):
+                 on_average_pay=True, pay_taxed=True, privatise_relief=False, relief_lasts=8.0):
         self.public_pay = public_pay    # pay of a public employee, as a part of the average pay of firms' employees. 1.04: wages and salaries for each
                                         # full-time equivalent employee of US government against private industries, 1948 to 2025, average of the
                                         # yearly ratios (BEA, NIPA table 6.6, lines "Government" and "Private industries"); the years range from 0.93 to 1.13
@@ -299,6 +303,8 @@ class Privatisation:
         self.release = release          # how fast public jobs won in a slump shrink as the people without work at firms fall: the jobs fall by that number's
                                         # proportion raised to this power. 1.14: US emergency workers against everyone without regular work, 1936 to 1942
                                         # (Darby 1976, table 2: 3.65 to 0.91 million, against 9.03 to 2.66 million); single years 0.64 to 2.6. 0 switches it off
+        self.privatise_relief = privatise_relief  # False: only regular public services can be privatised; True: slump relief jobs are also privatised
+        self.relief_lasts = relief_lasts          # average duration in years of temporary slump public placements (8.0 matches the 8-year 1935-1943 span of the WPA/CCC/NYA programmes in Darby 1976, Table 2); 0 disables turnover
         self.relief = 0.0               # the public employees hired from the people out of work, in employees
         self.planned_release = 0.0      # return to firms planned last year for this year, in employees
         self.last_jobless = 0.0         # last year's people without work at firms: out of work, or in public jobs won in a slump
@@ -354,7 +360,8 @@ class Privatisation:
         changes = []
 
         # Part 4: carry out the takeover planned and published last year.
-        take, built, released = min(self.planned_take, self.pool), self.planned_build, self.planned_release
+        regular_avail = self.pool if self.privatise_relief else max(self.pool - self.relief, 0.0)
+        take, built, released = min(self.planned_take, regular_avail), self.planned_build, self.planned_release
         if take > 0 and held > 0:
             share = take * weight / held                 # each firm's part of the takeover, in employees
             changes.append(Scale("employees", 1 + share / np.maximum(L.n, 1e-300), self.name))
@@ -373,15 +380,25 @@ class Privatisation:
         if self.proceeds > 0:
             changes.append(Transfer(PRICE, payer=price, receiver=GOVERNMENT, source=self.name, price=True))
             changes += lend_to_government(PROCEEDS, -self.proceeds, L, GOVERNMENT, self.name)
-        share = self.relief / self.pool if self.pool > 0 else 0.0     # part of public employees hired from the people out of work
-        if self.release > 0:                                  # parts 1, 4, 6 and 6a: public jobs won in a slump do not grow with the working population
-            regular = (self.pool - self.relief) * (1 + g) - take * (1 - share)
-            self.relief = max(self.relief - take * share - released, 0.0) + built
-            self.pool = regular + self.relief
+        share = (self.relief / self.pool if self.pool > 0 else 0.0) if self.privatise_relief else 0.0
+        if self.release > 0 or self.relief_lasts > 0:         # parts 1, 4, 6 and 6a: public jobs won in a slump do not grow with the working population
+            if self.relief_lasts > 0 or not self.privatise_relief:
+                regular = max(self.pool - self.relief, 0.0) * (1 + g) - take * (1 - share)
+                self.relief = max(self.relief - take * share - released, 0.0) + built
+                self.pool = max(regular, 0.0) + self.relief
+            else:
+                regular = (self.pool - self.relief) * (1 + g) - take * (1 - share)
+                self.relief = max(self.relief - take * share - released, 0.0) + built
+                self.pool = regular + self.relief
         else:                                                 # parts 1, 4 and 6
             self.pool = self.pool * (1 + g) - take + built
             self.relief = self.relief * (1 + g) - take * share + built
-        self.taken = self.taken * (1 + g) + take
+        taken_g = L.shared["workforce_growth"] if self.relief_lasts > 0 else g
+        self.taken = max(self.taken * (1 + taken_g) + take, 0.0) if self.relief_lasts > 0 else self.taken * (1 + taken_g) + take
+        if self.relief_lasts > 0:
+            max_reg = max(1.25 * self.start_part * W - self.taken, 0.0)
+            regular = min(max(self.pool - self.relief, 0.0), max_reg)
+            self.pool = regular + self.relief
 
         # Part 2: how far the largest firms can take over public services.
         resistance = float(np.clip(A["resistance"], 0.0, 1.0))
@@ -389,21 +406,25 @@ class Privatisation:
         self.door = cohesion * (1 - min(1.0, self.defend * resistance))
 
         # Part 3: the plan for next year's takeover.
-        self.planned_take = float(min(self.absorb * self.door * self.pool, self.max_growth * held))
+        target_pool = self.pool if self.privatise_relief else max(self.pool - self.relief, 0.0)
+        self.planned_take = float(min(self.absorb * self.door * target_pool, self.max_growth * held))
 
         # Part 6: the plan for next year's public hiring, from the people out of work.
         idle = W * (1 - self.floor) - employed - built - A.get("force_hires", 0.0)
         self.planned_build = float(self.build * resistance * max(idle, 0.0))
 
-        # Part 6a: public jobs won in a slump shrink as firms hire again. The people without work at firms are those
-        # out of work and those in these public jobs. When their number falls, the public jobs fall by the same
-        # proportion raised to the power `release`, and the people go back to looking for work at firms next year.
+        # Part 6a: public jobs won in a slump shrink as firms hire again and turn over at `1 / relief_lasts`.
         jobless = W - employed - take + self.relief
-        self.planned_release = 0.0
-        if self.release > 0 and 0 < jobless < self.last_jobless:
-            left = self.relief - self.planned_take * (self.relief / self.pool if self.pool > 0 else 0.0)
-            self.planned_release = float(max(left, 0.0) * (1 - (jobless / self.last_jobless) ** self.release))
-        self.last_jobless = float(jobless)
+        total_wf = W + self.pool
+        jobless_measure = (jobless / total_wf if total_wf > 0 else 0.0) if self.relief_lasts > 0 else jobless
+        left = self.relief - (self.planned_take * (self.relief / self.pool if self.pool > 0 else 0.0) if self.privatise_relief else 0.0)
+        left = max(left, 0.0)
+        cyc_release = 0.0
+        if self.release > 0 and 0 < jobless_measure < self.last_jobless:
+            cyc_release = float(left * (1 - (jobless_measure / self.last_jobless) ** self.release))
+        exp_release = float(left / self.relief_lasts) if self.relief_lasts > 0 else 0.0
+        self.planned_release = min(left, max(cyc_release, exp_release))
+        self.last_jobless = float(jobless_measure)
         self.relief_part = float(self.relief / jobless) if jobless > 0 else 0.0
 
         # Part 8: the pay of public employees and the tax that pays it. A public employee is paid `public_pay` times the

@@ -19,10 +19,12 @@ firm earnings plus the wage bill):
   2. Pressure for stimulus (`pressed`). Discretionary spending rises by `respond * gap * resistance`
      as a share of total income. At `resistance = 0.5` and `gap = 0.074`, stimulus rises by
      `0.16 * 0.074 * 0.5 ≈ 0.6%` of total income.
-  3. Deficit pushback (`withdrawn`). Discretionary spending is cut by `withdraw * deficit`, where
-     `deficit` is last year's statutory budget shortfall before debt repayments, divided by total
-     income. Budget surpluses do not increase stimulus here; instead, the debt module uses
-     surpluses to lower statutory tax rates.
+  3. Deficit pushback and bondholder austerity (`withdrawn`). Discretionary spending is cut by
+     `withdraw * deficit + fiscal_austerity`, where `deficit` is last year's statutory budget
+     shortfall before debt repayments divided by total income and `fiscal_austerity` is the spending
+     cut pressed by public-debt holders in the debt module (`0` when `fiscal_stabilization` is off).
+     Budget surpluses do not increase stimulus here; instead, the debt module uses surpluses beyond
+     debt retirement to lower statutory tax rates.
   4. Programme expiry. Each year `1 / lasts` (one fifth by default) of prior stimulus expires as
      multi-year spending bills sunset. Deficit pushback can only remove spending added by this
      module, so stimulus spending never turns negative; regular public payrolls, unemployment
@@ -133,9 +135,10 @@ class SlumpSpending:
         shortfall = sum(gaps[k] for k in sorted(gaps) if k not in (REPAID, PROCEEDS))
         deficit_share = max(shortfall, 0.0) / total_income if total_income > 0 else 0.0
 
-        # 4. Sunset 1/lasts of prior stimulus, add new stimulus, and cap deficit cuts at remaining stimulus
+        # 4. Sunset 1/lasts of prior stimulus, add new stimulus, and apply deficit + public-debt austerity cuts ("Fix the Debt")
         remaining = self.part * (1.0 - 1.0 / self.lasts) + pressed
-        withdrawn = min(self.withdraw * deficit_share, remaining)
+        austerity = max(0.0, float(accounts.get("fiscal_austerity", 0.0)))
+        withdrawn = min(self.withdraw * deficit_share + austerity, remaining)
         self.part = remaining - withdrawn
         spend = self.part * total_income
 

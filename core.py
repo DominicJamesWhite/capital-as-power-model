@@ -740,6 +740,7 @@ class Ledger:
         self.balance_zero_sum = True     # zero_sum members of an overlap group leave each industry's total priced markup unchanged
         self.linear_squeeze = True       # True: a fall of the markup subtracts in full down to ROUNDING; False: earlier sqrt(m^2 + F^2) - F curve
         self.allow_losses = True         # True: firms book negative earnings when costs or unsold goods exceed sales; False: clamp above zero
+        self.national_income_share = True  # True: capital_share is primary operating surplus over National Income (BEA NIPA Table 1.12); False: legacy after-transfer E / total_income
         # Components of earnings per employee. At the start the whole markup is the base markup.
         base = np.broadcast_to(np.asarray(epe, dtype=float), size) / self.shared["wage"]
         self.components = {BASE: base.copy()}
@@ -1358,12 +1359,20 @@ def readouts(L, top=100, mask=None, group=None):
     if L.has_income():
         other = n * L.other_income()                              # other income, in money
         from_markup = E[members].sum() - other[members].sum()
-        # Total income counts each income once: an income paid out of wages is already in the wage bill.
-        total_income = (from_markup + (wage * emp if not L.pays_own() else L.wage_bill(members))
-                        + (n * L.other_income(only_outside_wages=True))[members].sum())
+        primary_cap = from_markup + (n * L.other_income(only_outside_wages=True))[members].sum()
+        # Total income counts each primary income once (BEA NIPA Table 1.12 National Income); secondary fiscal
+        # and consumer-interest transfers (`settled` and `paid_from_wages`) are excluded from primary National Income.
+        w_mem = wage * emp if not L.pays_own() else L.wage_bill(members)
+        if L.national_income_share:
+            cap_num = max(primary_cap, 0.0)
+            total_income = cap_num + w_mem
+        else:
+            cap_num = E[members].sum()
+            total_income = primary_cap + w_mem
         other_part, other_part_top = other[members].sum() / E[members].sum(), other[g].sum() / E[g].sum()
     else:
         total_income = E[members].sum() + (wage * emp if not L.pays_own() else L.wage_bill(members))
+        cap_num = E[members].sum()
         other_part = other_part_top = 0.0
     S = {"cap": spread(K[members]), "earnings": spread(E[members]), "employees": spread(n[members])}
     uc = L.unit_cost()[members]
@@ -1390,7 +1399,7 @@ def readouts(L, top=100, mask=None, group=None):
         "employees_top_tenth_percent": S["employees"]["tenth_percent"],
         "gini_cap": S["cap"]["gini"], "gini_earnings": S["earnings"]["gini"], "gini_employees": S["employees"]["gini"],
         "hh_cap": S["cap"]["hh"], "hh_earnings": S["earnings"]["hh"], "hh_employees": S["employees"]["hh"],
-        "capital_share": E[members].sum() / total_income,   # capitalist income as a part of all income, each income counted once
+        "capital_share": cap_num / total_income,         # primary capitalist income as a part of National Income (NIPA Table 1.12)
         "unemployment": 1.0 - emp / L.shared["workforce"],
         "price_level": (L.p[members] * n[members]).sum() / emp,   # average price, weighted by employees
         "other_costs": (L.costs()[members] * n[members]).sum() / emp,   # average cost other than the wage, counted in wages

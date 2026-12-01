@@ -144,14 +144,30 @@ own model tax bases:
     deficits are borrowed and repaid when holders press in recovery (`holders_press`); setting
     `rise_deficit` on activates `kept_earnings` (0.12, with `rise_kept` on) and `kept_wages` (0.041),
     or `rise_part` (0.034) and `rise_pace` (5.2) when `rise_kept` is off.
-  - Steady elite tax resistance (`owners_resist`, 0.010): apart from surpluses and wars, owners wear
-    the rate on domestic corporate earnings down by `0.0099` of itself a year (give or take `0.0104`
-    in the unified domestic-profits fit without peacetime deficit hikes; earlier figures of `0.039`
-    on total profits and `0.027` with deficit hikes included offset those hikes over the `2.2` per
-    cent average federal deficit). Together with surplus cuts, `owners_resist = 0.010` lowers the
-    rate on earnings to about half its starting value over 60 peacetime years, matching the fall on
-    US domestic corporate profits from 45 per cent in 1951 to 18 per cent in 2017 and Hager's 45 to
-    23 per cent for the 2,500 largest corporations.
+  - Steady elite tax resistance (`owners_resist`, 0.010; `owners_floor`, 0.45): apart from
+    surpluses and wars, owners wear the rate on domestic corporate earnings down by `0.0099` of
+    itself a year (give or take `0.0104` in the unified domestic-profits fit without peacetime
+    deficit hikes; earlier figures of `0.039` on total profits and `0.027` with deficit hikes
+    included offset those hikes over the `2.2` per cent average federal deficit). Together with
+    surplus cuts, `owners_resist = 0.010` lowers the rate on earnings to about half its starting
+    value over 60 peacetime years, matching the fall on US domestic corporate profits from 45 per
+    cent in 1951 to 18 per cent in 2017 and Hager's 45 to 23 per cent for the 2,500 largest
+    corporations. With `fiscal_stabilization` on, relative corporate statutory erosion floors at
+    `owners_floor = 0.45` of the wage rate (matching the 0.464 ratio of 1984-2017 to 1950s US
+    effective corporate tax rates in `data/federal_tax_rates.csv` and Hager 2016, Figure 8) so
+    multi-century runs do not abolish corporate taxation completely.
+  - Fiscal stabilization (`fiscal_stabilization`, on; `max_consolidation`, 0.020;
+    `service_threshold`, 0.02; `austerity_share`, 0.50): following Bohn (1998; 2011, page 7) and
+    Auerbach and Yagan (2024, Table 2a and sections 3.3 and 4.1), bondholder pressure consolidates
+    the primary balance when the economy is in recovery or at or below `usual_unemployment` (weight
+    1.0), and at half weight (0.5) during slumps once interest on added public debt exceeds
+    `service_threshold` (2 per cent) of income. Annual debt-repayment consolidation is bounded by
+    `max_consolidation` (2 per cent of income) and split between cuts to counter-cyclical civilian
+    spending (`fiscal_austerity`, baseline `austerity_share = 0.50` tilted by `in_concert -
+    resistance`; Hager 2016, chapter 1) and the `PRESSED` tax; ongoing statutory shortfalls in
+    public-debt interest and military orders (`STRUCTURAL_GAPS`) raise statutory rates gradually up
+    to historical bounds (`0.65` on earnings, `0.30` on wages) tilted by class power, while
+    statutory surpluses cut rates only beyond Bohn's debt-retirement target.
   - Wartime rises (`war_earnings`, 1.25; `war_wages`, 0.16): Nitzan and Bichler write that after the
     Second World War "sharp increases in corporate taxation" lowered the after-tax capitalist share,
     and "Subsequently, though, the effective tax rate drifted downwards" (chapter 13, "Owners and
@@ -221,6 +237,10 @@ PRESSED_EARNINGS = "tax on earnings pressed by the holders of the public debt"
 PRESSED_WAGES = "tax on wages pressed by the holders of the public debt"
 REPAID = "repaid to the holders of the public debt"
 PROCEEDS = "proceeds of privatisation, repaid to the holders of the public debt"   # the privatisation module's gap
+STRUCTURAL_GAPS = (
+    "lent to the government for interest on the public debt",
+    "lent to the government for military orders",
+)
 FIRST_HELD = "public debt held in the first year"   # an added attribute: what each firm held of the public debt in the first year
 
 
@@ -229,7 +249,7 @@ class Debt:
     reads = ("transfers", "unemployment")
     supplies = ("interest_share", "corporate_debt", "government_debt", "government_debt_dominant",
                 "tax_kept_earnings", "tax_kept_wages", "government_debt_pressing", "boundary_lending",
-                "slump_tax_cut")
+                "slump_tax_cut", "fiscal_austerity")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "interest_share": ("Interest terms", "share", "Interest that firms owe, as a part of their earnings (the failure module); without it, the part of the first year."),
         "corporate_debt": ("Corporate debt", "number", "The debt that firms owe, in money (the failure module); without it, the interest capitalized at the normal rate of return."),
@@ -240,13 +260,22 @@ class Debt:
         "government_debt_pressing": ("Public debt pressing for repayment", "number", "What firms hold of the public debt above what each held in the first year, in money. Its holders press for repayment in a lasting recovery."),
         "boundary_lending": ("Lending kept as boundaries open", "share", "Part of usual corporate borrowing kept as sectoral and national boundaries open (1 by default; optional open_lending_fall)."),
         "slump_tax_cut": ("Slump tax cuts", "share", "Active temporary recession tax cuts on firms' earnings and wages, tilted toward owners, as a part of all income."),
+        "fiscal_austerity": ("Fiscal austerity on civilian spending", "share", "Yearly cut in slump stimulus spending pressed by public-debt holders, as a part of all income."),
     }
 
     def __init__(self, government_part=0.02, start=0.36, holders_press=0.05, cut_surplus=True, owners_pace=2.3,
                  cut_part=0.31, rise_deficit=False, rise_part=0.034, rise_pace=5.2, owners_resist=0.010, recovery_years=2,
                  rise_kept=True, kept_earnings=0.12, kept_wages=0.041, war_earnings=1.25, war_wages=0.16,
                  holdings=True, war_by_orders=True, press_by_holdings=True, open_lending_fall=0.0,
-                 slump_cut=0.11, slump_withdraw=0.05, slump_lasts=5.0, usual_unemployment=0.05):
+                 slump_cut=0.11, slump_withdraw=0.05, slump_lasts=5.0, usual_unemployment=0.05,
+                 owners_floor=0.45, fiscal_stabilization=True, max_consolidation=0.020,
+                 service_threshold=0.02, austerity_share=0.50):
+        self.owners_floor = owners_floor               # asymptotic floor on corporate statutory tax rates relative to wage tax rates (0.45, matching 1984-2017 vs 1950s US corporate tax ratio 0.464 and Hager 2016 Figure 8; 0 switches floor off)
+        self.fiscal_stabilization = fiscal_stabilization  # True: Bohn (2011) / Auerbach-Yagan (2024) smooth primary-balance consolidation; False: legacy binary one-year PRESSED surtax
+        self.max_consolidation = max_consolidation     # maximum annual fiscal consolidation as a share of all income (0.020; Auerbach and Yagan 2024 sections 3.3 and 4.1)
+        self.service_threshold = service_threshold     # added public-debt interest share of all income above which fiscal consolidation operates even during rising unemployment (0.02; Auerbach and Yagan 2024 section 4.1)
+        self.austerity_share = austerity_share         # baseline share of fiscal consolidation falling on primary outlay cuts before class-power tilt (0.50; Auerbach and Yagan 2024 Table 2a)
+        self.cum_resist = 1.0                          # cumulative resistance factor when evaluated without G rate records
         self.slump_cut = slump_cut                     # yearly temporary recession tax cut (share of income) per unit employment gap at full concert and zero resistance (Auerbach and Yagan 2024, Table A-1b col 2: 0.11; 0 switches off)
         self.slump_withdraw = slump_withdraw           # yearly cut in active slump tax relief per unit prior-year deficit share (Auerbach and Yagan 2024, Table A-1b col 2: 0.05)
         self.slump_lasts = slump_lasts                 # years over which temporary slump tax provisions sunset (5.0; Auerbach and Yagan 2024)
@@ -313,7 +342,8 @@ class Debt:
 
     def start(self, L):
         L.add_component(PRESSED, self.name, kind="income", transfers=True)
-        out = dict(self.accounts(L), tax_kept_earnings=1.0, tax_kept_wages=1.0, slump_tax_cut=0.0)
+        self.cum_resist = 1.0
+        out = dict(self.accounts(L), tax_kept_earnings=1.0, tax_kept_wages=1.0, slump_tax_cut=0.0, fiscal_austerity=0.0)
         if self.holdings:
             # The firms hold the first year's debt in proportion to their capitalization (Hager 2015: "the
             # remarkable synchronicity of public debt and general asset concentration"). The public debt module
@@ -360,8 +390,51 @@ class Debt:
         else:
             self.pressing = max(self.added, 0.0)
         changes.append(Publish("government_debt_pressing", self.pressing, self.name))
-        press = self.holders_press * self.pressing if self.recovering() else 0.0
-        if press > 0:
+        income = float(L.earnings().sum()) + L.wage_bill()
+        unemp = float(A.get("unemployment", 0.0))
+        gap = max(unemp - self.usual_unemployment, 0.0) / (1.0 - self.usual_unemployment)
+        res = min(1.0, max(0.0, float(A.get("resistance", 0.0))))
+        inc = float(A.get("in_concert", 0.0))
+        concert_press = inc * (1.0 - res)
+
+        G = A.get("government", {})
+        te_g, tw_g = float(G.get("taxed_earnings", 0.0)), float(G.get("taxed_wages", 0.0))
+        austerity, rev_consol, i_added = 0.0, 0.0, 0.0
+        if self.fiscal_stabilization:
+            gov_debt = max(float(published["government_debt"]), 0.0)
+            tr = A.get("transfers", {})
+            i_tot = sum(float(tr[k].get("asked", 0.0)) for k in tr if k.startswith("interest on the public debt"))
+            i_added = i_tot * min(1.0, self.pressing / gov_debt) if gov_debt > 0.0 else 0.0
+            gaps = G.get("gaps", {})
+            stat_surplus = -sum(float(gaps.get(k, 0.0)) for k in STRUCTURAL_GAPS)
+            ke_prev = self.ordered[0] * self.slump_step[0]
+            kw_prev = self.ordered[1] * self.slump_step[1]
+            proj_stat = stat_surplus - te_g * (1.0 - ke_prev) - tw_g * (1.0 - kw_prev)
+            if self.recovering() or unemp <= self.usual_unemployment:
+                weight = 1.0
+            elif income > 0.0 and i_added > self.service_threshold * income:
+                weight = 0.5
+            else:
+                weight = 0.0
+            raw_consol = self.holders_press * self.pressing * weight
+            consol = min(raw_consol, self.max_consolidation * income) if income > 0.0 else raw_consol
+            if consol > 0.0 and income > 0.0:
+                outlay_share = float(np.clip(self.austerity_share + 0.25 * (inc - res), 0.0, 1.0))
+                avail_outlays = max(0.0, float(A.get("slump_spending", 0.0))) * income
+                outlay_cut = min(consol * outlay_share, avail_outlays)
+                austerity = outlay_cut / income
+                press = max(consol - outlay_cut, 0.0)
+            else:
+                press = consol
+            if weight > 0.0 and proj_stat < 0.0 and income > 0.0:
+                rev_consol = min(-proj_stat * weight, self.max_consolidation * income)
+            if rev_consol > 0.0 and (te_g + tw_g <= 0.0 or not self.cut_surplus):
+                press += rev_consol
+                rev_consol = 0.0
+        else:
+            press = self.holders_press * self.pressing if self.recovering() else 0.0
+
+        if press > 0.0:
             wages = L.wages_taxed()                     # the pay of firms' employees and of public employees
             base = np.maximum(L.earnings() - L.n * L.components[PRESSED], 0.0)
             rate = press / (wages + base.sum())
@@ -370,6 +443,8 @@ class Debt:
                         Transfer(PRESSED_WAGES, payer=WAGE_EARNERS, receiver=GOVERNMENT, source=self.name,
                                  amount=rate * wages)]
             changes += lend_to_government(REPAID, -press, L, GOVERNMENT, self.name)
+        changes.append(Publish("fiscal_austerity", austerity, self.name))
+
         # The rise of military orders last year, as a part of all income (module 17, the armed forces).
         armed = 0.0
         measure = "force_orders" if self.war_by_orders else "force_jobs"
@@ -378,11 +453,8 @@ class Debt:
             if self.military is not None:
                 armed = max(jobs - self.military, 0.0)
             self.military = jobs
-        income = float(L.earnings().sum()) + L.wage_bill()
-        unemp = float(A.get("unemployment", 0.0))
-        gap = max(unemp - self.usual_unemployment, 0.0) / (1.0 - self.usual_unemployment)
-        concert_press = float(A.get("in_concert", 0.0)) * (1.0 - min(1.0, max(0.0, float(A.get("resistance", 0.0)))))
-        changes += self.order_cut(A.get("government", {}), income, armed, gap, concert_press)
+        changes += self.order_cut(G, income, armed, gap, concert_press, rev_consol=rev_consol,
+                                  resistance=res, in_concert=inc)
         changes.append(Publish("slump_tax_cut", self.slump_relief, self.name))
         return changes
 
@@ -394,38 +466,51 @@ class Debt:
         u = self.jobless[-(n + 1):]
         return len(u) == n + 1 and all(b < a for a, b in zip(u, u[1:]))
 
-    def order_cut(self, G, income=0.0, armed=0.0, gap=0.0, concert_press=0.0):
+    def order_cut(self, G, income=0.0, armed=0.0, gap=0.0, concert_press=0.0, rev_consol=0.0,
+                  resistance=0.0, in_concert=0.0):
         """Move the rates in law by last year's balance of the taxes at those rates, less what the change
-        ordered last year will already do. The tax pressed by the holders of the debt is not counted: it
-        is collected to repay them. In a surplus, owners have the rates cut by `cut_part` of it, the rate
-        on earnings falling `owners_pace` times as fast as the rate on wages, in proportion. In a deficit,
-        with `rise_kept`, the part of earnings kept after all the rates in law falls by `kept_earnings`
-        times the deficit as a part of `income`, in proportion, and the part of wages kept by
-        `kept_wages` times it; without it the rates rise to bring in `rise_part` of the deficit, the
-        rate on earnings rising `rise_pace` times as fast as the rate on wages. When military orders rose
-        last year by `armed` of all income, the parts kept fall further, by `war_earnings`
-        and `war_wages` times it. Temporary slump tax cuts (`slump_cut`) lower statutory rates faster on
-        earnings (`owners_pace`) during downturns and unwind as temporary provisions sunset (`slump_lasts`)
-        or deficits press (`slump_withdraw`)."""
+        ordered last year will already do. With `fiscal_stabilization` on, surpluses up to Bohn's primary
+        consolidation target retire added debt rather than cutting statutory rates, `rev_consol` raises
+        statutory rates gradually toward covering ongoing statutory outlays, and steady corporate tax erosion
+        (`owners_resist`) approaches `owners_floor` asymptotically."""
         if not self.cut_surplus:
             return []
         te, tw = float(G.get("taxed_earnings", 0.0)), float(G.get("taxed_wages", 0.0))
         # the rates in law added up, as they stand this year after the change published last year
         re = float(G.get("rate_earnings", 0.0)) * self.published[0]
         rw = float(G.get("rate_wages", 0.0)) * self.published[1]
+        r_rel = (re / rw) if (re > 0.0 and rw > 0.0) else self.cum_resist
+
         gaps = G.get("gaps", {})
         surplus = -sum(gaps[k] for k in sorted(gaps) if k not in (REPAID, PROCEEDS))
         ke = self.ordered[0] * self.slump_step[0]
         kw = self.ordered[1] * self.slump_step[1]
         left = surplus - te * (1.0 - ke) - tw * (1.0 - kw)   # what remains after the change already ordered
+        free_surplus = (left - min(self.holders_press * self.pressing, self.max_consolidation * income if income > 0.0 else np.inf)
+                        if self.fiscal_stabilization else left)
         self.ordered = (1.0, 1.0)
-        if left > 0 and te + tw > 0:         # a surplus: owners have a part of it cut, theirs faster
-            want, a = self.cut_part * left, self.owners_pace
+        if free_surplus > 0.0 and te + tw > 0.0:         # surplus beyond debt-service target: owners cut statutory rates
+            want, a = self.cut_part * free_surplus, self.owners_pace
             if want >= te + tw:              # the taxes brought in more than all they pay for: no rate is left
                 self.ordered = (0.0, 0.0)
             else:
                 k = self._solve(lambda k: te * (1.0 - np.exp(-a * k)) + tw * (1.0 - np.exp(-k)), want)
                 self.ordered = (float(np.exp(-a * k)), float(np.exp(-k)))
+        elif self.fiscal_stabilization and rev_consol > 0.0 and te + tw > 0.0:
+            max_re, max_rw = 0.65, 0.30
+            be = te / re if 0.0 < re < max_re else 0.0
+            bw = tw / rw if 0.0 < rw < max_rw else 0.0
+            room_e = be * max(max_re - re, 0.0)
+            room_w = bw * max(max_rw - rw, 0.0)
+            room = room_e + room_w
+            if room > 0.0:
+                tilt = (self.kept_earnings / max(self.kept_wages, 1e-12)) * (0.5 + resistance) / (0.5 + in_concert)
+                want = min(rev_consol, 0.5 * room)
+                if want > 0.0:
+                    k = self._solve(lambda k: room_e * (1.0 - np.exp(-tilt * k)) + room_w * (1.0 - np.exp(-k)), want)
+                    ke_up = (re + (max_re - re) * (1.0 - float(np.exp(-tilt * k)))) / re if 0.0 < re < max_re else 1.0
+                    kw_up = (rw + (max_rw - rw) * (1.0 - float(np.exp(-k)))) / rw if 0.0 < rw < max_rw else 1.0
+                    self.ordered = (ke_up, kw_up)
         elif left < 0 and self.rise_deficit and self.rise_kept and te + tw > 0 and income > 0:   # optional deficit rise: a part of what is kept is taken
             d = -left / income
             self.ordered = (self._kept(re, self.kept_earnings * d), self._kept(rw, self.kept_wages * d))
@@ -456,7 +541,11 @@ class Debt:
             slump_ke, slump_kw = fe_new / fe_old, fw_new / fw_old
             self.slump_factors = (fe_new, fw_new)
         self.slump_step = (slump_ke, slump_kw)
-        resisted = float(np.exp(-self.owners_resist))   # owners wear the rate on earnings down, whatever the balance
+        if self.fiscal_stabilization and self.owners_floor > 0.0:
+            resisted = min(1.0, max(self.owners_floor / max(r_rel, 1e-12), float(np.exp(-self.owners_resist))))
+        else:
+            resisted = float(np.exp(-self.owners_resist))   # owners wear the rate on earnings down, whatever the balance
+        self.cum_resist *= resisted
         self.published = (self.ordered[0] * slump_ke * resisted, self.ordered[1] * slump_kw)
         return [Publish("tax_kept_earnings", self.published[0], self.name),
                 Publish("tax_kept_wages", self.published[1], self.name)]

@@ -32,7 +32,9 @@ new firms can be financed (`credit_limits_entry`, on; `bank_entry_share` 0.37, R
 2010, Tables 4 and 7).
 
 The buyers of a firm that closed (the failure module) turn to the firms left in its industry,
-which hire for them the next year in proportion to their size. The book says that "the number
+which hire for them the next year in proportion to their size (or, with `sector_fallback` on when no
+taker remains in that industry, to takers in the same sector so an emptied industry does not erase
+demand). The book says that "the number
 of firms in operation" is bounded "by what can be sold at a 'reasonable' profit" (chapter 12):
 a closure removes a seller, not what can be sold.
 
@@ -110,7 +112,8 @@ class Greenfield:
     def __init__(self, new_firm_share=0.35, new_firm_size=0.15, taken_on=1.0, taken_by_top=True, floor=0.0,
                  census_sizes=True, entry_by_bodies=False, newcomer_share=0.0, entry_wage=True,
                  credit_limits_entry=True, bank_entry_share=0.37, startup_job_cost=0.66, own_hiring=True,
-                 capacity_first=True):
+                 capacity_first=True, sector_fallback=True):
+        self.sector_fallback = sector_fallback   # True: when the last firm in an industry closes, buyers turn to takers in the same sector rather than vanishing; False: orphaned industry demand is lost
         self.entry_by_bodies = entry_by_bodies   # True: the part of an industry that a body holds bars that part of the founding of new firms; False: bodies bar none of it
         self.census_sizes = census_sizes       # True: each new firm's size is drawn from the Census table of new firms; False: every new firm has new_firm_size
         if census_sizes:
@@ -154,8 +157,20 @@ class Greenfield:
         among = np.bincount(ind[takers], n[takers], k)
         # the employees to be taken on, as a part of the employees of the firms that take them on; an industry
         # in which no such firm is left takes on nobody
-        taken = np.where(among > 0, self.taken_on * (np.zeros(k) + A.get("closed_employees", 0.0)) / np.maximum(among, 1e-300), 0.0)
-        taken = np.where(takers, taken[ind], 0.0)
+        closed_emp = np.zeros(k) + A.get("closed_employees", 0.0)
+        taken = np.where(among > 0, self.taken_on * closed_emp / np.maximum(among, 1e-300), 0.0)
+        taken_firm = np.where(takers, taken[ind], 0.0)
+        orphan = closed_emp * (among <= 0)
+        if self.sector_fallback and orphan.sum() > 0 and among.sum() > 0:
+            n_sec = int(L.sector_of.max()) + 1 if L.sector_of.size else 1
+            sec_orphan = np.bincount(L.sector_of, orphan, n_sec)
+            sec_among = np.bincount(L.sector_of[ind[takers]], n[takers], n_sec)
+            sec_rate = np.where(sec_among > 0, self.taken_on * sec_orphan / np.maximum(sec_among, 1e-300), 0.0)
+            taken_firm = taken_firm + np.where(takers, sec_rate[L.sector_of[ind]], 0.0)
+            rem_orphan = float(sec_orphan[sec_among <= 0].sum())
+            if rem_orphan > 0:
+                taken_firm = taken_firm + np.where(takers, self.taken_on * rem_orphan / float(among.sum()), 0.0)
+        taken = taken_firm
         rate = rate + taken
         rate = rate - A.get("crisis", 0.0)                      # stagflation's cut in hiring: the crisis
         # production held back for want of sales (another module); 0 without it. It is a part of what the firm

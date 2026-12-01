@@ -18,14 +18,17 @@ and employment come from the other modules, and the debt grows out of them.
      compares the result with the best level of the last 10 years. The shortfall is the part by
      which this year's level is below that best level. It is 0 when kept wages have kept pace
      with prices.
-  3. Borrowing. Households borrow to make up a part of the shortfall. The new borrowing of the
-     year is a set part of the shortfall, times the reach of part 1, times the wage bill.
+  3. Borrowing. Households borrow to make up a part of the shortfall. Desired new borrowing is a
+     set part of the shortfall, times the reach of part 1, times the wage bill. With
+     `underwrite_limit` on, lenders cap new loans before lending at the remaining room under the
+     debt-service limit of part 6 (Bichler and Nitzan 2006), so write-offs happen only when a fall
+     in the wage bill or a rise in interest rates leaves existing debt above the limit.
   4. Repayment. Each year households repay a set part of the principal they owe.
   5. The interest. Household loans carry a rate that is a multiple of the normal rate of return
      (the rate of return owners expect as standard). The interest of the year is that rate
      times the principal.
-  6. The limit and default. Interest cannot take more than a set part of the wage bill. When it
-     would, the module writes off the principal above the limit. A fall in employment shrinks
+  6. The limit and default. Interest cannot take more than a set part of the wage bill. When
+     existing debt would push interest past that limit, the module writes off the principal above it. A fall in employment shrinks
      the wage bill, so lay-offs bring write-offs once the limit is near. The module reports the
      write-off to the core as a loss on wage earners' debt (`WriteOff`), charged to each firm
      that holds the debt in proportion to what it holds (`finance_holds` on) or to owners outside
@@ -66,10 +69,12 @@ and employment come from the other modules, and the debt grows out of them.
      it, and the failure module counts it as part of what finance sells. The module
      replaces the amount each year, so interest is never added twice. The interest is not a
      markup, and the core keeps it apart from the markup. Lenders lose no money when they lend.
-  9. Placation. New borrowing wears down popular resistance. The module publishes a number, a
-     set multiple of the year's new borrowing as a part of the wage bill. The resistance module
-     lowers popular resistance by that number times its level. The number is 0 when this
-     module is off.
+  9. Placation. Net new performing credit wears down popular resistance over stagnating wages
+     (Hager 2016, chapter 5). With `underwrite_limit` on, the module publishes a set multiple of
+     new borrowing less repayments and write-offs (floored at 0), as a part of the wage bill; with
+     `underwrite_limit` off, it uses gross new borrowing. The resistance module lowers wage-loss
+     grievance (or total resistance when `cushion_income` is off) by that number times resistance.
+     The number is 0 when this module is off.
  10. Readouts. The module publishes:
        - the capitalized value of the debt
        - the principal
@@ -233,9 +238,11 @@ class HouseholdDebt:
 
     def __init__(self, start_reach=0.10, extend=0.20, memory=10, cover=0.5, repay=0.10,
                  rate_multiple=2.0, ceiling=0.15, lender_weight=5.0, placate=2.0,
-                 layoff_risk=1.0, start_principal=0.0, top=100, finance_holds=True, include_transfers=True):
+                 layoff_risk=1.0, start_principal=0.0, top=100, finance_holds=True, include_transfers=True,
+                 underwrite_limit=True):
         self.finance_holds = finance_holds    # firms in finance industries lend to households and hold the debt; interest goes to each by what it holds (Federal Reserve, Financial Accounts, tables L.218 and L.222)
         self.include_transfers = include_transfers   # True: kept wages in part 2 remove net taxes and transfers (`wage_earners_net`) alongside household interest (Di Muzio and Robbins 2016; Nitzan and Bichler 2002); False: household interest only
+        self.underwrite_limit = underwrite_limit     # True: lenders cap new borrowing ex ante at the wage-service limit and measure placation on net performing credit; False: legacy post-borrowing default and gross placation
         self.start_reach = start_reach        # part of wage earners to whom credit is extended at the start; the book says "a minority" (no source for the number)
         self.extend = extend                  # yearly shrinking of the part not yet reached, per unit of the employees' average concert (no source)
         self.memory = memory                  # years over which the best level of the wage that households keep is remembered (no source)
@@ -325,21 +332,26 @@ class HouseholdDebt:
         if self.finance_holds:
             self.principal = float(np.maximum(L.extra[HOLDS], 0.0).sum())
 
-        # parts 3 and 4: borrowing and repayment. With `finance_holds` off and money stocks kept, non-bank owners lend
-        # no more than the money they hold plus what households repay this year. Households repay no more than their
-        # money and half the wage bill plus new borrowing.
-        borrowing = self.cover * self.reach * shortfall * wages
+        # parts 3, 4, 5 and 6: borrowing, repayment, interest limit and default. With `underwrite_limit` on, lenders
+        # cap new loans ex ante at the remaining room under the debt-service limit (Bichler and Nitzan 2006), so
+        # write-offs occur only when existing debt becomes unserviceable.
+        limit = self.ceiling * wages / rate if rate > 0 else np.inf
+        desired = self.cover * self.reach * shortfall * wages
         repaid = self.principal * self.repay
         money_on = bool(A.get("money_stocks_on", 0.0))
+        if self.underwrite_limit:
+            repaid_pre = min(repaid, max(0.5 * wages + float(A.get("wage_earners_money", 0.0)), 0.0)) if money_on else repaid
+            borrowing = min(desired, max(0.0, limit - max(self.principal - repaid_pre, 0.0)))
+        else:
+            borrowing = desired
         if not self.finance_holds and money_on:
             w_cap = min(repaid, max(0.5 * wages + float(A.get("wage_earners_money", 0.0)), 0.0))
             borrowing = min(borrowing, 0.5 * max(float(A["owners_money"]), 0.0) + w_cap)
         if money_on:
             repaid = min(repaid, max(0.5 * wages + float(A["wage_earners_money"]) + borrowing, 0.0))
+        if self.underwrite_limit:
+            borrowing = min(borrowing, max(0.0, limit - max(self.principal - repaid, 0.0)))
         self.principal = max(self.principal - repaid, 0.0) + borrowing
-
-        # parts 5 and 6: the interest, its limit, and default
-        limit = self.ceiling * wages / rate
         written_off = max(0.0, self.principal - limit)
         self.principal -= written_off
         interest = rate * self.principal
@@ -391,7 +403,7 @@ class HouseholdDebt:
             "household_debt_dominant": float(to_top / interest) if interest > 0 else 0.0,   # the top 100's part of the interest
             "household_debt_capital_share": float((base.sum() + interest) / (base.sum() + wages)),   # interest counted once
             "household_debt_markup_part": 1 / new,                                    # by industry; no module reads it
-            "household_debt_placation": self.placate * borrowing / wages,             # part 9, read by the resistance module
+            "household_debt_placation": self.placate * (max(0.0, borrowing - repaid - written_off) / wages if self.underwrite_limit else borrowing / wages),
             "household_debt_lent": borrowing,                                         # the new loans of the year
             "household_debt_repaid": repaid,                                          # the principal repaid this year
             "household_debt_defaulted": written_off,                                  # the money written off this year
