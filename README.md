@@ -80,7 +80,7 @@ It is the average capitalization of the 100 largest firms, divided by the averag
 
 When this number rises, the largest firms are beating the average. When it falls, they are losing ground.
 
-The figure grows with the number of firms by arithmetic alone: it is the top 100's part of all capitalization times the number of firms divided by 100. Compare it only between runs with the same number of firms. The model also reports measures over all firms that do not pick out 100 of them: the Gini index, the Herfindahl-Hirschman index, and the parts held by the largest 1 and 0.1 per cent of firms, each for capitalization, earnings and employees.
+The figure grows with the number of firms by arithmetic alone: it is the top 100's part of all capitalization times the number of firms divided by 100, and breadth is the top 100's part of all employees times the same. Compare it only between runs with the same number of firms. Alongside the re-ranked top 100, `full.py` also prints differential capitalization for the 100 largest firms of 10 years earlier (`dk_10y`), without re-ranking. The model also reports measures over all firms that do not pick out 100 of them: the Gini index, the Herfindahl-Hirschman index, and the parts held by the largest 1 and 0.1 per cent of firms, each for capitalization, earnings and employees.
 
 The model also reports unemployment, prices, and the share of all income that goes to owners.
 
@@ -105,7 +105,7 @@ These ten make up the basic set, the smallest group of modules that runs by itse
 | Resistance | Wage earners and others push back when prices, unemployment or mergers go too far. |
 | Boundaries | Opens the boundaries between industries, sectors and countries, so that large firms can buy firms beyond them. |
 | Debt | Records lending. |
-| Failure | Each firm carries a debt. Lenders lend a firm what it cannot pay, but close it once it has owed more than it is worth for three years, and its employees lose their jobs. Small firms pay lenders more than large ones. Owners shut a firm down once its return to them has fallen short of the normal rate of return, and of the return of all firms together, for five years in a row. |
+| Failure | Each firm carries a debt. Lenders lend a firm what it cannot pay, but close or restructure it once it has owed more than it is worth for three years — for a middle-sized borrower, once its annual interest exceeds its pre-interest earnings times its expected-earnings multiple divided by its risk — and its employees lose their jobs if it closes. Small firms pay lenders higher rates than large ones. Owners shut a firm down once its return to them has fallen short of the normal rate of return, and of the return of all firms together, for five years in a row. |
 
 About 30 more modules cover things such as what can be sold, public debt, organised labour, advertising, patents, war, a law that taxes owners and pays wage earners, and a second country. `registry.py` lists every module in the order in which they run, and `modules.md` describes each one.
 
@@ -175,6 +175,8 @@ Small runs are faster. A run has as many industries as give each about the 1,189
 At the end, a run prints comparisons with US data over its last 20 years: for example, what the government borrows of owners' income (against 26 per cent in US data from 1960 to 2019) or how many new firms survive five years (against 47 per cent). `scorecard.py` lists each comparison, its source, and whether a setting measured from the same data already builds part of the figure in. Add an entry there and it appears in every run and in the workbench.
 
 Last, a run prints the numbers each module publishes, such as the openness of the border or the part of employees in a union. It gives each number for the last year and as an average over the last 20 years. `modules.md` says under "What each module changes in the default run" what changes when each module is left out.
+
+Compare runs over whole cycles (such as 20-year averages) and across several seeds (`0`, `1`, `2`, ...) rather than in a single year on one seed. A small change to any setting can shift the timing of a merger wave or a period of stagflation by several years, so a single year can show a large difference that is only timing.
 
 Check that the bookkeeping is correct:
 

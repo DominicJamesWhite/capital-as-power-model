@@ -19,8 +19,6 @@ Run from the folder that holds this file:
         [--overlap part]     how much of a smaller markup premium counts when several premiums come from
                              a hold on the same buyers (firm size, protection and wants). 0, the default,
                              means only the largest premium counts. 1 means the premiums multiply together
-        [--discounts-overlap] for comparisons only: discounts from a hold on the same buyers overlap in
-                             the same way as the premiums. Without it, every discount counts in full
         [--privileges which] for a test only: mark a group of 100 firms at the start, to see whether it
                              comes to lead. No rule reads the mark. worth, the default, marks none;
                              first_year marks the 100 largest firms of the first year, and random 100 firms
@@ -58,13 +56,13 @@ def describe(c):
             f"employees in a union {c['organised']:.1%}, firm sizes of US employer firms in {c['sizes']}.")
 
 
-def run(count=300_000, years=119, seed=0, modules=None, every=5, quiet=False, overlap=None, discounts_overlap=(),
+def run(count=300_000, years=119, seed=0, modules=None, every=5, quiet=False, overlap=None,
         start="stated", draws=False, privileges="worth"):
     c = starts.conditions(start, seed, draws)
     modules = modules or all_modules()
     starts.apply(c, modules)
     m = Model(starts.starting_ledger(seed, count, start=c), modules, seed=seed, overlap=overlap,
-              discounts_overlap=discounts_overlap, privileges=privileges)
+              privileges=privileges)
     m.start = c
     if not quiet and (c["name"] != "stated" or draws):
         print(describe(c))
@@ -81,7 +79,7 @@ def run(count=300_000, years=119, seed=0, modules=None, every=5, quiet=False, ov
                 key = "part of all profit earned by the 100 largest" if k.startswith("part of all") else k
                 show = (lambda x: f"{x:.1%}") if "share" in k or "part" in k else (lambda x: f"{x:,.0f}")
                 print(f"  {k}: model {show(model[key])}, data {show(v)}")
-    head = ("year    firms unemp share       dk  breadth depth d_risk top_emp infl  merg/hire "
+    head = ("year    firms unemp share       dk   dk_10y  breadth depth d_risk top_emp infl  merg/hire "
             "stagfl resist roadbl sector nation interest markup other  gain by source over the period")
     if not quiet:
         print(head)
@@ -108,7 +106,7 @@ def run(count=300_000, years=119, seed=0, modules=None, every=5, quiet=False, ov
             infl = (r["price_level"] / prev) ** (1 / every) - 1 if prev else 0.0
             parts = ", ".join(f"{s} {v:+.2f}" for s, v in sorted(window.items()) if abs(v) >= 0.005)
             print(f"{r['year']:>4} {r['firms']:>8} {r['unemployment']:>5.1%} {r['capital_share']:>5.1%} "
-                  f"{r['dk']:>8.0f} {r['breadth']:>8.0f} {r['depth']:>5.2f} {r['d_risk']:>6.2f} "
+                  f"{r['dk']:>8.0f} {r['dk_fixed']:>8.0f} {r['breadth']:>8.0f} {r['depth']:>5.2f} {r['d_risk']:>6.2f} "
                   f"{r['top_share_employees']:>7.1%} {infl:>5.1%} {ratio:>9.2f} "
                   f"{A.get('stagflation_intensity', 0):>6.2f} {A.get('resistance', 0):>6.2f} {A.get('roadblocks', 0):>6.2f} "
                   f"{r['perm_sector']:>6.2f} {r['perm_nation']:>6.2f} {A.get('interest_share', 0):>8.1%} {r['markup']:>6.3f} {r['other_income_part']:>5.1%}  {parts}")
@@ -204,10 +202,6 @@ if __name__ == "__main__":
         i = argv.index("--overlap")
         overlap = {HOLD_ON_BUYERS: float(argv[i + 1])}
         argv = argv[:i] + argv[i + 2:]
-    discounts_overlap = ()
-    if "--discounts-overlap" in argv:          # see the top of this file
-        argv.remove("--discounts-overlap")
-        discounts_overlap = (HOLD_ON_BUYERS,)
     privileges = "worth"
     if "--privileges" in argv:                 # see the top of this file
         i = argv.index("--privileges")
@@ -222,5 +216,5 @@ if __name__ == "__main__":
         starts.conditions(begin[0] if begin else "stated")
     except ValueError as e:
         sys.exit(str(e))
-    run(count, years, seed, modules=registry.make(names), overlap=overlap, discounts_overlap=discounts_overlap,
+    run(count, years, seed, modules=registry.make(names), overlap=overlap,
         start=begin[0] if begin else "stated", draws=draws, privileges=privileges)

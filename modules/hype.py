@@ -103,9 +103,10 @@ and insiders buy again.
 
 WHAT THE MODULE PUBLISHES
 
-  hype_average           the multiple of all firms taken together
-  hype_dominant          the multiple of dominant capital
+  hype_average           the expected-to-current earnings multiple of all firms taken together
+  hype_dominant          the expected-to-current earnings multiple of firms acting in concert
   hype_revealed          the book's hype for the year just ended, all firms together
+  d_hype_revealed        revealed hype of the top 100 divided by revealed hype of all firms
   hype_insiders          the insiders' position in dominant capital as a part of the largest
                          position they may hold (+1 fully bought, -1 fully sold short)
   merger_hype            the number that the merger module reads (part 7)
@@ -271,13 +272,14 @@ INSIDERS = "insiders"         # a party that holds money: the insiders of part 5
 class Hype:
     name = "hype"
     reads = ("merger_volume", "cohesion")
-    supplies = ("hype_average", "hype_dominant", "hype_revealed", "hype_insiders", "merger_hype",
+    supplies = ("hype_average", "hype_dominant", "hype_revealed", "d_hype_revealed", "hype_insiders", "merger_hype",
                 "hype_passed_year", "hype_passed", "hype_passed_dominant", "hype_talk_year", "hype_talk_insiders",
                 "hype_insiders_money")
     figures = {                   # what the workbench calls each published number: label, unit, note
-        "hype_average": ("Average hype", "times", "Expected earnings divided by earnings, for all firms."),
-        "hype_dominant": ("Hype of firms acting in concert", "times", "Expected earnings divided by earnings, over all firms weighted by concert."),
-        "hype_revealed": ("Hype revealed", "times", ""),
+        "hype_average": ("Expected-earnings multiple", "times", "Expected earnings divided by current earnings, for all firms (includes expected growth as well as hype)."),
+        "hype_dominant": ("Expected-earnings multiple of firms acting in concert", "times", "Expected earnings divided by current earnings, over all firms weighted by concert (includes expected growth as well as hype)."),
+        "hype_revealed": ("Hype revealed", "times", "Expected earnings of a year ago divided by the earnings that arrived, for all firms (chapter 11)."),
+        "d_hype_revealed": ("Differential hype revealed", "times", "Revealed hype of the top 100 divided by revealed hype of all firms."),
         "hype_insiders": ("Position of insiders", "number", ""),
         "merger_hype": ("Buying push from hype", "times", "Multiplies what the top 100 seek to buy when their firms are hyped above the rest."),
         "hype_passed_year": ("Capitalization passed to insiders", "rate", "Part of all capitalization that passed from outsiders to insiders in the year, through trades on the change insiders knew of."),
@@ -307,7 +309,8 @@ class Hype:
         L.add_attribute(SEEN, -1.0, -1.0)
         L.add_attribute(BOOK, 1.0, 1.0)
         L.add_party(INSIDERS, holds=True)
-        return {"hype_insiders_money": 0.0, "hype_average": 1.0, "hype_dominant": 1.0, "hype_revealed": 1.0, "hype_insiders": 0.0,
+        return {"hype_insiders_money": 0.0, "hype_average": 1.0, "hype_dominant": 1.0, "hype_revealed": 1.0,
+                "d_hype_revealed": 1.0, "hype_insiders": 0.0,
                 "merger_hype": 1.0, "hype_passed_year": 0.0, "hype_passed": 0.0,
                 "hype_passed_dominant": 0.0, "hype_talk_year": 0.0, "hype_talk_insiders": 0.0}
 
@@ -350,9 +353,18 @@ class Hype:
             e_tot = float(E[earning].sum()) if not earning.all() and earning.any() else float(E.sum())
             exp_tot = float(expected[earning].sum()) if not earning.all() and earning.any() else float(expected.sum())
             herd_revealed = exp_tot / e_tot if e_tot > 0 and exp_tot > 0 else 1.0
+            top_mask = np.zeros(len(L), dtype=bool)
+            top_mask[top] = True
+            top_earn = top_mask & earning
+            e_top = float(E[top_earn].sum()) if top_earn.any() else float(E[top].sum())
+            exp_top = float(expected[top_earn].sum()) if top_earn.any() else float(expected[top].sum())
+            top_revealed = exp_top / e_top if e_top > 0 and exp_top > 0 else 1.0
         else:
             expected = E * revealed if earning.all() else np.where(seen > 0, n * h * unit * np.where(seen > 0, seen, 1.0), E)
             herd_revealed = float(expected.sum() / E.sum())
+            e_top = float(E[top].sum())
+            top_revealed = float(expected[top].sum() / e_top) if e_top > 0 else 1.0
+        d_hype_revealed = float(top_revealed / herd_revealed) if herd_revealed > 0 else 1.0
         err, herd_err = np.log(revealed), np.log(herd_revealed)
 
         # part 2: forecasters remove part of the common error; part 3: and, more slowly, part of each firm's own
@@ -412,6 +424,7 @@ class Hype:
             Publish("hype_average", hype_average, self.name),
             Publish("hype_dominant", hype_dominant, self.name),
             Publish("hype_revealed", herd_revealed, self.name),
+            Publish("d_hype_revealed", d_hype_revealed, self.name),
             Publish("hype_insiders", float((position[top] * K[top]).sum() / (self.bound * K[top].sum())), self.name),
             # part 7: buyers whose firms are hyped above the rest seek more
             Publish("merger_hype", (hype_dominant / hype_average) ** self.takeover, self.name),

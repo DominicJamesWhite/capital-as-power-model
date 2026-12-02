@@ -55,7 +55,13 @@ THE RULE IN PLAIN WORDS
   5. Lenders refuse to lend more when a firm has owed more than it is worth for three years
      in a row (`patience`). What it is worth is the price owners put on all its expected
      earnings before the interest it pays: its capitalization, with the interest it paid on
-     balance last year added back and priced as the rest of its earnings are. Owners then have had nothing left in the firm for years, and
+     balance last year added back and priced as the rest of its earnings are. Because debt is
+     interest divided by the borrower's rate and worth is pre-interest earnings times the
+     expected-earnings multiple divided by risk and the normal rate of return, this test works out
+     for a middle-sized borrower (whose rate equals the normal rate of return) to annual interest
+     exceeding pre-interest earnings times the expected-earnings multiple divided by risk; the
+     normal rate of return cancels apart from changes in the normal rate on older unrolled debt,
+     while small and large borrowers scale interest by 5.1 / 7.8 and 5.1 / 3.9. Owners then have had nothing left in the firm for years, and
      lending more puts lenders' own money behind a claim already worth less than it promises.
      Lenders wait because closing a firm loses them its whole debt.
   6. Lenders restructure a firm they refuse when they keep more by doing so than it costs. Closing

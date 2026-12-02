@@ -46,8 +46,7 @@ How markup components combine. A module says how when it registers a component:
     named group (in the model, the size, protection and wants of a firm's buyers). Inside a
     group, only the largest premium counts in full. Each other premium counts for a set part of
     its excess over 1. The part is a setting and is 0 unless changed.
-  - A value below 1 is a discount, and a discount always counts in full. A switch for
-    comparisons, `discounts_overlap`, lets the discounts of a group overlap as its premiums do.
+  - A value below 1 is a discount, and a discount always counts in full.
   - A group member marked `zero_sum` moves earnings between the open firms of an industry and
     adds nothing to the industry's total markup. After the year's changes, the core trims the
     `zero_sum` discounts (or, if gains exceed losses, the `zero_sum` premiums) in each industry
@@ -682,29 +681,20 @@ class Component:
                                     # (or of all firms if its industry is empty) instead of `default`
 
 
-def group_value(values, part, discounts_overlap=False):
+def group_value(values, part):
     """The combined premium of one group of markup components that hold the same buyers
     (a rule made for this model; the book gives no rule for this).
 
     The largest premium counts in full. Each other premium counts for `part` of its excess
     over 1. A value below 1 is a discount, and discounts multiply in full. With part = 1 the
-    result is the plain product of all values; with one member it is that member's value.
-
-    discounts_overlap is a switch for comparisons. With it on, the
-    discounts of the group are treated as its premiums are: the deepest discount counts in
-    full, and each other discount counts for `part` of the amount by which it stands below 1."""
+    result is the plain product of all values; with one member it is that member's value."""
     if len(values) == 1:
         return values[0]
     P = np.stack(values)
     up, down = np.maximum(P, 1.0), np.minimum(P, 1.0)
     largest = up.max(axis=0)
     counted = 1.0 + part * (up - 1.0)
-    if not discounts_overlap:
-        return down.prod(axis=0) * largest * counted.prod(axis=0) / (1.0 + part * (largest - 1.0))
-    deepest = down.min(axis=0)
-    counted_down = 1.0 - part * (1.0 - down)
-    discounts = deepest * counted_down.prod(axis=0) / (1.0 - part * (1.0 - deepest))
-    return discounts * largest * counted.prod(axis=0) / (1.0 + part * (largest - 1.0))
+    return down.prod(axis=0) * largest * counted.prod(axis=0) / (1.0 + part * (largest - 1.0))
 
 
 # ---------------------------------------------------------------- the list of firms
@@ -766,8 +756,6 @@ class Ledger:
                                  # government's account that are left out of the surplus)
         self.orders = {}         # for a party that buys from firms it names: the added attribute that names them
         self.overlap = {}        # for each group, the part of a smaller premium's excess that counts
-        self.discounts_overlap = set()   # the groups whose discounts overlap as their premiums do (a switch for
-                                         # comparisons; empty unless a run asks for it: every discount then counts in full)
         self.e = None            # earnings per employee: stored, and always equal to wage * markup + other income
         self.p = None            # price of one employee's output: stored, and always equal to wage * (1 + markup + costs)
         if arms is not None:
@@ -1010,7 +998,7 @@ class Ledger:
             else:
                 groups.setdefault(c.group, []).append(components[name])
         for g in sorted(groups):
-            out = out * group_value(groups[g], self.overlap[g], g in self.discounts_overlap)
+            out = out * group_value(groups[g], self.overlap[g])
         return np.broadcast_to(np.asarray(out, dtype=float), self.n.size)
 
     def markup(self):
@@ -1264,11 +1252,12 @@ def squeeze(markup, change, linear=True):
 # or that the workbench works out from the readouts (inflation, mergers against hiring).
 CORE_FIGURES = {
     "firms": ("Number of firms", "number", ""),
-    "dk": ("Differential capitalization", "times", "Average capitalization of a top 100 firm divided by that of the average firm."),
-    "breadth": ("Breadth", "times", "Employees of the average top 100 firm divided by those of the average firm."),
+    "dk": ("Differential capitalization", "times", "Average capitalization of a top 100 firm divided by that of the average firm (equals the top 100's share of all capitalization times the number of firms divided by 100)."),
+    "dk_fixed": ("Differential capitalization (10-year fixed group)", "times", "Average capitalization of the 100 largest firms of 10 years earlier (or of the start in the first 10 years, counting closed or bought-out members at zero) divided by that of the average firm."),
+    "breadth": ("Breadth", "times", "Employees of the average top 100 firm divided by those of the average firm (equals the top 100's share of all employees times the number of firms divided by 100)."),
     "depth": ("Depth", "times", "Earnings per employee of the top 100 divided by those of the average firm."),
     "d_earnings": ("Differential earnings", "times", "Average earnings of a top 100 firm divided by those of the average firm."),
-    "d_hype": ("Differential hype", "times", "Hype of the top 100 divided by the hype of all firms."),
+    "d_multiple": ("Differential expected-earnings multiple", "times", "Expected-to-current earnings multiple of the top 100 divided by that of all firms (includes accurately expected growth as well as hype)."),
     "d_risk": ("Differential risk", "times", "Risk of the top 100 divided by the risk of all firms."),
     "top_share_employees": ("Top 100 share of employees", "share", ""),
     "top_share_cap": ("Top 100 share of capitalization", "share", ""),
@@ -1431,10 +1420,11 @@ def readouts(L, top=100, mask=None, group=None):
     return {
         "firms": members.size,
         "dk": _ratio(D["cap"], A["cap"]),                # differential capitalization
+        "dk_fixed": _ratio(D["cap"], A["cap"]),          # 10-year fixed-group differential capitalization (overridden in Model.step)
         "breadth": _ratio(D["employees"], A["employees"]),   # differential employees
         "depth": _ratio(D["epe"], A["epe"]),             # differential earnings per employee
         "d_earnings": _ratio(D["earnings"], A["earnings"]),
-        "d_hype": _ratio(D["hype"], A["hype"], 1.0),
+        "d_multiple": _ratio(D["hype"], A["hype"], 1.0),
         "d_risk": _ratio(D["risk"], A["risk"], 1.0),
         "top_share_employees": n_top / emp if emp > 0 else 0.0,
         "top_share_cap": K[g].sum() / k_mem if k_mem > 0 else 0.0,
@@ -1496,7 +1486,7 @@ class Model:
     CORE_SUPPLIES = ("unemployment", "capital_share", "concentration", "transfers", "wage_earners_net", "party_flows", "government",
                      "exchanges", "moved_to", "moved_bought", "split_from")
 
-    def __init__(self, ledger, modules=(), top=100, seed=0, overlap=None, netting=True, discounts_overlap=(),
+    def __init__(self, ledger, modules=(), top=100, seed=0, overlap=None, netting=True,
                  privileges="worth"):
         self.L = ledger
         # privileges: a test of whether a group of firms marked at the start comes to lead. No rule gives a group, a
@@ -1544,11 +1534,10 @@ class Model:
         # (0: only the largest counts; 1: all multiply in full). A setting, and a rule made for this model.
         for g, part in (overlap or {}).items():
             self.L.overlap[g] = float(part)
-        # discounts_overlap: the names of groups in which discounts overlap as premiums do. A switch
-        # for comparisons, and a rule made for this model. Left empty, every discount counts in full.
-        self.L.discounts_overlap = set(discounts_overlap)
         self.L.opened = True
         self.L.refresh()
+        c0 = top_positions(self.L.cap(), np.arange(len(self.L)), top)
+        self._cohorts = [(c0, c0.size)]
         if privileges != "worth":
             count = len(self.L)
             group = np.zeros(count)
@@ -2376,10 +2365,10 @@ class Model:
                 means_had_base = means_w
             of_wages0 = [t for t in transfers if isinstance(t.payer, str) and t.payer == WAGE_EARNERS and t.first]
             asked_w0 = sum(float(t.amount) for t in of_wages0)
-            if asked_w0 > wage_bill:
+            if asked_w0 > wage_bill and asked_w0 > 0:
                 uncollected += sum(float(t.amount) for t in of_wages0
                                    if isinstance(t.receiver, str) and t.receiver == GOVERNMENT) * (1.0 - wage_bill / asked_w0)
-            if asked_wages_nf > wage_bill_left:
+            if asked_wages_nf > wage_bill_left and asked_wages_nf > 0:
                 uncollected += sum(float(t.amount) for t in of_wages_nf
                                    if isinstance(t.receiver, str) and t.receiver == GOVERNMENT) * (1.0 - able_wages_nf)
             g_vec = np.zeros(count)
@@ -2522,6 +2511,7 @@ class Model:
         self._net(base_move)
         ln_fixed = self._lndk(group=group)
         ln_now = self._lndk()
+        # Never negative up to rounding: re-picking the `top` largest firms cannot lower their mean.
         if abs(ln_now - ln_fixed) > 0:
             credit("turnover", ln_now - ln_fixed)
 
@@ -2579,6 +2569,8 @@ class Model:
                 credit(s, (ln_after - ln_now) / len(sources))
             ln_now = ln_after
         where = np.cumsum(~remove) - 1 if remove.any() else np.arange(count)   # each firm's position after removals
+        if remove.any():
+            self._cohorts = [(where[pos[~remove[pos]]], sz) for pos, sz in self._cohorts]
         # Where each firm of the start of the year is now, for a module that keeps records by firm (L.accounts["moved_to"]):
         # its own position, its buyer's if it was bought, and -1 if it closed. New firms made of parts of firms
         # (Found, `parent`) are listed in L.accounts["split_from"] as (new firm, the firm it was part of, the part).
@@ -2625,6 +2617,15 @@ class Model:
         self._core_accounts()
 
         r = readouts(L, self.top)
+        c_pos, c_sz = self._cohorts[0]
+        K_end = L.cap()
+        a_cap = float(K_end.mean()) if len(L) else 0.0
+        c_denom = min(c_sz, len(L))
+        r["dk_fixed"] = float(K_end[c_pos].sum() / c_denom / a_cap) if c_denom > 0 and a_cap > 0 else 0.0
+        cur_top = top_positions(K_end, np.arange(len(L)), self.top)
+        self._cohorts.append((cur_top, cur_top.size))
+        if len(self._cohorts) > 10:
+            self._cohorts.pop(0)
         r["da"] = ln_now - ln0                      # differential accumulation in this step (log change)
         r["attribution"] = attribution
         r["published"] = published
@@ -3382,7 +3383,6 @@ class Model:
             zs_names = [m for m in members if L.info[m].zero_sum]
             fixed_names = [m for m in members if not L.info[m].zero_sum]
             part = L.overlap[g]
-            do = g in L.discounts_overlap
             other_comps = {name: v for name, v in L.components.items()
                            if not L.info[name].unpriced and L.info[name].group != g}
             r = L.markup_from(other_comps)
@@ -3397,8 +3397,8 @@ class Model:
                         L.components[m] = raw_zs[m].copy()
             fixed_vals = [L.components[m] for m in fixed_names]
             zs_vals = [L.components[m] for m in zs_names]
-            P = group_value(fixed_vals, part, do) if fixed_vals else np.ones(count)
-            raw = group_value(fixed_vals + zs_vals, part, do)
+            P = group_value(fixed_vals, part) if fixed_vals else np.ones(count)
+            raw = group_value(fixed_vals + zs_vals, part)
             G = np.bincount(ind, np.where(pos, w * np.maximum(raw - P, 0.0), 0.0), k)
             D = np.bincount(ind, np.where(pos, w * np.maximum(P - raw, 0.0), 0.0), k)
             Gi, Di = G[ind], D[ind]
@@ -3409,20 +3409,11 @@ class Model:
                 target = P[idx] - (Gi[idx] / Di[idx]) * (P[idx] - raw[idx])
                 f_sub = [v[idx] for v in fixed_vals]
                 z_sub = [v[idx].copy() for v in zs_vals]
-                ceil_g = group_value(f_sub + [np.maximum(zv, 1.0) for zv in z_sub], part, do)
-                if not do:
-                    with np.errstate(divide="ignore", invalid="ignore"):
-                        num = np.log(target / ceil_g)
-                        den = np.log(raw[idx] / ceil_g)
-                        alpha = np.where(den < 0.0, np.clip(num / den, 0.0, 1.0), 1.0)
-                else:
-                    lo, hi = np.zeros(idx.size), np.ones(idx.size)
-                    for _ in range(56):
-                        mid = 0.5 * (lo + hi)
-                        cur = group_value(f_sub + [np.where(zv < 1.0, zv ** mid, zv) for zv in z_sub], part, True)
-                        lo = np.where(cur > target, mid, lo)
-                        hi = np.where(cur > target, hi, mid)
-                    alpha = 0.5 * (lo + hi)
+                ceil_g = group_value(f_sub + [np.maximum(zv, 1.0) for zv in z_sub], part)
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    num = np.log(target / ceil_g)
+                    den = np.log(raw[idx] / ceil_g)
+                    alpha = np.where(den < 0.0, np.clip(num / den, 0.0, 1.0), 1.0)
                 for m, zv in zip(zs_names, z_sub):
                     upd = np.where(zv < 1.0, zv ** alpha, zv)
                     if not np.array_equal(upd, zv):
@@ -3437,7 +3428,7 @@ class Model:
                 f_sub = [v[idx] for v in fixed_vals]
                 z_sub = [L.components[m][idx].copy() for m in zs_names]
                 if part == 1.0:
-                    floor_g = group_value(f_sub + [np.minimum(zv, 1.0) for zv in z_sub], part, do)
+                    floor_g = group_value(f_sub + [np.minimum(zv, 1.0) for zv in z_sub], part)
                     with np.errstate(divide="ignore", invalid="ignore"):
                         num = np.log(target / floor_g)
                         den = np.log(raw[idx] / floor_g)
@@ -3449,7 +3440,7 @@ class Model:
                                 old[m] = L.components[m].copy()
                             L.components[m][idx] = upd
                 elif part == 0.0:
-                    floor_g = group_value(f_sub + [np.minimum(zv, 1.0) for zv in z_sub], 0.0, do)
+                    floor_g = group_value(f_sub + [np.minimum(zv, 1.0) for zv in z_sub], 0.0)
                     f_up = np.maximum(np.stack(f_sub), 1.0).max(axis=0) if f_sub else np.ones(idx.size)
                     d_part = floor_g / f_up
                     z_max = np.maximum(np.stack(z_sub), 1.0).max(axis=0)
@@ -3465,7 +3456,7 @@ class Model:
                     lo, hi = np.zeros(idx.size), np.ones(idx.size)
                     for _ in range(56):
                         mid = 0.5 * (lo + hi)
-                        cur = group_value(f_sub + [np.where(zv > 1.0, 1.0 + mid * (zv - 1.0), zv) for zv in z_sub], part, do)
+                        cur = group_value(f_sub + [np.where(zv > 1.0, 1.0 + mid * (zv - 1.0), zv) for zv in z_sub], part)
                         lo = np.where(cur < target, mid, lo)
                         hi = np.where(cur < target, hi, mid)
                     beta = 0.5 * (lo + hi)
@@ -3490,7 +3481,7 @@ class Model:
 
         def value(new_names):
             return np.log(group_value([L.components[m] if (m in new_names or m not in old) else old[m]
-                                       for m in members], part, g in L.discounts_overlap))
+                                       for m in members], part))
 
         changed = sorted(changed)
         k = len(changed)

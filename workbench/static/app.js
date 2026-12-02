@@ -52,7 +52,7 @@ const FIGS = [
 ];
 const FIG = Object.fromEntries(FIGS.map(f => [f.key, f]));
 const OTHER_NAMES = {
-  firms: "Number of firms", d_risk: "Differential risk", d_hype: "Differential hype", top_share_employees: "Top 100's share of employees",
+  firms: "Number of firms", dk_fixed: "Differential capitalization (10-year fixed group)", d_risk: "Differential risk", d_multiple: "Differential expected-earnings multiple", top_share_employees: "Top 100's share of employees",
   top_share_cap: "Top 100's share of capitalization", markup: "Average markup", markup_top: "Average markup of the top 100",
   employment: "People employed", wage: "Wage", roadblocks: "Roadblocks against mergers", perm_sector: "Sector boundary opening",
   perm_nation: "National boundary opening", government_debt: "Government debt", corporate_debt: "Corporate debt",
@@ -74,7 +74,7 @@ const signed = (v, d = 2) => v == null ? "–" : (v > 0 ? "+" : v < 0 ? "−" : 
 // ================================================ modules
 const HUB = "ledger";
 const SHORT = { sabotage: "Sabotage", debt: "Debt", greenfield: "Green-field growth", mergers: "Mergers", "cost cutting": "Cost cutting", cost_cutting: "Cost cutting",
-  stagflation: "Stagflation", regime: "Merger slump", resistance: "Resistance", failure: "Firm failure", envelope: "Boundaries", turnover: "Changes in the top 100",
+  stagflation: "Stagflation", regime: "Merger slump", resistance: "Resistance", failure: "Firm failure", envelope: "Boundaries", turnover: "Re-ranking the top 100 (never negative)",
   regime_targets: "Targets left", regime_ahead: "Merger pace", regime_consensus: "Price consensus", "regime by consensus": "Price consensus",
   boundary_contest: "Merger boundaries", "boundary contest": "Merger boundaries", second_country: "Second country", public_debt: "Public debt", household_debt: "Household debt",
   risk_shaping: "Risk shaping", "risk shaping": "Risk shaping", policy_rate: "Policy rate", sovereign_funds: "Sovereign funds", cross_border: "Cross-border",

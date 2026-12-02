@@ -190,7 +190,7 @@ class Protections:
     }
 
     def __init__(self, premium=0.5, term=10, grant_any=0.002, grant_tied=0.10, renew=1.0,
-                 bar=1.0, volume_cost=0.5, top=100, against="own", tie_by_own_share=True,
+                 bar=1.0, volume_cost=0.5, top=100, tie_by_own_share=True,
                  keep_on_merge=True):
         self.premium = premium        # excess of a protected firm's markup over what its markup would be without the protection, as a fraction
                                       # of that, under full enforcement (0.5 means one and a half times) (this model's own choice)
@@ -202,14 +202,6 @@ class Protections:
         self.volume_cost = volume_cost  # employees given up per unit of price rise in the year of the grant
                                         # (the same figure as the cost of a price rise in the sabotage module) (this model's own choice)
         self.top = top                # for the readouts of the 100 largest firms only
-        if against not in ("own", "neighbours"):
-            raise ValueError("protections: against must be 'own' or 'neighbours'")
-        self.against = against        # what the premium is measured against (this model's own choice).
-                                      # "own": the premium multiplies the firm's own markup, so a protected firm keeps
-                                      # its own cost-cutting edge and its own lead from price rises. "neighbours" is for
-                                      # comparisons: the premium is set so that the parts of the firm's markup that
-                                      # multiply together, times the premium, are 1 plus the setting times the average
-                                      # of those parts over the unprotected firms of its industry.
         self.tie_by_own_share = tie_by_own_share  # True: each firm's tie for a firm-specific protection is its own share of its industry's employees (Bombardini and Trebbi 2012); False: its concert from industry bodies
         self.keep_on_merge = keep_on_merge        # True: in a merger, the buyer keeps the longer remaining protection term of itself and its targets (chapter 16); False: a bought firm's protection ends
 
@@ -273,16 +265,6 @@ class Protections:
         # under full enforcement, and the premium of every other firm is 1. A lapse returns it to 1.
         eff_prem = self.premium * enforced * (new_cov if self.keep_on_merge else 1.0)
         value = np.where(protected, 1.0 + eff_prem, 1.0)
-        if self.against == "neighbours":               # for comparisons: the premium measured against the firm's neighbours
-            r = L.stacking_markup()                    # worked out on the parts of the markup that multiply together, so the module reads no other part that holds the same buyers
-            free_r = np.bincount(ind[~holds], (n * r)[~holds], k)
-            every_r = np.bincount(ind, n * r, k) / np.maximum(n_j, 1e-12)
-            ref_r = np.where(free_n > 0, free_r / np.maximum(free_n, 1e-12), every_r)[ind]
-            if self.keep_on_merge:
-                full_val = (1.0 + self.premium * enforced) * ref_r / r
-                value = np.where(protected, 1.0 + new_cov * (full_val - 1.0), 1.0)
-            else:
-                value = np.where(protected, value * ref_r / r, 1.0)
         new = L.markup_with(PREMIUM, value)            # the firm's markup if nothing else changed
         price = (1.0 + new) / (1.0 + m)
         # "the specific level at which they set the price already embodies the power to incapacitate"

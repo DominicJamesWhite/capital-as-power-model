@@ -121,10 +121,12 @@ def check_stillness():
 def check_identity():
     L = make_ledger()
     r = readouts(L)
-    assert np.isclose(r["dk"], r["d_earnings"] * r["d_hype"] / r["d_risk"], rtol=1e-12)
+    assert np.isclose(r["dk"], r["d_earnings"] * r["d_multiple"] / r["d_risk"], rtol=1e-12)
     assert np.isclose(r["d_earnings"], r["breadth"] * r["depth"], rtol=1e-12)
+    assert np.isclose(r["dk"], r["top_share_cap"] * r["firms"] / 100.0, rtol=1e-12)
+    assert np.isclose(r["breadth"], r["top_share_employees"] * r["firms"] / 100.0, rtol=1e-12)
     print(f"2. Identity: differential capitalization {r['dk']:.3f} = earnings {r['d_earnings']:.3f} "
-          f"x hype {r['d_hype']:.3f} / risk {r['d_risk']:.3f}; "
+          f"x expected multiple {r['d_multiple']:.3f} / risk {r['d_risk']:.3f}; "
           f"earnings = breadth {r['breadth']:.3f} x depth {r['depth']:.3f}.")
 
 
@@ -281,17 +283,13 @@ def check_overlap():
     L.overlap["g"] = 0.5
     L.refresh()
     assert np.isclose(L.markup()[0], 0.1 * 2.0 * 1.485)
-    # A switch for comparisons: the discounts of a group overlap as its premiums do.
     two = [np.array([1.5]), np.array([0.9]), np.array([0.8])]
-    assert np.isclose(group_value(two, 0.0)[0], 1.5 * 0.9 * 0.8)            # the rule: every discount counts in full
-    assert np.isclose(group_value(two, 0.0, True)[0], 1.5 * 0.8)            # the switch: only the deepest discount counts
-    assert np.isclose(group_value(two, 0.5, True)[0], 1.5 * 0.8 * 0.95)     # half of the other discount's 0.1
-    assert np.isclose(group_value(two, 1.0, True)[0], 1.5 * 0.9 * 0.8)      # all multiply in full either way
-    assert np.isclose(group_value(hand, 0.0, True)[0], 0.9 * 1.5)           # one discount: the switch changes nothing
+    assert np.isclose(group_value(two, 0.0)[0], 1.5 * 0.9 * 0.8)            # every discount counts in full
+    assert np.isclose(group_value(two, 0.5)[0], 1.5 * 0.9 * 0.8)
+    assert np.isclose(group_value(two, 1.0)[0], 1.5 * 0.9 * 0.8)
     print("7. Overlap: premiums of 1.5 and 1.2 and a discount of 0.9 that hold the same buyers combine to 1.35 when only "
           "the largest counts, to 1.485 when half of the smaller excess counts, and to 1.62 when they all multiply. "
-          "A premium of 1.5 with discounts of 0.9 and 0.8 gives 1.08, because every discount counts in full; "
-          "with the switch that lets discounts overlap it gives 1.20.")
+          "A premium of 1.5 with discounts of 0.9 and 0.8 gives 1.08, because every discount counts in full.")
 
 
 def check_overlap_attribution():
@@ -5244,7 +5242,7 @@ def check_hold_on_buyers_conservation():
     #    1.20 under overlap=0), firm 1 is a neutral bystander (1.00), and firm 2 carries a wants discount of 0.50 and
     #    a leaders discount of 0.80 (combined raw 0.40, loss -0.60). Conservation trims firm 2's combined discount to
     #    0.70 (-0.30), leaves bystander firm 1 at 1.00, and is independent of module order across every overlap setting.
-    def make_hand(part, do, balance=True, order=("prot", "wants", "lead")):
+    def make_hand(part, balance=True, order=("prot", "wants", "lead")):
         Lh = Ledger(employees=[100.0, 100.0, 100.0], epe=0.20, industry=[0, 0, 0], sector_of_industry=[0])
         Lh.balance_zero_sum = balance
         defs = {
@@ -5256,12 +5254,11 @@ def check_hold_on_buyers_conservation():
                      lambda L: [SetComponent("lead_p", [1.10, 1.00, 0.80], "lead")]),
         }
         mods = [Fixed(n, defs[n][1], defs[n][0]) for n in order]
-        mh = Model(Lh, mods, top=1, overlap={HOLD_ON_BUYERS: part},
-                   discounts_overlap=(HOLD_ON_BUYERS,) if do else ())
+        mh = Model(Lh, mods, top=1, overlap={HOLD_ON_BUYERS: part})
         rh = mh.step()
         return mh, rh
 
-    m_off, _ = make_hand(0.0, False, balance=False)
+    m_off, _ = make_hand(0.0, balance=False)
     # Without balancing: firm 0 gets 1.50 (+0.30 over 1.20), firm 2 gets 0.50 * 0.80 = 0.40 (-0.60), losing 0.30 / 3.20 = 9.375%.
     raw_sum_off = float((m_off.L.n * m_off.L.priced_markup()).sum())
     prot_base = 100.0 * 0.20 * (1.20 + 1.00 + 1.00)
@@ -5269,33 +5266,31 @@ def check_hold_on_buyers_conservation():
     assert raw_sum_off < prot_base * 0.91
 
     for part in (0.0, 0.5, 1.0):
-        for do in (False, True):
-            m_a, r_a = make_hand(part, do, balance=True, order=("prot", "wants", "lead"))
-            m_b, r_b = make_hand(part, do, balance=True, order=("lead", "prot", "wants"))
-            tot_a = float((m_a.L.n * m_a.L.priced_markup()).sum())
-            assert np.isclose(tot_a, prot_base, rtol=1e-14), (part, do, tot_a, prot_base)
-            # Bystander firm 1 stays at neutral 1.00 in both zero_sum components.
-            assert m_a.L.components["wants_p"][1] == 1.0 and m_a.L.components["lead_p"][1] == 1.0
-            # Exact attribution and module-order invariance.
-            assert np.isclose(sum(r_a["attribution"].values()), r_a["da"], atol=1e-13)
-            assert np.isclose(r_a["dk"], r_b["dk"], rtol=1e-14)
-            for k in r_a["attribution"]:
-                assert np.isclose(r_a["attribution"][k], r_b["attribution"][k], atol=1e-14), k
-    m_zero, _ = make_hand(0.0, False, balance=True)
+        m_a, r_a = make_hand(part, balance=True, order=("prot", "wants", "lead"))
+        m_b, r_b = make_hand(part, balance=True, order=("lead", "prot", "wants"))
+        tot_a = float((m_a.L.n * m_a.L.priced_markup()).sum())
+        assert np.isclose(tot_a, prot_base, rtol=1e-14), (part, tot_a, prot_base)
+        # Bystander firm 1 stays at neutral 1.00 in both zero_sum components.
+        assert m_a.L.components["wants_p"][1] == 1.0 and m_a.L.components["lead_p"][1] == 1.0
+        # Exact attribution and module-order invariance.
+        assert np.isclose(sum(r_a["attribution"].values()), r_a["da"], atol=1e-13)
+        assert np.isclose(r_a["dk"], r_b["dk"], rtol=1e-14)
+        for k in r_a["attribution"]:
+            assert np.isclose(r_a["attribution"][k], r_b["attribution"][k], atol=1e-14), k
+    m_zero, _ = make_hand(0.0, balance=True)
     firm2_g = m_zero.L.priced_markup()[2] / 0.20
     assert np.isclose(firm2_g, 0.70, rtol=1e-14)
 
     # 3. Full multi-industry runs over 40 steps with all nine main modules (including mergers, closures and foundings):
     #    check industry-by-industry conservation on open firms in every year, confirm `leaders(0, 0)` gets 0 attribution,
     #    and verify the unadjusted `(leaders + wants)` and `(leaders + protections + wants)` losses disappear.
-    def worst_industry_gap(balance, with_prot, part=0.0, do=False, lead_val=4.0, hold_val=1.0):
+    def worst_industry_gap(balance, with_prot, part=0.0, lead_val=4.0, hold_val=1.0):
         mods = registry.basic() + [Leaders(lead=lead_val, hold=hold_val), Wants()]
         if with_prot:
             mods.append(Protections())
         L = starting_ledger(0, 2000)
         L.balance_zero_sum = balance
-        M = Model(L, mods, seed=0, overlap={HOLD_ON_BUYERS: part},
-                  discounts_overlap=(HOLD_ON_BUYERS,) if do else ())
+        M = Model(L, mods, seed=0, overlap={HOLD_ON_BUYERS: part})
         worst = [0.0, 0.0]
         orig_check = M._check_loans
 
@@ -5323,7 +5318,7 @@ def check_hold_on_buyers_conservation():
     _, loss_lpw_off = worst_industry_gap(balance=False, with_prot=True)
     ind_lw, tot_lw = worst_industry_gap(balance=True, with_prot=False)
     ind_lpw, tot_lpw = worst_industry_gap(balance=True, with_prot=True)
-    ind_ov5, _ = worst_industry_gap(balance=True, with_prot=True, part=0.5, do=True)
+    ind_ov5, _ = worst_industry_gap(balance=True, with_prot=True, part=0.5)
     ind_ov1, _ = worst_industry_gap(balance=True, with_prot=True, part=1.0)
     ind_noop, _ = worst_industry_gap(balance=True, with_prot=True, lead_val=0.0, hold_val=0.0)
     assert loss_lw_off > 0.015 and loss_lpw_off > 0.020
@@ -8160,6 +8155,101 @@ def check_cross_border_fear_and_small_industries():
           f"in years 1, 10 and 40 alike; and all 4 tiny industries found startups ({int(sm_on.sum())} vs 0 off).")
 
 
+def check_readout_identities_and_removed_switches():
+    """Issues #112, #62 and #41: all five leftover comparison switches are removed; turnover is non-negative and
+    10-year fixed-group differential capitalization stays at or below re-ranked dk; d_multiple replaces d_hype while
+    Hype publishes revealed differential hype; Failure's insolvency threshold matches interest against pre-interest
+    earnings * multiple / risk at middle-sized nrr; and README/modules.md document cycle-window comparisons."""
+    import inspect
+    from pathlib import Path
+    import registry, starts
+    from core import CORE_FIGURES
+    from modules.costcutting import CostCutting
+    from modules.leaders import Leaders
+    from modules.protections import Protections
+    from modules.wants import Wants
+    from modules.hype import Hype
+    from modules.failure import Failure, DEBT, INTEREST
+
+    # 1. All five unsourced comparison switches removed (#41):
+    assert "discounts_overlap" not in inspect.signature(group_value).parameters
+    assert "discounts_overlap" not in inspect.signature(Model.__init__).parameters
+    assert "wears_holds" not in inspect.signature(CostCutting.__init__).parameters
+    assert "levels_others" not in inspect.signature(Leaders.__init__).parameters
+    assert "against" not in inspect.signature(Protections.__init__).parameters
+    assert "fade" not in inspect.signature(Wants.__init__).parameters
+
+    # 2. Fixed-cohort dk <= re-ranked dk across mergers/closures and non-negative turnover (#112):
+    L = starts.starting_ledger(0, 1500)
+    mods = registry.basic() + [Hype()]
+    m = Model(L, mods, seed=0)
+    turnovers = []
+    for _ in range(25):
+        r = m.step()
+        assert "d_hype" not in r and "d_multiple" in r and "dk_fixed" in r
+        assert 0.0 < r["dk_fixed"] <= r["dk"] * (1.0 + 1e-12), (r["dk_fixed"], r["dk"])
+        t = r["attribution"].get("turnover", 0.0)
+        assert t >= -1e-12, t
+        turnovers.append(t)
+    r_last = m.history[-1]
+    assert max(turnovers) > 0.0 and r_last["dk_fixed"] < r_last["dk"]
+    assert "d_hype" not in CORE_FIGURES and "d_multiple" in CORE_FIGURES and "dk_fixed" in CORE_FIGURES
+
+    # 3. Revealed differential hype (H = EE_{t-1} / E_t, Capital as Power Ch. 11 Eq. 3) (#112):
+    class QuietFeed:
+        name = "quiet"
+        reads = ()
+        supplies = ("merger_volume", "cohesion")
+
+        def start(self, L):
+            return {"merger_volume": 0.0, "cohesion": 0.0}
+
+        def propose(self, L, rng):
+            return []
+
+    Lh = Ledger(employees=[1000.0, 100.0], epe=[0.20, 0.10], hype=[2.0, 1.0], risk=[1.0, 1.0],
+                industry=[0, 0], sector_of_industry=[0])
+    mh = Model(Lh, [QuietFeed(), Hype(top=1)], top=1, seed=0)
+    r1 = mh.step()
+    assert np.isclose(r1["published"]["d_hype_revealed"], 1.0)
+    # Year 2: keep epe constant so top firm's revealed hype is h_0 = 2.0 and small firm's is 1.0;
+    # all-firm revealed hype is (200*2 + 10*1) / (200 + 10) = 410 / 210.
+    h_top_y1 = float(Lh.h[0])
+    h_sm_y1 = float(Lh.h[1])
+    r2 = mh.step()
+    expected_all = (200.0 * h_top_y1 + 10.0 * h_sm_y1) / 210.0
+    assert np.isclose(r2["published"]["hype_revealed"], expected_all, rtol=1e-12)
+    assert np.isclose(r2["published"]["d_hype_revealed"], h_top_y1 / expected_all, rtol=1e-12)
+
+    # 4. Middle-sized borrower insolvency test cancels nrr to interest > pre-interest earnings * h / d (#112):
+    for nrr in (0.03, 0.08):
+        Lf = Ledger(employees=[100.0, 100.0], epe=[0.10, 0.10], hype=[1.5, 1.5], risk=[1.2, 1.2],
+                    industry=[0, 0], sector_of_industry=[0], shared={"nrr": nrr, "wage": 1.0})
+        Lf.allow_losses = False
+        fl = Failure()
+        fl.register(Lf)
+        fl.start(Lf)
+        # Pre-interest earnings = 10.0 (after-interest L.e = 0.10, zero settled interest component -> E_pre = 10.0);
+        # E_pre * h / d = 10.0 * 1.5 / 1.2 = 12.50. At middle borrower rate = nrr, interest = 12.40 is solvent and 12.60 is insolvent.
+        Lf.extra[INTEREST][:] = [12.40, 12.60]
+        Lf.extra[DEBT][:] = Lf.extra[INTEREST] / nrr
+        w_val = fl.worth(Lf)
+        owes_more = Lf.extra[DEBT] > w_val
+        assert bool(owes_more[0]) is False and bool(owes_more[1]) is True
+
+    # 5. Documentation checks (#62 and #112):
+    root = Path(__file__).resolve().parent
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    mods_doc = (root / "modules.md").read_text(encoding="utf-8")
+    run_it = readme.split("## Run it", 1)[1].split("## Use the workbench", 1)[0]
+    assert "whole cycles" in run_it and "several seeds" in run_it
+    assert "turnover −" not in mods_doc and "turnover -" not in mods_doc
+
+    print(f"88. Readout identities, cycle docs and removed switches: 5 trial switches absent, turnover >= 0 "
+          f"(max {max(turnovers):.4f}), 10y fixed dk {r_last['dk_fixed']:.1f} < re-ranked {r_last['dk']:.1f}, "
+          f"d_hype_revealed {r2['published']['d_hype_revealed']:.3f}, and middle-borrower insolvency invariant across nrr.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -8248,4 +8338,5 @@ if __name__ == "__main__":
     check_tax_merger_stagflation_wants()
     check_patents_privatisation_barriers()
     check_cross_border_fear_and_small_industries()
-    print("All eighty-seven checks passed.")
+    check_readout_identities_and_removed_switches()
+    print("All eighty-eight checks passed.")

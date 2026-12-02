@@ -168,7 +168,6 @@ PREMIUM = "wants premium"   # this module's markup component; one of the three p
 OUTLAY = "outlay on wants"  # this module's cost component: the industry's outlay for each employee, counted in wages
 
 HOLD = "wants_hold"      # the firm's hold on the buyers of its industry
-KEPT = "wants_difference"  # only when the setting `fade` is below 1: the difference in markup that stood last year (stored as its exponential)
 PART = "wants_outlay"    # the part of its earnings that the firm spends on shaping wants
 
 
@@ -186,7 +185,7 @@ class Wants:
     }
 
     def __init__(self, customary=1 / 3, ceiling=0.5, step=0.10, ease=0.05, reach=1.25, build=0.2,
-                 tilt=0.2, most_lead=1.0, steady=0.1, top=100, fade=1.0, bounded_lead=True,
+                 tilt=0.2, most_lead=1.0, steady=0.1, top=100, bounded_lead=True,
                  priced_outlay=True, newcomer_outlay=True):
         self.customary = customary   # usual outlay as a part of earnings. The value is this model's own choice, worked out from chapter 9,
                                      # which prints no such ratio. The book says that capitalists worldwide spend "up to $600 billion"
@@ -204,10 +203,6 @@ class Wants:
         self.bounded_lead = bounded_lead  # True: lead is arcsinh(r - 1) and risk relief uses 1 - 1 / max(r, 1), needing no cap; False: clip(r - 1, -1, most_lead)
         self.steady = steady         # yearly part of a firm's risk above 1 that is removed per unit of lead (no source)
         self.top = top               # the number of firms counted as dominant capital, as in the book
-        self.fade = fade             # part of the way the difference in markup moves each year toward the difference that the
-                                     # hold and the outlay call for (no source). 1 is the rule: the
-                                     # difference is set afresh each year, so it ends in the year the hold is lost. A value
-                                     # below 1 is for comparisons: the difference then fades over years. No source gives a rate.
         self.priced_outlay = bool(priced_outlay)      # True: calculate OUTLAY on the markup that counts in prices (L.priced_markup()); False: L.markup()
         self.newcomer_outlay = bool(newcomer_outlay)  # True: newly founded firms carry their industry's advertising cost from their first year; False: 0 until next year
 
@@ -255,8 +250,6 @@ class Wants:
         # A firm founded later starts with a hold that is nil for every purpose (it must be above 0 to be scaled).
         L.add_attribute(HOLD, self.persuasion(L, part), 1e-12)
         L.add_component(PREMIUM, self.name, group=HOLD_ON_BUYERS, zero_sum=True)
-        if self.fade < 1:            # for comparisons only: remember each firm's difference from year to year
-            L.add_attribute(KEPT, 1.0, 1.0)
         return {"wants_outlay_part": self.customary, "wants_outlay_small": self.customary,
                 "wants_lead": 0.0, "wants_premium": 0.0, "wants_risk_relief": 0.0}
 
@@ -298,10 +291,6 @@ class Wants:
                             np.where(n_j > 0, np.bincount(ind, n * part, k) / safe, self.customary))
         x = self.tilt * lead - (part - avg_part[ind])
         x = x - (np.bincount(ind, n * x, k) / safe)[ind]              # what one firm gains the others lose
-        if self.fade < 1:                                             # for comparisons: the difference fades over years
-            kept = np.log(L.extra[KEPT])
-            x = kept + self.fade * (x - kept)
-            x = x - (np.bincount(ind, n * x, k) / safe)[ind]
         # The module sets its own component and nothing else. The difference is a ratio: a firm's markup apart
         # from every hold on buyers is multiplied by about (1 + x), as the price leaders module multiplies it.
         # The premiums are then scaled so that the industry earns what it did: what one firm gains the
@@ -346,8 +335,6 @@ class Wants:
                    Scale(HOLD, new_hold / hold, self.name),
                    SetComponent(PREMIUM, premium, self.name),
                    SetComponent(OUTLAY, outlay[ind], self.name)]
-        if self.fade < 1:
-            changes.append(Scale(KEPT, np.exp(x) / L.extra[KEPT], self.name))
         if (cut > 0).any() and (d > 1).any():
             changes.append(Scale("risk", new_d / d, self.name))
         return changes + [Publish(key, v, self.name) for key, v in out.items()]

@@ -269,13 +269,13 @@ The core has no behaviour, but it publishes seven things each year that any modu
 
 Each year the model reports how much of the change in differential capitalization came from each module. The change is measured as a logarithm, which for small changes is close to the percentage change divided by 100.
 
-For example, differential capitalization rises by about 5 per cent in a year, which is a change of 0.049. The report might read: mergers +0.060, green-field growth −0.015, stagflation +0.010, turnover −0.006. The four add up to 0.049 exactly. They always do, with nothing left over.
+For example, differential capitalization rises by about 5 per cent in a year, which is a change of 0.049. The report might read: mergers +0.048, green-field growth −0.015, stagflation +0.010, turnover +0.006. The four add up to 0.049 exactly. They always do, with nothing left over.
 
-Two entries in such a report are not modules. "Turnover" is the effect of firms entering and leaving the top 100 when the list is redrawn. When some firms are bought and others close in the same year, the core first works out the list without the firms that were bought and then without the closed firms, so each kind of change is credited with its own part. "Risk floor" is the effect of the rule that no firm's risk can go below 1.
+Two entries in such a report are not modules. "Turnover" is the effect of firms entering and leaving the top 100 when the list is re-ranked, and it is never negative: the 100 largest firms of the year always have an average worth at least as high as the 100 picked the year before (chapter 14, "Dominant capital"). When some firms are bought and others close in the same year, the core first works out the list without the firms that were bought and then without the closed firms, so each kind of change is credited with its own part. "Risk floor" is the effect of the rule that no firm's risk can go below 1.
 
 ### What the core reports about the spread of firms
 
-Differential capitalization is the top 100's part of all capitalization times the number of firms divided by 100. So it grows with the number of firms by arithmetic alone. After 60 years of the default run with seed 0 it is 227 from 100,000 firms and 129 from 30,000. Use it to compare a run with the book's figures, and compare only runs with the same number of firms.
+Differential capitalization is the top 100's part of all capitalization times the number of firms divided by 100, and breadth is the top 100's part of all employees times the same (chapter 14, equation 1). So both grow with the number of firms by arithmetic alone. After 60 years of the default run with seed 0, differential capitalization is 227 from 100,000 firms and 129 from 30,000. Use it to compare a run with the book's figures, and compare only runs with the same number of firms. Alongside the re-ranked figure (`dk`), the core also reports differential capitalization for the 100 largest firms of 10 years earlier (`dk_fixed`, shown as `dk_10y` in `full.py`), held fixed without re-ranking and counting closed or bought-out members at zero.
 
 The book uses a count of 100 because full data on firms are rare: "The most elegant solution is to not delineate it all, and instead use an integral index such as Gini or Herfindahl-Hirschman (HH)" (chapter 14, "Dominant capital"). The model has every firm. So the core also reports, every year and for capitalization, earnings and employees:
 
@@ -1141,7 +1141,7 @@ It does not run by default. These are the changes when it runs in place of `regi
 - largest 1 per cent's share of capitalization 38 per cent against 48 per cent
 - breadth 42 against 85
 - differential risk 0.91 against 0.87
-- differential hype 1.17 against 1.09
+- differential expected-earnings multiple 1.17 against 1.09
 - inflation 0.98 per cent a year against 0.12 per cent a year
 - employees bought each year 0.94 per cent against 1.08 per cent
 - years of stagflation 27 against 13
@@ -1375,7 +1375,7 @@ The literature gives no rule for when lenders stop lending, or for how long owne
 1. **In the first year it gives every firm a debt.** A firm owes interest in proportion to its sales: 5.92 for each 100 of sales if it is in the smaller half of firms, 1.90 if it is in the largest tenth and 3.48 in between. One number scales all firms so that together they owe the part of owners' income that the debt module gives for the first year. A firm's debt is its interest divided by its rate. A firm in between borrows at the normal rate of return. A small firm borrows at 7.8 for each 5.1 that it pays, and a large firm at 3.9. The size of a firm is its sales counted in wages, and the sizes that divide the three groups are kept from the first year.
 2. **Each year one part in 7.5 of every debt falls due** (`term`, 7.5 years). Half of a debt then falls due within about 5 years. With `purpose_borrowing` on, lenders roll over what falls due, at the rate of the year for a firm of that size, up to the smaller of what the firm already owes and the debt for each unit of sales that a firm of that size had in the first year (times the lender's cut, step 13). A firm does not borrow more merely because its sales grew; its debt grows only when it borrows for equipment, for a price it could not pay, for a sales loss beyond its earnings, or for interest and principal it cannot pay (step 3). A firm whose sales fell, or whose lender cut back, repays in cash the part of the maturing debt that lenders do not roll over. With `purpose_borrowing` off, a firm whose sales grew borrows up to the first-year ratio to sales. The rest of every debt keeps the rate at which it was lent.
 3. **A firm that cannot pay is covered by its owners and its lenders.** If a firm makes an operating loss (from lagging behind its industry's methods in the cost cutting module or from unsold goods beyond its markup in the sales module), owners first pay in new money for new shares up to 17.9 per cent of the firm's assets a year (`equity_for_losses`, 0.179, from Banerjee and Hofmann, BIS Working Paper 882, 2020, Table A1: listed zombie firms raise new equity equal to 17.93 per cent of total assets a year; recorded as a sale transfer from `OWNERS` to the loss-making firms with a matching share `Exchange` to `OWNERS`). Lenders lend any operating loss beyond that equity cap (`UNCOVERED` from the sales module, or directly here when the sales module is off), as well as any unpaid interest, maturing principal shortfall, equipment loan (`PLANT_LENT`) or price loan (`PRICE_LENT`), at the rate of the year.
-4. **Lenders refuse a firm that has owed more than it is worth for three years in a row** (`patience`). What a firm is worth is the price owners put on all its expected earnings before the interest it pays (step 12). A firm that lenders refuse, and that step 5 does not restructure, is closed. It leaves the list, its employees are without work, and its lenders lose its debt.
+4. **Lenders refuse a firm that has owed more than it is worth for three years in a row** (`patience`). What a firm is worth is the price owners put on all its expected earnings before the interest it pays (step 12): pre-interest earnings times the expected-earnings multiple divided by risk and the normal rate of return. Because a firm's debt is its interest divided by its borrowing rate, this test works out for a middle-sized borrower (whose rate equals the normal rate of return) to annual interest exceeding pre-interest earnings times the expected-earnings multiple divided by risk; the normal rate of return cancels, apart from any change in the normal rate since older debt was lent, while small and large borrowers scale interest by 5.1 ÷ 7.8 and 5.1 ÷ 3.9. A firm that lenders refuse, and that step 5 does not restructure, is closed. It leaves the list, its employees are without work, and its lenders lose its debt.
 5. **Lenders restructure a firm they refuse when they keep more by doing so than it costs.** Closing it returns them nothing: in US liquidations "the median Chapter 7 dissipates substantially all its assets" (Bris, Welch and Zhu, "The Costs of Bankruptcy: Chapter 7 Liquidation versus Chapter 11 Reorganization", Journal of Finance, 2006). A restructuring keeps them the debt that the average firm has for what the firm is worth once its risk has risen by half. It costs a sum that does not grow with the firm: in the same study a Chapter 11 case consumed $166,627 in fees on average and $21,403 in the median, "larger cases have lower debtor expense ratios", and "firm scale is strongly related to ... the choice of Chapter". The model takes the mean, 4.8 years of a US employee's pay (`reorganising`; private wages were $35,038 a year in 1998, BEA table 6.6D), counted in the model's employees for one US employee. A restructured firm keeps all its employees, pays the fees to wage earners (its case's lawyers and accountants), its risk rises by half, and its lenders write its debt down to the debt that the average firm has for what it is worth. So a large firm whose debt still has worth is restructured and a small one is closed, by the cost of the case and not by rank. Among large US listed firms, 817 of 1,193 cases emerged (LoPucki, Bankruptcy Research Database): a result to set beside the run, not an input.
 6. **It says how much of each industry closed.** The next year the green-field module has the firms left in the industry take on the closed firms' buyers and hire for them. The sabotage module counts the closure as capacity that left and that hiring as capacity that came back, so a closure whose buyers are all served again moves no markup.
 7. **It tells the debt module what firms owe:** the interest that the firms left owe this year, as a part of their earnings, and their debt.
@@ -1657,24 +1657,23 @@ The core has a switch, `netting`, which is on by default. With it off, the core 
 
 ### Tests of the rules for the three premiums that hold the same buyers
 
-The rules for the three premiums make six choices. Each was tried against an alternative in runs of 60 years from 300,000 firms. Two runs that differ only in their random numbers differ by about 2 per cent, so smaller differences show nothing. Each alternative is a switch that is off by default. None has a source, and none is meant for use outside comparisons.
+The rules for the three premiums make six choices. Only `--overlap` remains as an explicit setting; the four other trial switches were removed after testing because none has a source in the literature. Small changes shift the timing of merger waves and stagflation bouts by several years, so single-year comparisons can show large swings that disappear over 20-year windows and across seeds.
 
-| Choice | The rule as it stands | The alternative and its switch | What the comparison showed |
+| Choice | The rule as it stands | Alternative tested | What the comparison showed |
 |---|---|---|---|
-| How much of a smaller premium counts | Nothing | Half of its excess over 1, or all of it: `--overlap 0.5` or `--overlap 1` | It matters only where the protections and wants modules run together. There, counting everything gave 11 to 13 per cent more differential capitalization after 30 years, 4 per cent more after 40, and no clear difference after 60. |
-| Discounts | Every discount counts in full | The deepest discount counts in full and the others in part: `--discounts-overlap` | No measurable difference in differential capitalization |
-| Differences that other modules left | The price leaders module sets its own difference by size and leaves others alone | Its premium also cancels differences by size left by other modules: `levels_others` in the price leaders module | No measurable difference |
-| What a protection premium multiplies | The firm's own markup | The premium is set so that the protected firm stands at one and a half times its unprotected neighbours: `against="neighbours"` in the protections module | No difference before the first period of stagflation. About 3 to 5 per cent more after it, from one run only. |
-| The end of a wants premium | It ends in the year the hold is lost | It fades over years: `fade` in the wants module | 2 to 3 per cent less after 30 years and no difference later |
+| How much of a smaller premium counts | Nothing | Half of its excess over 1, or all of it: `--overlap 0.5` or `--overlap 1` | Where the protections and wants modules run together on the basic set across six seeds from 30,000 firms, single-year differential capitalization at year 30 swings from −22 per cent to +45 per cent by cycle timing, whereas 20-year averages move by +1 per cent in years 21 to 40 and −5 per cent in years 41 to 60. |
+| Discounts | Every discount counts in full | Letting discounts overlap as premiums do (removed) | No measurable difference in differential capitalization |
+| Differences that other modules left | The price leaders module sets its own difference by size and leaves others alone | Cancelling differences by size left by other modules (removed) | No measurable difference |
+| What a protection premium multiplies | The firm's own markup | Setting the protected firm at 1.5 times its unprotected neighbours (removed) | When markups can fall near zero under cost lags, dividing by a firm's own near-zero stacking markup drives `volume_cost` job cuts past 100 per cent and stops all six seeds between years 9 and 18. |
+| The end of a wants premium | It ends in the year the hold is lost | Fading the markup difference at 0.3 a year (removed) | Across six seeds of the default 30,000-firm run, 20-year differential capitalization averages +0.4 per cent in years 21 to 40 and −0.1 per cent in years 41 to 60; the 2 to 3 per cent single-seed gap at year 30 was cycle timing. |
 | The three premiums form one group | Yes | Each multiplies separately, which is the same as `--overlap 1` | See the first row |
 
-In every run, with every switch, the year's gain divided among the modules with nothing left over.
+In every run, the year's gain divided among the modules with nothing left over.
 
-Three things are still doubtful.
+Two things are still doubtful.
 
 - **The part of a smaller premium that counts has no source.** The book gives no ground for 0, for 1 or for anything between. It is a choice for whoever uses the model.
 - **A protected firm pays for a hold on wants that adds nothing to its markup.** The wants module does not know whether its premium counts.
-- **Most comparisons used one set of random numbers.** The differences found after the first period of stagflation need several before they can be relied on.
 
 ### Mergers, new firms and dissolved firms
 
@@ -2313,7 +2312,7 @@ Left out of the default run from 30,000 firms over 60 years, seeds 0 to 5, it ch
 - depth 1.64 against 1.52
 - breadth 106 against 85
 - differential risk 0.91 against 0.87
-- differential hype 1.06 against 1.09
+- differential expected-earnings multiple 1.06 against 1.09
 - employees bought each year 1.15 per cent against 1.08 per cent
 - what firms keep of owners' income 27 per cent against 25 per cent
 - what the government borrows of owners' income 5 per cent against 1 per cent
@@ -2392,7 +2391,6 @@ In the first year of a run the module only remembers each industry's average pri
 | `hold` | 0.0 | With `trail_falls` off, the part of a fall in the industry's price that a firm of standing 1 does not follow | Outcome in US data: Gardiner Means's Depression finding (*Capital as Power*, chapter 12), applied inside one industry; 0 by default because kept prices when goods go unsold are run by the sales module |
 | `trail_falls` | off | Runs the straight line of `lead` through falls in an industry's price so firms of higher standing trail in a fall; `hold` is not used | Outcome in US data: Nitzan (1992, chapter 9) |
 | `volume_cost` | 0.5 | With `hold` above 0, the employees lost for each unit of price kept above the industry's falling price. The sabotage module uses the same figure for a price rise. | This model's own choice |
-| `levels_others` | off | A switch kept for comparisons. When on, the size premium also cancels differences by standing that other modules left. | This model's own choice |
 
 The size premium keeps its name, and follows the firm's concert rather than its size.
 
@@ -2661,7 +2659,7 @@ It cannot be left out, because the stagflation module reads its `stagflation_int
 - largest 1 per cent's share of capitalization 38 per cent against 48 per cent
 - breadth 42 against 85
 - differential risk 0.91 against 0.87
-- differential hype 1.17 against 1.09
+- differential expected-earnings multiple 1.17 against 1.09
 - inflation 0.98 per cent a year against 0.12 per cent a year
 - employees bought each year 0.94 per cent against 1.08 per cent
 - years of stagflation 27 against 13
@@ -2814,7 +2812,7 @@ Left out of the default run from 30,000 firms over 60 years, seeds 0 to 5, it ch
 - top 100's share of employees 21 per cent against 22 per cent
 - breadth 77 against 85
 - differential risk 0.90 against 0.87
-- differential hype 1.17 against 1.09
+- differential expected-earnings multiple 1.17 against 1.09
 - inflation 0.19 per cent a year against 0.12 per cent a year
 - employees bought each year 1.04 per cent against 1.08 per cent
 
@@ -3208,13 +3206,14 @@ It reads:
 
 It publishes `merger_hype`, the number of step 7. The mergers module reads it, and so do the modules for a second country and for cross-border ownership. It counts as 1 when this module is off.
 
-It also publishes eleven numbers for reporting:
+It also publishes twelve numbers for reporting:
 
 | Name in the code | What it is |
 |---|---|
-| `hype_average` | The multiple of all firms taken together |
-| `hype_dominant` | The multiple of the top 100 |
-| `hype_revealed` | Revealed hype for the year just ended, all firms together |
+| `hype_average` | Expected-to-current earnings multiple of all firms taken together (includes accurately expected growth as well as hype) |
+| `hype_dominant` | Expected-to-current earnings multiple of firms acting in concert (includes accurately expected growth as well as hype) |
+| `hype_revealed` | Revealed hype for the year just ended, expected earnings of a year ago divided by the earnings that arrived, all firms together (chapter 11, equation 3) |
+| `d_hype_revealed` | Revealed hype of the top 100 divided by revealed hype of all firms |
 | `hype_insiders` | The insiders' position in the top 100 as a part of the largest allowed: +1 when fully bought, −1 when fully sold short |
 | `hype_passed_year` | The part of all capitalization that passed from outsiders to insiders in the year, through trades on the change that insiders knew of. It is negative when insiders lost. |
 | `hype_passed` | The running total of `hype_passed_year` |
@@ -3233,12 +3232,12 @@ Left out of the default run from 30,000 firms over 60 years, seeds 0 to 5, it ch
 - largest 1 per cent's share of capitalization 44 per cent against 48 per cent
 - breadth 94 against 85
 - differential risk 0.90 against 0.87
-- differential hype 1.00 against 1.09
+- differential expected-earnings multiple 1.00 against 1.09
 - inflation 0.17 per cent a year against 0.12 per cent a year
 - employees bought each year 0.95 per cent against 1.08 per cent
 - openness of the national boundary 0.09 against 0.25
 
-Its own figures, averaged over the last 20 years and the six seeds: hype of the top 100 1.16; average hype 1.05.
+Its own figures, averaged over the last 20 years and the six seeds: expected-earnings multiple of firms acting in concert 1.16; average expected-earnings multiple 1.05.
 
 "What each module changes in the default run", near the start of this file, says how these figures were measured.
 
@@ -3375,7 +3374,7 @@ Left out of the default run from 30,000 firms over 60 years, seeds 0 to 5, it ch
 - average markup 0.150 against 0.140
 - markup of the top 100 0.253 against 0.230
 - differential risk 0.98 against 0.87
-- differential hype 1.16 against 1.09
+- differential expected-earnings multiple 1.16 against 1.09
 - inflation 0.22 per cent a year against 0.12 per cent a year
 - years of stagflation 17 against 13
 - popular resistance 0.16 against 0.18
@@ -3778,7 +3777,6 @@ The protection premium is one of the three parts of the markup that hold the sam
 | `renew` | 1.0 | The chance that an ending protection is renewed, at a tie of 1 | This model's own choice |
 | `bar` | 1.0 | The part of entry that is barred in an industry wholly under protection, under full enforcement | This model's own choice |
 | `volume_cost` | 0.5 | The employees given up for each unit of price rise in the year of the grant | This model's own choice, the same figure as in the sabotage module |
-| `against` | "own" | What the premium multiplies. "own" is the rule: the firm's own markup. "neighbours" is kept for comparisons only: the premium is then set so that the firm stands at one and a half times the average of the unprotected firms of its industry. | This model's own choice |
 | `tie_by_own_share` | on | Whether each firm's tie for obtaining and renewing a protection is its own share of its industry's employees. Off, the tie is the firm's concert from industry bodies. | Bombardini and Trebbi (2012): firms lobby alone for product-specific protection and through trade associations for industry-wide rules; Dinlersoz and others (2018), Table 4: patent-holding firms employ about a fifth of US workers. Using the employee share directly is this model's own choice. |
 | `keep_on_merge` | on | Whether a buyer in a merger keeps the longer remaining protection term of itself and its targets. Off, a bought firm's protection ends unless the buyer already holds one. | *Capital as Power*, chapter 16 ("'Productivity' gains"), *The Global Political Economy of Israel* (2002), chapter 6 (Cisco and high-tech acquisitions), and Baines and Hager (2023) |
 | `top` | 100 | How many of the largest firms the readouts measure | The book, chapter 14 |
@@ -3809,7 +3807,7 @@ Left out of the default run from 30,000 firms over 60 years, seeds 0 to 5, it ch
 - unemployment over the last 20 years 4.0 per cent against 4.7 per cent
 - firms that close in a year 2.3 per cent against 1.6 per cent
 - largest 1 per cent's share of capitalization 52 per cent against 48 per cent
-- differential hype 1.14 against 1.09
+- differential expected-earnings multiple 1.14 against 1.09
 - what the government borrows of owners' income -1 per cent against 1 per cent
 - popular resistance 0.17 against 0.18
 
@@ -3832,8 +3830,8 @@ Its own figures, averaged over the last 20 years and the six seeds: top 100 with
 - **When two protected firms with different remaining terms merge, the merged firm keeps the longer remaining term on their combined protected share (`keep_on_merge`).** Keeping one term per firm rather than a separate expiry calendar for each acquired patent is a simplification.
 - **All protections have the same strength and the same term.**
 - **Protections do not differ between countries,** because the model has one country.
-- **What a premium multiplies has been tried both ways.** In runs of 60 years from 300,000 firms, the two values of `against` gave the same figures before the first period of stagflation. After it, "neighbours" gave more: differential capitalization in the year labelled 1950 was 8,182 against 7,755. Only one set of random numbers was run, and a difference of that size after a period is not safe from chance. The book gives no guidance on the point.
-- **Letting cost cutting wear the premium down has been tried.** It lowered differential capitalization in the year labelled 1920 from 1,546 to 1,401. It also recorded protected firms as having fallen behind in their methods, which chapter 16 contradicts.
+- **What a premium multiplies has no source.** Multiplying the firm's own markup keeps every price rise bounded when a firm's stacking markup is near zero; an earlier comparison switch that pegged protected firms to 1.5 times their unprotected neighbours divided by near-zero markups and stopped all six seeds between years 9 and 18. The book gives no guidance on the point.
+- **Letting cost cutting wear the premium down was rejected.** Chapter 16 separates cost cutting from patented exclusions, and eroding the protection premium recorded protected firms as falling behind in their methods, which chapter 16 contradicts.
 
 What should happen: in a run from firms of similar size, every tie is near zero early on, and a few small firms should obtain protections and lose them fifteen years later. As mergers make some firms very large, their ties should approach 1, and they should obtain protections and keep them. The top 100's earnings for each employee should then rise against the average, and differential capitalization should be higher than without the module. The capitalist share of income should rise, because protected prices rise and the wage does not. The bar on entry should limit hiring and raise unemployment a little. In a period of stagflation popular resistance should weaken enforcement and narrow the premium.
 
@@ -3981,7 +3979,7 @@ Left out of the default run from 30,000 firms over 60 years, seeds 0 to 5, it ch
 - depth 1.86 against 1.52
 - breadth 76 against 85
 - differential risk 0.92 against 0.87
-- differential hype 1.18 against 1.09
+- differential expected-earnings multiple 1.18 against 1.09
 - employees bought each year 1.03 per cent against 1.08 per cent
 - years of stagflation 16 against 13
 - openness of the national boundary 0.11 against 0.25
@@ -4186,7 +4184,7 @@ Left out of the default run from 30,000 firms over 60 years, seeds 0 to 5, it ch
 - depth 1.18 against 1.52
 - breadth 105 against 85
 - differential risk 0.95 against 0.87
-- differential hype 1.01 against 1.09
+- differential expected-earnings multiple 1.01 against 1.09
 - inflation 0.25 per cent a year against 0.12 per cent a year
 - employees bought each year 1.18 per cent against 1.08 per cent
 - years of stagflation 21 against 13
@@ -4329,7 +4327,7 @@ Left out of the default run from 30,000 firms over 60 years, seeds 0 to 5, it ch
 - depth 1.69 against 1.52
 - breadth 105 against 85
 - differential risk 0.93 against 0.87
-- differential hype 1.24 against 1.09
+- differential expected-earnings multiple 1.24 against 1.09
 - inflation 0.21 per cent a year against 0.12 per cent a year
 - what firms keep of owners' income 31 per cent against 25 per cent
 
@@ -4965,7 +4963,6 @@ When every firm of an industry has a hold in proportion to its size, every lead 
 | `bounded_lead` | on | Whether a firm's lead is `arcsinh(r − 1)` and risk relief uses `1 − 1 ÷ max(r, 1)`, needing no cap. Off, `lead` is `r − 1` clipped at `most_lead` | Antisymmetric mapping around `r = 1` with unit slope and zero curvature there |
 | `most_lead` | 1.0 | Largest lead counted when `bounded_lead` is off | A plain limit with no source |
 | `steady` | 0.1 | The part of a firm's risk above 1 that is removed each year for each unit of lead | This model's own choice |
-| `fade` | 1.0 | The part of the way a firm's premium moves each year toward the premium of step 5. The value 1 is the rule. A value below 1 makes a premium fade over years after a lead is lost, and is meant for comparisons only. | This model's own choice. No source gives a rate. |
 | `priced_outlay` | on | Calculate `outlay on wants` on the industry's priced markup (`L.priced_markup()`), leaving out overridden premiums and unpriced sales shortfalls (`False` uses `L.markup()`) | Matches the markup that counts in prices |
 | `newcomer_outlay` | on | Give newly founded firms their industry's `outlay on wants` in their first year (`False` leaves newcomers at 0 until the next year) | Matches incumbents' advertising cost in the industry entered |
 | `top` | 100 | How many firms count as dominant capital, which is the book's name for the largest firms | The book, chapter 14 |
@@ -5020,8 +5017,8 @@ Its own figures, averaged over the last 20 years and the six seeds: outlay on wa
 - **A hold cannot be bought together with the firm that built it.** A firm that grows fast by buying therefore has a smaller lead than its size suggests.
 - **Fear is not in the rule.** Chapter 9 names it as the second path beside the promise of pleasure.
 - **Popular resistance does not respond to the shaping of wants.** Popular resistance is the model's number for how strongly the population pushes back.
-- **A protected firm pays for a hold that adds nothing to its markup.** With the protections module on, only the larger of a firm's wants premium and protection premium counts. In a run of 60 years from 300,000 firms, the 100 largest firms had an average wants premium of 1.17 and an average protection premium of 1.37 in the year labelled 1920, and such a firm still spent the same part of its earnings on wants. With the two premiums multiplied, differential capitalization in 1920 was 2,021 against 1,793. Differential capitalization is the average capitalization of the 100 largest firms divided by the average of all firms.
-- **Whether a premium should end at once or fade has no source.** With `fade` at 0.3 in runs of 60 years from 300,000 firms, differential capitalization in the year labelled 1920 was 1,673 against 1,704, and from 1930 on the two runs could not be told apart. A hold already moves only one fifth of the way each year, so a second slowness adds little.
+- **A protected firm pays for a hold that adds nothing to its markup.** With the protections module on, only the larger of a firm's wants premium and protection premium counts, while such a firm still spends the same part of its earnings on wants. Across six seeds from 30,000 firms with the basic set plus protections and wants, multiplying the two premiums (`--overlap 1`) changes single-year differential capitalization at year 30 by −22 per cent to +45 per cent as cycle timing shifts, while 20-year averages move by +1.1 per cent in years 21 to 40 and −5.0 per cent in years 41 to 60.
+- **Whether a premium should end at once or fade has no source.** A trial switch that faded the markup difference at 0.3 a year moved 20-year differential capitalization across six default 30,000-firm seeds by +0.4 per cent in years 21 to 40 and −0.1 per cent in years 41 to 60 (an apparent 2 to 3 per cent single-year gap on one seed came from cycle timing). A hold already moves only one fifth of the way each year, so a second lag adds little.
 - **The outlay raises the price level from the first year.** The average price starts at 1.133 where it starts at 1.100 without the module. In a run of 60 years from 300,000 firms the outlay averaged between 0.033 and 0.161 of the wage.
 - **The price leaders module also sets differences in markup by size inside an industry.** How the two rules overlap has not been studied.
 
@@ -5890,7 +5887,7 @@ Its own figures, averaged over the last 20 years and the six seeds: foreign-owne
 - **The merger modules do not know who owns a firm.** A local firm of the hundred or the five can buy a foreign-owned firm like any other. The flow counted for such a purchase is an estimate, the number of firms lost (leaving out foreign-owned firms that closed under the failure module) times the average size of the firms still held, and it is reported a year late. Firms that close in the same year are dropped from cross-border purchases and sell-backs.
 - **Debt does not cross the border.** The core counts every payment in one unit, and only what the currencies module reads is converted.
 - **Without the second country module the border has nothing behind it.** There are no capital controls and no second set of merger settings. The run then shows only what a change of owners does by itself.
-- **Every change to the rest of the model comes through step 6.** With step 6 switched off, the model's own figures were identical to a run without the module. With it on, differential capitalization in 1950 was 1,406 against 1,564, and the capitalist share of income was 11.3 per cent against 12.2.
+- **Changes to industry markups come through step 6, while steps 4, 5 and 7 move ownership and cross-border payments.** Across six open-border seeds from 30,000 firms, publishing `foreign_held` in step 6 raises 20-year differential capitalization by +1.9 per cent in years 21 to 40 and +4.8 per cent in years 41 to 60 (an earlier single-year drop on one seed was cycle timing).
 
 What should happen: buying across the border should be small while the largest firms are small, and should grow as they grow, because the amount they seek is a part of their own size. The foreign-owned part should build up over the years even when the yearly flow ebbs. The hundred should come to own a large part of the small country, and the five should own very little of the large one, so the gross flow and the net flow should be close to each other. Differential capitalization measured with holdings abroad should be higher than without them. Where foreign owners hold a large part of an industry, its markup should rise.
 
@@ -6789,7 +6786,7 @@ Left out of the default run from 30,000 firms over 60 years, seeds 0 to 5, it ch
 - largest 1 per cent's share of capitalization 54 per cent against 48 per cent
 - depth 1.76 against 1.52
 - differential risk 0.93 against 0.87
-- differential hype 1.13 against 1.09
+- differential expected-earnings multiple 1.13 against 1.09
 - what firms keep of owners' income 27 per cent against 25 per cent
 - openness of the national boundary 0.39 against 0.25
 - popular resistance 0.23 against 0.18

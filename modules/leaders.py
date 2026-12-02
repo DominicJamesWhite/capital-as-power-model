@@ -106,7 +106,7 @@ class Leaders:
         'leader_premium': ('Markup gap by concert', 'share', "Gap between the markups of firms of standing 1 and 0 in an industry, as a part of the industry's markup."),
     }
 
-    def __init__(self, lead=0.0, hold=0.0, volume_cost=0.5, levels_others=False, trail_falls=False):
+    def __init__(self, lead=0.0, hold=0.0, volume_cost=0.5, trail_falls=False):
         self.lead = lead                # how much higher the markup of a firm of standing 1 is than of a firm of standing 0, per unit of
                                         # yearly rise in the industry's price. Above 0 it feeds in the fitted line of Nitzan (1992, chapter 9),
                                         # an outcome in US data, so it is 0 by default.
@@ -114,10 +114,6 @@ class Leaders:
                                         # Above 0 it feeds in Means's Depression outcome inside one industry, so it is 0 by default.
         self.volume_cost = volume_cost  # employees lost per unit of price kept above the industry's falling price
                                         # for a small gap (the same figure as the cost of a price rise in the sabotage module)
-        self.levels_others = levels_others   # a switch for comparisons, off unless a run asks for it.
-                                        # Off: the module sets its own difference and leaves alone the differences that other
-                                        # modules left between the firms of an industry. On: the premium also cancels
-                                        # the difference by standing in the parts of the markup that multiply together.
         self.trail_falls = trail_falls  # True: where the industry's price fell, the straight line of `lead` runs through the fall so firms
                                         # of higher standing have the lower markup, and `hold` is not used. False: `hold` applies instead.
         self.last_price = None          # average price of each industry a year ago
@@ -168,9 +164,6 @@ class Leaders:
         # markup of a firm of standing 0, and with trail_falls on in a fall 1 / (1 + trail) times it.
         # The module then scales the premiums so that the industry's earnings do not change.
         log_ratio = np.log1p(want) - np.log1p(trail)
-        if self.levels_others:           # for comparisons: take off the difference by standing that other modules left
-            now = np.where(mixed, np.bincount(ind, n * ds * np.log(r / M[ind]), k) / np.maximum(spread, 1e-12), 0.0)
-            log_ratio = log_ratio - now
         raw = np.exp(log_ratio[ind] * ds)
         size_premium = raw * (np.bincount(ind, n * r, k) / np.maximum(np.bincount(ind, n * r * raw, k), 1e-300))[ind]
         # A firm that keeps its price above a falling one gives up employees (Means). `kept` is the part of its
