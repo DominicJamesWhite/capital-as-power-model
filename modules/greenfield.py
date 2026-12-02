@@ -121,7 +121,8 @@ class Greenfield:
     def __init__(self, new_firm_share=0.35, new_firm_size=0.15, taken_on=1.0, taken_by_top=True, floor=0.0,
                  census_sizes=True, entry_by_bodies=False, newcomer_share=0.0, entry_wage=True,
                  credit_limits_entry=True, bank_entry_share=0.37, startup_job_cost=0.66, own_hiring=True,
-                 capacity_first=True, sector_fallback=True, replacement_entry=0.85):
+                 capacity_first=True, sector_fallback=True, replacement_entry=0.85, carry_unfounded=True):
+        self.carry_unfounded = carry_unfounded      # True: carry an industry's unstaffed startup hiring forward to later years so small industries found firms over time; False: drop unstaffed startup hiring each year
         self.replacement_entry = replacement_entry  # part of closed firms' re-served employment contested directly by replacement startups (`0.85`, Census BDS and Haltiwanger, Jarmin and Miranda 2013; `0.0` hands all of it to incumbents first)
         self.sector_fallback = sector_fallback   # True: when the last firm in an industry closes, buyers turn to takers in the same sector rather than vanishing; False: orphaned industry demand is lost
         self.entry_by_bodies = entry_by_bodies   # True: the part of an industry that a body holds bars that part of the founding of new firms; False: bodies bar none of it
@@ -143,8 +144,13 @@ class Greenfield:
         self.founded = 0      # new firms founded so far in this run
         self.withheld = 0     # new firms that the rounding asked for and the year's hiring could not staff
         self.floor_hits = 0   # years in which `floor` limited hiring
+        self.carried = None   # unstaffed new-firm hiring carried forward by industry
+        self.next_size = None # pending drawn startup size for each industry saving up in `carried`
 
     def start(self, L):
+        k = L.sector_of.size
+        self.carried = np.zeros(k)
+        self.next_size = np.zeros(k)
         return {"new_hires": 0.0, "jobs_created": 0.0}
 
     def propose(self, L, rng):
@@ -254,22 +260,56 @@ class Greenfield:
             staff_cap = np.where((closed_emp > 0) & (hiring < min_staff), min_staff, hiring)
         else:
             staff_cap = hiring
-        if self.census_sizes:
-            sizes, where = self.draw_sizes(given, staff_cap, us_employee(L), rng)
-            count = np.bincount(where, minlength=k)
-            founded = np.bincount(where, sizes, k)
+        if self.carry_unfounded:
+            if self.carried is None or self.carried.size != k:
+                self.carried = np.zeros(k)
+                self.next_size = np.zeros(k)
+            total_pool = float(pool_firm.sum()) + (0.0 if orphan_from is None else float(orphan_from.sum()))
+            max_carry_use = max(total_pool - float(given.sum()), 0.0)
+            carry_sum = float(self.carried.sum())
+            usable_carry = (self.carried * min(1.0, max_carry_use / carry_sum)
+                            if carry_sum > 0.0 else np.zeros(k))
+            locked_carry = self.carried - usable_carry
+            avail_given = usable_carry + given
+            avail_staff = usable_carry + staff_cap
+            if self.census_sizes:
+                sizes, where, carried_out = self.draw_sizes(avail_given, avail_staff, us_employee(L), rng,
+                                                            from_carry=usable_carry)
+                count = np.bincount(where, minlength=k)
+                founded = np.bincount(where, sizes, k)
+            else:
+                size = self.new_firm_size * us_employee(L) * census_new_firms()[2]
+                u_rand = rng.random(k)
+                whole = np.minimum(np.floor(avail_given / size).astype(int),
+                                   np.floor(avail_staff / size).astype(int))
+                rem = np.maximum(avail_given - whole * size, 0.0)
+                can_extra = ((whole + 1) * size <= avail_staff) & ((whole > 0) | (usable_carry <= 0.0))
+                want_extra = u_rand >= 1.0 - rem / size
+                self.withheld += int((want_extra & ((whole + 1) * size > avail_staff)).sum())
+                extra = (want_extra & can_extra).astype(int)
+                count = whole + extra
+                founded = count * size
+                carried_out = np.where((whole == 0) & ~can_extra, rem, 0.0)
+                where = np.repeat(np.arange(k), count)
+                sizes = np.full(where.size, size)
+            self.carried = locked_carry + carried_out
         else:
-            size = self.new_firm_size * us_employee(L) * census_new_firms()[2]   # a part of the average firm, in the fixed unit
-            wanted = given / size
-            count = np.floor(wanted + rng.random(k)).astype(int)
-            staffed = np.floor(staff_cap / size).astype(int)
-            self.withheld += int(np.maximum(count - staffed, 0).sum())   # a count kept for reports; nothing reads it
-            count = np.minimum(count, staffed)
-            founded = count * size
-            where = np.repeat(np.arange(k), count)
-            sizes = np.full(where.size, size)
+            if self.census_sizes:
+                sizes, where = self.draw_sizes(given, staff_cap, us_employee(L), rng)
+                count = np.bincount(where, minlength=k)
+                founded = np.bincount(where, sizes, k)
+            else:
+                size = self.new_firm_size * us_employee(L) * census_new_firms()[2]   # a part of the average firm, in the fixed unit
+                wanted = given / size
+                count = np.floor(wanted + rng.random(k)).astype(int)
+                staffed = np.floor(staff_cap / size).astype(int)
+                self.withheld += int(np.maximum(count - staffed, 0).sum())   # a count kept for reports; nothing reads it
+                count = np.minimum(count, staffed)
+                founded = count * size
+                where = np.repeat(np.arange(k), count)
+                sizes = np.full(where.size, size)
         self.founded += int(count.sum())
-        if self.replacement_entry > 0.0:
+        if self.replacement_entry > 0.0 or self.carry_unfounded:
             inc_h = np.bincount(ind, pool_firm, k)
             inc_g = np.bincount(ind, to_new, k)
             used_given = np.minimum(founded, inc_g)
@@ -347,15 +387,17 @@ class Greenfield:
                     industry=where, source=self.name))
         return changes
 
-    def draw_sizes(self, given, hiring, unit, rng):
+    def draw_sizes(self, given, hiring, unit, rng, from_carry=None):
         """New firms for each industry, with sizes drawn from the Census table of new firms.
 
-        `given` is the employment each industry's small firms put into new firms this year, `hiring` all their
-        new employment, and `unit` the model's employees for one Census employee. Firms are drawn one after
-        another until the next would take more than is given. That one is founded with the chance that the
-        rest of what is given is of its size, so that on average the new firms employ what is given. It is
-        founded only if the industry's new employment can staff it. Returns the sizes and the industry of each."""
+        `given` is the employment each industry's small firms put into new firms this year (plus any carry when
+        `from_carry` is supplied), `hiring` all their available staffing room, and `unit` the model's employees for
+        one Census employee. Firms are drawn one after another until the next would take more than is given. When
+        the industry can staff that next firm and was not already saving up in `from_carry`, it is founded with the
+        chance that the rest of what is given is of its size; when the industry cannot yet staff it and `from_carry`
+        is supplied, the remainder and the drawn size carry forward to next year."""
         sizes, where = [], []
+        carried_out = np.zeros(given.size) if from_carry is not None else None
         mean = float(self.class_part @ self.class_size) * unit
         # Each industry draws from a stream of its own, and the year's stream gives the same number of draws
         # whatever is given. So a difference in the last digits of what is given cannot shift the draws of
@@ -365,18 +407,40 @@ class Greenfield:
         for j in np.flatnonzero(given > 0):
             own = np.random.default_rng(int(streams[j]))
             drawn = self.class_size[own.choice(self.class_size.size, size=int(3 * given[j] / mean) + 3, p=self.class_part)] * unit
+            if from_carry is not None and self.next_size[j] > 0.0:
+                drawn = np.concatenate([[self.next_size[j]], drawn])
             total = np.cumsum(drawn)
             while total[-1] <= given[j]:          # more draws, in the rare case that the first were all small
                 more = self.class_size[own.choice(self.class_size.size, size=drawn.size, p=self.class_part)] * unit
                 drawn = np.concatenate([drawn, more]); total = np.cumsum(drawn)
             take = int(np.searchsorted(total, given[j], side="right"))   # the firms that fit inside what is given
-            used = total[take - 1] if take else 0.0
-            if chance[j] >= 1.0 - (given[j] - used) / drawn[take]:   # the chance (given - used) / size
-                if used + drawn[take] <= hiring[j]:
+            used = float(total[take - 1]) if take else 0.0
+            while take > 0 and used > hiring[j]:
+                take -= 1
+                used = float(total[take - 1]) if take else 0.0
+            nxt = float(drawn[take])
+            rem = max(float(given[j]) - used, 0.0)
+            if from_carry is None:
+                if chance[j] >= 1.0 - rem / nxt:   # the chance (given - used) / size
+                    if used + nxt <= hiring[j]:
+                        take += 1
+                    else:
+                        self.withheld += 1         # a count kept for reports; nothing reads it
+            elif used + nxt <= hiring[j] and (take > 0 or from_carry[j] <= 0.0):
+                if chance[j] >= 1.0 - rem / nxt:
                     take += 1
+                self.next_size[j] = 0.0
+            else:
+                if used + nxt > hiring[j] and chance[j] >= 1.0 - rem / nxt:
+                    self.withheld += 1
+                if take == 0 and (hiring[j] - from_carry[j] < mean or from_carry[j] > 0.0):
+                    carried_out[j] = rem
+                    self.next_size[j] = nxt
                 else:
-                    self.withheld += 1               # a count kept for reports; nothing reads it
+                    self.next_size[j] = 0.0
             sizes.append(drawn[:take]); where.append(np.full(take, j))
         if not sizes:
-            return np.zeros(0), np.zeros(0, int)
-        return np.concatenate(sizes), np.concatenate(where).astype(int)
+            empty = (np.zeros(0), np.zeros(0, int))
+            return (*empty, carried_out) if from_carry is not None else empty
+        out = (np.concatenate(sizes), np.concatenate(where).astype(int))
+        return (*out, carried_out) if from_carry is not None else out

@@ -60,11 +60,18 @@ RULE
      merger adds employees much as a firm that pays for a merger in shares adds shares. The power
      index is that price divided by the wage. Dominant capital is every firm weighted by its concert
      (core.concert_of), the part of its industry with which it acts; no count of the largest enters.
-  2. Its own history. The module keeps every yearly reading of the index since the start of the
-     run. It publishes the index with the mean of those readings set to 100. It publishes the
-     distance of the index from its mean, counted in standard deviations of the logarithm of the
-     readings, because the paper draws its bands on a logarithmic scale. Until thirty readings
-     exist the distance is published as 0.
+  2. Its reference average and normal variation. With `own_history` off (the default), neither
+     depends on how long the run has lasted. From Equation 1 of the 2016 paper (`K = E * H / (d * r_c)`),
+     the normal capitalization per employee divided by the wage is the midpoint concerted markup
+     `0.5 * (sabotage_normal + sabotage_target)` (between unconcerted pricing and unresisted concerted
+     pricing; or the starting concert-weighted earnings-to-wage ratio when the sabotage module is off)
+     at normal hype (`H = 1`) divided by the opening customary discount rate `d_0 * nrr_0` (unless
+     `reference_mean` overrides it). Normal variation on a logarithmic scale is `normal_variation`
+     (`0.46`, the standard deviation of the logarithm of the US power index from 1865 to 2016 in the
+     2016 paper's data, ranging from `0.31` before 1929 to `0.50` from 1900 to 2016). The module
+     publishes the index with that average set to 100, and its distance from that average in units of
+     `normal_variation`, from the first year onward. With `own_history` on, it uses the run's own
+     readings so far after `least_years` readings exist.
   3. The ceiling. The ceiling is two standard deviations above the mean, which is the paper's
      figure. The module publishes the gap between the index and the ceiling.
   4. The fear index, measured. Each year the module records the share price of part 1 and the
@@ -74,8 +81,8 @@ RULE
      followed current earnings. A reading near 0 means that it did not.
   5. Fear passed to the hype module. The module publishes a number between 0 and 1 named "power_fear".
      With `by_ceiling` off (the default), the number is 0 when the power index is at or below its
-     mean, and `(index - mean) / index` (`1 - mean / index`, naturally in `[0, 1)`) above its mean,
-     so systemic fear grows smoothly as capitalized power stretches past its historical average without
+     reference average, and `(index - mean) / index` (`1 - mean / index`, naturally in `[0, 1)`) above
+     it, so systemic fear grows smoothly as capitalized power stretches past its structural norm without
      entering a two-standard-deviation ceiling (`power_distance` in standard deviations stays a pure
      readout). With `by_ceiling` on, the number rises in a straight line with the distance of part 2
      and reaches 1 at `ceiling` standard deviations. The hype module multiplies every change that the year
@@ -94,9 +101,10 @@ RULES MADE FOR THIS MODEL
 The ratio, the normalisation to a mean of 100, the two standard deviations and the window of ten
 years are the paper's. Everything else is this model's own:
   - taking capitalization for each employee of all firms, weighted by concert, as the share price;
-  - using only the history of the run so far, where the authors look back over 132 years of US data;
-  - waiting for thirty readings before the distance is reported (with fewer, a slow early rise
-    reads as a ceiling, because the index has hardly varied yet);
+  - setting the reference average from normal hype (`1`), the opening customary discount rate
+    (`d_0 * nrr_0`) and the midpoint between unconcerted and concerted target markups, and taking
+    the logarithmic standard deviation (`0.46`) from the 2016 paper's 1865-2016 US series so
+    neither depends on how many years the run has lasted;
   - correlating yearly changes over ten years, where the 2016 paper correlates monthly levels
     over twelve months and then averages ten years of those correlations (the model has no
     months, and yearly levels over ten years of rising prices would correlate for that reason
@@ -130,30 +138,62 @@ KEYS = ("power_index", "power_index_100", "power_distance", "power_ceiling_gap",
 
 class Fear:
     name = "fear"
-    reads = ()
+    reads = ("sabotage_normal", "sabotage_target")
+    optional_reads = ("sabotage_normal", "sabotage_target")
     supplies = KEYS
     figures = {                   # what the workbench calls each published number: label, unit, note
         "power_index": ("Power index", "times", "Capitalization per employee of all firms weighted by concert, divided by the wage."),
-        "power_index_100": ("Power index, mean 100", "number", "The power index with the mean of its readings set to 100."),
-        "power_distance": ("Distance from the mean", "number", "In standard deviations of the log of the power index."),
+        "power_index_100": ("Power index, mean 100", "number", "The power index with its reference mean set to 100."),
+        "power_distance": ("Distance from the mean", "number", "In logarithmic standard deviations of the power index."),
         "power_ceiling_gap": ("Gap to the ceiling", "number", "The ceiling is 2 standard deviations above the mean."),
-        "power_fear": ("Fear passed to hype", "index", "0 at or below the mean, 1 at the ceiling."),
+        "power_fear": ("Fear passed to hype", "index", "0 at or below the mean, rising toward 1 above it."),
         "fear_index": ("Fear index", "number", "Correlation of changes in price and earnings over the last 10 years."),
         "power_years_at_ceiling": ("Years at the ceiling", "number", ""),
     }
 
-    def __init__(self, ceiling=2.0, calm=0.0, least_years=30, window=10, link=1.0, top=100, by_ceiling=False):
+    def __init__(self, ceiling=2.0, calm=0.0, least_years=30, window=10, link=1.0, top=100, by_ceiling=False,
+                 own_history=False, reference_mean=None, normal_variation=0.46):
         self.ceiling = ceiling          # diagnostic standard-deviation mark for gap / years_at_ceiling readouts, and the limit used when by_ceiling is True (no general source; 2.0 was read off US S&P 500 data in Bichler and Nitzan 2016)
         self.by_ceiling = by_ceiling    # False: power_fear is max(0, 1 - mean / index) * link without any SD ceiling; True: legacy straight-line ramp reaching 1 at ceiling SDs
+        self.own_history = own_history  # False: structural reference mean and 1865-2016 US log variation, independent of run length; True: legacy run-so-far mean and SD after least_years
+        self.reference_mean = reference_mean        # None derives 0.5 * (sabotage_normal + sabotage_target) / (d_0 * nrr_0); a positive number overrides it
+        self.normal_variation = normal_variation    # SD of log(Power Index), 1865-2016 US data in Bichler and Nitzan (2016), casp_model_2016.xlsx col. T: 0.46 (subperiods 0.31 to 0.50)
         self.calm = calm                # standard deviations from the mean at or below which there is no fear when by_ceiling is True (no source)
-        self.least_years = least_years  # readings needed before the mean and the standard deviation are used (this model's own choice)
+        self.least_years = least_years  # readings needed before the mean and the standard deviation are used when own_history is True
         self.window = window            # years over which price and current earnings are correlated: the paper's ten-year average (its use on yearly changes is this model's own choice)
         self.link = link                # part of the fear that is passed to the hype module; 0 leaves the module measuring only (this model's own choice)
         self.top = top                  # kept so that old settings still load; no rule uses it
         self.index, self.price, self.earnings = [], [], []
         self.at_ceiling = 0
+        self._disc0 = 0.10
+        self._m0 = 0.20
+
+    def _capture_anchor(self, L):
+        if len(L):
+            w0 = concert_of(L)
+            emp0 = max(float((L.n * w0).sum()), 1e-300)
+            eh0 = np.maximum(L.earnings(), 1e-12) * L.h
+            d0 = float(eh0.sum() / np.maximum((eh0 / L.d).sum(), 1e-300))
+            wage0 = max(float(L.shared.get("wage", 1.0)), 1e-300)
+            self._m0 = max(float((L.earnings() * w0).sum()) / emp0 / wage0, 1e-6)
+        else:
+            d0, self._m0 = 2.0, 0.20
+        self._disc0 = max(d0 * float(L.shared.get("nrr", 0.05)), 1e-6)
+
+    def mean_level(self, L):
+        """Structural reference mean of the power index, independent of how long the run has lasted."""
+        if self.reference_mean is not None:
+            return max(float(self.reference_mean), 1e-6)
+        if "sabotage_normal" in L.accounts and "sabotage_target" in L.accounts:
+            m_ref = 0.5 * (float(L.accounts["sabotage_normal"]) + float(L.accounts["sabotage_target"]))
+        else:
+            m_ref = self._m0
+        return max(m_ref / self._disc0, 1e-6)
 
     def start(self, L):
+        self.index, self.price, self.earnings = [], [], []
+        self.at_ceiling = 0
+        self._capture_anchor(L)
         out = {k: NOTHING for k in KEYS}
         out.update(power_distance=0.0, power_fear=0.0, power_years_at_ceiling=0.0)
         return out
@@ -171,12 +211,23 @@ class Fear:
         self.price.append(price)
         self.earnings.append(earnings)
 
-        # parts 2 and 3: the index against its own history so far
-        readings = np.asarray(self.index)
-        logs = np.log(readings)
-        distance, gap = 0.0, NOTHING
-        if readings.size >= self.least_years and logs.std() > 1e-12:
-            distance = float((logs[-1] - logs.mean()) / logs.std())
+        # parts 2 and 3: the index against its structural norm (or against its own history when own_history is True)
+        if self.own_history:
+            readings = np.asarray(self.index)
+            logs = np.log(readings)
+            mean_val = float(readings.mean())
+            distance, gap = 0.0, NOTHING
+            ready = readings.size >= self.least_years
+            if ready and logs.std() > 1e-12:
+                distance = float((logs[-1] - logs.mean()) / logs.std())
+                gap = self.ceiling - distance
+                if distance >= self.ceiling:
+                    self.at_ceiling += 1
+        else:
+            mean_val = self.mean_level(L)
+            ready = True
+            sigma = max(float(self.normal_variation), 1e-12)
+            distance = float(np.log(max(index, 1e-300) / mean_val) / sigma)
             gap = self.ceiling - distance
             if distance >= self.ceiling:
                 self.at_ceiling += 1
@@ -193,12 +244,13 @@ class Fear:
 
         # part 5: fear rises smoothly above the mean without a standard-deviation ceiling (or ramps to ceiling when by_ceiling is True)
         if self.by_ceiling:
-            fear = float(np.clip((distance - self.calm) / (self.ceiling - self.calm), 0.0, 1.0)) * self.link
+            fear = (float(np.clip((distance - self.calm) / (self.ceiling - self.calm), 0.0, 1.0)) * self.link
+                    if ready else 0.0)
         else:
-            fear = (max(0.0, 1.0 - float(readings.mean()) / index) * self.link
-                    if readings.size >= self.least_years and index > 0 else 0.0)
+            fear = (max(0.0, 1.0 - mean_val / index) * self.link
+                    if ready and index > 0 else 0.0)
 
-        out = {"power_index": index, "power_index_100": 100.0 * index / float(readings.mean()),
+        out = {"power_index": index, "power_index_100": 100.0 * index / mean_val,
                "power_distance": distance, "power_ceiling_gap": gap, "power_fear": fear,
                "fear_index": measured, "power_years_at_ceiling": float(self.at_ceiling)}
         return [Publish(k, v, self.name) for k, v in out.items()]

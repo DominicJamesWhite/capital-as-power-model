@@ -123,7 +123,7 @@ class Sabotage:
     name = "sabotage"
     reads = ("unemployment", "industry_growth", "industry_sought")
     supplies = ("hire_small", "hire_dominant", "entry_open", "body_share", "members_part", "members", "in_concert",
-                "sabotage_normal", "sabotage_response")
+                "sabotage_normal", "sabotage_target", "sabotage_response")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "members_part": ("Employees of members of bodies", "share", "Part of all employees who work for firms that belong to their industry's body."),
         "members": ("Members of bodies", "number", "Firms that belong to their industry's body and pay for it."),
@@ -305,7 +305,8 @@ class Sabotage:
         else:
             small, dominant = self.hiring(L, held, markup, np.zeros_like(markup))
         return {"hire_small": small, "hire_dominant": dominant, "entry_open": 1 - held,
-                "sabotage_normal": float(self.normal_markup), "sabotage_response": float(self.response),
+                "sabotage_normal": float(self.normal_markup), "sabotage_target": float(self.target_markup),
+                "sabotage_response": float(self.response),
                 "industry_growth": np.full(markup.size, L.shared["hiring_growth"]),
                 **self.readouts(L, n, held, member, acts_with)}
 
@@ -513,4 +514,5 @@ class Sabotage:
                 Publish("hire_dominant", dominant, self.name),
                 Publish("entry_open", 1 - held, self.name),
                 Publish("sabotage_normal", float(self.normal_markup), self.name),
+                Publish("sabotage_target", float(self.target_markup), self.name),
                 Publish("sabotage_response", float(self.response), self.name)] + extra

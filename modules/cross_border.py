@@ -17,10 +17,17 @@ industry, its price and its earnings per employee. No firm is merged and no empl
   2. The openness of the border is the number `border_open` when the second_country module
      supplies it. Without that module nothing in the model raises capital controls, and the
      border is taken to be open. In both cases buying is slowed by the roadblocks of both
-     countries, and it follows the mood of the merger module (hype and eruptions).
-  3. Foreign owners also sell back. Each year each foreign-owned firm returns to local owners
-     with a chance that is a set rate times one minus the openness of part 2, which counts the
-     border, the roadblocks and the mood for mergers together. A
+     countries, and it follows the mood of the merger module (hype and eruptions), valuation
+     confidence, stagflation crowding, military conflict and acute slump contractions.
+  3. Foreign owners also sell back, for the four causes chapter 15 names ("instability,
+     depression, wars and capital controls"), and not because of domestic resistance to mergers.
+     With `retreat_by_causes` on (the default), each foreign-owned firm returns to local owners
+     with a yearly chance equal to `retreat * (1 - border_open)` under capital controls, plus
+     `war_retreat * force` in armed conflict (the force module), plus `slump_retreat` times the
+     year's jump in unemployment or contraction in employment and `depression_retreat` times
+     unemployment above `depression_at`, plus `currency_flight` (the currencies module) and
+     `eruption_retreat * eruption_stops_buying` (the eruptions module). With `retreat_by_causes`
+     off, it uses `retreat * (1 - openness)` from part 2. A
      foreign-owned firm that a local buyer absorbs in a merger also returns to local owners,
      because core.py leaves the buyer's ownership in place for the whole merged firm.
   4. Only dominant capital buys across the border, so all foreign earnings belong to the two
@@ -96,19 +103,36 @@ WHAT IT IS BASED ON
     report that invited foreign owners in: "there was complete silence on what would prevent
     foreign owners from cooperating with their domestic counterparts". Part 5 is also based on
     this.
-  - Bichler and Nitzan, "New Imperialism or New Capitalism?" (2006). Foreign assets were 20 per
-    cent of world output in 1900, "a mere 5%" in 1945 and 92 per cent in 2000. Chapter 15 says
-    of the fall that "instability, depression, wars and capital controls hampered the movement
-    of capital". Parts 2 and 3 give that fall a form.
+  - Bichler and Nitzan, "New Imperialism or New Capitalism?" (2006), pages 66-68 and 79-80.
+    Foreign assets were 20 per cent of world output in 1900, "a mere 5%" in 1945 and 92 per cent
+    in 2000, and armed conflict is "detrimental to capital mobility, the lifeline of global
+    breadth". Chapter 15 says of the first-half decline that "instability, depression, wars and
+    capital controls hampered the movement of capital" (Figure 15.4, from Obstfeld and Taylor,
+    "Globalization and Capital Markets", NBER 2002 Table 2 / 2004 Table 2-1). In Obstfeld and
+    Taylor Table 2, world gross foreign assets fell from 18 to 8 per cent of world output across
+    1914 to 1930 (4.9 per cent a year; German holdings fell 84 per cent, 10.7 per cent a year)
+    and from 11 to 5 per cent across 1938 to 1945 (10.6 per cent a year), held flat at 5 to 6 per
+    cent under Bretton Woods capital controls (1945 to 1960; developing-country liabilities fell
+    from 11 per cent of world output in 1938 to 2 per cent in 1960), and fell 22 per cent for the
+    United States ($14.7 billion to $11.5 billion, 3.0 per cent a year) and 36 per cent for
+    Germany ($1.1 billion to $0.7 billion, 5.5 per cent a year) across the Great Depression
+    (1930 to 1938). In Lane and Milesi-Ferretti, External Wealth of Nations (2026, 1970 to 2025),
+    world gross foreign assets over world output fell 12.4 per cent in 2008 (foreign direct
+    investment assets over output fell 16.2 per cent) and recovered in 2009. In Forbes and
+    Warnock, "Capital Flow Waves" (Journal of International Economics, 2012, Tables 1, 3 and 4),
+    stops of inflows and retrenchments of foreign holdings occur together under global risk and
+    negative growth shocks and last 4.0 and 3.9 quarters (about one year) on average, with no
+    significant acute effect of capital controls (`0.034`, SE `0.050`). Parts 2 and 3 calibrate
+    each of the four causes to these figures.
 
 RULES MADE FOR THIS MODEL
 
 The literature gives definitions and directions and no rule or rate for cross-border buying.
-Every number below is this model's own. The form of part 1 copies the second_country module,
+The rates of part 3 are calibrated to Obstfeld and Taylor (2002), Lane and Milesi-Ferretti (2026)
+and Forbes and Warnock (2012); the remaining numbers below are this model's own. The form of part 1 copies the second_country module,
 whose rule is also this model's own. Giving all foreign earnings to dominant capital goes
-further than the book's "the bulk". Part 3 is this model's own: the book says assets are sold
-back and that foreign holdings fell in the first half of the twentieth century, and it gives no
-rule. Part 5 is this model's own: the literature says foreign ownership changes power on both
+further than the book's "the bulk". Part 3's additive hazard across capital controls, conflict,
+slumps and instability is this model's own form. Part 5 is this model's own: the literature says foreign ownership changes power on both
 sides of the border and does not say how markups respond. Counting flows in employees is this
 model's own choice. It follows the way the model already measures mergers against new hiring.
 
@@ -142,10 +166,12 @@ class CrossBorder:
     name = "cross_border"
     reads = ("border_open", "roadblocks", "second_roadblocks", "stagflation_intensity", "new_hires", "moved_to",
              "merger_hype", "eruption_stops_buying", "currency_second",
-             "currency_buying_1", "currency_buying_2", "currency_flight_1", "currency_flight_2")
+             "currency_buying_1", "currency_buying_2", "currency_flight_1", "currency_flight_2",
+             "force", "unemployment")
     optional_reads = ("border_open", "roadblocks", "second_roadblocks", "stagflation_intensity", "new_hires",
                       "merger_hype", "eruption_stops_buying", "currency_second",
-                      "currency_buying_1", "currency_buying_2", "currency_flight_1", "currency_flight_2")
+                      "currency_buying_1", "currency_buying_2", "currency_flight_1", "currency_flight_2",
+                      "force", "unemployment")
     supplies = ("cross_border_on", "cross_border_inward", "cross_border_outward", "foreign_held",
                 "cb_gross_flow", "cb_net_flow", "cb_gross_to_hiring", "cb_net_to_hiring",
                 "cb_flow_from_home", "cb_flow_from_second",
@@ -180,21 +206,32 @@ class CrossBorder:
         "cb_money_into_home": ("Money paid into the first country", "number", "What the second country's group paid for firms in the first country, less what it received for firms sold back, in the second country's currency."),
     }
 
-    def __init__(self, sectors=2, top_home=100, top_second=5, rate=0.02, retreat=0.05,
+    def __init__(self, sectors=2, top_home=100, top_second=5, rate=0.02, retreat=0.02,
                  counterforce=1.0, open_alone=1.0, premium=ACQUISITION_PREMIUM, stock=STOCK_PART,
-                 valuation=1.0, depth_crowd=0.85):
+                 valuation=1.0, depth_crowd=0.85, retreat_by_causes=True,
+                 war_retreat=0.11, war_crowd=1.0, slump_retreat=2.0,
+                 depression_retreat=0.30, depression_at=0.15, eruption_retreat=0.10):
         self.stock = stock                # the part of the price paid in the buyers' own shares (core.py, STOCK_PART)
         self.premium = premium            # what a buyer pays above the worth of a firm it buys, as a part of it (core.py)
         self.sectors = sectors            # how many sectors (the last ones) lie in the second country; must match the second_country module
         self.top_home = top_home          # for the readouts only: the first country's hundred largest firms, as in the book
         self.top_second = top_second      # for the readouts only: the second country's five largest firms, as in the second_country module
         self.rate = rate                  # employees a dominant group seeks across the border each year, as a fraction of its own, at an open border with everything still to buy
-        self.retreat = retreat            # yearly chance that a foreign-owned firm is sold back to local owners when the border is fully shut
+        self.retreat = retreat            # yearly chance that a foreign-owned firm is sold back under full capital controls (`border_open = 0`; Obstfeld and Taylor 2002 Table 2 and Bichler and Nitzan 2006 p. 63: 0.00 to 0.05)
+        self.retreat_by_causes = retreat_by_causes  # True: sell back on capital controls (`1 - border_open`), conflict (`force`), slumps and instability, never on domestic merger roadblocks; False: legacy `retreat * (1 - openness)`
+        self.war_retreat = war_retreat    # yearly chance of sell-back at full military force (`force = 1`; Obstfeld and Taylor 2002 Table 2: 0.106/yr in 1938-1945, range 0.049/yr in 1914-1930 to 0.107/yr)
+        self.war_crowd = war_crowd        # fraction of cross-border buying stopped at full military force (Bichler and Nitzan 2006 p. 79; Forbes and Warnock 2012 Table 3)
+        self.slump_retreat = slump_retreat  # sell-back chance per unit of one-year unemployment rise or employment contraction (Lane and Milesi-Ferretti 2026: 12.4% drop on ~5-6% contraction in 2008, recovering in 1 year per Forbes and Warnock 2012 Table 1; range 1.0 to 3.2)
+        self.depression_retreat = depression_retreat  # yearly sell-back chance per unit of unemployment above `depression_at` (Obstfeld and Taylor 2002 Table 2: 3.0%/yr US and 5.5%/yr Germany across 1930-1938; range 0.20 to 0.55)
+        self.depression_at = depression_at  # unemployment threshold for prolonged depression divestment (`0.15`, above postwar recessions and below the 1931-1940 average of 0.189)
+        self.eruption_retreat = eruption_retreat  # yearly sell-back chance during a systemic political eruption (`eruption_stops_buying = 1`; Bichler and Nitzan 2010)
         self.counterforce = counterforce  # how strongly roadblocks slow buying across the border, as in the merger module
         self.open_alone = open_alone      # openness of the border when no second_country module supplies it
         self.valuation = valuation        # elasticity of cross-border buying to customary discount rate over current d * nrr (0 switches off)
         self.depth_crowd = depth_crowd    # fraction of cross-border openness crowded out at stagflation_intensity = 1 (0 switches off)
         self.customary_discount = None
+        self.prev_unemp = None
+        self.prev_total = None
         self.expected = None              # foreign-owned firms each group should hold at the next start of year, if none is absorbed
         self.last_owned = None            # start-of-year positions of each group's foreign holdings after its deals
         self._step_plan = None
@@ -217,6 +254,12 @@ class CrossBorder:
     def start(self, L):
         self.customary_discount = None
         self._discount_anchor(L)
+        wf0 = float(L.shared.get("workforce", 0.0))
+        tot0 = float(L.n.sum())
+        self.prev_unemp = float(L.accounts.get("unemployment", max(0.0, 1.0 - tot0 / wf0) if wf0 > 0 else 0.0))
+        self.prev_total = tot0 if tot0 > 0 else None
+        self.expected = None
+        self.last_owned = None
         L.add_attribute(ATTRIBUTE, LOCAL, LOCAL)     # every firm, old or new, begins in the hands of owners of its own country
         L.add_party(FOREIGN)
         L.add_stakes(self.name, lambda L: {FOREIGN: (L.extra[ATTRIBUTE] > 1.5).astype(float)})
@@ -230,10 +273,10 @@ class CrossBorder:
         K, E, n, A = L.cap(), L.earnings(), L.n, L.accounts
         in_second = self.industries(L)[L.ind]          # where each firm sits
         abroad = L.extra[ATTRIBUTE] > 1.5              # whether the other country's dominant capital owns it
-        total = n.sum()
+        total = float(n.sum())
 
         # part 2: how open the border is this year
-        p = float(A.get("border_open", self.open_alone))
+        p = float(np.clip(A.get("border_open", self.open_alone), 0.0, 1.0))
         slow = (1 - min(1.0, self.counterforce * A.get("roadblocks", 0.0)))
         slow = slow * (1 - min(1.0, self.counterforce * A.get("second_roadblocks", 0.0)))
         si = float(np.clip(A.get("stagflation_intensity", 0.0), 0.0, 1.0))
@@ -245,7 +288,18 @@ class CrossBorder:
             val_avg = min(2.0, (disc0 / max(d_avg * float(L.shared.get("nrr", 0.05)), 1e-6)) ** self.valuation)
         else:
             val_avg = 1.0
-        mood = float(A.get("merger_hype", 1.0)) * (1 - A.get("eruption_stops_buying", 0.0)) * regime_fit * val_avg
+        erupt = float(np.clip(A.get("eruption_stops_buying", 0.0), 0.0, 1.0))
+        force = float(np.clip(A.get("force", 0.0), 0.0, 1.0))
+        wf = float(L.shared.get("workforce", 0.0))
+        unemp = float(np.clip(A.get("unemployment", max(0.0, 1.0 - total / wf) if wf > 0 else 0.0), 0.0, 1.0))
+        du = max(0.0, unemp - self.prev_unemp) if self.prev_unemp is not None else 0.0
+        dn = max(0.0, 1.0 - total / self.prev_total) if self.prev_total is not None and self.prev_total > 0 else 0.0
+        slump_shock = max(du, dn)
+        self.prev_unemp = unemp
+        self.prev_total = total if total > 0 else self.prev_total
+        mood = float(A.get("merger_hype", 1.0)) * (1.0 - erupt) * regime_fit * val_avg
+        if self.retreat_by_causes:
+            mood = mood * max(0.0, 1.0 - self.war_crowd * force) * max(0.0, 1.0 - self.slump_retreat * slump_shock)
         openness = float(np.clip(p * slow * mood, 0.0, 1.0))
 
         # the two countries: where their firms sit, their dominant groups, and what each group owns abroad
@@ -294,9 +348,17 @@ class CrossBorder:
                 if rng.random() < left / n[pool[k]]:
                     k += 1
             buy_map[c] = pool[:k]
-            # part 3: sales back to local owners
-            # owners liquidate where earnings growth falls short of the world average (the currencies module); 0 without it
-            sell_map[c] = owned[c][rng.random(owned[c].size) < self.retreat * (1.0 - openness) + A.get("currency_flight_%d" % c, 0.0)]
+            # part 3: sales back to local owners (capital controls, wars, slumps and instability, not domestic roadblocks)
+            if self.retreat_by_causes:
+                base_sell = (self.retreat * (1.0 - p)
+                             + self.war_retreat * force
+                             + self.slump_retreat * slump_shock
+                             + self.depression_retreat * max(0.0, unemp - self.depression_at)
+                             + self.eruption_retreat * erupt)
+            else:
+                base_sell = self.retreat * (1.0 - openness)
+            sell_chance = min(1.0, base_sell + float(A.get("currency_flight_%d" % c, 0.0)))
+            sell_map[c] = owned[c][rng.random(owned[c].size) < sell_chance]
 
         self._step_plan = {
             "K": K, "E": E, "n": n, "A": A, "sits": sits, "abroad": abroad, "tops": tops, "owned": owned,

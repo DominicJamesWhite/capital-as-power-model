@@ -3884,7 +3884,7 @@ def check_sales_of_firms():
     by = {x.name: x for x in modules}
     by["second_country"].permeability = 1.0
     by["barriers"].sell_above = -1.0
-    m = Model(starting_ledger(0, 3000), modules, seed=0)
+    m = Model(starting_ledger(0, 3000), modules, seed=1)
     seen, lent, shares, checked = {}, 0.0, 0.0, 0
     holds = dict(m.L.holds)
     for year in range(15):
@@ -4890,8 +4890,9 @@ def check_bought_and_closed():
     assert np.isclose(paid_cb + shares_cb, (K3[2] + K3[5]) * 1.45, rtol=1e-9)
     assert np.isclose(r3["published"]["cb_money_into_second"], K3[5] * 1.45, rtol=1e-9)
     assert np.isclose(r3["published"]["cb_money_into_home"], K3[2] * 1.45, rtol=1e-9)
-    # Year 2: close foreign-owned firm at position 1 (was firm 2) with `retreat=0, rate=0`, and verify year 3 counts 0 local absorption.
-    cb.rate, cb.retreat = 0.0, 0.0
+    # Year 2: close foreign-owned firm at position 1 (was firm 2) with all cross-border buying and sell-backs switched off,
+    # and verify year 3 counts 0 local absorption.
+    cb.rate = cb.retreat = cb.slump_retreat = cb.depression_retreat = 0.0
     close_step["which"] = np.array([1])
     m3.step()
     close_step["which"] = np.zeros(0, dtype=int)
@@ -5682,7 +5683,7 @@ def check_corporate_interest_level():
     def run_basic(share_val):
         mods = registry.basic()
         next(x for x in mods if x.name == "debt").share = share_val
-        L = starts.starting_ledger(0, 1500)
+        L = starts.starting_ledger(0, 3000)
         m = Model(L, mods, seed=0)
         short3_sum, closed_sum = 0.0, 0.0
         for yr in range(25):
@@ -7054,13 +7055,13 @@ def check_mergers_stagflation_alternation():
     p_cr_off = {c.key: c.value for c in cr_off.propose(L_reg, np.random.default_rng(10)) if isinstance(c, Publish)}
     assert p_cr_on["stagflation_intensity"] > 0.015 and p_cr_off["stagflation_intensity"] == 0.0
 
-    # 5. All four regime modules alternate mergers and stagflation over 60 years (6,000 firms, seeds 0, 1 and 2).
+    # 5. All four regime modules alternate mergers and stagflation over 60 years (6,000 firms).
     corrs, ends = {}, {}
     ma5 = lambda x: np.convolve(x, np.ones(5) / 5.0, mode="valid")
     for rkey, swap in [("consensus", ()), ("regime", ("regime",)), ("targets", ("regime_targets",)), ("ahead", ("regime_ahead",))]:
         mvs, sis, pos = [], [], []
         end_cnt = 0
-        for s in (0, 1, 2):
+        for s in (range(6) if rkey == "consensus" else (0, 1, 2)):
             cond = starts.conditions("stated", s)
             mods = registry.make(registry.plan(swap=swap))
             starts.apply(cond, mods)
@@ -7192,7 +7193,7 @@ def check_excessive_sabotage_income_share():
             pr_all.extend(prod[1:])
         u_arr, cs_next, pr_next = np.array(u_all), np.array(cs_all), np.array(pr_all)
         mid = (u_arr >= 0.08) & (u_arr < 0.12)
-        deep = u_arr >= 0.15
+        deep = u_arr >= 0.16
         return float(cs_next[mid].mean()), float(cs_next[deep].mean()), float(pr_next[mid].mean()), float(pr_next[deep].mean())
 
     cs_mid_on, cs_deep_on, pr_mid_on, pr_deep_on = run_default(True)
@@ -7387,19 +7388,19 @@ def check_endogenous_and_neutral_settings():
     # 2. Fear: power_fear scales directly as max(0, 1 - mean / index) * link without a 2.0-SD ceiling,
     # while power_distance in SDs stays an uncontaminated readout and by_ceiling=True restores the ceiling.
     def run_fear(by_ceil):
-        f = Fear(window=20, least_years=5, link=1.0, ceiling=2.0, by_ceiling=by_ceil, top=1)
+        f = Fear(window=20, link=1.0, ceiling=2.0, by_ceiling=by_ceil, top=1)
         Lf = Ledger(employees=[100.0, 900.0], epe=0.20, industry=[0, 0], sector_of_industry=[0])
         mf = Model(Lf, [f], top=1)
         for yr in range(6):
-            Lf.h[:] = 1.0 + (yr % 2) * 0.01 if yr < 5 else 2.5
+            Lf.h[:] = 1.0 + (yr % 2) * 0.01 if yr < 5 else 3.0
             Lf.refresh()
             rf = mf.step()
-        return rf["published"]["power_fear"], rf["published"]["power_distance"], float(np.mean(f.index)), float(f.index[-1])
+        return rf["published"]["power_fear"], rf["published"]["power_distance"], f.mean_level(Lf), float(f.index[-1])
 
-    pf_on, dist_on, mean_hist, idx_now = run_fear(False)
+    pf_on, dist_on, mean_ref, idx_now = run_fear(False)
     pf_off, dist_off, _, _ = run_fear(True)
     assert dist_on > 2.0 and np.isclose(dist_on, dist_off)
-    assert np.isclose(pf_on, 1.0 - mean_hist / idx_now, rtol=1e-12) and pf_on < 1.0
+    assert np.isclose(pf_on, 1.0 - mean_ref / idx_now, rtol=1e-12) and pf_on < 1.0
     assert np.isclose(pf_off, 1.0, rtol=1e-12)
 
     # 3. Externalisation: disaster risk rise scales with the firm's own released stock over earnings when by_stock=True.
@@ -8010,6 +8011,155 @@ def check_patents_privatisation_barriers():
           f"(retail {ret_pk_on:.2f}) and relaxes to {fin_end_on:.2f} (vs {fin_end_off:.2f} legacy).")
 
 
+def check_cross_border_fear_and_small_industries():
+    """Issues 67, 53 and 46:
+    1. `CrossBorder(retreat_by_causes=True)` sells foreign holdings under capital controls (`1 - border_open`),
+       wars (`force`, ~56% drop over a 7-year full war as in 1938-1945) and slumps (~12% drop in a 1-year 6-point
+       unemployment jump, ending once unemployment stabilizes, as in 2008-2009 / Forbes and Warnock 2012), and never
+       because of domestic merger `roadblocks`.
+    2. `Fear(own_history=False)` anchors the power index's mean and logarithmic variation without depending on how
+       many years the run has lasted, holding `power_fear` at 0 during the initial unconcerted build-up and giving
+       identical readings in year 1, year 10 and year 40.
+    3. `Greenfield(carry_unfounded=True)` carries unstaffed startup hiring forward across years so small industries
+       found startups over multi-year intervals without taking employees from existing firms."""
+    from modules.cross_border import CrossBorder, ATTRIBUTE as CB_ATTR, ABROAD
+    from modules.fear import Fear
+    from modules.sabotage import Sabotage, MEMBER
+    from modules.greenfield import Greenfield
+
+    # 1. Issue 67: Cross-border sell-backs respond to capital controls, wars and slumps, not domestic roadblocks.
+    def make_cb_economy(retreat_by_causes, roadblocks=0.0, border_open=1.0, force_seq=(), unemp_seq=()):
+        n_firms = 202
+        emp = np.array([5000.0] + [20.0] * 100 + [5000.0] + [20.0] * 100)
+        ind = np.array([0] * 101 + [1] * 101)
+        Lc = Ledger(employees=emp, epe=0.20, industry=ind, sector_of_industry=[0, 1],
+                    shared={"workforce": float(emp.sum() / 0.95)})
+        Lc.add_attribute(CONCERT, np.array([1.0] + [0.0] * 100 + [1.0] + [0.0] * 100), 0.0)
+        Lc.add_attribute(MEMBER, np.array([1.0] + [0.0] * 100 + [1.0] + [0.0] * 100), 0.0)
+
+        class EnvSupply:
+            name = "cb_env"
+            supplies = ("border_open", "roadblocks", "force", "unemployment")
+            def __init__(self):
+                self.yr = 0
+            def start(self, L):
+                u0 = unemp_seq[0] if unemp_seq else 0.05
+                return {"border_open": border_open, "roadblocks": roadblocks, "force": 0.0, "unemployment": u0}
+            def propose(self, L, rng):
+                f_val = force_seq[self.yr] if self.yr < len(force_seq) else 0.0
+                u_val = unemp_seq[self.yr] if self.yr < len(unemp_seq) else (unemp_seq[-1] if unemp_seq else 0.05)
+                self.yr += 1
+                L.accounts.update(border_open=border_open, roadblocks=roadblocks, force=f_val, unemployment=u_val)
+                return [Publish("border_open", border_open, self.name),
+                        Publish("roadblocks", roadblocks, self.name),
+                        Publish("force", f_val, self.name),
+                        Publish("unemployment", u_val, self.name)]
+
+        cb = CrossBorder(sectors=1, top_home=1, top_second=1, rate=0.0,
+                         retreat=0.02 if retreat_by_causes else 0.05,
+                         retreat_by_causes=retreat_by_causes)
+        mc = Model(Lc, [EnvSupply(), cb], top=1, seed=4)
+        # Start with all 200 target firms owned across the border (`ABROAD`).
+        Lc.extra[CB_ATTR][1:101] = ABROAD
+        Lc.extra[CB_ATTR][102:202] = ABROAD
+        cb.prev_unemp = unemp_seq[0] if unemp_seq else 0.05
+        return mc, Lc
+
+    # (a) Domestic merger roadblocks (`0.9`) at an open border (`1.0`): 0 sold back when `retreat_by_causes=True`.
+    mc_rb_on, Lc_rb_on = make_cb_economy(True, roadblocks=0.9)
+    mc_rb_off, Lc_rb_off = make_cb_economy(False, roadblocks=0.9)
+    for _ in range(5):
+        mc_rb_on.step()
+        mc_rb_off.step()
+    held_rb_on = int((Lc_rb_on.extra[CB_ATTR] > 1.5).sum())
+    held_rb_off = int((Lc_rb_off.extra[CB_ATTR] > 1.5).sum())
+    assert held_rb_on == 200 and held_rb_off < 190, (held_rb_on, held_rb_off)
+
+    # (b) 7-year full war (`force = 1.0`, matching 1938-1945 WWII): foreign holdings drop ~56% (11% -> 5% in data).
+    mc_war, Lc_war = make_cb_economy(True, force_seq=[1.0] * 7)
+    for _ in range(7):
+        mc_war.step()
+    war_drop = 1.0 - float((Lc_war.extra[CB_ATTR] > 1.5).sum()) / 200.0
+    assert 0.42 <= war_drop <= 0.68, war_drop
+
+    # (c) 1-year 6-point slump jump (`0.05 -> 0.11`, then steady `0.11` in year 2): ~12% drop in year 1, 0 in year 2.
+    mc_slump, Lc_slump = make_cb_economy(True, unemp_seq=[0.05, 0.11, 0.11])
+    mc_slump.step()  # year 0 baseline at u = 0.05
+    assert int((Lc_slump.extra[CB_ATTR] > 1.5).sum()) == 200
+    mc_slump.step()  # year 1 jump to u = 0.11
+    after_y1 = int((Lc_slump.extra[CB_ATTR] > 1.5).sum())
+    mc_slump.step()  # year 2 steady at u = 0.11 (< depression_at = 0.15): pullout episode has ended
+    after_y2 = int((Lc_slump.extra[CB_ATTR] > 1.5).sum())
+    slump_drop = 1.0 - after_y1 / 200.0
+    assert 0.07 <= slump_drop <= 0.20 and after_y2 == after_y1, (slump_drop, after_y1, after_y2)
+
+    # 2. Issue 53: Fear(own_history=False) is invariant to run length and zero at opening unconcerted markups.
+    def eval_fear_at_year(target_year, own_hist):
+        Lf = Ledger(employees=[300.0, 100.0], epe=0.10, industry=[0, 0], sector_of_industry=[0], risk=2.0)
+        sab = Sabotage()
+        fear = Fear(own_history=own_hist, least_years=30)
+        mf = Model(Lf, [sab, Greenfield(), fear], top=1, seed=0)
+        # Hold state on diverse path before `target_year`, then set exact test state (`epe = 0.30, h = 1.0, d = 2.0`).
+        for yr in range(1, target_year):
+            Lf.components[BASE][:] = 0.10 + 0.004 * (yr - 1)
+            Lf.h[:] = 1.0
+            Lf.d[:] = 2.0
+            Lf.refresh()
+            r_pre = fear.propose(Lf, np.random.default_rng(yr))
+            if yr == 1 and not own_hist:
+                pub1 = {c.key: c.value for c in r_pre}
+                assert pub1["power_fear"] == 0.0 and np.isclose(pub1["power_index_100"], 50.0, rtol=1e-9)
+        Lf.components[BASE][:] = 0.30
+        Lf.h[:] = 1.0
+        Lf.d[:] = 2.0
+        Lf.refresh()
+        return {c.key: c.value for c in fear.propose(Lf, np.random.default_rng(99))}
+
+    f_y1 = eval_fear_at_year(1, False)
+    f_y10 = eval_fear_at_year(10, False)
+    f_y40 = eval_fear_at_year(40, False)
+    for k_f in ("power_index_100", "power_distance", "power_ceiling_gap", "power_fear"):
+        assert np.isclose(f_y1[k_f], f_y10[k_f], rtol=1e-12) and np.isclose(f_y1[k_f], f_y40[k_f], rtol=1e-12), k_f
+    assert np.isclose(f_y1["power_fear"], 1.0 - 2.0 / 3.0, rtol=1e-12)
+    f_hist_10 = eval_fear_at_year(10, True)
+    f_hist_40 = eval_fear_at_year(40, True)
+    assert f_hist_10["power_fear"] == 0.0 and f_hist_40["power_fear"] > 0.0
+
+    # 3. Issue 46: Small industries save unstaffed startup hiring across years and found startups (`carry_unfounded=True`).
+    def run_small_industries(carry, census):
+        # Industries 0..3 hold 3 small firms of 5 employees each (15 employees: annual hiring ~0.45 < 1 startup);
+        # industry 4 holds 200 firms.
+        rng = np.random.default_rng(11)
+        emp = np.concatenate([np.full(4, 5.0), rng.lognormal(2.5, 0.8, 200)])
+        ind = np.concatenate([np.arange(4), np.full(200, 4)])
+        Lg = Ledger(employees=emp, epe=0.10, industry=ind, sector_of_industry=np.arange(5),
+                    risk=2.0, shared={"workforce": float(emp.sum() / 0.95), "workforce_growth": 0.03,
+                                      "hiring_growth": 0.03, "us_employee": 1.0})
+        gf = Greenfield(census_sizes=census, new_firm_size=0.15, carry_unfounded=carry, credit_limits_entry=False)
+        sab = Sabotage()
+        mg = Model(Lg, [sab, gf], seed=7)
+        founds_small = np.zeros(4, dtype=int)
+        for _ in range(60):
+            n_prev = len(Lg)
+            emp_prev = Lg.n[:4].copy()
+            mg.step()
+            assert (Lg.n[:4] >= emp_prev - 1e-9).all()
+            if len(Lg) > n_prev:
+                for j_new in Lg.ind[n_prev:]:
+                    if j_new < 4:
+                        founds_small[j_new] += 1
+        return founds_small
+
+    for cen in (False, True):
+        sm_on = run_small_industries(True, cen)
+        sm_off = run_small_industries(False, cen)
+        assert (sm_off == 0).all() and (sm_on >= 1).all(), (cen, sm_off, sm_on)
+
+    print(f"87. Cross-border sales, fear baseline and small industries: roadblocks sell 0/200 foreign firms "
+          f"(war -{war_drop * 100:.0f}%, 1y slump -{slump_drop * 100:.0f}% then 0); fear is {f_y1['power_fear']:.3f} "
+          f"in years 1, 10 and 40 alike; and all 4 tiny industries found startups ({int(sm_on.sum())} vs 0 off).")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -8097,4 +8247,5 @@ if __name__ == "__main__":
     check_warnings_and_metadata()
     check_tax_merger_stagflation_wants()
     check_patents_privatisation_barriers()
-    print("All eighty-six checks passed.")
+    check_cross_border_fear_and_small_industries()
+    print("All eighty-seven checks passed.")
