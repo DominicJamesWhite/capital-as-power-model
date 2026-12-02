@@ -736,6 +736,7 @@ class Ledger:
         self.allow_losses = True         # True: firms book negative earnings when costs or unsold goods exceed sales; False: clamp above zero
         self.national_income_share = True  # True: capital_share is primary operating surplus over National Income (BEA NIPA Table 1.12); False: legacy after-transfer E / total_income
         self.merge_by_base = True        # True: mergers weight multiplying markup gains by employees times base so the buyer's base stays between the merged firms' bases; False: legacy markup-earnings weight
+        self.separate_firm_netting = True  # True: Model._net cancels industry-wide (`market_wide`) and single-firm multiplying markup moves within their own groups before cancelling any leftover cross-group opposite sign; False: pooled netting
         # Components of earnings per employee. At the start the whole markup is the base markup.
         base = np.broadcast_to(np.asarray(epe, dtype=float), size) / self.shared["wage"]
         self.components = {BASE: base.copy()}
@@ -1986,22 +1987,43 @@ class Model:
         names = sorted(n for n, c in L.info.items() if c.kind == "markup" and c.group is None and n != BASE)
         if not self.netting or not names:
             return
-        X = np.log(np.stack([L.components[n] for n in names]))
-        y = np.zeros(len(L)) if base_move is None else base_move
-        up = np.maximum(X, 0.0).sum(axis=0) + np.maximum(y, 0.0)
-        down = -(np.minimum(X, 0.0).sum(axis=0) + np.minimum(y, 0.0))
-        cancelled = np.minimum(up, down)
-        act = np.flatnonzero(cancelled > 0)
-        if act.size == 0:
+
+        def _net_subset(sub_names, y_in):
+            y_cur = np.zeros(len(L)) if y_in is None else y_in.copy()
+            if not sub_names:
+                return y_cur, False
+            X = np.log(np.stack([L.components[n] for n in sub_names]))
+            up = np.maximum(X, 0.0).sum(axis=0) + np.maximum(y_cur, 0.0)
+            down = -(np.minimum(X, 0.0).sum(axis=0) + np.minimum(y_cur, 0.0))
+            cancelled = np.minimum(up, down)
+            act = np.flatnonzero(cancelled > 0)
+            if act.size == 0:
+                return y_cur, False
+            keep_up = 1.0 - cancelled[act] / up[act]
+            keep_down = 1.0 - cancelled[act] / down[act]
+            for name, x in zip(sub_names, X):
+                xa = x[act]
+                L.components[name][act] = np.exp(xa * np.where(xa > 0, keep_up, keep_down))
+            if y_in is not None:
+                ya = y_cur[act]
+                y_after = ya * np.where(ya > 0, keep_up, keep_down)
+                L.components[BASE][act] *= np.exp(y_after - ya)
+                y_cur[act] = y_after
+            return y_cur, True
+
+        if L.separate_firm_netting:
+            mw_names = [n for n in names if L.info[n].market_wide]
+            fs_names = [n for n in names if not L.info[n].market_wide]
+            y_rem, did_mw = _net_subset(mw_names, base_move)
+            _, did_fs = _net_subset(fs_names, None)
+            _, did_all = _net_subset(names, y_rem if base_move is not None else None)
+            if did_mw or did_fs or did_all:
+                L.refresh()
             return
-        keep_up = 1.0 - cancelled[act] / up[act]          # the proportion that each gain keeps
-        keep_down = 1.0 - cancelled[act] / down[act]      # the proportion that each loss keeps
-        for name, x in zip(names, X):
-            x = x[act]
-            L.components[name][act] = np.exp(x * np.where(x > 0, keep_up, keep_down))
-        ya = y[act]
-        L.components[BASE][act] *= np.exp(ya * np.where(ya > 0, keep_up, keep_down) - ya)
-        L.refresh()
+
+        _, did = _net_subset(names, base_move)
+        if did:
+            L.refresh()
 
     # ---- moves of the markup by an amount
 

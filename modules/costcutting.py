@@ -45,23 +45,19 @@ cost. It does so in two steps. The book gives no rule, so neither step has a sou
      the drift back moves beyond that is a movement of the firm's price toward the prices of
      its industry.
 
-A cut is paid for with equipment. A firm whose cost of production falls in a year, by its draw or by
-copying the methods of its industry when it lags, sells more units for each employee at the same
-price. Chapter 16, "'Productivity' gains": "units per employee = sales per employee / unit price".
-The firm buys the equipment that goes with those units: its equipment for each employee rises by
-`deepening` times the rise of its units per employee, in logarithms. The module records that
-equipment for each firm as an attribute, in jobs' worth of standard equipment. The capacity module
-adds it to the firm's equipment the next year, and the sales module has owners buy it from firms
-with the equipment for new jobs.
-A cost that rises buys nothing and sells nothing.
-
-`deepening`, 0.83. In US private business from 1950 to 2019, real buildings and equipment for each employee rose 0.83
-per cent for each per cent that real output for each employee rose (Bureau of Economic Analysis: the
-real net stock of private nonresidential fixed assets, and the real value added of business;
-Bureau of Labor Statistics: private employment). It was 0.89 in 1950 to 1979 and 0.78 in 1979 to
-2019. The figure is a ratio of growth over decades: from one year to the next the two do not move
-together. That the ratio holds for one firm's cut in one year is this model's own reading. With 0, no
-equipment is bought for cuts and runs are the runs without this part.
+A cut is paid for with equipment in money (`by_saving` on). Chapters 8 and 10 show that a deflated
+"real" quantity of capital cannot be defined apart from prices, and chapters 12 and 16 note that
+unit-cost reductions come from reorganising social knowledge and squeezing input prices as well as
+buying new machinery, without giving a ratio of equipment spending to cost saved. Nor do national
+or corporate accounts separate equipment bought to lower unit costs from replacement and expansion.
+With `by_saving` on (the default), a firm whose production cost falls in the year, by its draw or
+by copying its industry's methods when it lags, orders equipment worth `cut_spend` (`1.0`, a
+neutral setting with no source; `0` switches off) times the money saved on its annual production
+cost (`employees * max(old_cost - new_cost, 0)`, counted in wages), converted into job-equivalents
+at `Sales.job_cost` (`1.6` when `Sales` is off) so the sales module orders that exact sum in money.
+A cost that rises orders nothing. With `by_saving` off (kept for comparisons only), equipment rises
+by `deepening` (`0.83`, BEA deflated fixed assets over deflated business value added, 1950 to 2019)
+times the logarithmic rise in `old_cost / new_cost`.
 """
 import numpy as np
 from core import MoveMarkup, ScaleComponent, SetAttribute, SetComponent, squeeze, ROUNDING
@@ -105,7 +101,8 @@ class CostCutting:
     figures = {}           # nothing it supplies is a single yearly figure
 
     def __init__(self, gap=0.651, spread=0.3, size_scale=0.18, whole_spread=True, gain=0.18,
-                 deepening=0.83, drift_as_amount=True, saving_by_cost=True, erode_only_cost=True):
+                 cut_spend=1.0, by_saving=True, deepening=0.83, drift_as_amount=True,
+                 saving_by_cost=True, erode_only_cost=True):
         self.saving_by_cost = saving_by_cost     # on: a saving (step 1) is the gain times the cost of production divided by
                                                  # that cost plus the gain. Off: every firm takes the whole amount its markup
                                                  # rose out of its cost. This model's own choice, no source
@@ -115,8 +112,9 @@ class CostCutting:
                                                  # moves the markup once. The draw stays a ratio. Off, kept for
                                                  # comparisons: the drift back is a ratio, which the core applies after
                                                  # the year's amounts
-        self.deepening = deepening   # rise of equipment for each employee, in logarithms, for each unit of rise of units per
-                                     # employee: real buildings and equipment against real output, each for each employee, US business 1950 to 2019
+        self.cut_spend = cut_spend   # money ordered for equipment per unit of annual production cost saved in money (no source; 1.0 is a neutral default, 0 switches off)
+        self.by_saving = bool(by_saving)  # True (default): order equipment in money as cut_spend times annual cost saved, without deflated real capital quantities (chapters 8 and 10); False: legacy deepening power on old_cost / new_cost
+        self.deepening = deepening   # only when by_saving is False: logarithmic ratio of BEA deflated fixed assets to deflated output per employee, 1950 to 2019
         self.gap = gap          # how far apart the firms of one industry lie, in logarithms of their markups, between the
                                 # 90th and the 10th percentile: Syverson (2011) finds 0.651 between the plants of one industry
         self.spread = spread    # part of any difference from the industry that disappears each year: 1 less the
@@ -238,8 +236,15 @@ class CostCutting:
         # A fall of the cost of production is a rise of units per employee at the same price. The firm's equipment
         # for each employee rises by `deepening` times that, in logarithms, from the equipment of a standard job.
         denom = np.maximum(pay_base + cost - removed, ROUNDING) if L.linear_squeeze else (1.0 + cost - removed)
-        more_units = np.log(unit / denom)
-        cut = L.n * (np.exp(self.deepening * np.maximum(more_units, 0.0)) - 1.0)
+        if self.by_saving:
+            # Equipment ordered in money: cut_spend times the annual production cost saved in money (counted in wages),
+            # expressed in standard job-equivalents (`L._job_cost`, 1.6 when Sales is off) so Sales orders that exact sum.
+            job_cost = float(getattr(L, "_job_cost", 1.6))
+            cost_saved = L.n * np.maximum(unit - denom, 0.0)
+            cut = (self.cut_spend / job_cost) * cost_saved if job_cost > 0 and self.cut_spend > 0 else np.zeros(len(L))
+        else:
+            more_units = np.log(unit / denom)
+            cut = L.n * (np.exp(self.deepening * np.maximum(more_units, 0.0)) - 1.0)
         priced = L.priced_markup()
         if self.drift_as_amount:
             # A ratio worked out on the markup at the start of the year would act on the markup after the year's

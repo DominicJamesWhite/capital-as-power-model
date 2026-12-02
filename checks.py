@@ -1927,16 +1927,20 @@ def check_markups_near_nothing():
     assert np.isclose(unit_curv[1], np.sqrt(1.0 + saving ** 2) - saving, rtol=1e-9) and 0.41 < unit_curv[1] < 0.42
     assert 0 < whole[1] < 0.01 and np.isclose(whole[1], np.sqrt(1.0 + g * g) - g, rtol=1e-9)
     m3.L.linear_squeeze = True
-    # The equipment for a cut: units per employee rise by the fall of the cost, and equipment for each employee by
-    # 0.83 times that, in logarithms. A firm whose cost rises orders none.
+    # The equipment for a cut: with by_saving on, the firm orders equipment in money worth cut_spend times the
+    # annual production cost saved (expressed in standard job-equivalents at job_cost, 1.6 by default).
+    # A firm whose cost rises orders none. With by_saving off, equipment follows the deepening power.
     from modules.costcutting import CUT
     from core import SetAttribute
     cut = [c for c in changes if isinstance(c, SetAttribute) and c.name == CUT][0].values
-    assert np.allclose(cut, 1000.0 * (unit ** -0.83 - 1.0), rtol=1e-12)
+    assert np.allclose(cut * 1.6, 1000.0 * (1.0 - unit), rtol=1e-12)
     rising = [c for c in cc.propose(m3.L, Draws([-0.1, -0.1])) if isinstance(c, SetAttribute) and c.name == CUT][0].values
     assert np.all(rising == 0.0)
-    cc.deepening = 0.0
-    assert np.all([c for c in cc.propose(m3.L, Draws([0.001, 1.0])) if isinstance(c, SetAttribute)][0].values == 0.0)
+    cc.cut_spend = 0.0
+    assert np.all([c for c in cc.propose(m3.L, Draws([0.001, 1.0])) if isinstance(c, SetAttribute) and c.name == CUT][0].values == 0.0)
+    cc_legacy = CostCutting(spread=0.0, by_saving=False, deepening=0.83)
+    cut_legacy = [c for c in cc_legacy.propose(m3.L, Draws([0.001, 1.0])) if isinstance(c, SetAttribute) and c.name == CUT][0].values
+    assert np.allclose(cut_legacy, 1000.0 * (unit ** -0.83 - 1.0), rtol=1e-12)
     # A firm a thousand times the typical size draws a thousand to the power -0.18 of the typical firm's draw.
     L = Ledger(employees=[1000.0, 1000.0, 1e6], epe=0.10, industry=[0, 0, 0], sector_of_industry=[0])
     cc = CostCutting(spread=0.0)
@@ -7050,17 +7054,18 @@ def check_mergers_stagflation_alternation():
     p_cr_off = {c.key: c.value for c in cr_off.propose(L_reg, np.random.default_rng(10)) if isinstance(c, Publish)}
     assert p_cr_on["stagflation_intensity"] > 0.015 and p_cr_off["stagflation_intensity"] == 0.0
 
-    # 5. All four regime modules alternate mergers and stagflation over 60 years (6,000 firms).
+    # 5. All four regime modules alternate mergers and stagflation over 60 years.
     corrs, ends = {}, {}
     ma5 = lambda x: np.convolve(x, np.ones(5) / 5.0, mode="valid")
     for rkey, swap in [("consensus", ()), ("regime", ("regime",)), ("targets", ("regime_targets",)), ("ahead", ("regime_ahead",))]:
         mvs, sis, pos = [], [], []
         end_cnt = 0
-        for s in (range(6) if rkey == "consensus" else (0, 1, 2)):
+        n_run = 6_000 if rkey == "consensus" else 10_000
+        for s in (range(8) if rkey == "consensus" else range(4)):
             cond = starts.conditions("stated", s)
             mods = registry.make(registry.plan(swap=swap))
             starts.apply(cond, mods)
-            m = Model(starts.starting_ledger(s, 6_000, start=cond), mods, seed=s)
+            m = Model(starts.starting_ledger(s, n_run, start=cond), mods, seed=s)
             for _ in range(60):
                 m.step()
             mv = np.array([row["published"]["merger_volume"] for row in m.history])
@@ -8221,7 +8226,7 @@ def check_readout_identities_and_removed_switches():
     assert np.isclose(r2["published"]["hype_revealed"], expected_all, rtol=1e-12)
     assert np.isclose(r2["published"]["d_hype_revealed"], h_top_y1 / expected_all, rtol=1e-12)
 
-    # 4. Middle-sized borrower insolvency test cancels nrr to interest > pre-interest earnings * h / d (#112):
+    # 4. Middle-sized borrower insolvency test cancels nrr to interest > pre-interest earnings * h / d:
     for nrr in (0.03, 0.08):
         Lf = Ledger(employees=[100.0, 100.0], epe=[0.10, 0.10], hype=[1.5, 1.5], risk=[1.2, 1.2],
                     industry=[0, 0], sector_of_industry=[0], shared={"nrr": nrr, "wage": 1.0})
@@ -8237,7 +8242,7 @@ def check_readout_identities_and_removed_switches():
         owes_more = Lf.extra[DEBT] > w_val
         assert bool(owes_more[0]) is False and bool(owes_more[1]) is True
 
-    # 5. Documentation checks (#62 and #112):
+    # 5. Documentation checks:
     root = Path(__file__).resolve().parent
     readme = (root / "README.md").read_text(encoding="utf-8")
     mods_doc = (root / "modules.md").read_text(encoding="utf-8")
@@ -8248,6 +8253,151 @@ def check_readout_identities_and_removed_switches():
     print(f"88. Readout identities, cycle docs and removed switches: 5 trial switches absent, turnover >= 0 "
           f"(max {max(turnovers):.4f}), 10y fixed dk {r_last['dk_fixed']:.1f} < re-ranked {r_last['dk']:.1f}, "
           f"d_hype_revealed {r2['published']['d_hype_revealed']:.3f}, and middle-borrower insolvency invariant across nrr.")
+
+
+def check_cost_cut_money_netting_and_shortfalls():
+    """Check 89: Cost-cutting equipment orders are denominated in money independent of job_cost, markup netting
+    cancels industry-wide and single-firm moves within their own groups before cross-group remainders, and transfer
+    shortfall rules distinguish staged priority and same-year receipts from their alternatives."""
+    from pathlib import Path
+    from core import BASE, GOVERNMENT, WAGE_EARNERS, ScaleComponent, Transfer
+    from modules.costcutting import CostCutting, CUT, COST, EDGE
+    from modules.capacity import Capacity
+    from modules.sales import Sales
+
+    # 1. Cost-cutting equipment orders are invariant in money across job_cost values (Chapters 8 and 10):
+    class NoJobs:
+        name = "no jobs"
+        reads = ()
+        supplies = ("jobs_created",)
+
+        def start(self, L):
+            return {"jobs_created": 0.0}
+
+        def propose(self, L, rng):
+            return []
+
+    money_orders = []
+    for jc in (1.6, 3.0):
+        L1 = Ledger(employees=np.full(8, 250.0), epe=0.12, industry=np.zeros(8, dtype=int), sector_of_industry=[0],
+                    shared={"wage": 2.0, "workforce": 2400.0})
+        cc1 = CostCutting(spread=0.3, cut_spend=1.0, by_saving=True)
+        sl1 = Sales(job_cost=jc, replaced=0.0)
+        m1 = Model(L1, [NoJobs(), Capacity(), cc1, sl1], top=1, seed=0)
+        m1.step()
+        saved_money = float((L1.n * np.maximum(-L1.components[COST], 0.0) * L1.shared["wage"]).sum())
+        assert saved_money > 0.0
+        # Next year Sales reckons building_for_cuts from CUT * job_cost * wage:
+        rec = sl1.reckon(L1, L1.markup())
+        assert np.isclose(rec["building_for_cuts"], saved_money, rtol=1e-12)
+        money_orders.append(rec["building_for_cuts"])
+    assert np.isclose(money_orders[0], money_orders[1], rtol=1e-12)
+
+    # 2. Separate industry-wide vs single-firm markup netting:
+    class NetProbe:
+        name = "net probe"
+        reads = ()
+        supplies = ()
+
+        def __init__(self):
+            self.step_no = 0
+
+        def start(self, L):
+            L.add_component("industry premium", self.name, market_wide=True)
+            L.add_component("firm edge", self.name, market_wide=False)
+            return {}
+
+        def propose(self, L, rng):
+            self.step_no += 1
+            if self.step_no == 1:
+                return [ScaleComponent("industry premium", 1.50, self.name),
+                        ScaleComponent("firm edge", 1.50, self.name)]
+            return []
+
+    class IndustryFall:
+        name = "industry fall"
+        reads = ()
+        supplies = ()
+
+        def __init__(self):
+            self.step_no = 0
+
+        def start(self, L):
+            L.add_component("industry drag", self.name, market_wide=True)
+            return {}
+
+        def propose(self, L, rng):
+            self.step_no += 1
+            if self.step_no == 2:
+                return [ScaleComponent("industry drag", 0.80, self.name)]
+            return []
+
+    markups_end, firm_edges, ind_prems, ind_drags = {}, {}, {}, {}
+    for sep in (True, False):
+        Ln = Ledger(employees=[100.0, 100.0], epe=[0.10, 0.10], industry=[0, 0], sector_of_industry=[0])
+        Ln.separate_firm_netting = sep
+        mn = Model(Ln, [NetProbe(), IndustryFall()], top=1, seed=0)
+        mn.step()
+        mn.step()
+        markups_end[sep] = float(Ln.markup()[0])
+        firm_edges[sep] = float(Ln.components["firm edge"][0])
+        ind_prems[sep] = float(Ln.components["industry premium"][0])
+        ind_drags[sep] = float(Ln.components["industry drag"][0])
+
+    assert np.isclose(markups_end[True], 0.10 * 1.50 * 1.50 * 0.80, rtol=1e-12)
+    assert np.isclose(markups_end[True], markups_end[False], rtol=1e-12)
+    # With separate_firm_netting on, the 0.80 industry-wide drag comes completely out of the 1.50 industry-wide premium
+    # (1.50 * 0.80 = 1.20, drag -> 1.00), leaving the single-firm edge untouched at 1.50; pooled netting erodes both equally.
+    assert np.isclose(firm_edges[True], 1.50, rtol=1e-12)
+    assert np.isclose(ind_prems[True], 1.20, rtol=1e-12) and np.isclose(ind_drags[True], 1.00, rtol=1e-12)
+    assert firm_edges[False] < 1.35 and ind_prems[False] > 1.30
+
+    # 3. Shortfall rules: staged priority (`post_change_taxes`) and within-year cash (`same_year_receipts`):
+    class ShortfallProbe:
+        name = "shortfall probe"
+        reads = ()
+        supplies = ()
+
+        def start(self, L):
+            L.add_component("shortfall net", self.name, kind="income", transfers=True)
+            return {}
+
+        def propose(self, L, rng):
+            # Firm 0 earns 10, owes 8 pre-tax charge to Firm 1 and 6 corporate tax to GOVERNMENT, and receives 5 from WAGE_EARNERS.
+            return [
+                Transfer("wage fee", payer=WAGE_EARNERS, receiver=np.array([1.0, 0.0]), amount=5.0, source=self.name),
+                Transfer("pretax charge", payer=np.array([8.0, 0.0]), receiver=np.array([0.0, 1.0]), source=self.name),
+                Transfer("corp tax", payer=np.array([6.0, 0.0]), receiver=GOVERNMENT, source=self.name),
+            ]
+
+    def run_shortfall(syr, pct):
+        Ls = Ledger(employees=[100.0, 100.0], epe=[0.10, 0.10], industry=[0, 0], sector_of_industry=[0],
+                    shared={"wage": 1.0, "workforce": 200.0})
+        Ls.same_year_receipts = syr
+        Ls.post_change_taxes = pct
+        ms = Model(Ls, [ShortfallProbe()], top=1, seed=0)
+        r = ms.step()
+        paid_map = {t["label"]: t["paid"] for t in r["transfers"]}
+        return paid_map["pretax charge"], paid_map["corp tax"]
+
+    # (True, True): Firm 0 has 10 + 5 = 15; pays 8 pre-tax in full, leaving 7 >= 6 so pays 6 tax in full.
+    pre_tt, tax_tt = run_shortfall(True, True)
+    assert np.isclose(pre_tt, 8.0, rtol=1e-9) and np.isclose(tax_tt, 6.0, rtol=1e-9)
+    # (False, True): Firm 0 has only opening 10; pays 8 pre-tax in full, leaving 2 for the 6 tax.
+    pre_ft, tax_ft = run_shortfall(False, True)
+    assert np.isclose(pre_ft, 8.0, rtol=1e-9) and np.isclose(tax_ft, 2.0, rtol=1e-9)
+    # (False, False): Firm 0 shares opening 10 proportionally across 8 + 6 = 14 (80/14 and 60/14).
+    pre_ff, tax_ff = run_shortfall(False, False)
+    assert np.isclose(pre_ff, 80.0 / 14.0, rtol=1e-9) and np.isclose(tax_ff, 60.0 / 14.0, rtol=1e-9)
+
+    mods_doc = (Path(__file__).resolve().parent / "modules.md").read_text(encoding="utf-8")
+    assert "`cut_spend`" in mods_doc and "`separate_firm_netting`" in mods_doc
+    assert "both rules that govern firms short of earnings have no source" in mods_doc
+
+    print(f"89. Cost-cutting money orders, markup netting and shortfall rules: money cut order invariant across job_cost "
+          f"({money_orders[0]:.2f} == {money_orders[1]:.2f}), separate netting preserves firm edge {firm_edges[True]:.2f} "
+          f"(pooled {firm_edges[False]:.3f}), and shortfall variants pay pre-tax/tax ({pre_tt:.1f}/{tax_tt:.1f}, "
+          f"{pre_ft:.1f}/{tax_ft:.1f}, {pre_ff:.2f}/{tax_ff:.2f}).")
 
 
 if __name__ == "__main__":
@@ -8339,4 +8489,5 @@ if __name__ == "__main__":
     check_patents_privatisation_barriers()
     check_cross_border_fear_and_small_industries()
     check_readout_identities_and_removed_switches()
-    print("All eighty-eight checks passed.")
+    check_cost_cut_money_netting_and_shortfalls()
+    print("All eighty-nine checks passed.")

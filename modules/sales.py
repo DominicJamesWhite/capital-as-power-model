@@ -688,6 +688,7 @@ class Sales:
                 L.add_attribute(name, 0.0, 0.0, adds=True, owner=self.name)
         # Registered before any module starts, so that every module's first reading of prices includes it.
         each = self.replaced * self.job_cost
+        L._job_cost = float(self.job_cost)
         L._cuts_replaced = bool(self.replace_cuts and self.replaced > 0)
         L.add_component(REPLACED, self.name, kind="cost", values=each, default=each, bought_from_firms=True)
 
