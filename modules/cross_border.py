@@ -210,7 +210,10 @@ class CrossBorder:
                  counterforce=1.0, open_alone=1.0, premium=ACQUISITION_PREMIUM, stock=STOCK_PART,
                  valuation=1.0, depth_crowd=0.85, retreat_by_causes=True,
                  war_retreat=0.11, war_crowd=1.0, slump_retreat=2.0,
-                 depression_retreat=0.30, depression_at=0.15, eruption_retreat=0.10):
+                 depression_retreat=0.30, depression_at=0.15, eruption_retreat=0.10,
+                 start_foreign_home=0.0, start_foreign_second=0.0):
+        self.start_foreign_home = start_foreign_home      # opening share of first-country capitalization owned abroad
+        self.start_foreign_second = start_foreign_second  # opening share of second-country capitalization owned abroad
         self.stock = stock                # the part of the price paid in the buyers' own shares (core.py, STOCK_PART)
         self.premium = premium            # what a buyer pays above the worth of a firm it buys, as a part of it (core.py)
         self.sectors = sectors            # how many sectors (the last ones) lie in the second country; must match the second_country module
@@ -260,12 +263,46 @@ class CrossBorder:
         self.prev_total = tot0 if tot0 > 0 else None
         self.expected = None
         self.last_owned = None
-        L.add_attribute(ATTRIBUTE, LOCAL, LOCAL)     # every firm, old or new, begins in the hands of owners of its own country
+        attr = np.full(len(L), LOCAL)
+        if (self.start_foreign_home > 0.0 or self.start_foreign_second > 0.0) and len(L):
+            in_sec = self.industries(L)[L.ind]
+            K, E = L.cap(), L.earnings()
+            dom = acts_in_concert(L)
+            rng0 = np.random.default_rng([len(L), 9031])
+            for want_sh, mask in ((self.start_foreign_home, ~in_sec), (self.start_foreign_second, in_sec)):
+                if want_sh > 0.0 and mask.any():
+                    cand = np.flatnonzero(mask & ~dom & (K > 0))
+                    if cand.size == 0:
+                        cand = np.flatnonzero(mask & (K > 0))
+                    if cand.size:
+                        order = cand[rng0.permutation(cand.size)]
+                        target_k = float(want_sh) * float(K[mask].sum())
+                        csum = np.cumsum(K[order])
+                        n_pick = int(np.searchsorted(csum, target_k, side="right"))
+                        if n_pick < order.size and (n_pick == 0 or abs(csum[n_pick] - target_k) < abs(csum[n_pick - 1] - target_k)):
+                            n_pick += 1
+                        attr[order[:n_pick]] = ABROAD
+            abroad = attr > 1.5
+            if DIRECT in L.extra and abroad.any():
+                L.extra[DIRECT][abroad] = 1.0
+            sits = {1: ~in_sec, 2: in_sec}
+            self.last_owned = {c: np.flatnonzero(sits[3 - c] & abroad) for c in (1, 2)}
+            self.expected = {c: int(self.last_owned[c].size) for c in (1, 2)}
+        L.add_attribute(ATTRIBUTE, attr, LOCAL)      # a new firm begins in the hands of owners of its own country
         L.add_party(FOREIGN)
         L.add_stakes(self.name, lambda L: {FOREIGN: (L.extra[ATTRIBUTE] > 1.5).astype(float)})
         out = {key: 0.0 for key in self.supplies}
         out["cross_border_on"] = 1.0
-        out["foreign_held"] = np.zeros(L.sector_of.size)
+        abroad0 = attr > 1.5
+        n_ind = np.maximum(np.bincount(L.ind, L.n, L.sector_of.size), 1e-12)
+        out["foreign_held"] = np.bincount(L.ind[abroad0], L.n[abroad0], L.sector_of.size) / n_ind
+        if abroad0.any():
+            K0, E0 = L.cap(), L.earnings()
+            in_sec0 = self.industries(L)[L.ind]
+            out["cb_foreign_share"] = float(K0[abroad0].sum() / max(float(K0.sum()), 1e-300))
+            for c, label, m_cty in ((1, "home", ~in_sec0), (2, "second", in_sec0)):
+                if m_cty.any():
+                    out["cb_foreign_share_" + label] = float(K0[m_cty & abroad0].sum() / max(float(K0[m_cty].sum()), 1e-300))
         out["cb_open"] = float(L.accounts.get("border_open", self.open_alone))
         return out
 

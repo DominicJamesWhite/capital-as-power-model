@@ -78,9 +78,10 @@ def census_new_firms():
     """The Census size classes of new firms, summed over every year of the table: the part of new firms in
     each class, the average employees of a new firm in each class, and the average employees of all firms
     over the same years. Cells the Census hides are left out."""
-    firms, employees = {}, {}
+    firms, employees, years = {}, {}, set()
     with open(DATA / "new_firm_sizes.csv", newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
+            years.add(int(row["year"]))
             if row["firms"] and row["employees"]:
                 band = row["employees_per_firm"]
                 firms[band] = firms.get(band, 0) + int(row["firms"])
@@ -88,8 +89,9 @@ def census_new_firms():
     all_firms = all_employees = 0
     with open(DATA / "firm_sizes.csv", newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
-            all_firms += int(row["firms"])
-            all_employees += int(row["employees"])
+            if int(row["year"]) in years:
+                all_firms += int(row["firms"])
+                all_employees += int(row["employees"])
     bands = [b for b in firms if firms[b] > 0]
     count = np.array([firms[b] for b in bands], float)
     return count / count.sum(), np.array([employees[b] / firms[b] for b in bands]), all_employees / all_firms

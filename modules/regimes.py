@@ -125,9 +125,21 @@ class _Replacement:
         self._cohesion = Regime(cohesion_from_unemployment=cohesion_from_unemployment, usual_unemployment=usual_unemployment).cohesion
         self.intensity = 0.0
         self.employment = None    # total employment at the start of last year
+        self._seed_intensity = None   # set by a historical start: the opening intensity, from inflation in the year before the first
+
+
+    def opening_intensity(self, c):
+        """A historical start (starts.py) begins with the intensity that the last year's consumer price inflation
+        gives, as a part of the stagflation module's `max_rise`, within the limit that cohesion sets. Inflation stands
+        in for the concerted price rise. The stated start begins at 0."""
+        if self._seed_intensity is None:
+            return 0.0
+        self.intensity = float(np.clip(float(self._seed_intensity), 0.0, min(1.0, self.limit_per_cohesion * c)))
+        return self.intensity
 
     def start(self, L):
-        out = {"cohesion": self._cohesion(L), "stagflation_intensity": 0.0}
+        c = self._cohesion(L)
+        out = {"cohesion": c, "stagflation_intensity": self.opening_intensity(c)}
         out.update({k: 0.0 for k in self.supplies[2:]})
         return out
 

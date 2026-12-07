@@ -74,11 +74,11 @@ AGES = Path(__file__).resolve().parent.parent / "data" / "ages.csv"
 FIRST, RETIRE_AT = 20, 65        # youngest tracked age and retirement age
 
 
-def read_ages():
-    """Load year-2000 age cohorts (ages 20–100, per unit of labour force) and 2019 mortality rates."""
+def read_ages(cohort="people_2000"):
+    """Load age cohorts (ages 20–100, per unit of labour force) for `cohort` and 2019 mortality rates."""
     with open(AGES, newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
-    return (np.array([float(r["people_2000"]) for r in rows]), np.array([float(r["death_2019"]) for r in rows]))
+    return (np.array([float(r[cohort]) for r in rows]), np.array([float(r["death_2019"]) for r in rows]))
 
 
 class Ages:
@@ -93,12 +93,18 @@ class Ages:
         "social_security_paid": ("Social Security benefits", "share", "Total Social Security benefits paid to retirees, as a share of the private wage bill."),
     }
 
-    def __init__(self, come_of_age=0.0282, migration=0.0039, benefit=0.307):
+    def __init__(self, come_of_age=0.0282, migration=0.0039, benefit=0.307, cohort="people_2000"):
         self.come_of_age = come_of_age    # annual inflow of 20-year-olds as a ratio to the labour force (US Census, 2000–2019)
         self.migration = migration        # annual net working-age immigration (ages 20–44) as a ratio to the labour force (US Census, 2000–2019)
         self.benefit = benefit            # annual Social Security benefit per retiree as a share of the average wage (BEA and Census, 2010–2019)
-        self.people, self.death = read_ages()
-        self.part = None                  # labour-force participation ratio (labour force divided by population aged 20–64), fixed from 2000 data
+        self.cohort = cohort              # column of data/ages.csv holding the opening age distribution (people_2000, people_1950 or people_2023)
+        self.people, self.death = read_ages(cohort)
+        self.part = None                  # labour-force participation ratio (labour force divided by population aged 20–64), fixed from opening cohort
+
+    def set_cohort(self, cohort):
+        self.cohort = cohort
+        self.people, self.death = read_ages(cohort)
+        self.part = None
 
     def working(self):
         return float(self.people[:RETIRE_AT - FIRST].sum())

@@ -263,7 +263,7 @@ class Owners:
                  db_out=0.0168, dc_in=0.0368, dc_out=0.0390, dc_start_retired=None, of_in=0.265,
                  of_out=0.261, start_db=0.0172, start_dc=0.0328, start_of=0.2238, db_bonds=0.0162, dc_bonds=0.0102,
                  db_access=(0.06, 0.13, 0.36), rich_direct=0.50, rich_wage_funds=0.10, rich_profit_funds=0.50,
-                 top=100, from_hierarchy=True):
+                 top=100, from_hierarchy=True, rich_cap_share=None):
         self.db_access = db_access           # part of private workers with a defined benefit plan in establishments of under 100, 100 to 499 and 500 or more workers (BLS, March 2025)
         self.sell_rate = sell_rate           # part of their holding above the controlling block that direct owners of a listed firm offer each year
         self.control_block = control_block   # the block that direct owners never sell; 10 per cent is the upper figure Baines and Hager report from Zeitlin
@@ -282,6 +282,8 @@ class Owners:
         self.rich_direct = rich_direct              # fallback part of directly held shares owned by the richest 1 per cent when from_hierarchy is False or hierarchy is off (no source; 0.50 is a neutral fallback)
         self.rich_wage_funds = rich_wage_funds      # fallback part of pension assets owned by the richest 1 per cent when from_hierarchy is False or hierarchy is off (no source; 0.10 is a neutral fallback)
         self.rich_profit_funds = rich_profit_funds  # fallback part of owners' fund assets owned by the richest 1 per cent when from_hierarchy is False or hierarchy is off (no source; 0.50 is a neutral fallback)
+        self.rich_cap_share = rich_cap_share        # None, or the part of all capitalization the richest 1 per cent own at the start: their part of directly held stock and owners' funds is scaled to give it, and the scale is kept for the run (a historical start sets it from data/top_shares.csv)
+        self.own_scale = 1.0                        # the scale on the richest 1 per cent's part of directly held stock and owners' funds; 1 unless rich_cap_share is set
         self.from_hierarchy = from_hierarchy        # True: read the richest 1 per cent's shares from the hierarchy module's top-1% pay share (pension funds) and ownership-income share (direct stock and owners' funds)
         self.top = top
         self.mix = {f: 0.0 for f in FUNDS}   # each fund's part of the shares that funds hold
@@ -296,12 +298,30 @@ class Owners:
                 pair = fn()
                 if pair is not None:
                     r_pay, r_own = pair
+                    r_own = min(1.0, r_own * self.own_scale)
                     return r_own, r_pay, r_own
             if "hierarchy_top_percent_share" in L.accounts and "hierarchy_top_percent_ownership" in L.accounts:
                 r_pay = float(L.accounts["hierarchy_top_percent_share"])
-                r_own = float(L.accounts["hierarchy_top_percent_ownership"])
+                r_own = min(1.0, float(L.accounts["hierarchy_top_percent_ownership"]) * self.own_scale)
                 return r_own, r_pay, r_own
-        return self.rich_direct, self.rich_wage_funds, self.rich_profit_funds
+        return (min(1.0, self.rich_direct * self.own_scale), self.rich_wage_funds,
+                min(1.0, self.rich_profit_funds * self.own_scale))
+
+    def fit_rich(self, L):
+        """With `rich_cap_share` set, the scale on the richest 1 per cent's part of directly held stock and owners'
+        funds that gives them that part of all capitalization at the start. Their part of pension assets stays as
+        the hierarchy module gives it. The part they own is linear in the scaled part, so one step finds it."""
+        if self.rich_cap_share is None:
+            return
+        self.own_scale = 1.0
+        K, d = L.cap(), L.extra[ATTRIBUTE]
+        through = 1.0 - d
+        wide = self.mix[DB] + self.mix[DC]
+        r_direct, r_wage, _ = self.rich_parts(L)
+        a = float((K * (d + through * self.mix[OF])).sum() / K.sum())
+        b = float((K * through * wide * r_wage).sum() / K.sum())
+        x = float(np.clip((float(self.rich_cap_share) - b) / max(a, 1e-12), 0.0, 1.0))
+        self.own_scale = x / max(r_direct, 1e-12)
 
     def listed(self, L, K):
         """The listed firms: those whose shares are traded (LISTED). Every firm of the first year is listed, because the
@@ -351,10 +371,14 @@ class Owners:
         if HELD in L.extra and L.extra[HELD].sum() > 0:
             whole = float(L.extra[HELD].sum()) + sum(L.public_debt_of_parties.values())    # all the public debt held
             L.hand_public_debt({f: v * whole / float(L.extra[HELD].sum()) for f, v in self.start_bonds.items()})
+            if "public_debt_dominant" in L.accounts and whole > 0:
+                top_k = top_positions(np.maximum(K, 0.0), np.arange(len(L)), self.top)
+                L.accounts["public_debt_dominant"] = float(np.maximum(L.extra[HELD][top_k], 0.0).sum() / whole)
         L.add_stakes(self.name, self.stakes)
         L.add_component(FIRMS_PAY, self.name, kind="income", transfers=True)
         R, W = float(L.accounts.get("retired", 0.0)), L.shared["workforce"]
         self.dc_retired = R / (R + W) if self.dc_start_retired is None else self.dc_start_retired
+        self.fit_rich(L)
         out = self.measure(L)
         out.update(owners_placed=0.0, owners_fund_money=0.0, owners_pension_net=0.0, owners_funds_net=0.0,
                    owners_pension_in=0.0, owners_pension_out=0.0, owners_insider_shift=0.0, owners_db_funded=1.0,

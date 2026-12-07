@@ -347,6 +347,7 @@ class Privatisation:
         self.bought_part = 0.0          # what government agencies paid for the services taken over, as a part of the wage bill
         self.wage_rate = 0.0            # the rate on wages: `wage_tax` times the rate on earnings when set, then changed as the debt module orders
         self.pay_part = 0.0             # what public employees are paid in the year, as a part of the wage bill of firms
+        self._opening_tax_cover = 1.0
 
     def readouts(self, L, held):
         W = L.shared["workforce"]
@@ -484,7 +485,7 @@ class Privatisation:
             self.rate *= L.accounts.get("tax_kept_earnings", 1.0)
             self.wage_rate *= L.accounts.get("tax_kept_wages", 1.0)
         if not self.in_law and pay > 0:
-            self.rate, self.in_law = float(pay / (self.wage_tax * taxed_pay + base.sum())), True
+            self.rate, self.in_law = float(self._opening_tax_cover * pay / (self.wage_tax * taxed_pay + base.sum())), True
             self.wage_rate = self.rate * self.wage_tax
         if self.in_law:
             taxed = (self.rate * base.sum(), self.wage_rate * taxed_pay)

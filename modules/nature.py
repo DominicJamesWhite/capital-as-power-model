@@ -211,7 +211,8 @@ class Nature:
         self.top = top                             # the number of largest firms that count as dominant capital
         self.per_firm_aim = per_firm_aim           # True: move each resource firm's own priced markup toward `aim`; False: comparison industry ratio
         self.atmosphere = 0.0                      # the atmosphere of crisis, from 0 to 1
-        self.last_violence = 0.0                   # the violence of the year before
+        self.last_violence = None                  # the violence of the year before; None in the first year, which counts no rise
+        self._seed_history = None                  # set by a historical start: inflation and military force in the years before the first
 
     # ------------------------------------------------------------------ pieces of the rule
 
@@ -270,13 +271,29 @@ class Nature:
 
     def start(self, L):
         L.add_component(PREMIUM, self.name)
+        if self._seed_history:
+            self.replay(self._seed_history)
         return self.measure(L)["readouts"]
+
+    def replay(self, past):
+        """Run part 3 over the years before a historical start, so the atmosphere of crisis starts where those years
+        leave it. The violence of a year is the higher of military force (defence spending over the force module's
+        `military_part`, from 1948) and the intensity of stagflation (consumer price inflation over the stagflation
+        module's `max_rise`). Years before 1948 have only inflation. Conflict between coalitions has no series."""
+        last = None
+        for intensity, force in zip(past["intensity"], past["force"]):
+            violence = float(np.clip(max(float(intensity), force if force is not None else 0.0), 0.0, 1.0))
+            if last is not None:
+                self.atmosphere = float(np.clip(self.atmosphere * (1 - self.diffusion)
+                                                + self.alarm * max(0.0, violence - last), 0.0, 1.0))
+            last = violence
 
     def propose(self, L, rng):
         # Part 3: the atmosphere of crisis rises with the onset of violence and diffuses every year.
         violence = self.violence(L)
+        last = violence if self.last_violence is None else self.last_violence
         self.atmosphere = float(np.clip(self.atmosphere * (1 - self.diffusion)
-                                        + self.alarm * max(0.0, violence - self.last_violence), 0.0, 1.0))
+                                        + self.alarm * max(0.0, violence - last), 0.0, 1.0))
         self.last_violence = violence
 
         m = self.measure(L)

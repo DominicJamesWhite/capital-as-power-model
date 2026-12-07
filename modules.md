@@ -55,7 +55,7 @@ A firm with 1,000 employees that earns 2 for each of them, with hype of 1, risk 
 
 **No source.** A rule or a number that this model sets itself, because the book and the papers give none. The tables say "No source" or "this model's own choice".
 
-**Year labels.** A run from the stated start counts its years from 0. A run from the 1950 start counts from 1950, and a run from the present start from 2025. Only the first year of those two is historical. Many results in this file give the years of a run from the stated start as labels that count from 1890. The year labelled 1930 is year 40 of such a run and has nothing to do with the real 1930.
+**Year labels.** A run from the stated start counts its years from 0. A run from the 1950 start counts from 1950, so its first step is 1951, and a run from the present start counts from 2025, so its first step is 2026. Only the opening state and the years before it are historical. Many results in this file give the years of a run from the stated start as labels that count from 1890. The year labelled 1930 is year 40 of such a run and has nothing to do with the real 1930.
 
 ## Which modules run
 
@@ -166,7 +166,7 @@ A run can start in one of three ways. `starts.py` holds them, and `python full.p
 - **1950.** The conditions of the United States in 1950, taken from the files in `data/`.
 - **Present.** The conditions of the United States in the last five years of data, 2021 to 2025, and the firm sizes of 2023.
 
-A start sets only states: how many people are out of work, how fast the working population grows, how many employees are organised, and how firms differ in size. It does not set results such as the capitalist share of income, differential capitalization or the pace of mergers. A run from a historical start prints those figures for its first year beside the data, so the two can be compared.
+A historical start sets the state of the economy in its first year: how many people are out of work, how fast the working population grows, how many employees are organised, how firms differ in size and age, the capitalist share of income, the debts that firms, households and the government owe and who holds them, the boundaries that are open, and the years of history that modules average over. It does not set results such as differential capitalization, the part of profit earned by the 100 largest firms or the pace of mergers. A run from a historical start prints those figures for its first year beside the data, so the two can be compared. The stated start sets only the first four.
 
 ### The stated start
 
@@ -191,15 +191,100 @@ With `--draws`, each seed takes the unemployment, the growth of the working popu
 
 ### The historical starts
 
-The 1950 and present starts change five figures of the stated start. Everything else in the table above stays the same, including the markup of 0.10 and the closed boundaries.
+The 1950 and present starts take the state of the US economy in their first year from the files in `data/`. The present start takes the mean of 2021 to 2025 and counts its first step as 2026. Each figure sets a module setting or a value in the list of firms. The stated start keeps every setting as it is.
+
+**Labour, firms and the share of income**
 
 | What | 1950 | Present | Source in `data/` |
 |---|---|---|---|
-| Unemployment | 5.2 per cent | 4.2 per cent, the mean of 2021 to 2025 | `unemployment.csv` (BLS) |
-| Growth of the working population | 1.2 per cent a year | 1.2 per cent a year, the mean of 2021 to 2025 | `labour_force.csv` (BLS) |
-| Organised employees, the labour module's `start` | 30.4 per cent | 10.1 per cent, the mean of 2021 to 2025 | `union_membership.csv`: union members as a part of wage and salary workers (Mayer 2004; BLS) |
-| Employees of each firm | as the stated start: the spread of US employer firms in 1978, the first year of the table | drawn with the spread of US employer firms in 2023 | `firm_sizes.csv` (Census) |
-| The law of redistribution, module 44's `strength` | 0.94: federal taxes took 38.7 per cent of corporate profits and 14.3 per cent of the compensation of employees, 24.4 points more, and the law takes 0.26 of earnings at full strength | 0: in 2013 to 2017, the last five years of the series, wages paid 13.6 points more than profits | `federal_tax_rates.csv` (Bureau of Economic Analysis) |
+| Unemployment | 5.2 per cent | 4.2 per cent | `unemployment.csv` (BLS) |
+| Growth of the working population | 1.2 per cent a year | 1.2 per cent a year | `labour_force.csv` (BLS) |
+| Organised employees, the labour module's `start` | 30.4 per cent | 10.1 per cent | `union_membership.csv` (Mayer 2004; BLS) |
+| Employees of each firm | the spread of US employer firms in the first quarter of 1949, the nearest year with a table | the spread of 2023 | `firm_sizes.csv` (Social Security Administration, BOASI, 1945 to 1949; Census, 1978 to 2023) |
+| Age of each firm | drawn by size class from the firms of 1988, the first year in which ages up to 10 are known | drawn by size class from 2023 | `firm_ages.csv` (Census Business Dynamics Statistics) |
+| Capitalist share of income | 14.7 per cent | 17.7 per cent | `capitalist_share.csv` (BEA) |
+| Ages of the population, the ages module's `cohort` | 1950 census | 2023 American Community Survey | `ages.csv` (Census) |
+| People outside wage work, for each person in the working population | 0.53 | 0.16 | `starting_balances.csv` (BLS) |
+
+The share of income is set without favouring any firm by its rank (rule 4 of `notes/backlog.md`). Firms outside industry bodies start at the normal markup, 0.10. Firms in industry bodies hold the rest of the markup the share needs, each in proportion to how far its body acts together (`Sabotage.acting_with`). With protections held at the start, those markups are lowered so that the share stays that of the data. A run of 4,000 firms opens within 1 point of the data.
+
+**Debts, holders and taxes**
+
+| What | 1950 | Present | Source in `data/` |
+|---|---|---|---|
+| Interest owed by firms outside finance, as a part of their surplus before interest, the debt module's `share` | 2.9 per cent | 11.7 per cent | `starting_balances.csv` (Federal Reserve Z.1 table S.5.a) |
+| Public debt, as a part of national income, the debt module's `opening_public_debt` | 0.82 | 1.13 | `starting_balances.csv` (Federal Reserve Z.1; BEA) |
+| Interest rate on the public debt, `start_coupon` | 2.8 per cent | 3.4 per cent | `starting_balances.csv` (BEA; Federal Reserve Z.1) |
+| Who holds the public debt: firms, households, defined-benefit and defined-contribution funds | 0.57, 0.37, 0.009, 0.003 | 0.33, 0.22, 0.012, 0.010 | `starting_balances.csv` (Federal Reserve Z.1, leaving out the Federal Reserve) |
+| Who holds shares: mutual funds, defined-benefit funds, defined-contribution funds, owners abroad | 0.025, 0, 0, 0.017 | 0.26, 0.012, 0.033, 0.20 | `starting_balances.csv` (Federal Reserve Z.1 table L.223) |
+| Household debt, as a part of all income other than profit and interest | 0.33 | 1.03 | `starting_balances.csv` (Federal Reserve Z.1) |
+| Part of household debt that is home mortgages, `rollover_share` | 0.60 | 0.66 | `starting_balances.csv` (Federal Reserve Z.1 tables L.218 and L.222) |
+| Part of the first year's government spending covered by its taxes | 1 | 0.61 | `kept_and_borrowed.csv` (BEA) |
+| Rate on wages against the rate on earnings, `wage_tax` | 1 | 1.97 | `federal_tax_rates.csv` (BEA) |
+| The law of redistribution, module 44's `strength` | 0.94 | 0 | `federal_tax_rates.csv` (BEA) |
+| Normal rate of return | 2.4 per cent | 3.4 per cent | `macro_history.csv` (10-year Treasury yield; Shiller; FRED) |
+
+Household debt is all the debt of households: home mortgages, consumer credit and other loans (Federal Reserve Z.1, series `LA154104005`). This is the debt that *Capital as Power* capitalizes as a claim on wage earners (chapter 9, "Human beings"; Bichler and Nitzan 2006), and the measure used by Hager (2016, chapter 5) and Di Muzio and Robbins (2016). Mortgages are rolled over while unemployment is normal; consumer credit is repaid.
+
+The US government ran a surplus in 1950, so its taxes covered all it spent. In 2021 to 2025 it borrowed 0.44 of owners' income. The present start sets the first tax rates so that the government borrows about that much: its spending on interest, public pay and arms is worked out from the figures above, and the taxes cover 0.61 of it. From 2013 to 2017, federal taxes took 27.8 per cent of the compensation of employees and 14.1 per cent of corporate profits, so the rate on wages starts at 1.97 times the rate on earnings. In 1950 profits paid the higher rate, and the law of redistribution carries that.
+
+**Valuation and ownership**
+
+| What | 1950 | Present | Source in `data/` |
+|---|---|---|---|
+| Capitalization over earnings | 7.1, the S&P 500's price over earnings | 24.9 | `macro_history.csv` (Shiller; S&P Dow Jones Indices) |
+| Risk of every firm | 3.77 | 1, the lowest risk can be | the same |
+| Hype of every firm | 0.66 | 0.84 | the same |
+| Part of all pay that the best paid 1 per cent receive, the hierarchy module's `top_pay_share` | 5.0 per cent | 12.4 per cent (2023) | `top_shares.csv` (Piketty and Saez; Economic Policy Institute from Social Security wage data) |
+| Part of all capitalization the richest 1 per cent own, the owners module's `rich_cap_share` | 76 per cent (1953) | 50.2 per cent | `top_shares.csv` (Lampman 1962; Federal Reserve Distributional Financial Accounts) |
+
+Capitalization is earnings × hype ÷ (risk × normal rate), so price over earnings is hype ÷ (risk × normal rate). The start splits it in two (`starts.valuation`). Risk prices the earnings of the last ten years: it is 1 ÷ (CAPE × normal rate), where CAPE is the real price over the mean real earnings of the ten years to that year (Shiller's cyclically adjusted ratio): 10.9 in 1950 and 32.9 in 2021 to 2025. Risk cannot go below 1, so the present start takes 1. Hype is the rest. Hype below 1 means owners expect this year's earnings to fall back, which the book calls being "exceedingly pessimistic" (chapter 11, "Decomposition"). Hype moves back toward 1 as the run goes on (module 19). In the stated start, every firm has hype 1 and risk 2, which values firms at 20.5 times earnings at the normal rate of 1950 and 14.8 times at that of the present.
+
+The hierarchy module chooses `pay_scaling` so that the best paid 1 per cent receive the part of pay the data give, and the owners module scales the richest 1 per cent's part of direct holdings and owners' funds so they own the part of capitalization the data give. Both keep that setting for the run, so later years follow from firm sizes.
+
+**The state and its boundaries**
+
+| What | 1950 | Present | Source |
+|---|---|---|---|
+| Public employees, as a part of the working population, the privatisation module's `start_part` | 0.099 | 0.136 | `starting_balances.csv` (BLS) |
+| Military force, the force module's `start_level` | 0.85: defence took 8.5 per cent of national income | 0.44: 4.4 per cent | `starting_balances.csv` (BEA NIPA table 3.9.5) |
+| Social Security benefit for each retired person, as a part of the wage | set so that benefits are 0.6 per cent of compensation | 9.4 per cent | `starting_balances.csv` (BEA) |
+| Rate policy against the cycle, `start_established` and `start_force` | in place, at 0.25 | in place, at 1 | this model's own choice |
+| Sector boundary and national boundary | sector open, national closed | both open | this model's own choice |
+| Border with the second country, and the boundary between its industries | closed; closed | 0.85 open; open | this model's own choice |
+| Barrier on holdings across finance, `start_finance_barrier` | 1, the Glass-Steagall Act | 0 | this model's own choice |
+| Capitalization against the cost of buildings and equipment, the plant module's `start_ratio` | 0.53 | 2.13 | `macro_history.csv` (Federal Reserve Z.1; BEA) |
+| Idle equipment above standard use, held by a quarter of firms (`spread_idle`) | none | 3.4 per cent | `capacity_utilisation.csv` (Federal Reserve G.17) |
+| Firms of an industry spread apart in cost, and protections held, `start_spread` and `start_steady` | on | on | Syverson (2011); this model's own choice |
+
+**The years before the start**
+
+Some modules average over past years. In the stated start, they have no past and print nothing until enough years have passed. A historical start fills them with the US years before the first step, from `macro_history.csv` and `mergers.csv`:
+
+| Module | What it remembers | Years |
+|---|---|---|
+| sabotage, debt | unemployment | 3 |
+| labour, household debt | the real wage that wage earners keep | 10 |
+| policy rate | employment growth, prices, inflation and the 10-year Treasury yield | 15, 6, 5 and 10 |
+| fear | the power index, and S&P 500 prices and earnings | 35 and 11 |
+| synchronisation | the buy-to-build indicator, unemployment and inflation | 35 |
+| plant | capitalization against equipment, and their growth | up to 40 (from 1930 for the 1950 start) |
+| orthodox | unemployment, inflation, real GDP growth and the growth of total factor productivity | 20 |
+| regime | mergers | 21 |
+| stagflation | inflation, for each firm's mark of inflation risk | 35 |
+| regime | inflation in the last year, for the intensity of stagflation | 1 |
+| nature | inflation and military force, for the atmosphere of crisis | 35 |
+| eruptions | the replayed resistance, for the years of strain and any eruption going on | 35 |
+| labour | the real wage kept, for the strikes going on and the risk they add | 10 |
+| resistance | inflation, the fall in the real wage kept, unemployment, repression by military force and mergers, run through the module's own rule | 35 |
+
+The resistance module has no US series to start from, so it runs its own rule over the 35 years before the start (`Resistance.replay`). Consumer price inflation stands in for dominant capital's price rise, and merger volume is the buy-to-build indicator times 0.02, as for the regime module. Military force represses from 1948, the first year of defence data. Bailouts, energy, burdens shifted onto communities and the cushion of household credit have no series and add nothing. The 1950 start opens at 0.54, from inflation, falls in the real wage kept and the unemployment of the 1930s in about equal parts, and the present start at 0.25. Roadblocks open at 0.03 and 0.42: the buy-to-build indicator was 3 per cent in 1950 and above 40 per cent from 2013. Without this, both started at 0, and from 30,000 firms resistance took about seven years to pass 0.3.
+
+Inflation stands in for the concerted price rise of the stagflation module. The intensity of stagflation starts at the last year's inflation over the module's `max_rise` (0.10): 0.11 in 1950 and 0.26 for the present. Each firm's mark of inflation risk starts where the module's rule leaves it after the 35 years before, so it falls back while prices stay calm: in the 1950 start, risk falls from 3.8 to 1.7 over 12 years, while the S&P 500's price over earnings rose from 7 to 18 from 1950 to 1962. The atmosphere of crisis in the nature module starts at 0.32 in 1950 and 0.13 for the present, and the first year counts no rise in violence: before, the force of the first year counted as a sudden rise and the atmosphere jumped to 0.85. The eruptions module replays its own rule, with draws of its own, over the replayed resistance; three eruptions come in the years before 1950 and none before the present, and none is still going on at either start. Strikes going on at the start are already in the risk taken from the data, so the labour module's strike premium starts at the level they give and the first year adds no jump.
+
+So the fear index and the link between stagflation and mergers are measured from the first year, and the Phillips curve and Okun's law from the second. The 1950 start's 20 years of the orthodox module include the Depression, so its natural rate of unemployment starts at 11 per cent.
+
+A firm that owes more than it is worth is closed by its lenders after `patience` years (module 4). In a historical start, each firm starts with a random number of such years behind it, from 0 to 2 and no more than its age. The count only counts while the firm owes more than it is worth, and the first year does not clear it. Without this, the firms that the first years push under all closed in the same year: from 30,000 firms, the present start lost nearly a quarter of its firms in its fourth year and unemployment rose to 21 per cent. With it, from 30,000 firms, no year of the first five closes the employers of more than 5 per cent of employees.
 
 ### How a start draws firm sizes
 
@@ -222,13 +307,14 @@ In a draw of 200,000 firms for 2023, 59.7 per cent have fewer than 5 employees, 
 
 What the historical starts leave as in the stated start, and why:
 
-- **Firm sizes in 1950.** The Census series of firm sizes starts in 1978, so the 1950 start takes the sizes of 1978, as the stated start does.
-- **The markup.** The capitalist share of income is a result, so the start does not set it. At the start it is 9.1 per cent, against 14.7 per cent in 1950 and 17.7 per cent in 2021 to 2025.
+- **Firm ages in 1950.** The Census series of firm ages starts in 1978 and leaves ages up to 10 uncensored from 1988, so the 1950 start draws firm ages from 1988 (while drawing firm sizes from the 1949 Social Security Administration employer table, the nearest year to 1950, as no table was published for 1950).
 - **The number of firms.** It stays the first number given to `full.py`. The data count 629,314 corporations in 1950 and 6.8 million in 2022. With fewer firms than the data, the 100 largest are a bigger part of the whole, so differential capitalization cannot be compared with the data directly.
-- **Public and corporate debt.** The debt module sets the government's debt from its interest setting, which also fixes the interest of every later year. Each firm's debt follows from the failure module's settings. Neither can take a total from the data yet.
-- **Boundaries, public employees and household debt.** No figure for them is in `data/`, so they start as in the stated start.
+- **Each firm's debt.** The total interest of firms comes from the data, but the failure module shares it among firms by its own settings.
+- **Markup, hype and risk of each firm.** Only the share of income and price over earnings as a whole are set. How the share is spread among firms follows from industry bodies, as above, and every firm starts with the same hype and risk.
+- **Burdens shifted off firms' books.** The externalisation module's stock starts at 0, as no series measures it.
+- **Sectors of the second country, and its firms.** No US figure describes them.
 
-The runs from each start that this section gave before were measured from firms of similar size, and are not repeated here. What the default run gives from the Census sizes is under "How results depend on the number of firms". The 1950 and present starts have not been run again.
+From 30,000 firms and seed 0, the first 12 years of each start run without a year in which a large part of the firms close: no year of the first five closes the employers of more than 5.1 per cent of employees (6.3 per cent over all 12). In the 1950 start, unemployment moves between 3.1 and 13.3 per cent and the capitalist share between 8.4 and 15.9 per cent. In the present start, unemployment rises from 4.6 to about 11 per cent and the capitalist share from 17.4 to 21.3 per cent.
 
 ## What happens in one year
 
@@ -593,6 +679,7 @@ The book gives no rule for how large the government's debt is, and no figure for
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
 | `government_part` | 0.02 | The government's interest payments as a part of all income | No source |
+| `opening_public_debt` | none | The government's debt at the start, as a part of all income. None values it as `government_part` ÷ the normal rate of return | The 1950 and present starts set it (`starts.py`; see "The historical starts"): federal debt held by the public, as a part of national income (Federal Reserve Z.1; BEA) |
 | `holdings` | on | Keep the public debt that each holder holds, report the debt as their sum, and repay and pay interest by it (step 9). Off, the debt is a price that nobody lent, and firms are repaid in proportion to their capitalization. | Hager 2015 for the first year's holdings. Off is kept for comparison: it paid interest on debt that nobody lent. |
 | `start` | 0.36 | Gross corporate interest owed in the first year, as a part of pre-interest operating earnings | Integrated Macroeconomic Accounts of the United States (Federal Reserve Z.1 Table S.5.a, nonfinancial corporate business, 1950 to 2019): gross interest paid (`FU106130001.A`) divided by pre-interest net operating surplus (`FU106402101.A`), mean 0.360, median 0.333 (0.406 over 1960 to 2019, 0.319 in 2019; 0.506 of pre-tax corporate profit `A463RC1A027NBEA`). The book's Figures 12.2 and 12.4 use NIPA net interest (`INTNETAMISC`), which subtracts interest received by corporations and averaged 0.192 of nonfinancial corporate profit plus net interest over 1950 to 2019 (`0.20`), whereas the failure module sets gross interest owed on corporate loans while public-debt interest received and lending margins are booked separately |
 | `holders_press` | 0.05 | The part of the added debt that its holders make the government collect each year | Henning Bohn, "The Behavior of U.S. Public Debt and Deficits" (*Quarterly Journal of Economics*, 1998), reported directly in Bohn ("The Economic Consequences of Rising U.S. Government Debt: Privileges at Risk", 2011, page 7: `0.05` to `0.12`) and in Alan J. Auerbach and Danny Yagan ("Robust Fiscal Stabilization", *Brookings Papers on Economic Activity*, 2024, pages 2, 13 and 24: `d = 0.05` over 1916 to 1995). On the national accounts on disk (`1960` to `2007`, with federal military spending and unemployment held apart) the primary surplus rose by `0.061` (give or take `0.032`) of the debt, falling below `0` when extended to `2019` as holders accepted larger post-2008 debt. Applying `holders_press` to debt above `FIRST_HELD` follows Hager (2016, chapter 4, pages 67–68): during the late-1990s surpluses dominant owners resisted retiring the baseline stock of Treasuries, which serves as their safe-haven benchmark. In terms of power: what the holders of added debt make the government collect from everybody else, for them. |
@@ -890,6 +977,7 @@ Chapter 16, "'Productivity' gains", writes "units per employee = sales per emplo
 | `whole_spread` | on | When it is on, the draws are sized each year so that all firms together lie `gap` apart once the drift back has acted. A firm whose draws have a spread s settles at a spread of s ÷ √(1 − 0.7²); the module finds the draw of the median firm for which 90 per cent of all firms, so settled, lie within half of `gap` above the middle. When it is off, a switch kept for comparisons, the median firm draws `gain`. | This model's own way of applying Syverson's figure to firms of different sizes. |
 | `gain` | 0.18 | With `whole_spread` off, the yearly gain or loss of a firm of median size, in logarithms of its markup | Unsourced, worked out from `gap`: a gap of 0.651 is a spread of 0.254, and with `spread` at 0.3 the draws that keep it are 0.254 × √(1 − 0.7²) = 0.18. |
 | `spread` | 0.3 | The part of any difference from the industry that disappears each year | Unsourced in the model's terms. Syverson (2011) gives a yearly persistence of 0.6 to 0.8 for sales for each unit of all inputs, so 0.2 to 0.4 |
+| `start_spread` | off | When on, the firms of an industry start spread apart as `gap` says, with costs that offset each firm's edge so the industry's markup and prices do not change. When off, every firm starts level with its industry | The 1950 and present starts set it (`starts.py`; see "The historical starts"). The spread is Syverson's (2011), as for `gap` |
 | `erode_only_cost` | on | When it is on, the drift back of step 3 acts only on each firm's standing cost advantage (`standing cost edge`), leaving power advantages untouched. When it is off, a switch kept for comparisons, the drift back acts on the whole stacking markup. | The book, chapter 16 ("Cost cutting"): improvements in the social organisation of production spread easily, whereas advantages from power end for their own reasons. |
 | `drift_as_amount` | on | When it is on, the drift back of step 3 is an amount, added to the year's other amounts before ratios multiply. When it is off, a switch kept for comparisons, the drift back is a ratio. On a markup near zero that another module raises in the same year, that ratio multiplies the new markup by as much as 1e27. | This model's own rule for how the drift back combines with other moves. For a firm that nothing else moves, a drift up is the same either way. A drift down is taken by the core's rule for a fall, so it is a little smaller: a markup of 0.20 in an industry at 0.10 falls to 0.166, against 0.162 as a ratio. |
 | `saving_by_cost` | on | When it is on, a firm's saving in step 4 is its gain times its cost of production, divided by that cost plus the gain. When it is off, every firm takes its whole gain out of its cost. | This model's own choice, with no source. A saving never squares the cost, as the sabotage module's `undercut_by_margin` keeps a fall from squaring a markup. |
@@ -2278,6 +2366,7 @@ The book states no quantitative rules for capacity tracking, depreciation of idl
 |---|---|---|---|
 | `wear` | 0.067 | Annual depreciation rate applied to unreplaced idle job capacity and idle cost-cutting equipment | BEA US fixed assets (`data/private_investment.csv`) and Federal Reserve G.17 manufacturing utilization (`data/capacity_utilisation.csv`), 1948–2025: first-differenced regression slope `0.000178` per point of utilization (`r = 0.49`), removing `0.000178 × 79.8 = 0.0142` of active wear-and-tear from the `0.0811` median depreciation rate to leave `0.0669` (`0.067`) of time-based obsolescence and structural aging when idle (compare Fraumeni, *Survey of Current Business*, 1997; Nadiri and Prucha, *Economic Inquiry*, 1996, `0.059`; Basu and Kimball, NBER WP 5915, 1997). Active equipment in use wears out and is replaced at `Sales.replaced = 0.08` |
 | `start_idle` | 0.0 | Starting share of paid-for job capacity standing idle above standard `79.8` per cent utilization | Federal Reserve G.17 (`data/capacity_utilisation.csv`, 1948–2025 mean `79.8` per cent): `0.0` under the stated and 1950 starts (`82.8` per cent in 1950); `starts.py` sets `0.034` for the present start (`2021–2025` mean `77.1` per cent) and `max(1 - cap[y] ÷ 79.8, 0)` for drawn historical years |
+| `spread_idle` | off | When on, the idle equipment of the start is held by a quarter of the firms, so the rest order new equipment as they grow. The idle part of all equipment is the same. When off, every firm holds the same idle part | The 1950 and present starts set it (`starts.py`; see "The historical starts"). Which firms hold idle equipment has no source |
 | `military_plant` | on | Military contractor hires (`force` module) use existing idle defence capacity first and arrive with government-furnished defence capacity beyond it, ordering no private equipment | *Capital as Power* (2009), chapter 12, endnote 172 (citing U.S. Congress, Office of Technology Assessment, 1991: US military contractors sometimes operate at as little as 10 per cent of capacity), and US Department of Defense government-owned / government-furnished defence equipment (Hooks 1991). Off: military hires order private commercial equipment |
 | `max_use` | None | Optional physical utilization ceiling (such as `1.25 = 1 ÷ 0.80` of standard `80` per cent utilization) capping further hiring at firms whose prior equipment order went unpaid | `None` leaves hiring uncapped while credit-led equipment finance clears `97.5` per cent of orders within the year |
 | `top` | 100 | Kept so saved runs load; unused by any rule | Legacy parameter |
@@ -2929,6 +3018,7 @@ The module raises no price. The contractors gain in the book's differential sens
 | `lag` | 3.0 | The years from a military contract to its delivery. The level of military force closes one part in this many of the gap each year. | The book, chapter 17, footnote. The way the rule uses it is this model's own choice. |
 | `fade` | 0.15 | The part of the gap closed each year while the call is below the level | This model's own choice |
 | `military_part` | 0.10 | Military spending as a part of all income at full force | No source; 0.10 is a neutral setting (0.15 reproduces the earlier Korean War and First World War chart reading, where the Second World War reads 43 per cent). |
+| `start_level` | 0.0 | Military force at the start, from 0 to 1 | The 1950 and present starts set it (`starts.py`; see "The historical starts"): defence spending as a part of national income (BEA NIPA table 3.9.5), divided by `military_part` |
 | `top_part` | 0.67 | The part of military orders that goes to the contractors | This model's own choice. It is the middle of the 62 to 72 per cent that the 1995 paper reports for the 100 largest military contractors, a group measured after the fact. |
 | `take` | 0.5 | The most that one year's military hiring may take of the people out of work | This model's own choice |
 | `repress` | 0.15 | The part of popular resistance removed in a year at full force | This model's own choice |
@@ -3068,6 +3158,7 @@ The private plans' figures are from the Department of Labor, Private Pension Pla
 | `start_of` | 0.2238 | The part of every firm that owners' funds hold at the start | Financial Accounts, table L.224, end of 2019: mutual funds' part of all US corporate equities, which includes what retirement accounts hold through them |
 | `from_hierarchy` | on | Read the richest one per cent's shares of pension funds and of directly held stock and owners' funds from `hierarchy_top_percent_share` and `hierarchy_top_percent_ownership` when the hierarchy module runs | Fix (2018), equation 3, applied to the run's firm hierarchy; tying pension funds to the pay share and direct stock and owners' funds to the ownership-income share is this model's own choice |
 | `rich_direct`, `rich_wage_funds`, `rich_profit_funds` | 0.50, 0.10, 0.50 | Fallback parts that the richest one per cent hold when `from_hierarchy` is off or the hierarchy module is off | No source; neutral fallbacks (`0.513`, `0.153` and `0.47` reproduce Hager's 2010 US readings) |
+| `rich_cap_share` | none | The part of all capitalization the richest 1 per cent own at the start. Their part of directly held stock and owners' funds is scaled to give it, and the scale is kept for the run. None keeps the parts as they are | The 1950 and present starts set it (`starts.py`; see "The historical starts"): 0.76 in 1950 (Lampman 1962, for 1953) and 0.50 for the present (Federal Reserve Distributional Financial Accounts), in `data/top_shares.csv` |
 | `top` | 100 | How many firms count as dominant capital | The book, chapter 14 |
 
 ### What it reads from other modules and what it gives them
@@ -3503,6 +3594,7 @@ The wage itself is not changed. The core records what wage earners pay and recei
 | `tax_advantage` | 0.5 | How far a firm's tax rate falls, as a part of the rate in law, for each unit of its concert | No source; 0.5 is a neutral slope (`1.0` reproduces the earlier setting chosen to sit near Hager and Baines's 28 against 41) |
 | `wage_tax` | 1.0 | The rate on wages as a part of the rate on earnings. 1 means one rate on all income. | US data: federal taxes on labour income against those on capital income, 1951 to 2017, with personal income tax shared between the two by the incomes it is charged on (national accounts tables 1.12, 2.1 and 3.2). The yearly ratios have a median of 1.00 and an average of 0.94, and range from 0.45 in the early 1950s to 1.47 in 2009. Hager notes that no tax is set aside for interest. |
 | `term` | 5.0 | Average years to maturity over which historical public debt rolls over to the current normal rate of return (`1.0` reprices the entire debt stock every year) | Bohn ("The Economic Consequences of Rising U.S. Government Debt", 2011, Table 2: roughly 5-year average maturity of marketable Treasury debt) and Hager (2016, Appendix page 109) |
+| `start_coupon` | none | The interest rate the public debt pays at the start. None uses the normal rate of return | The 1950 and present starts set it (`starts.py`; see "The historical starts"): federal interest paid divided by federal debt held by the public (BEA; Federal Reserve Z.1) |
 | `report_paid` | True | Publish tax and interest readouts from the core's settled payment record after year-end settlement (`False` reports start-of-year requested amounts) | Matches actual settled tax and interest paid |
 | `top` | 100 | For the readouts of the 100 largest firms only | The book, chapter 14 |
 
@@ -3644,6 +3736,8 @@ Every firm's capitalization is divided by the same rate. Step 3 therefore raises
 | `lag` | 5 | The years by which the rate follows the growth of employment | The 2016 paper, Figure 12: from the early 1960s, employment growth "has been a nearly perfect five-year leading predictor for interest rates". The rate there is the yield on ten-year government bonds; the model uses the figure for the normal rate of return. |
 | `window` | 10 | The years over which the growth of employment is averaged | No source: this model's own choice. The 2016 paper averages employment growth over ten years only in Figure 11, where it is set against the power index: "smoothed as a ten-year moving average". Figure 12, the relation this rule uses, plots "the annual rate of growth of employment (lagged 5 years)" against the yield on ten-year government bonds. Its lead of five years is measured on yearly growth, with no average. |
 | `established_at` | 0.3 | The level of popular resistance at which the government adopts the policy | This model's own choice |
+| `start_established` | off | When on, the change of policy has already happened at the start | The 1950 and present starts set it (`starts.py`; see "The historical starts"): the Federal Reserve set rates against the cycle in both periods |
+| `start_force` | 0.0 | The strength of the policy at the start, from 0 to 1 | The 1950 and present starts set it (`starts.py`; see "The historical starts"): 0.25 in 1950, the year before the Treasury–Federal Reserve Accord of 1951 freed the rate, and 1 for the present. The figures are this model's own choice |
 | `materialize` | 20 | The years from the change of policy until the policy has its full strength | This model's own choice. Twenty years is the distance from 1939 to "the early 1960s" in the paper's account of the United States. That is one episode, and the paper gives no general length. |
 | `inflation_slope` | 0.74 | Points of the normal rate of return per point of trailing price inflation once the policy is active (`0` switches the inflation response off) | Chapter 16 ("Capitalization risk" and "Policy autonomy and the capitalist creorder"); in US data (`GS10.csv`, `CPIAUCNS.csv` and `casp_model_2016.xlsx`, 1955 to 2015), regressing the ten-year Treasury yield jointly on 5-year-lagged 10-year employment growth and 5-year consumer price inflation raises R² from 0.60 to 0.81 with an inflation slope of 0.74 (univariate slope 1.02, r = +0.87) |
 | `inflation_window` | 5 | Years over which yearly price inflation is averaged | Matches the multi-year persistence of US bond inflation yields across 1965 to 1984 |
@@ -3779,6 +3873,7 @@ The protection premium is one of the three parts of the markup that hold the sam
 |---|---|---|---|
 | `premium` | 0.5 | How far a protection raises a firm's markup under full enforcement. 0.5 means one and a half times. | This model's own choice |
 | `term` | 10 | The years a protection lasts | No source; 10 is a neutral default (`15` reproduces the renewal term of one Israeli cable licence in the 2002 book) |
+| `start_steady` | off | When on, firms start holding protections at the rates of grant and renewal that would hold them steady, with terms spread from 1 to `term` years. When off, no firm holds one | The 1950 and present starts set it (`starts.py`; see "The historical starts"). The starts lower the markups of firms in industry bodies so that the share of income stays that of the data |
 | `grant_any` | 0.002 | The yearly chance that a firm without a protection obtains one, whatever its tie | This model's own choice |
 | `grant_tied` | 0.10 | The further yearly chance at a tie of 1 | This model's own choice |
 | `renew` | 1.0 | The chance that an ending protection is renewed, at a tie of 1 | This model's own choice |
@@ -4133,6 +4228,7 @@ These sources give no rule for which group a barrier falls on, how fast it rises
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
 | `raise_rate` | 0.3 | The yearly rise of a barrier at full counter-force and full exposure | This model's own choice |
+| `start_finance_barrier` | 0.0 | The barrier on holdings across the finance sector at the start, from 0 to 1 | The 1950 and present starts set it (`starts.py`; see "The historical starts"): 1 in 1950 (the Glass-Steagall Act of 1933) and 0 for the present (repealed in 1999) |
 | `premium` | 0.45 | What the new owners pay above the worth of the part sold, as a part of it | The premium paid in acquisitions; module 4 gives the source |
 | `full_exposure` | 0.01 | Legacy (`targeted` off): a sector's exposure is complete when the outside holdings of its firms reach this part of all employees | This model's own choice |
 | `targeted` | on | Whether barriers arise only in finance (`NAICS 52`), concentrated information/telecom (`NAICS 51` above `antitrust_hhi`), or economy-wide cross-sector strangleholds, and relax via `reclaim_rate` once exposure subsides | *Capital as Power*, chapter 15 ("Three transformations" fn. 253 and "Breaking the envelope"), *Regimes of Differential Accumulation* (2001), *Going Global* (2001), and *The Global Political Economy of Israel* (2002), chapter 6 |
@@ -4655,6 +4751,7 @@ The wage itself does not change. Because the module names wage earners as the pa
 | `placate` | 2.0 | The fall in popular resistance, as a part of its level, for each unit of new borrowing measured as a part of the wage bill. 0 switches this off. | This model's own choice |
 | `layoff_risk` | 1.0 | The rise in the risk used to price the debt for each unit of unemployment. It affects only the reported price of the debt. | This model's own choice |
 | `start_principal` | 0.0 | The money owed at the start, as a part of the yearly wage bill | This model's own choice |
+| `rollover_share` | 0.0 | The part of the debt falling due that households borrow again while unemployment is normal. It falls to 0 as unemployment rises from 5 to 15 per cent | The 1950 and present starts set it (`starts.py`; see "The historical starts"): home mortgages as a part of all household debt (Federal Reserve Z.1 tables L.218 and L.222) |
 | `top` | 100 | For the readout of the interest that the 100 largest firms receive only | The book, chapter 14 |
 | `include_transfers` | on | Include net taxes and transfers (`wage_earners_net`, via `L.kept_wage_share()`) in the wage that households keep in step 2 alongside household interest. Off: household interest only. | Accounting identity for disposable household wages; Di Muzio and Robbins (*Debt as Power*, 2016), Nitzan and Bichler (*The Global Political Economy of Israel*, 2002) |
 | `underwrite_limit` | on | Cap new household loans before lending at the remaining room under the 15 per cent wage-service limit, and measure `household_debt_placation` on net performing credit (`max(0, borrowing − repaid − written_off)`). Off: lend past the limit, write off immediately, and placate on gross borrowing. | Bichler and Nitzan ("New Imperialism or New Capitalism?", 2006) on credit limits tied to expected earnings and layoff risk; Hager (2016, chapter 5) on net credit cushioning consumption |
@@ -4817,6 +4914,7 @@ Firms of the same size also differ in pay according to what each firm earns per 
 | `span_a` | 1.2 | The number a in the span of control | This model's own choice. Fix prints no value. 1.2 is the middle of the range on the axis of his Figure 29, which runs from 0.8 to 1.6. |
 | `span_b` | 0.125 | The number b, which sets how fast the span of control widens toward the top | This model's own choice. It is the middle of the range on the axis of the same chart, which runs from 0.075 to 0.175. |
 | `pay_scaling` | 1.1 | The number r, which sets how fast pay rises from rank to rank | This model's own choice. Fix gives every firm its own value, and his charts draw it between 1.0 and 1.3. |
+| `top_pay_share` | none | The part of all pay that the best paid 1 per cent receive at the start. `pay_scaling` is chosen to give it and kept for the run. None keeps `pay_scaling` | The 1950 and present starts set it (`starts.py`; see "The historical starts"): 0.050 in 1950 (Piketty and Saez) and 0.124 for the present (Economic Policy Institute, from Social Security wage data), in `data/top_shares.csv`. They give `pay_scaling` 1.080 and 1.126 |
 | `tail` | 0.01 | The part of employees counted as the best paid | Fix uses the best paid one per cent |
 | `largest_firm` | 10,000,000,000 | The largest number of employees that the list of step 2 covers | A limit of the arithmetic, with no source |
 | `grid` | 4,000 | The number of entries in that list | A limit of the arithmetic, with no source |
@@ -5686,6 +5784,7 @@ In the steps below, "the hundred" and "the five" are each country's firms that b
 | `speed` | 0.2 | The yearly movement of a boundary for each unit of pressure | This model's own choice. It is the figure of module 9. |
 | `close_margin` | 0.3 | How far roadblocks must exceed the part held before a boundary closes | This model's own choice. It is the figure of module 9. |
 | `start_permeability` | 0.0 | The openness of the border at the start. 0 is full capital controls. | This model's own choice |
+| `start_conglomerate` | 0.0 | The openness of the boundary between industries inside the second country at the start | The 1950 and present starts set it (`starts.py`; see "The historical starts"): 0 in 1950 and 1 for the present. The figures are this model's own choice |
 | `takeover` | 0.05 | The yearly chance, at a fully open border, that one of the five is bought whole by a larger foreign firm | This model's own choice |
 | `labour_shift` | 0.0 | A number added, in the second country only, to the level of unemployment at which wages keep pace with prices in the sabotage module. A positive number makes labour stronger there. | This model's own choice |
 | `max_targets` | 200 | The most firms one buyer can absorb in a year | No source; matches module 4 |
@@ -5838,6 +5937,7 @@ In the steps below, "the hundred" are the 100 firms of the first country with th
 | `open_alone` | 1.0 | The openness of the border when the second country module is off | This model's own choice |
 | `valuation` | 1.0 | Elasticity of cross-border openness to the opening customary discount rate divided by current `d × nrr` (capped at 2.0; `0` switches off) | Same as module 4 |
 | `depth_crowd` | 0.85 | Share of cross-border openness crowded out at `stagflation_intensity = 1` (`0` switches off) | Same as module 4, and chapter 15 on crises hampering capital mobility |
+| `start_foreign_home`, `start_foreign_second` | 0.0 | The part of each country's capitalization owned abroad at the start | The 1950 and present starts set it (`starts.py`; see "The historical starts"): corporate equities held by the rest of the world, as a part of all corporate equities (Federal Reserve Z.1 table L.223) |
 
 ### What it reads from other modules and what it gives them
 
@@ -6850,6 +6950,7 @@ The model's working population corresponds to the US civilian labour force (`CLF
 | Initial age cohorts | `data/ages.csv` | Population at each single year of age from 20 to 100 per unit of labour force | US Census, 2000 (with the 85+ bracket disaggregated across ages 85–100 using the 2010 age profile) |
 | Mortality schedule | `data/ages.csv` | Annual probability of death at each age from 20 to 100 | SSA 2019 period life table (2022 Trustees Report), averaged across men and women using 2019 Census weights |
 | `come_of_age` | 0.0282 | Annual inflow of 20-year-olds relative to the labour force | 19-year-old population divided by civilian labour force, 2000–2019 mean |
+| `cohort` | `people_2000` | The column of `data/ages.csv` that gives the ages of the population at the start | US Census: 2000 for the stated start, 1950 for the 1950 start and the 2023 American Community Survey (table S0101) for the present start (`starts.py`) |
 | `migration` | 0.0039 | Annual net working-age immigration (ages 20–44) relative to the labour force | Implied annual net migration among ages 20–64 relative to the labour force, 2000–2019 mean |
 | `benefit` | 0.307 | Annual Social Security benefit per retiree as a share of the average wage | BEA Social Security benefits to persons (`W823RC1`) per resident aged 65+, divided by BEA wages per full-time equivalent employee (Table 6.6), 2010–2019 mean (includes disability benefits) |
 

@@ -593,13 +593,49 @@ def catalogue():
         except Exception as e:
             entry["error"] = f"{type(e).__name__}: {e}"
         out["optional"].append(entry)
+    out["start_defaults"] = start_defaults()
+    return out
+
+
+def start_defaults():
+    """Settings that each historical start changes from the code defaults, keyed by start name and module id."""
+    out = {"stated": {}}
+    try:
+        import registry
+        import starts
+    except Exception:
+        return out
+    keys = registry.plan()
+    for sname in starts.NAMES:
+        if sname == "stated":
+            continue
+        try:
+            cond = starts.conditions(sname)
+            mods = registry.make(keys)
+            base_mods = registry.make(keys)
+            starts.apply(cond, mods)
+            per_start = {}
+            for key, m, b in zip(keys, mods, base_mods):
+                mid = "core:" + m.name
+                cur, base = starts.module_settings(m), starts.module_settings(b)
+                diff = {}
+                for k, v in cur.items():
+                    bv = base.get(k)
+                    if type(v) is not type(bv) or v != bv:
+                        diff[k] = round(v, 6) if isinstance(v, float) else _jsonable(v)
+                if diff:
+                    per_start[mid] = diff
+            out[sname] = per_start
+        except Exception:
+            out[sname] = {}
     return out
 
 
 # ------------------------------------------------------------------ a run
 
-def build(spec):
+def build(spec, start_cond=None):
     import registry
+    import starts
     warnings = []
     overrides = spec.get("settings", {})
 
@@ -612,13 +648,27 @@ def build(spec):
                 continue
             given[name] = convert(value, known[name], label)
         try:
-            obj = cls(**given)
+            if start_cond is not None:
+                probe = cls()
+                starts.apply(start_cond, [probe])
+                if given:
+                    merged = {**starts.module_settings(probe), **given}
+                    obj = cls(**merged)
+                    for k, v in vars(probe).items():
+                        if k.startswith("_"):
+                            setattr(obj, k, v)
+                else:
+                    obj = probe
+            else:
+                obj = cls(**given)
         except Exception as e:
             raise ValueError(f"The module '{label}' could not be set up with these settings. "
                              f"The model said: {type(e).__name__}: {e}")
+        live = starts.module_settings(obj)
         used = {}
         for name, s in known.items():
-            used[name] = _jsonable(given[name]) if name in given else s["default"]
+            val = given[name] if name in given else live.get(name, s["default"])
+            used[name] = round(val, 6) if (isinstance(val, float) and name not in given and val != s["default"]) else _jsonable(val)
         return obj, used
 
     # A saved run may use a module's old name. Map old names to new ones, for the modules and for
@@ -694,11 +744,10 @@ def run(spec_path):
         from core import Model, LedgerError, readouts
         import scorecard
         import starts
-        modules, used, left_out, warnings = build(spec)
         claims, years, seed = int(spec["claims"]), int(spec["years"]), int(spec["seed"])
         # The same start as full.py: the conditions of the first year, and the settings they fix.
         c = starts.conditions(spec.get("start") or "stated", seed, bool(spec.get("draws")))
-        starts.apply(c, modules)
+        modules, used, left_out, warnings = build(spec, start_cond=c)
         start_year = c["year"]
         model = Model(starts.starting_ledger(seed, claims, start=c), modules, seed=seed)
         card = scorecard.Card()

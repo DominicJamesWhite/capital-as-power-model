@@ -272,7 +272,9 @@ class Debt:
                  holdings=True, war_by_orders=True, press_by_holdings=True, open_lending_fall=0.0,
                  slump_cut=0.11, slump_withdraw=0.05, slump_lasts=5.0, usual_unemployment=0.05,
                  owners_floor=0.45, fiscal_stabilization=True, max_consolidation=0.04,
-                 service_threshold=0.025, austerity_share=0.50):
+                 service_threshold=0.025, austerity_share=0.50, opening_public_debt=None):
+        self.opening_public_debt = opening_public_debt  # opening government debt as a part of all income when set; None uses government_part / nrr
+        self._seed_jobless = []
         self.owners_floor = owners_floor               # asymptotic floor on corporate statutory tax rates relative to wage tax rates (0.45, matching 1984-2017 vs 1950s US corporate tax ratio 0.464 and Hager 2016 Figure 8; 0 switches floor off)
         self.fiscal_stabilization = fiscal_stabilization  # True: Bohn (2011) / Auerbach-Yagan (2024) smooth primary-balance consolidation; False: legacy binary one-year PRESSED surtax
         self.max_consolidation = max_consolidation     # maximum annual fiscal consolidation as a share of all income (0.04; Bohn 1998, 2011 post-1945 primary consolidation peaks)
@@ -329,7 +331,9 @@ class Debt:
             # government agencies that the boundary contest reads
             dominant = float((held * concert_of(L)).sum())
         else:                             # without the record: the government's interest capitalized, and what was borrowed since
-            government = self.government_part * income / nrr + self.added
+            base_gov = (self.opening_public_debt * income if self.opening_public_debt is not None
+                        else self.government_part * income / nrr)
+            government = base_gov + self.added
             weight = np.maximum(K, 0.0)
             dominant = float((weight * concert_of(L)).sum() / weight.sum()) * government if weight.sum() > 0 else 0.0
             if government < 0:            # repayments exceed the whole debt: there is no debt, and the rest waits in self.added
@@ -347,6 +351,7 @@ class Debt:
     def start(self, L):
         L.add_component(PRESSED, self.name, kind="income", transfers=True)
         self.cum_resist = 1.0
+        self.jobless = list(self._seed_jobless)
         out = dict(self.accounts(L), tax_kept_earnings=1.0, tax_kept_wages=1.0, slump_tax_cut=0.0, fiscal_austerity=0.0)
         if self.holdings:
             # The firms hold the first year's debt in proportion to their capitalization (Hager 2015: "the

@@ -147,6 +147,7 @@ class Sabotage:
         self.excessive_loss = excessive_loss  # fall in the capitalist share's target level per unit of unemployment above excessive_at (1930-2019 US national accounts; 0 switches excessive sabotage off)
         self.gain_years = gain_years          # years that the share lags behind unemployment: each year 1 / gain_years of the gap is closed
         self.standing = 0.0                   # the gain in the share that unemployment has brought so far, by industry
+        self._seed_standing = None
         self.labour_holds_at = labour_holds_at  # unemployment at which wages keep pace with prices: the strength of labour
         self.resistance_shift = resistance_shift  # rise in that level of unemployment at full resistance (no source)
         self.dues = dues                      # yearly cost of belonging to a body, in years of a US employee's pay (DUES_YEARS)
@@ -290,6 +291,7 @@ class Sabotage:
         # This module owns the base markup. The base is a level: the markup a firm would have if no
         # gain or loss made by another rule stood on top of it. It multiplies with the other components.
         L.add_component(BASE, self.name)
+        self.standing = 0.0 if self._seed_standing is None else float(self._seed_standing)
         # Part 7: the bodies, formed as in every later year (bodies_formed). In a merger the buyer keeps its own place
         # until the next year's decision; a new firm belongs to nothing until it decides to join.
         L.add_component(DUES, self.name, kind="income", transfers=True)

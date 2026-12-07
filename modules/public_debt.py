@@ -225,7 +225,8 @@ class PublicDebt:
     def __init__(self, firms_part=0.50, household_part=0.40, rich_households=0.25,
                  flight_weight=2.0, usual_unemployment=0.05, crisis_span=0.05,
                  tax_advantage=0.5, wage_tax=1.0, top=100, by_holdings=True, top_holders=0.0005,
-                 from_hierarchy=True, term=5.0, report_paid=True):
+                 from_hierarchy=True, term=5.0, report_paid=True, start_coupon=None):
+        self.start_coupon = start_coupon        # opening effective coupon rate on the public debt; None uses the starting normal rate of return
         self.by_holdings = by_holdings          # pay firms interest by the public debt each holds (the debt module's record); False: by capitalization, with the flight to safety
         self.top_holders = top_holders          # for a readout only: the part of all firms counted as the largest holders (Hager 2015, Table 1: 2,675 corporations, 0.05 per cent of all, in 2006 to 2010)
         self.firms_part = firms_part            # opening part of the public debt held by the firms in the list (no source; 0.50 is a neutral opening split)
@@ -248,6 +249,7 @@ class PublicDebt:
         self.last_debt = None                   # outstanding public debt at the start of the previous year
         self._paid_tax_vec = None
         self._step_ctx = None
+        self._opening_tax_cover = 1.0
 
     def rich_part(self, L):
         """Part of household public-debt holdings owned by the richest 1 per cent: from the hierarchy
@@ -276,7 +278,7 @@ class PublicDebt:
             L.hand_public_debt({WAGE_EARNERS: self.household_part * (1.0 - rh),
                                 RICH: self.household_part * rh,
                                 REST: max(1.0 - self.firms_part - self.household_part, 0.0)})
-        self.coupon = float(L.shared["nrr"])
+        self.coupon = float(L.shared["nrr"]) if self.start_coupon is None else float(self.start_coupon)
         if HELD in L.extra:
             self.last_debt = float(L.extra[HELD].sum()) + sum(L.public_debt_of_parties.values())
         else:
@@ -285,7 +287,39 @@ class PublicDebt:
         out["public_debt_relative_tax"] = 1.0
         out["public_debt_service"] = 1.0
         out["public_debt_coupon"] = self.coupon
+        out.update(self.opening_readouts(L))
         return out
+
+    def opening_readouts(self, L):
+        """Opening holder shares of the public debt before the first year's transfers run."""
+        if len(L) == 0 or self.last_debt <= 0:
+            return {}
+        K = np.maximum(L.cap(), 0.0)
+        top = top_positions(K, np.arange(len(L)), self.top)
+        rh = self.rich_part(L)
+        if HELD in L.extra:
+            rec = np.maximum(L.extra[HELD], 0.0)
+            firms_sum = float(rec.sum())
+            whole = firms_sum + sum(max(float(v), 0.0) for v in L.public_debt_of_parties.values())
+            rich_hold = max(float(L.public_debt_of_parties.get(RICH, 0.0)), 0.0)
+            few = max(1, int(round(self.top_holders * len(L))))
+            biggest = top_positions(K, np.arange(len(L)), few)
+            return {
+                "public_debt_dominant": float(rec[top].sum() / whole) if whole > 0 else 0.0,
+                "public_debt_dominant_of_firms": float(rec[top].sum() / firms_sum) if firms_sum > 0 else 0.0,
+                "public_debt_top_holders": float(rec[biggest].sum() / firms_sum) if firms_sum > 0 else 0.0,
+                "public_debt_rich_households": float(rich_hold / whole) if whole > 0 else 0.0,
+            }
+        k_sum = float(K.sum())
+        top_part = float(K[top].sum() / k_sum) if k_sum > 0 else 0.0
+        few = max(1, int(round(self.top_holders * len(L))))
+        biggest = top_positions(K, np.arange(len(L)), few)
+        return {
+            "public_debt_dominant": self.firms_part * top_part,
+            "public_debt_dominant_of_firms": top_part,
+            "public_debt_top_holders": float(K[biggest].sum() / k_sum) if k_sum > 0 else 0.0,
+            "public_debt_rich_households": self.household_part * rh,
+        }
 
     def propose(self, L, rng):
         A = L.accounts
@@ -357,8 +391,8 @@ class PublicDebt:
         if self.rate is not None:               # once in law, the rates change when module 2 (debt) asks after a surplus or a deficit
             self.rate *= A.get("tax_kept_earnings", 1.0)
             self.wage_rate *= A.get("tax_kept_wages", 1.0)
-        if self.rate is None and interest > 0:  # the rate in law covers the first year's interest
-            self.rate = float(interest / taxable)
+        if self.rate is None and interest > 0:  # the rate in law covers the first year's interest (or its covered part)
+            self.rate = float(self._opening_tax_cover * interest / taxable)
             self.wage_rate = self.rate * self.wage_tax
         rate = self.rate or 0.0
         wage_rate = self.wage_rate or 0.0

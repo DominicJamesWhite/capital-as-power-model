@@ -9,7 +9,7 @@ Each file is a small CSV table, most with one row for each year. A blank cell me
 | File | What it measures | Unit | Years | Source |
 |---|---|---|---|---|
 | `corporations.csv` | Number of active corporations that file a tax return | number | 1916 to 1980 every five years, 1981 to 2013, 2018 to 2022 | IRS Statistics of Income: SOI Bulletin, Fall 2007, Table 1; Historical Table 13; Corporation Complete Report, Table 1, for each year from 2018 |
-| `firm_sizes.csv` | Employer firms and their employees, by number of employees | number | 1978 to 2023 | US Census Bureau, Business Dynamics Statistics, 2023 release, table by firm size |
+| `firm_sizes.csv` | Employer firms and their employees, by number of employees | number | 1945 to 1949; 1978 to 2023 | Social Security Administration, Bureau of Old-Age and Survivors Insurance, commercial and industrial employers with at least one mid-March employee (*Statistical Abstract of the United States: 1956*, Table 583, page 489, and *1959*, Table 616, page 487), 1945 to 1949; US Census Bureau, Business Dynamics Statistics, 2023 release, table by firm size, 1978 to 2023 |
 | `concentration_sectors_2022.csv` | For each of 17 sectors: the number of firms, and the part of all sales made by its 4, 8, 20 and 50 largest firms | per cent | 2022 | US Census Bureau, 2022 Economic Census, concentration table |
 | `concentration_industries_2022.csv` | The same for each of 899 industries (six-digit NAICS codes), with the Herfindahl-Hirschman index of the 50 largest firms | per cent | 2022 | as above |
 | `unemployment.csv` | Civilian unemployment rate, mean of the months | per cent | 1948 to 2025 | Bureau of Labor Statistics, series UNRATE, through FRED |
@@ -28,8 +28,12 @@ Each file is a small CSV table, most with one row for each year. A blank cell me
 | `new_firm_sizes.csv` | Employer firms in their first year, and their employees, by number of employees in that year. A blank cell is one the Census hides | number | 1978 to 2023 | US Census Bureau, Business Dynamics Statistics, 2023 release, table by firm age and initial firm size (bds2023_fa_ifz.csv), firms aged 0 |
 | `firm_survival.csv` | New employer firms, the same firms five years later, and the part still there | number; part of 1 | firms founded 1978 to 2018 | US Census Bureau, Business Dynamics Statistics, 2023 release, table by firm age: firms aged 5 in a year, divided by firms aged 0 five years before |
 | `firm_deaths.csv` | Employer firms, the firms that closed all their establishments in the year, and these as a part of the firms of the year before | number; part of 1 | 1978 to 2023 (closures from 1979) | as above |
-| `ages.csv` | People at each age from 20 to 100 in 2000, against the civilian labour force, and the chance of dying within a year at each age in 2019, men and women weighted by the Census count of 2019 | part of 1 | 2000; 2019 | US Census Bureau, intercensal resident population estimates 2000 to 2010 (us-est00int-alldata.csv) and Vintage 2019 estimates; Bureau of Labor Statistics, series CLF16OV; Social Security Administration, period life table for 2019 as used in the 2022 Trustees Report |
+| `firm_ages.csv` | Employer firms and their employees, by firm size class and firm age | number | 1988; 2023 | US Census Bureau, Business Dynamics Statistics, 2023 release, table by firm age and firm size (bds2023_fa_fz.csv) |
+| `ages.csv` | People at each age from 20 to 100 in 1950, 2000 and 2023, against the civilian labour force of that year, and the chance of dying within a year at each age in 2019, men and women weighted by the Census count of 2019 | part of 1 | 1950; 2000; 2023; 2019 | US Census Bureau, 1950 Census of Population, intercensal resident population estimates 2000 to 2010, Vintage 2019 estimates, and 2023 American Community Survey (Table S0101); Bureau of Labor Statistics, series CLF16OV; Social Security Administration, period life table for 2019 as used in the 2022 Trustees Report |
+| `starting_balances.csv` | Nonfinancial corporate net interest share of operating surplus; federal public debt as a part of national income, its effective coupon, and the shares held by firms, households and pension funds; pension, mutual-fund and foreign shares of corporate equities; household debt (mortgages and consumer credit) against non-capitalist national income, household credit reach and effective interest rate; civilian government employment against the labour force; defence spending against national income; Social Security benefits against compensation; working-age adults outside the labour force per member of the labour force; and corporate market value against net fixed stock | per cent; part of 1; ratio | 1948 to 2025 | Bureau of Economic Analysis, NIPA tables 1.1.5, 1.12, 1.14, 2.1, 3.2 and 7.11; Federal Reserve, Financial Accounts of the United States (Z.1, tables D.3, F3.2.s, F51.1.s, S129s1.1.s and S129s2.1.s) and Survey of Consumer Finances (1950 to 2022); Bureau of Labor Statistics, Current Employment Statistics (`CES9000000001`); Bichler and Nitzan (2020) |
+| `macro_history.csv` | Civilian unemployment, consumer price index and inflation, 10-year benchmark bond yield, employment growth, real GDP growth, Solow residual, S&P 500 price and earnings per share, Power Index, real kept wage index, and corporate market value against net fixed stock, for pre-start rolling windows | per cent; index; ratio | 1915 to 2025 | Stanley Lebergott, *Historical Statistics of the United States* (series Ba475, 1915 to 1947) and BLS (`UNRATE`, `CPIAUCSL`); Robert Shiller S&P 500 dataset and S&P Dow Jones Indices; Federal Reserve (`GS10`); BEA NIPA tables; Bichler and Nitzan (2016, `casp_model_2016.xlsx`) |
 | `final_uses_by_industry.csv` | For each of 66 private commodities, what consumers (personal consumption and residential investment), buyers of equipment (nonresidential private fixed investment) and general government other than for defence (its intermediate inputs and its investment; defence is bought through military orders in the force module) bought, summed over 1997 to 2019. The sales module gives each industry the mix of one commodity | millions of dollars | 1997 to 2019, summed | Bureau of Economic Analysis, input-output accounts, summary use tables before redefinitions at producers' prices, 1997 to 2023 release (IOUse_Before_Redefinitions_PRO_1997-2023_Summary.xlsx) |
+| `top_shares.csv` | The part of all wages and salaries that the best paid 1 per cent receive, and the part of corporate equities and mutual fund shares that the richest 1 per cent hold | per cent | pay: 1950, 2023; shares: 1953, 2021 to 2025 | Piketty and Saez (2003, updated); Economic Policy Institute from Social Security Administration wage statistics; Lampman (1962), *The Share of Top Wealth-Holders in National Wealth, 1922-56*; Federal Reserve Distributional Financial Accounts (FRED WFRBST01122) |
 | `dominant_capital.csv` | The 100 and 500 largest listed firms against the average firm, and their part of all corporate profit | ratio; per cent | 1950 to 2018 | Workbooks of Nitzan and Bichler (2011) and Bichler and Nitzan (2021) at bnarchives.net |
 
 ## What the figures in `dominant_capital.csv` mean
@@ -48,8 +52,8 @@ The book's notes to Figure 14.2 define the first ratio as "the average market ca
 | Figure | 1950 | Latest five years |
 |---|---|---|
 | Corporations | 629,314 | 2018 to 2022: 6,442,134; 6,473,747; 6,402,130; 6,690,732; 6,845,719 |
-| Employer firms | no figure | 2019 to 2023: 5,340,791; 5,345,576; 5,403,749; 5,555,223; 5,604,596 |
-| Employees for each employer firm | no figure | 2019 to 2023: 24.7; 24.8; 23.5; 24.1; 24.5 |
+| Employer firms | 2,589,300 in 1949, the nearest year | 2019 to 2023: 5,340,791; 5,345,576; 5,403,749; 5,555,223; 5,604,596 |
+| Employees for each employer firm | 13.4 in 1949, the nearest year | 2019 to 2023: 24.7; 24.8; 23.5; 24.1; 24.5 |
 | Unemployment | 5.2% | 2021 to 2025: 5.4%; 3.7%; 3.6%; 4.0%; 4.3% |
 | Growth of the labour force | 1.2% | 2021 to 2025: 0.3%; 1.9%; 1.7%; 0.6%; 1.6% |
 | Capitalist share of national income | 14.7% | 2021 to 2025: 17.8%; 17.2%; 17.9%; 17.6%; 18.0% |
@@ -72,21 +76,27 @@ Figures that set the start. `starts.py` reads them; `modules.md` gives the value
 - **Unemployment.** The 1950 start uses 5.2% and the present start 4.2%, the mean of 2021 to 2025. The stated start uses the sabotage module's setting `labour_holds_at`, 5%.
 - **Growth of the working population.** 1.2% a year in both historical starts, against 1.7% in the stated start.
 - **Organised labour.** The labour module's setting `start`, the part of employees who are organised: 30.4% in 1950 and 10.1% for the present, against Brennan's 3% for 1900 in the stated start.
-- **Firm sizes.** The present start draws firms with the spread of the Census size classes of 2023. In 2023, 60% of employer firms had fewer than 5 employees and 30% of employees worked in firms with 10,000 or more. Census figures start in 1978, so the 1950 start keeps the stated sizes.
-- **The law that taxes owners for wage earners.** The redistribution module's law taxes firms' earnings for wage earners. A start sets it from how much more of corporate profits the federal government took in tax than of the compensation of employees. In 1950 that was 24.4 points (38.7% against 14.3%), so the law starts at 0.244 ÷ 0.26, 0.94. In 2013 to 2017, the last five years of the series, wages paid 13.6 points more than profits, so the present start has no such law. The stated start has none either.
+- **Firm sizes and ages.** The 1950 start draws firms with the spread of the Social Security Administration's employer size classes of the first quarter of 1949 (`firm_sizes.csv`: 2.59 million employer firms with 34.7 million employees, 13.4 employees per firm, 59.7% with 1 to 3 employees and 54.0% of employees in the largest 1% of firms; no table was published for 1950, and the 1951 table combines zero-employee returns with 1 to 3). The present start draws firms with the spread of the Census size classes of 2023 (24.5 employees per firm, 60% of employer firms under 5 employees and 60.9% of employees in the largest 1% of firms). Firm ages are drawn by size class from `firm_ages.csv`: 1988 (the first Census year in which ages up to 10 are uncensored) for 1950, and 2023 for the present.
+- **The law that taxes owners for wage earners.** The redistribution module's law taxes firms' earnings for wage earners. A start sets it from how much more of corporate profits the federal government took in tax than of the compensation of employees. In 1950 that was 24.4 points (38.7% against 14.3%), so the law starts at 0.244 ÷ 0.26, 0.94. In 2013 to 2017, the last five years of the series, wages paid 13.6 points more than profits, so the present start has no such law. It starts the rate on wages at 1.97 times the rate on earnings instead. The stated start has neither.
+- **The capitalist share of income in the first year.** 14.7% in 1950 and 17.7% for the present (`capitalist_share.csv`). It is set through the markups of firms in industry bodies, with no firm favoured by its rank. Every later year's share is a result.
+- **Debts and who holds them.** The interest owed by firms outside finance, the public debt and its interest rate, household debt and its mortgage part, and the parts of the public debt and of shares held by firms, households, pension funds, mutual funds and owners abroad (`starting_balances.csv`). Household debt is all household debt: mortgages, consumer credit and other loans.
+- **The government.** Public employees, military spending, Social Security benefits, and the part of the first year's spending that taxes cover (1 in 1950; 0.61 for the present, from what the government borrowed in `kept_and_borrowed.csv`).
+- **People.** The ages of the population (`ages.csv`) and people outside wage work.
+- **Valuation.** Price over earnings of the S&P 500, split into risk (from the ten-year cyclically adjusted ratio) and hype (`macro_history.csv`).
+- **The top 1 per cent.** Their part of pay and their part of shares (`top_shares.csv`).
+- **Past years.** Unemployment, prices, interest rates, growth, productivity, the power index, S&P 500 prices and earnings, the real wage kept, capitalization against equipment and the buy-to-build indicator, for the years before the start (`macro_history.csv`, `mergers.csv`). Modules that average over past years read them.
 
 Figures that could set the start but do not yet:
 
 - **Number of firms.** A run takes the number of firms as its first argument. The model has 300,000 firms by default, against 629,314 corporations in 1950 and 6.8 million in 2022. A run from 6.8 million firms would be very slow, so the present start keeps the count given and draws that many firms with the spread of sizes of 2023.
-- **Public debt.** The debt module values the government's debt as the interest it pays divided by the normal rate of return. The interest is its setting `government_part`, 2% of all income, so the debt starts at 40% of a year's income. The data give debt as a part of GDP, which is larger than national income: in 1950, 73% of GDP was 82% of national income. The same setting also fixes the interest paid in every later year, so it cannot set the start alone.
 
 Figures the model cannot yet take:
 
-- **Corporate debt.** Each firm's debt follows from the interest burden settings of the failure module, not from a total for all firms.
+- **Each firm's debt.** The total interest owed by firms comes from the data, but each firm's debt follows from the settings of the failure module.
 
 Figures that are results, to compare a run with:
 
-- the capitalist share of income
+- the capitalist share of income after the first year
 - unemployment
 - what firms keep of owners' income, and what the government borrows
 - the part of firms that close in a year, and the part of new firms still there after five years
@@ -117,5 +127,5 @@ Figures that are results, to compare a run with:
 ## Not found
 
 - **Concentration by sector in 1950.** The Census published concentration in manufacturing for 1947, but no copy is here.
-- **Firm sizes in 1950.** The Census series of firm sizes starts in 1978.
+- **Firm ages in 1950.** The Census Business Dynamics Statistics table of firm ages starts in 1978 and leaves ages up to 10 uncensored from 1988.
 - **Corporations from 2014 to 2017.** The IRS tables for those years are not here.

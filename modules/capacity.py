@@ -186,7 +186,8 @@ class Capacity:
         "cuts_part": ("Cost-cutting equipment share", "share", "Share of total paid-for equipment acquired for cost-cutting rather than job capacity."),
     }
 
-    def __init__(self, wear=0.067, top=100, start_idle=0.0, max_use=None, military_plant=True):
+    def __init__(self, wear=0.067, top=100, start_idle=0.0, max_use=None, military_plant=True, spread_idle=False):
+        self.spread_idle = bool(spread_idle)  # True: place opening idle capacity on a subset of firms so growing firms still order equipment; False: uniform across firms
         self.wear = wear                    # annual depreciation of unreplaced idle capacity (BEA fixed assets & Fed G.17, 1948-2025: 0.0811 - 0.000178 * 79.8 = 0.067; Nadiri and Prucha 1996: 0.059)
         self.start_idle = start_idle        # starting idle share above standard 79.8% utilization (0.0 for stated/1950; 0.034 for present from Fed G.17)
         self.max_use = max_use              # optional physical utilization ceiling (e.g. 1.25 = 1 / 0.80) capping further hiring on firms with unpaid equipment orders
@@ -195,7 +196,19 @@ class Capacity:
 
     def start(self, L):
         idle0 = float(np.clip(self.start_idle, 0.0, 0.95))
-        plant0 = L.n / max(1.0 - idle0, 1e-12)
+        if self.spread_idle and idle0 > 0.0 and len(L) >= 4:
+            # Place the aggregate idle stock `idle0 / (1 - idle0) * L.n.sum()` on a quarter of firms, leaving the
+            # remaining three quarters at standard capacity (`plant0 = L.n`) so expanding firms order new equipment.
+            rng0 = np.random.default_rng([len(L), 5501])
+            slack_mask = rng0.random(len(L)) < 0.25
+            if not slack_mask.any() or L.n[slack_mask].sum() <= 0:
+                plant0 = L.n / max(1.0 - idle0, 1e-12)
+            else:
+                want_idle_jobs = (idle0 / max(1.0 - idle0, 1e-12)) * float(L.n.sum())
+                plant0 = L.n.copy()
+                plant0[slack_mask] += want_idle_jobs * (L.n[slack_mask] / float(L.n[slack_mask].sum()))
+        else:
+            plant0 = L.n / max(1.0 - idle0, 1e-12)
         L._idle_wear = float(self.wear)
         L._max_use = self.max_use
         L.add_attribute(PLANT, plant0, 0.0, adds=True, owner=self.name)

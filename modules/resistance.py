@@ -54,11 +54,38 @@ class Resistance:
         self.roadblocks = 0.0
         self.last_kept = 1.0
         self.wage_grievance = 0.0
+        self.past = []              # the levels of the years before a historical start, from replay()
+        self._seed_history = None   # set by a historical start (starts.py): US years before the first, to run this module's rule over
 
     def start(self, L):
         self.last_kept = L.kept_wage_share()
         self.wage_grievance = 0.0
+        if self._seed_history:
+            self.replay(L, self._seed_history)
         return {"resistance": self.level, "roadblocks": self.roadblocks}
+
+    def replay(self, L, past):
+        """Run this module's own rule over the US years before a historical start, so that resistance and roadblocks
+        start at the level those years leave rather than at 0.
+
+        Each year adds `from_inflation` times consumer price inflation (standing in for dominant capital's price rise),
+        `from_income_loss` times the fall in the real wage that wage earners keep, `from_unemployment` times
+        unemployment above its usual level, and `from_power` times the concert of the first year. Military force
+        represses as the force module does, from defence spending in years with data. Roadblocks rise with merger
+        volume, taken as the buy-to-build indicator times 0.02 as for the regime module. Bailouts, energy, burdens
+        shifted onto communities and the cushion of household credit have no series, so they add nothing."""
+        concert = float(L.accounts.get("in_concert", (L.n * concert_of(L)).sum() / max(float(L.n.sum()), 1e-300)))
+        level, blocks, grievance = float(self.level), float(self.roadblocks), 0.0
+        self.past = []
+        for infl, kept_drop, u, repress, merged in zip(past["inflation"], past["kept_drop"], past["unemployment"],
+                                                       past["repression"], past["mergers"]):
+            wage_loss = self.from_inflation * max(float(infl), 0.0) + self.from_income_loss * max(float(kept_drop), 0.0)
+            rise = wage_loss + self.from_unemployment * max(0.0, float(u) - self.usual_unemployment) + self.from_power * concert
+            grievance = grievance * (1.0 - self.fade) + wage_loss
+            level = float(np.clip(level + rise - self.fade * level - float(repress) * level, 0.0, 1.0))
+            blocks = float(np.clip(blocks + self.from_mergers * float(merged) - self.fade * blocks, 0.0, 1.0))
+            self.past.append(level)
+        self.level, self.roadblocks, self.wage_grievance = level, blocks, grievance
 
     def propose(self, L, rng):
         A = L.accounts

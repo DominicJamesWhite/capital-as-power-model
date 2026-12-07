@@ -42,6 +42,8 @@ class Regime:
         self.top = top
         self.lndk = []
         self.intensity = 0.0
+        self._seed_lndk = None
+        self._seed_intensity = None   # set by a historical start: the opening intensity, from inflation in the year before the first
 
     def cohesion(self, L):
         # "Consolidation makes it easier for firms to collude", though "that facilitation doesn't imply
@@ -60,8 +62,21 @@ class Regime:
         loosened = A.get("breadth_cohesion", 1.0)   # proletarianization loosens cohesion while it lasts (another module); 1 without it
         return float(np.clip(A["in_concert"] * max(slack, 0.0), 0, 1) * (1 - min(1.0, A.get("resistance", 0.0))) * loosened)
 
+
+    def opening_intensity(self, c):
+        """A historical start (starts.py) begins with the intensity that the last year's consumer price inflation
+        gives, as a part of the stagflation module's `max_rise`, within the limit that cohesion sets. Inflation stands
+        in for the concerted price rise. The stated start begins at 0."""
+        if self._seed_intensity is None:
+            return 0.0
+        self.intensity = float(np.clip(float(self._seed_intensity), 0.0, min(1.0, self.limit_per_cohesion * c)))
+        return self.intensity
+
     def start(self, L):
-        return {"cohesion": self.cohesion(L), "stagflation_intensity": 0.0}
+        if self._seed_lndk:
+            self.lndk = [float(x) for x in self._seed_lndk]
+        c = self.cohesion(L)
+        return {"cohesion": c, "stagflation_intensity": self.opening_intensity(c)}
 
     def propose(self, L, rng):
         self.lndk.append(L.accounts["merger_volume"])

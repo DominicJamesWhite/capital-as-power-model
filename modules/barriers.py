@@ -187,7 +187,9 @@ class Barriers:
                  sell_part=0.25, bargain_rate=1.0, bargain_keep=0.8, top=100, premium=ACQUISITION_PREMIUM,
                  stock=SUBSIDIARY_STOCK_PART, max_sold=0.9, viable_rump=True,
                  targeted=True, antitrust_hhi=0.18, sector_exposure=0.15, outside_floor=0.02,
-                 stranglehold_floor=0.02, stranglehold_full=0.06, reclaim_rate=0.15):
+                 stranglehold_floor=0.02, stranglehold_full=0.06, reclaim_rate=0.15,
+                 start_finance_barrier=0.0):
+        self.start_finance_barrier = start_finance_barrier  # opening regulatory barrier on cross-sector holdings in finance (such as the Glass-Steagall Act in 1950)
         self.stock = stock                # the part of the price paid in shares of the new firm (core.py, SUBSIDIARY_STOCK_PART)
         self.premium = premium            # what the new owners pay above the worth of the part sold, as a part of it (core.py)
         self.raise_rate = raise_rate      # yearly rise of a barrier at full counter-force and full exposure
@@ -221,9 +223,16 @@ class Barriers:
         self.next_number = len(L) + 1
         n_sec = int(L.sector_of.max()) + 1
         self.barrier = np.zeros(n_sec)
-        return {"line_barrier": self.barrier.copy(), "barrier_bargain": 0.0, "barrier_level": 0.0,
-                "barrier_highest": 0.0, "barrier_lowest": 0.0, "barrier_sectors_selling": 0.0, "barrier_outside_part": 0.0,
-                "barrier_sales": 0.0}
+        if self.start_finance_barrier > 0.0:
+            from industries import finance_industries
+            fin_ind = finance_industries(L)
+            if fin_ind.any():
+                self.barrier[np.unique(L.sector_of[fin_ind])] = float(np.clip(self.start_finance_barrier, 0.0, 1.0))
+        return {"line_barrier": self.barrier.copy(), "barrier_bargain": 0.0,
+                "barrier_level": float(self.barrier.mean()),
+                "barrier_highest": float(self.barrier.max()), "barrier_lowest": float(self.barrier.min()),
+                "barrier_sectors_selling": float((self.barrier > self.sell_above).sum()),
+                "barrier_outside_part": 0.0, "barrier_sales": 0.0}
 
     # ------------------------------------------------------------------ part 1: what each buyer bought
 

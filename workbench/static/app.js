@@ -185,8 +185,19 @@ function moduleDoc(m) {
   if (!body.childNodes.length) return null;
   return el("details", { class: "mod-doc" }, el("summary", { text: "More about this module" }), body);
 }
-function defaultOf(mid, name) { const m = MODS[keyOf(mid)]; const st = m && m.settings.find(x => x.name === name); return st ? st.default : undefined; }
-function valueIn(spec, mid, name) { const v = ((spec.settings || {})[mid] || {})[name]; return v !== undefined ? v : defaultOf(mid, name); }
+function codeDefaultOf(mid, name) { const m = MODS[keyOf(mid)]; const st = m && m.settings.find(x => x.name === name); return st ? st.default : undefined; }
+function startDefaultOf(mid, name, startName) {
+  const s = startName || "stated", sd = ((CAT.start_defaults || {})[s] || {})[mid];
+  return sd && name in sd ? sd[name] : codeDefaultOf(mid, name);
+}
+function defaultOf(mid, name, startName) { return startDefaultOf(mid, name, startName || (form && form.kind === "run" ? form.start : "stated")); }
+function valueIn(spec, mid, name) {
+  const v = ((spec.settings || {})[mid] || {})[name];
+  if (v !== undefined) return v;
+  const u = ((spec.settings_used || {})[mid] || {})[name];
+  if (u !== undefined) return u;
+  return startDefaultOf(mid, name, spec.start);
+}
 const same = (a, b) => String(a) === String(b) || (isFinite(+a) && isFinite(+b) && String(a) !== "" && String(b) !== "" && Math.abs(+a - +b) < 1e-12);
 const modLink = (name, text) => el("button", { class: "modlink", type: "button", "data-tip": "Open on the map", onclick: e => { e.stopPropagation(); openModule(name); } }, text || modName(name));
 
@@ -1380,8 +1391,8 @@ function draftDiffs() {
     const act = activeInSlot(slot), mid = midOf(act);
     if (act !== slot) out.push({ kind: "replace", mod: act, slot, optional: "added", label: `${modName(act)} in place of ${modName(slot)}` });
     for (const st of MODS[act].settings) {
-      const val = valueIn(spec, mid, st.name);
-      if (!same(val, st.default)) out.push({ kind: "setting", mod: act, slot, setting: st.name, a: st.default, b: val,
+      const val = valueIn(spec, mid, st.name), baseVal = defaultOf(mid, st.name, form.start);
+      if (!same(val, baseVal)) out.push({ kind: "setting", mod: act, slot, setting: st.name, a: baseVal, b: val,
         label: `${modName(act)} › ${setLabel(st.name)}: ${fmtDefault(val)}`, shortSetting: `${setLabel(st.name).toLowerCase()} ${fmtDefault(val)}` });
     }
   }
@@ -1390,7 +1401,7 @@ function draftDiffs() {
 function slotSettingChanges(slot) {
   if (form.without.has(slot)) return 0;
   const act = activeInSlot(slot), mid = midOf(act), spec = formSpec();
-  return MODS[act].settings.filter(st => !same(valueIn(spec, mid, st.name), st.default) || form.bad.has(mid + "|" + st.name)).length;
+  return MODS[act].settings.filter(st => !same(valueIn(spec, mid, st.name), defaultOf(mid, st.name, form.start)) || form.bad.has(mid + "|" + st.name)).length;
 }
 const slotHasChanges = slot => form.without.has(slot) || activeInSlot(slot) !== slot || slotSettingChanges(slot) > 0;
 const changedSlots = () => CORE_ORDER.filter(slotHasChanges);
@@ -1485,9 +1496,26 @@ function renderBrowserList() {
   }));
   list.scrollTop = keep;
 }
+// Settings that the 1950 and present starts set from US data (starts.apply).
+const START_SETS = {
+  labour: ["start"], redistribution: ["strength"], capacity: ["start_idle", "spread_idle"],
+  debt: ["start", "opening_public_debt"], public_debt: ["firms_part", "household_part", "start_coupon", "wage_tax"],
+  privatisation: ["start_part", "wage_tax"], force: ["start_level", "wage_tax"],
+  household_debt: ["start_principal", "start_reach", "rate_multiple", "repay", "rollover_share"],
+  ages: ["cohort", "come_of_age", "migration", "benefit"], proletarianization: ["start_outside"],
+  policy_rate: ["start_established", "start_force"], second_country: ["start_permeability", "start_conglomerate"],
+  cross_border: ["start_foreign_home", "start_foreign_second"], barriers: ["start_finance_barrier"],
+  cost_cutting: ["start_spread"], protections: ["start_steady"], plant: ["start_ratio"],
+  owners: ["db_in", "db_out", "dc_in", "dc_out", "start_db", "start_dc", "start_of", "db_bonds", "dc_bonds", "rich_cap_share"],
+  hierarchy: ["top_pay_share"],
+};
 function startOverrideNote(modKey, setName) {
-  if (modKey === "labour" && setName === "start" && (form.start !== "stated" || form.draws)) return "Overwritten in the first year by the chosen US data.";
-  if (modKey === "redistribution" && setName === "strength" && form.start !== "stated") return "Overwritten in the first year by the chosen US data.";
+  if ((modKey === "labour" && setName === "start" || modKey === "capacity" && setName === "start_idle") && form.draws && form.start === "stated")
+    return "Overwritten in the first year by the randomly drawn US year.";
+  if (form.start !== "stated") {
+    const mid = midOf(modKey), sd = startDefaultOf(mid, setName, form.start), cd = codeDefaultOf(mid, setName);
+    if (!same(sd, cd)) return `Set from US data for this start (stated default ${fmtDefault(cd)}).`;
+  }
   return "";
 }
 function renderBrowserPane(scrollTop) {
@@ -1553,9 +1581,9 @@ function renderBrowserPane(scrollTop) {
   const listWrap = el("div", { class: "mb-settings" });
   for (const st of sts) {
     const name = st.name, id = `lv-${act.replace(/\W/g, "-")}-${name}`, badKey = mid + "|" + name;
-    const defV = st.default, curV = valueIn(formSpec(), mid, name), badEntry = form.bad.get(badKey);
+    const defV = defaultOf(mid, name, form.start), curV = valueIn(formSpec(), mid, name), badEntry = form.bad.get(badKey);
     const reset = el("button", { class: "link small", type: "button", text: `Reset to ${fmtDefault(defV)}` });
-    const defSpan = el("span", { class: "mb-def", text: `Default ${fmtDefault(defV)}.` });
+    const defSpan = el("span", { class: "mb-def", text: `${form.start !== "stated" && !same(defV, st.default) ? "Start value" : "Default"} ${fmtDefault(defV)}.` });
     const noteText = st.note ? firmify(st.note.charAt(0).toUpperCase() + st.note.slice(1)).replace(/\.?$/, ".") : "";
     const overText = startOverrideNote(act, name);
     const isMatch = q && settingText(st).includes(q);
@@ -1703,7 +1731,7 @@ function startFields() {
   const box = el("input", { type: "checkbox", id: "f-draws", onchange: e => { form.dirty = true; form.draws = e.target.checked; renderBrowserPane(false); updateFoot(); } });
   box.checked = form.draws;
   return [el("div", { class: "rb-field rb-start" },
-    el("label", { class: "lbl", for: "f-start", "data-tip": "Only the first year comes from the data. Every later year is made by the modules." }, "Conditions in the first year"),
+    el("label", { class: "lbl", for: "f-start", "data-tip": "The opening state and the years before it come from the data. Every later year is made by the modules." }, "Conditions in the first year"),
     el("div", { class: "rb-start-row" }, sel,
       form.start === "stated" ? el("label", { class: "small rb-draws", for: "f-draws",
         "data-tip": "Take unemployment, growth of the working population and union membership in the first year from a random year of US data, picked by the seed." },
@@ -1808,7 +1836,7 @@ function settingsBody(spec, activeOnly) {
   const out = {};
   for (const [mid, vals] of Object.entries(spec.settings || {})) {
     if (allow && !allow.has(mid)) continue;
-    for (const [n, v] of Object.entries(vals)) if (!same(v, defaultOf(mid, n))) (out[mid] || (out[mid] = {}))[n] = v;
+    for (const [n, v] of Object.entries(vals)) if (!same(v, defaultOf(mid, n, spec.start))) (out[mid] || (out[mid] = {}))[n] = v;
   }
   return out;
 }

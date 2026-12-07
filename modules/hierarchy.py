@@ -262,7 +262,7 @@ class Hierarchy:
 
     def __init__(self, span_a=1.2, span_b=0.125, pay_scaling=1.1, tail=0.01, largest_firm=1e10,
                  grid=4000, top=100, own_pay=True, large=500, small=20, union_premium=0.15, gradient_slope=0.05,
-                 earnings_link=0.075):
+                 earnings_link=0.075, top_pay_share=None):
         self.own_pay = own_pay          # each firm pays its employees the average pay of its ranks (part 4); False: every firm pays the wage
         self.union_premium = union_premium  # organised employees are paid this many log points more than others of the same rank (part 4a); "the premium remains somewhere between ten and twenty log points" over 1936 to 2016 (Farber, Herbst, Kuziemko and Naidu 2021); 0 switches it off
         self.earnings_link = earnings_link  # elasticity of a firm's bottom-rank pay with respect to its value added per employee, wage + max(e, 0) (part 4b); 0.05 to 0.10 in matched worker-firm studies that allow for who the employees are (Card, Cardoso, Heining and Kline 2018); 0.075 is the middle of that range; 0 switches it off
@@ -276,6 +276,7 @@ class Hierarchy:
         self.largest_firm = largest_firm  # the largest number of employees the table of part 2 covers (a limit of the arithmetic, not of the rule)
         self.grid = grid                # number of entries in that table (a limit of the arithmetic, not of the rule)
         self.top = top                  # the number of largest firms counted as dominant capital
+        self.top_pay_share = top_pay_share  # None, or the part of all pay that the best paid 1 per cent receive at the start: pay_scaling is then chosen to give it, and kept for the run (a historical start sets it from data/top_shares.csv)
         if span_a * np.exp(2 * span_b) <= 1.0 or span_b < 0:
             raise ValueError("each rank must hold fewer people than the rank below it")
         if earnings_link < 0:
@@ -285,11 +286,31 @@ class Hierarchy:
         while part[-1] * largest_firm >= 1.0:
             part.append(part[-1] / (span_a * np.exp(span_b * (len(part) + 1))))
         self.part = np.array(part[:-1])
-        h = np.arange(1, self.part.size + 1)
-        self.pay = pay_scaling ** (h * (h + 1) / 2.0 - 1.0)      # pay of rank h as a multiple of the pay of rank 1 (Fix, equation 23)
+        self.set_scaling(pay_scaling)
         # part 2: total employees for a long list of bottom ranks (Fix, section E.3)
         self.base_list = np.geomspace(1.0, largest_firm, grid)
         self.total_list = self.base_list + np.floor(self.base_list[:, None] * self.part[None, 1:]).sum(axis=1)
+
+    def set_scaling(self, pay_scaling):
+        """Pay of rank h as a multiple of the pay of rank 1 (Fix, equation 23)."""
+        self.pay_scaling = float(pay_scaling)
+        h = np.arange(1, self.part.size + 1)
+        self.pay = self.pay_scaling ** (h * (h + 1) / 2.0 - 1.0)
+
+    def fit_scaling(self, L, low=1.0, high=1.6, steps=30):
+        """With `top_pay_share` set, the pay_scaling between `low` and `high` at which the best paid 1 per cent receive
+        that part of all pay in the opening list of firms, with each firm's own pay at that scaling. The part rises
+        with pay_scaling, so halving the interval finds it."""
+        target = float(self.top_pay_share)
+        for _ in range(steps):
+            mid = 0.5 * (low + high)
+            self.set_scaling(mid)
+            level = 1.0 + self.extra_pay(L) if self.own_pay else None    # each firm's own pay at this scaling
+            if self.measure(L, level)["hierarchy_top_percent_share"] < target:
+                low = mid
+            else:
+                high = mid
+        self.set_scaling(0.5 * (low + high))
 
     # ------------------------------------------------------------------ pieces of the rule
 
@@ -371,14 +392,15 @@ class Hierarchy:
         below = np.maximum(n[firm] - at_or_above, 0.0)
         return self.gradient_slope * np.log(1.0 + below / np.maximum(people, 1e-12))
 
-    def measure(self, L):
-        """The readouts, from the list of firms as it is at the time. Pay is in multiples of the wage."""
+    def measure(self, L, level=None):
+        """The readouts, from the list of firms as it is at the time. Pay is in multiples of the wage. `level` is each
+        firm's average pay, if not the one in the list of firms."""
         n = L.n
         count = len(L)
         ranks, firm, people, pay = self.structure(n)
         # part 4: each firm's average pay is its own pay in the list of firms (the wage when no firm has its own)
         mean_multiple = np.bincount(firm, people * pay, count) / np.bincount(firm, people, count)
-        level = L.own_pay()
+        level = L.own_pay() if level is None else level
         base_pay = level / mean_multiple                   # pay of each firm's bottom rank, as a multiple of the wage
         owned = self.gradient(firm, people, pay, count, n)  # part 8
         pay = pay / mean_multiple[firm] * level[firm]      # pay of each rank as a multiple of the wage
@@ -461,6 +483,8 @@ class Hierarchy:
         # wage bill, and of the top 1 per cent's shares is identical regardless of module order.
         # A new firm pays the wage until the next year.
         L._top_shares_fn = lambda L=L: self.top_shares(L)
+        if self.top_pay_share is not None and len(L) > 0:
+            self.fit_scaling(L)
         if self.own_pay:
             L.add_component(PAY, self.name, kind="cost", values=self.extra_pay(L), wages=True)
             L._own_pay_fn = lambda L=L: 1.0 + self.extra_pay(L)

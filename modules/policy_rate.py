@@ -188,7 +188,11 @@ class PolicyRate:
 
     def __init__(self, slope=1.0, lag=5, window=10, established_at=0.3, materialize=20,
                  hiring=0.25, lowest=0.01, highest=0.14, top=100,
-                 inflation_slope=0.74, inflation_window=5, log_inflation=True, rate_window=10):
+                 inflation_slope=0.74, inflation_window=5, log_inflation=True, rate_window=10,
+                 start_established=False, start_force=0.0):
+        self.start_established = bool(start_established)  # True when counter-cyclical rate policy is already active at the start
+        self.start_force = float(start_force)             # opening strength of rate policy, from 0 to 1
+        self._seed_history = None
         self.slope = slope                    # points of the normal rate of return per point of employment growth. A plain setting with no source: the 2016 paper gives the direction and no size. The default of 1 is the simplest value and comes from no data
         self.lag = lag                        # years by which the rate follows employment growth (2016 paper, Figure 12: five)
         self.window = window                  # years over which employment growth is averaged (casp_model_2016.xlsx AW2: 10-year trailing average, lagged 5 years)
@@ -218,9 +222,26 @@ class PolicyRate:
 
     def start(self, L):
         self.customary = L.shared["nrr"]
+        self.established = bool(self.start_established or self.start_force > 0.0)
+        self.force = float(np.clip(self.start_force, 0.0, 1.0))
+        if self._seed_history:
+            emp0 = float(L.n.sum())
+            p0 = float((L.p * L.n).sum() / emp0) if emp0 > 0 else 1.0
+            self.growth = [float(x) for x in self._seed_history.get("growth", ())][-(self.lag + self.window):]
+            rel_p = [float(x) for x in self._seed_history.get("rel_prices", ())][-(self.inflation_window + 1):]
+            if rel_p and rel_p[-1] > 0:
+                # Keep the pre-start CPI trajectory scaled to opening p0; leave the last year to be appended in step 1 or include up to t-1
+                self.prices = [x * (p0 / rel_p[-1]) for x in rel_p[:-1]]
+                self.last_price = self.prices[-1] if self.prices else None
+            self.inflations = [float(x) for x in self._seed_history.get("inflations", ())][-(self.inflation_window - 1):]
+            if self.rate_window > 1 and self._seed_history.get("targets"):
+                self.targets = [float(np.clip(x, self.lowest, self.highest))
+                                for x in self._seed_history["targets"][-(self.rate_window - 1):]]
+        past = self.growth[:-self.lag] if self.lag else self.growth
+        lagged0 = float(np.mean(past)) if past else L.shared["hiring_growth"]
         index = self.power_index(L, self.customary)
-        return {"policy_rate": self.customary, "policy_rate_force": 0.0,
-                "policy_rate_employment_growth": L.shared["hiring_growth"], "policy_rate_markup": 1.0,
+        return {"policy_rate": self.customary, "policy_rate_force": self.force,
+                "policy_rate_employment_growth": lagged0, "policy_rate_markup": 1.0,
                 "policy_rate_power_index": index, "policy_rate_power_index_customary": index}
 
     def propose(self, L, rng):

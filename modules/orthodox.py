@@ -243,8 +243,20 @@ class Orthodox:
         self.ln_tfp = 0.0
         self.u_hist, self.pi_hist, self.du_hist, self.gy_hist, self.lntfp_hist = [], [], [], [], []
         self.rows = []
+        self._seed_history = None
 
     def start(self, L):
+        if self._seed_history:
+            self.u_hist = [float(x) for x in self._seed_history.get("u", ())]
+            self.pi_hist = [float(x) for x in self._seed_history.get("pi", ())]
+            self.du_hist = [float(x) for x in self._seed_history.get("du", ())]
+            self.gy_hist = [float(x) for x in self._seed_history.get("gy", ())]
+            dtfp = [float(x) for x in self._seed_history.get("dtfp", ())]
+            if dtfp:
+                # Accumulate historical log TFP so lntfp_hist ends at 0.0 right before year 1
+                cum = np.cumsum(dtfp)
+                self.lntfp_hist = [float(x - cum[-1]) for x in cum]
+                self.ln_tfp = 0.0
         return {k: NOTHING for k in KEYS}
 
     @staticmethod

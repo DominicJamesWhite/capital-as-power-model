@@ -226,14 +226,35 @@ class Stagflation:
         self.years = 0                      # how long the present period of stagflation has lasted
         self.wage_lag = 0.0                 # remaining log gap between past concerted price rises and wages
         self.employment = None              # total employment at the start of last year, for measuring contraction
+        self._seed_history = None           # set by a historical start: consumer price inflation in the years before the first
 
     def start(self, L):
         L.add_component(LEAD, self.name, market_wide=False)
         if self.wage_catch_up > 0:
             L.add_attribute(AHEAD, 0.0, 0.0, owner=self.name)
         if self.calm_risk > 0:
-            L.add_attribute(INFLATION_RISK, 1.0, -1.0, owner=self.name)
+            L.add_attribute(INFLATION_RISK, self.opening_marks(L), -1.0, owner=self.name)
+        if self._seed_history:
+            run = 0
+            for x in self._seed_history:
+                run = run + 1 if x > 0 else 0
+            self.years = run
         return {"crisis": 0.0, "inflation_push": 0.0, "deflation": 0.0}
+
+    def opening_marks(self, L):
+        """Each firm's mark of inflation risk at the start. The stated start has none (1). A historical start runs the
+        rule of the mark over the years before the first, with consumer price inflation, up to `max_rise`, standing in
+        for the concerted price rise and each firm's concert of the first year. The risk a historical start takes from
+        the data already holds this mark, so the risk of the first year is not raised again; as inflation stays calm,
+        the mark and the risk fall back."""
+        if not self._seed_history:
+            return 1.0
+        rate = self.general_risk + self.risk_rise * concert_of(L)
+        mark = np.ones(len(L))
+        for x in self._seed_history:
+            push = float(np.clip(x, 0.0, self.max_rise))
+            mark = (1.0 + (mark - 1.0) * (1.0 - self.calm_risk)) * (1.0 + rate * push)
+        return mark
 
     def propose(self, L, rng):
         x = max(L.accounts["stagflation_intensity"], L.accounts.get("conflict_spark", 0.0))   # a coalition's spark (another module)

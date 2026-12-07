@@ -172,6 +172,8 @@ class Eruptions:
         self.years_high = 0           # years in a row with resistance at or above the threshold
         self.years_left = 0           # years of full strength still to come
         self.count = 0                # eruptions so far
+        self.count_before = 0         # eruptions in the years before a historical start (replay)
+        self._seed_strain = None      # set by a historical start: gives the replayed levels of resistance before the first year
         self.risk_applied = 1.0       # the factor currently applied to the risk of the firms
 
     def readouts(self):
@@ -187,7 +189,31 @@ class Eruptions:
         return [Publish(k, float(v), self.name) for k, v in out.items()]
 
     def start(self, L):
+        if callable(self._seed_strain):
+            self.replay(self._seed_strain(), np.random.default_rng([len(L), 5501]))
         return {c.key: c.value for c in self.readouts()}
+
+    def replay(self, past, rng):
+        """Run parts 1 to 3 over the levels of resistance that the resistance module gives the years before a
+        historical start (Resistance.replay), with draws from a stream of their own. An eruption still going on at the
+        start goes on, and the count of years of strain carries over. The risk a historical start takes from the data
+        already holds the fear of such an eruption, so part 5 starts from it. `count` counts only the eruptions of the
+        run; `count_before` keeps those of the years before."""
+        for resistance in past:
+            draw = rng.random()
+            if self.level > 0.0:
+                if self.years_left > 0:
+                    self.years_left -= 1
+                else:
+                    self.level *= 1.0 - self.restore
+                    if self.level < self.least:
+                        self.level = 0.0
+            else:
+                self.years_high = self.years_high + 1 if resistance >= self.threshold else 0
+                if draw < min(1.0, self.chance * self.years_high):
+                    self.level, self.years_left, self.years_high = 1.0, self.lasts - 1, 0
+                    self.count_before += 1
+        self.risk_applied = 1.0 + self.fear_risk * self.level
 
     def propose(self, L, rng):
         resistance = float(L.accounts["resistance"])

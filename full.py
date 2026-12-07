@@ -10,8 +10,8 @@ Run from the folder that holds this file:
                               over the boundaries around sectors and countries)
         [--without name,name] modules to leave out, for a test (for example failure)
         [--start name]        the conditions of the first year (see starts.py): stated (the default),
-                              1950 or present. A start from 1950 or the present takes only its first year
-                              from US data
+                              1950 or present. A start from 1950 or the present takes only its opening
+                              state and the years before it from US data
         [--draws]             with the stated start: each seed takes the conditions of 1 year of US data,
                               picked at random from 1950 to 2025, so results can be shown for several draws
         [--basic]             run only the basic set of 10 modules in registry.py;
@@ -51,9 +51,26 @@ def describe(c):
     first = (f"Stated start with the conditions of the US in {c['drawn_from']}. Years are counted from 0."
              if c["name"] == "stated" else
              f"Start from the US data of {'1950' if c['name'] == '1950' else 'the last five years'}. "
-             "Only the first year comes from the data. The modules make every later year.")
+             "The opening state and the years before it come from the data. The modules make every later year.")
     return (f"{first} Unemployment {c['unemployment']:.1%}, growth of the working population {c['growth']:.1%}, "
             f"employees in a union {c['organised']:.1%}, firm sizes of US employer firms in {c['sizes']}.")
+
+
+def print_start_report(rows, kind):
+    """Print the opening or first-year flow rows of `starts.first_year_report`."""
+    picked = [r for r in rows if r["kind"] == kind]
+    if not picked:
+        return
+    if kind == "opening":
+        print("The opening year against the data (a run with fewer firms than the data puts more of the whole in its 100 largest):")
+    else:
+        print("The first year's flows against the data:")
+    for r in picked:
+        tag = " [set by start]" if r["set_by_start"] else ""
+        when = f" ({r['file']}, {r['when']})" if r["when"] else f" ({r['file']})"
+        m_txt = starts.format_report_value(r["model"], r["unit"])
+        d_txt = starts.format_report_value(r["data"], r["unit"])
+        print(f"  {r['label']}{tag}: model {m_txt}, data {d_txt}{when}")
 
 
 def run(count=300_000, years=119, seed=0, modules=None, every=5, quiet=False, overlap=None,
@@ -64,21 +81,11 @@ def run(count=300_000, years=119, seed=0, modules=None, every=5, quiet=False, ov
     m = Model(starts.starting_ledger(seed, count, start=c), modules, seed=seed, overlap=overlap,
               privileges=privileges)
     m.start = c
+    opening = starts.opening_snapshot(m.L, m.top) if c["name"] != "stated" else None
     if not quiet and (c["name"] != "stated" or draws):
         print(describe(c))
-        if c["name"] != "stated":
-            r0 = readouts(m.L, m.top)
-            E = m.L.earnings()
-            top = top_positions(m.L.cap(), np.arange(len(m.L)), m.top)
-            model = {"capitalist share of income": r0["capital_share"], "corporations": len(m.L),
-                     "net profit of the 100 largest against the average corporation": E[top].mean() / E.mean(),
-                     "part of all profit earned by the 100 largest": E[top].sum() / E.sum()}
-            print("The first year against the data (results, not fed in; a run with fewer firms than the data")
-            print("puts more of the whole in its 100 largest):")
-            for k, v in starts.compare(c).items():
-                key = "part of all profit earned by the 100 largest" if k.startswith("part of all") else k
-                show = (lambda x: f"{x:.1%}") if "share" in k or "part" in k else (lambda x: f"{x:,.0f}")
-                print(f"  {k}: model {show(model[key])}, data {show(v)}")
+        if opening is not None:
+            print_start_report(starts.first_year_report(c, opening), "opening")
     head = ("year    firms unemp share       dk   dk_10y  breadth depth d_risk top_emp infl  merg/hire "
             "stagfl resist roadbl sector nation interest markup other  gain by source over the period")
     if not quiet:
@@ -111,6 +118,8 @@ def run(count=300_000, years=119, seed=0, modules=None, every=5, quiet=False, ov
                   f"{A.get('stagflation_intensity', 0):>6.2f} {A.get('resistance', 0):>6.2f} {A.get('roadblocks', 0):>6.2f} "
                   f"{r['perm_sector']:>6.2f} {r['perm_nation']:>6.2f} {A.get('interest_share', 0):>8.1%} {r['markup']:>6.3f} {r['other_income_part']:>5.1%}  {parts}")
             window = {}
+    if not quiet and opening is not None and m.history:
+        print_start_report(starts.first_year_report(c, opening, m.history), "flow")
     if not quiet and m.history and m.history[-1]["transfers"]:
         last = m.history[-1]
         income = last["employment"] * last["wage"] / (1 - last["capital_share"])

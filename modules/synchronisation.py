@@ -115,10 +115,15 @@ class Synchronisation:
         self.sector_mergers, self.sector_prices = [], []
         self.country_mergers, self.country_prices = [], []
         self.amalgamation, self.unemployment, self.inflation = [], [], []
+        self._seed_history = None
 
     def start(self, L):
         L.add_attribute(SERIAL, np.arange(1, len(L) + 1, dtype=float), -1.0)   # a new firm carries -1 until it is numbered
         self.next_number = float(len(L) + 1)
+        if self._seed_history:
+            self.amalgamation = [float(x) for x in self._seed_history.get("amalgamation", ())]
+            self.unemployment = [float(x) for x in self._seed_history.get("unemployment", ())]
+            self.inflation = [float(x) for x in self._seed_history.get("inflation", ())]
         return {k: NOTHING for k in KEYS}
 
     @staticmethod
@@ -188,16 +193,20 @@ class Synchronisation:
             own = [c for c in own if c == c]
             out["sync_inverse_sectors"] = float(np.mean(own)) if own else NOTHING
             out["sync_sectors_merging"] = float((M.max(axis=0) > 0).mean())
-            # the book's measure: stagflation index against the logarithm of the amalgamation index, less its trend
-            am = np.log(np.maximum(self._smoothed(self.amalgamation)[:, 0], self.least_index))
-            years = np.arange(am.size)
-            am = am - np.polyval(np.polyfit(years, am, 1), years)
-            u, i = self._smoothed(self.unemployment)[:, 0], self._smoothed(self.inflation)[:, 0]
-            if u.std() > 1e-14 and i.std() > 1e-14:
-                stagflation = ((u - u.mean()) / u.std() + (i - i.mean()) / i.std()) / 2
-                out["sync_breadth_depth"] = _corr(stagflation, am)
             if has_countries:
                 MC, PC = self._smoothed(self.country_mergers), self._smoothed(self.country_prices)
                 out["sync_mergers_countries"] = _corr(MC[:, 0], MC[:, 1])
                 out["sync_prices_countries"] = _corr(PC[:, 0], PC[:, 1])
+        am_s = self._smoothed(self.amalgamation)
+        u_s = self._smoothed(self.unemployment)
+        i_s = self._smoothed(self.inflation)
+        if am_s is not None and u_s is not None and i_s is not None:
+            # the book's measure: stagflation index against the logarithm of the amalgamation index, less its trend
+            am = np.log(np.maximum(am_s[:, 0], self.least_index))
+            years = np.arange(am.size)
+            am = am - np.polyval(np.polyfit(years, am, 1), years)
+            u, i = u_s[:, 0], i_s[:, 0]
+            if u.std() > 1e-14 and i.std() > 1e-14:
+                stagflation = ((u - u.mean()) / u.std() + (i - i.mean()) / i.std()) / 2
+                out["sync_breadth_depth"] = _corr(stagflation, am)
         return changes + [Publish(k, v, self.name) for k, v in out.items()]

@@ -1,0 +1,8 @@
+year,top1_pay_share_pct,top1_equity_share_pct,source
+1950,5.0,,"Piketty and Saez (2003, updated), top 1 per cent share of wages and salaries; about 4.9 to 5.0 per cent in 1949 to 1951"
+1953,,76.0,"Lampman (1962), The Share of Top Wealth-Holders in National Wealth, 1922-56 (NBER): top 1 per cent of adults, corporate stock held by persons"
+2021,,50.85,"Federal Reserve Distributional Financial Accounts, FRED WFRBST01122, mean of the quarters"
+2022,,49.70,"Federal Reserve Distributional Financial Accounts, FRED WFRBST01122, mean of the quarters"
+2023,12.4,49.73,"Pay: Economic Policy Institute from Social Security Administration wage statistics. Shares: Federal Reserve Distributional Financial Accounts, FRED WFRBST01122, mean of the quarters"
+2024,,50.30,"Federal Reserve Distributional Financial Accounts, FRED WFRBST01122, mean of the quarters"
+2025,,50.45,"Federal Reserve Distributional Financial Accounts, FRED WFRBST01122, mean of the quarters"

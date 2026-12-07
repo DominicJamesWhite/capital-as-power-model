@@ -102,7 +102,8 @@ class CostCutting:
 
     def __init__(self, gap=0.651, spread=0.3, size_scale=0.18, whole_spread=True, gain=0.18,
                  cut_spend=1.0, by_saving=True, deepening=0.83, drift_as_amount=True,
-                 saving_by_cost=True, erode_only_cost=True):
+                 saving_by_cost=True, erode_only_cost=True, start_spread=False):
+        self.start_spread = bool(start_spread)   # True: draw opening within-industry cost edges from the stationary Syverson spread; False: start every firm at 1
         self.saving_by_cost = saving_by_cost     # on: a saving (step 1) is the gain times the cost of production divided by
                                                  # that cost plus the gain. Off: every firm takes the whole amount its markup
                                                  # rose out of its cost. This model's own choice, no source
@@ -151,12 +152,38 @@ class CostCutting:
                 high = x
         return self.gap * settle / (2.0 * 0.5 * (low + high))
 
+    def register(self, L):
+        if not self.start_spread or len(L) == 0:
+            self._edge0 = None
+            return
+        n = L.n
+        typical = np.median(n[n > 0]) if (n > 0).any() else 1.0
+        parts = np.where(n > 0, n / typical, 1.0)
+        shrink = parts ** -self.size_scale
+        g = self.typical_gain(shrink) if self.whole_spread else self.gain
+        sigma_stat = (g / np.sqrt(max(1.0 - (1.0 - self.spread) ** 2, 1e-12))) * shrink
+        rng0 = np.random.default_rng([len(L), 4409])
+        raw = np.exp(np.clip(rng0.normal(0.0, sigma_stat, len(L)), -1.5, 1.5))
+        k = L.sector_of.size
+        ind_n = np.maximum(np.bincount(L.ind, n, k), 1e-12)
+        ind_mean = np.bincount(L.ind, n * raw, k) / ind_n
+        edge0 = np.where(ind_mean[L.ind] > 0, raw / ind_mean[L.ind], 1.0)
+        base0 = L.priced_markup()
+        cost0 = np.clip(-base0 * (edge0 - 1.0), -0.5, 2.0)
+        self._edge0 = edge0
+        L.add_component(EDGE, self.name, values=edge0, market_wide=False)
+        L.add_component(COST, self.name, kind="cost", values=cost0)
+
     def start(self, L):
-        L.add_component(EDGE, self.name, market_wide=False)
-        L.add_component(COST, self.name, kind="cost")
+        if getattr(self, "_edge0", None) is None:
+            L.add_component(EDGE, self.name, market_wide=False)
+            L.add_component(COST, self.name, kind="cost")
+            own0 = 1.0
+        else:
+            own0 = self._edge0.copy()
         L.add_component(COST_LOSS, self.name, kind="income")
         L.add_attribute(CUT, 0.0, 0.0, adds=True, owner=self.name)
-        L.add_attribute(OWN_EDGE, 1.0, 1.0, owner=self.name)
+        L.add_attribute(OWN_EDGE, own0, 1.0, owner=self.name)
         self._prev_s = None
         self._prev_w = None
         self._seen_mt = None

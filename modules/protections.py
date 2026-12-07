@@ -191,7 +191,8 @@ class Protections:
 
     def __init__(self, premium=0.5, term=10, grant_any=0.002, grant_tied=0.10, renew=1.0,
                  bar=1.0, volume_cost=0.5, top=100, tie_by_own_share=True,
-                 keep_on_merge=True):
+                 keep_on_merge=True, start_steady=False):
+        self.start_steady = bool(start_steady)  # True: seed opening protections across 1..term at steady-state grant rates; False: start with none
         self.premium = premium        # excess of a protected firm's markup over what its markup would be without the protection, as a fraction
                                       # of that, under full enforcement (0.5 means one and a half times) (this model's own choice)
         self.term = int(term)         # years a protection lasts (no source; 10 is a neutral default)
@@ -208,14 +209,47 @@ class Protections:
     ATTRIBUTE = "protection_years"    # one plus the years of protection a firm has left; 1 means no protection
     COVERAGE = "protection_coverage"  # share of a firm's employees covered by an active protection (keep_on_merge on)
 
+    def register(self, L):
+        if not self.start_steady or len(L) == 0:
+            self._init_prot = None
+            return
+        k, ind, n = L.sector_of.size, L.ind, L.n
+        n_j = np.bincount(ind, n, k)
+        tie = n / np.maximum(n_j, 1e-300)[ind]
+        p_g = np.clip(self.grant_any + self.grant_tied * tie, 0.0, 1.0)
+        p_l = (1.0 - np.clip(self.renew * tie, 0.0, 1.0)) / max(self.term, 1)
+        p_ss = np.where(p_g + p_l > 0, p_g / (p_g + p_l), 0.0)
+        rng0 = np.random.default_rng([len(L), 7717])
+        active = rng0.random(len(L)) < p_ss
+        rem_years = np.where(active, rng0.integers(1, max(self.term, 1) + 1, size=len(L)), 0)
+        cov0 = active.astype(float)
+        self._init_prot = (1.0 + rem_years.astype(float), cov0, tie)
+        L.add_component(PREMIUM, self.name, group=HOLD_ON_BUYERS, values=1.0 + cov0 * self.premium)
+
     def start(self, L):
-        L.add_attribute(self.ATTRIBUTE, 1.0, 1.0, keeps_max=self.keep_on_merge)   # nobody holds a protection at the start
+        init = getattr(self, "_init_prot", None)
+        if init is None:
+            L.add_attribute(self.ATTRIBUTE, 1.0, 1.0, keeps_max=self.keep_on_merge)   # nobody holds a protection at the start
+            if self.keep_on_merge:
+                L.add_attribute(self.COVERAGE, 0.0, 0.0, by_employees=True, owner=self.name)
+            L.add_component(PREMIUM, self.name, group=HOLD_ON_BUYERS)
+            return {"protection_open": np.ones(L.sector_of.size), "protected_share": 0.0, "protected_top": 0.0,
+                    "protection_tie_top": 0.0, "protection_premium": 1.0, "protection_grants": 0.0,
+                    "protection_renewals": 0.0, "protection_lapses": 0.0}
+        attr0, cov0, tie = init
+        L.add_attribute(self.ATTRIBUTE, attr0, 1.0, keeps_max=self.keep_on_merge)
         if self.keep_on_merge:
-            L.add_attribute(self.COVERAGE, 0.0, 0.0, by_employees=True, owner=self.name)
-        L.add_component(PREMIUM, self.name, group=HOLD_ON_BUYERS)
-        return {"protection_open": np.ones(L.sector_of.size), "protected_share": 0.0, "protected_top": 0.0,
-                "protection_tie_top": 0.0, "protection_premium": 1.0, "protection_grants": 0.0,
-                "protection_renewals": 0.0, "protection_lapses": 0.0}
+            L.add_attribute(self.COVERAGE, cov0, 0.0, by_employees=True, owner=self.name)
+        k, ind, n = L.sector_of.size, L.ind, L.n
+        n_j = np.maximum(np.bincount(ind, n, k), 1e-12)
+        prot_ind = np.bincount(ind, n * cov0, k) / n_j
+        top = top_positions(L.cap(), np.arange(len(L)), self.top)
+        return {"protection_open": np.clip(1.0 - self.bar * prot_ind, 0.0, 1.0),
+                "protected_share": float((n * cov0).sum() / max(float(n.sum()), 1e-300)),
+                "protected_top": float(cov0[top].mean()) if top.size else 0.0,
+                "protection_tie_top": float(tie[top].mean()) if top.size else 0.0,
+                "protection_premium": 1.0 + self.premium,
+                "protection_grants": 0.0, "protection_renewals": 0.0, "protection_lapses": 0.0}
 
     def propose(self, L, rng):
         A = L.accounts

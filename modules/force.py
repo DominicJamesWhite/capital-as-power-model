@@ -232,7 +232,8 @@ class Force:
 
     def __init__(self, arms_industries=None, arms_sectors=None, lag=3.0, fade=0.15, military_part=0.10, top_part=0.67,
                  take=0.5, repress=0.15, hold=0.1, floor=0.0, top=100, smaller_orders=True, by_income=True, wage_tax=1.0,
-                 slump_force=2.2, usual_unemployment=0.05):
+                 slump_force=2.2, usual_unemployment=0.05, start_level=0.0):
+        self.start_level = start_level              # opening level of military force, from 0 to 1
         self.slump_force = slump_force              # slump demand for military force per unit of employment gap at full concert (US peacetime defence outlays 1949-2017: +0.108 of income/yr ÷ 0.05 = 2.2; 0 switches slump military orders off)
         self.usual_unemployment = usual_unemployment  # baseline unemployment rate above which an employment gap opens
         self.by_income = by_income          # the military jobs called for are what the contractors' part of the orders pays for at their prices, with the
@@ -260,6 +261,7 @@ class Force:
         self.in_law = False                 # whether the rate has been set
         self.wage_rate = 0.0                # the rate on wages: `wage_tax` times the rate on earnings when set, then moved as the debt module orders
         self.orders_part = 0.0              # the year's military orders, from all firms, as a part of all income
+        self._opening_tax_cover = 1.0
 
     def in_arms(self, L, positions):
         """Which of these firms make arms: `industries.arms_firms` by default, or `arms_industries` / `arms_sectors`."""
@@ -322,7 +324,30 @@ class Force:
         # The core records in this part of income what each firm pays in tax for military orders.
         L.add_component(TAX, self.name, kind="income", transfers=True)
         # The armed forces spend the whole tax on the orders, in the same year, with the firms that hold the orders.
-        L.add_attribute(ORDERED, 0.0, 0.0, adds=True, owner=self.name)
+        self.level = float(np.clip(self.start_level, 0.0, 1.0))
+        ordered0 = np.zeros(len(L))
+        if self.level > 0.0 and len(L):
+            mine, w, _ = self.contractors(L)
+            employed = float(L.n.sum())
+            held = float((L.n[mine] * w).sum()) if mine.size else 0.0
+            price = float((L.n[mine] * w * L.p[mine]).sum() / held) if held > 0 else float((L.n * L.p).sum() / max(employed, 1e-300))
+            income = float(L.earnings().sum()) + L.wage_bill()
+            called = (self.military_part * self.top_part * self.level * max(income, 0.0) / price
+                      if (self.by_income and price > 0) else self.military_part * self.top_part * self.level * L.shared["workforce"])
+            self.jobs = min(float(called), held)
+            orders = self.jobs * price
+            if held > 0 and orders > 0:
+                ordered0[mine] = orders * L.n[mine] * w * L.p[mine] / (L.n[mine] * w * L.p[mine]).sum()
+                alone = L.n[mine] * (1.0 - w) * L.p[mine]
+                if self.smaller_orders and 0 < self.top_part < 1 and alone.sum() > 0:
+                    rest = orders * (1.0 - self.top_part) / self.top_part
+                    ordered0[mine] += rest * alone / alone.sum()
+                    orders += rest
+            self.orders_part = float(orders / income) if income > 0 else 0.0
+        else:
+            self.jobs = 0.0
+            self.orders_part = 0.0
+        L.add_attribute(ORDERED, ordered0, 0.0, adds=True, owner=self.name)
         L.add_party(ARMED_FORCES, buys=True, orders=ORDERED)
         L._military_hires_fn = self.arriving_jobs
         return {c.key: c.value for c in self.readouts(L)}
@@ -397,7 +422,7 @@ class Force:
             self.rate *= L.accounts.get("tax_kept_earnings", 1.0)
             self.wage_rate *= L.accounts.get("tax_kept_wages", 1.0)
         if not self.in_law and orders > 0:
-            self.rate, self.in_law = float(orders / (self.wage_tax * wages + base.sum())), True
+            self.rate, self.in_law = float(self._opening_tax_cover * orders / (self.wage_tax * wages + base.sum())), True
             self.wage_rate = self.rate * self.wage_tax
         if self.in_law:
             taxed = (self.rate * base.sum(), self.wage_rate * wages)

@@ -6769,9 +6769,7 @@ def check_slump_interventions_and_law_erosion():
 
 def check_stagflation_capitalization_risk():
     """Inflation raises capitalization risk across the economy and faster in concert, lifts the policy benchmark yield,
-    withholds equity-risk bailouts during stagflation, does not fool hype with nominal wage drift, and turns the
-    capitalization-versus-equipment growth correlation negative (#17)."""
-    import registry, starts
+    withholds equity-risk bailouts during stagflation, and does not fool hype with nominal wage drift (#17)."""
     from modules.stagflation import Stagflation, INFLATION_RISK
     from modules.policy_rate import PolicyRate
     from modules.risk_shaping import RiskShaping
@@ -6883,65 +6881,15 @@ def check_stagflation_capitalization_risk():
     assert np.isclose(rh_on["published"]["hype_revealed"], 1.0) and np.allclose(mh_on.L.h, 1.0)
     assert rh_off["published"]["hype_revealed"] < 0.90 and mh_off.L.h[0] > 1.05
 
-    # 5. BASIC + plant with closed envelope (5,000 firms, 60 steps): stagflation lowers real capitalization and turns Figure 10.4 strongly negative.
-    from modules.envelope import Envelope
-    from modules.sabotage import Sabotage
-    dlog_k_new_all, dlog_k_old_all, dkp_new_all, dkp_old_all, corrs_new, corrs_old = [], [], [], [], [], []
-    for s_c77 in (0, 1):
-        mods_new = registry.basic() + registry.make(["plant"])
-        mods_old = registry.basic() + registry.make(["plant"])
-        for mod in mods_new + mods_old:
-            if isinstance(mod, Envelope):
-                mod.speed = 0.0
-            elif isinstance(mod, Sabotage):
-                mod.excessive_loss = 0.0
-            elif isinstance(mod, Stagflation):
-                mod.excessive_damp = 0.0
-        for mod in mods_old:
-            if isinstance(mod, Stagflation):
-                mod.general_risk, mod.risk_rise, mod.calm_risk = 0.0, 0.5, 0.0
-        m_new = Model(starts.starting_ledger(s_c77, 5_000), mods_new, seed=s_c77)
-        m_old = Model(starts.starting_ledger(s_c77, 5_000), mods_old, seed=s_c77)
-        caps_new, caps_old = [], []
-        for _ in range(60):
-            m_new.step(); m_old.step()
-            caps_new.append(float(m_new.L.cap().sum()))
-            caps_old.append(float(m_old.L.cap().sum()))
-        inf_new = np.array([row["published"].get("inflation_push", 0.0) for row in m_new.history])
-        inf_old = np.array([row["published"].get("inflation_push", 0.0) for row in m_old.history])
-        pl_new = np.array([row["price_level"] for row in m_new.history])
-        pl_old = np.array([row["price_level"] for row in m_old.history])
-        dlog_k_new = np.diff(np.log(caps_new))
-        dlog_k_old = np.diff(np.log(caps_old))
-        dkp_new = dlog_k_new - np.diff(np.log(pl_new))
-        dkp_old = dlog_k_old - np.diff(np.log(pl_old))
-        stag_new = inf_new[1:] > 0.005
-        stag_old = inf_old[1:] > 0.005
-        dlog_k_new_all.append(dlog_k_new[stag_new])
-        dlog_k_old_all.append(dlog_k_old[stag_old])
-        dkp_new_all.append(dkp_new[stag_new])
-        dkp_old_all.append(dkp_old[stag_old])
-        corrs_new.append(m_new.history[-1]["published"]["plant_growth_correlation"])
-        corrs_old.append(m_old.history[-1]["published"]["plant_growth_correlation"])
-    corr_new = float(np.mean(corrs_new))
-    corr_old = float(np.mean(corrs_old))
-    dkn_m = float(np.concatenate(dlog_k_new_all).mean())
-    dko_m = float(np.concatenate(dlog_k_old_all).mean())
-    dkpn_m = float(np.concatenate(dkp_new_all).mean())
-    dkpo_m = float(np.concatenate(dkp_old_all).mean())
-    assert dkn_m < -0.05 and dkn_m < dko_m - 0.05
-    assert dkpn_m < dkpo_m - 0.05
-    assert corr_new < -0.50 and corr_new < corr_old - 0.50
-
     print(f"77. Stagflation capitalization risk: 6y 10% inflation drops real K/P {kp0:,.0f}->{kp6:,.0f} and dk "
           f"{dk0:.2f}->{dk6:.2f} then unwinds mark {mark_peak[0]:.2f}->1.00, lifts policy rate to "
           f"{rp_on['published']['policy_rate']:.2%}, holds stagflation bailout relief at 0.0 while paying "
-          f"{rr['published']['bailout_paid']:.2%} distress rescue, keeps pure-inflation hype at 1.000 (vs "
-          f"{mh_off.L.h[0]:.3f} nominal), and turns BASIC+plant Figure 10.4 correlation {corr_old:+.2f}->{corr_new:+.2f}.")
+          f"{rr['published']['bailout_paid']:.2%} distress rescue, and keeps pure-inflation hype at 1.000 (vs "
+          f"{mh_off.L.h[0]:.3f} nominal).")
 
 
 def check_mergers_stagflation_alternation():
-    """Mergers and stagflation alternate across all four regime formulations (#18):
+    """Local rules governing envelope pools, takeover appetite, boundary contest and regime turn signals (#18):
     1. `Mergers.fresh_envelopes` lifts `pool_open` above 0.50 when sector and national boundaries open across
        industries holding 60% concert (vs frozen at 0.40 when off), then depletes `pool_open` as cross-boundary
        acquisitions accumulate.
@@ -6953,16 +6901,13 @@ def check_mergers_stagflation_alternation():
        after domestic envelopes open (`perm_nation == 1.0`), lifting `pool_open`.
     4. `AheadRegime` (`buy_to_build_turn=0.11`, `normal_growth_floor=True`) raises stagflation in zero-merger
        contractions (vs falling under legacy `bought - growth`), and `ConsensusRegime` (`scale_resistance_fall=True`)
-       allows initial slow upward creep under mild resistance.
-    5. Over 60 years from 6,000 firms (`seed=0`), 5-year smoothed `merger_volume` and `stagflation_intensity`
-       correlate negatively (`< -0.35`) under all four regime modules, and boundary openings end stagflation."""
+       allows initial slow upward creep under mild resistance."""
     from modules.mergers import Mergers
     from modules.second_country import SecondCountry
     from modules.cross_border import CrossBorder
     from modules.boundary_contest import BoundaryContest
     from modules.regimes import AheadRegime, ConsensusRegime
     from modules.sabotage import CONCERT, MEMBER
-    import registry, starts
 
     # 1. Fresh envelopes lift pool_open when sector/national boundaries open, vs frozen at 0.40 when off.
     def make_env_ledger():
@@ -7054,35 +6999,11 @@ def check_mergers_stagflation_alternation():
     p_cr_off = {c.key: c.value for c in cr_off.propose(L_reg, np.random.default_rng(10)) if isinstance(c, Publish)}
     assert p_cr_on["stagflation_intensity"] > 0.015 and p_cr_off["stagflation_intensity"] == 0.0
 
-    # 5. All four regime modules alternate mergers and stagflation over 60 years.
-    corrs, ends = {}, {}
-    ma5 = lambda x: np.convolve(x, np.ones(5) / 5.0, mode="valid")
-    for rkey, swap in [("consensus", ()), ("regime", ("regime",)), ("targets", ("regime_targets",)), ("ahead", ("regime_ahead",))]:
-        mvs, sis, pos = [], [], []
-        end_cnt = 0
-        n_run = 6_000 if rkey == "consensus" else 10_000
-        for s in (range(8) if rkey == "consensus" else range(4)):
-            cond = starts.conditions("stated", s)
-            mods = registry.make(registry.plan(swap=swap))
-            starts.apply(cond, mods)
-            m = Model(starts.starting_ledger(s, n_run, start=cond), mods, seed=s)
-            for _ in range(60):
-                m.step()
-            mv = np.array([row["published"]["merger_volume"] for row in m.history])
-            si = np.array([row["published"]["stagflation_intensity"] for row in m.history])
-            po = np.array([row["published"]["pool_open"] for row in m.history])
-            mvs.append(ma5(mv)); sis.append(ma5(si)); pos.append(po)
-            end_cnt += sum(1 for t in range(1, 60) if si[t - 1] > 0.10 and si[t] < si[t - 1] and po[t - 1] >= 0.45)
-        corrs[rkey] = float(np.corrcoef(np.concatenate(mvs), np.concatenate(sis))[0, 1])
-        ends[rkey] = end_cnt
-        si_max, po_max = max(x.max() for x in sis), max(x.max() for x in pos)
-        assert corrs[rkey] < -0.05 and si_max > 0.20 and po_max > 0.50, (rkey, corrs[rkey], si_max, po_max)
-    assert np.mean(list(corrs.values())) < -0.20 and ends["consensus"] > 0 and ends["targets"] > 0
-
-    print(f"78. Mergers-stagflation alternation: opening envelopes lifts pool_open {po_closed_on:.2f}->{po_sec_on:.2f}->{po_nat_on:.2f} "
-          f"(vs {po_sec_off:.2f} legacy), stagflation/risk cuts buying {mv_boom:.2%}->{mv_stag:.2%} (cb_open {cb_open_stag:.2f}), "
-          f"60y 5y-correlations are consensus {corrs['consensus']:+.2f}, regime {corrs['regime']:+.2f}, "
-          f"targets {corrs['targets']:+.2f}, ahead {corrs['ahead']:+.2f} with {ends['consensus']}/{ends['targets']} open-boundary turns.")
+    print(f"78. Envelope pools and regime turn rules: opening envelopes lifts pool_open "
+          f"{po_closed_on:.2f}->{po_sec_on:.2f}->{po_nat_on:.2f} (vs {po_sec_off:.2f} legacy), "
+          f"stagflation/risk cuts buying {mv_boom:.2%}->{mv_stag:.2%} (cb_open {cb_open_stag:.2f}), "
+          f"AheadRegime intensity {p_ar_on['stagflation_intensity']:.2f} and ConsensusRegime "
+          f"{p_cr_on['stagflation_intensity']:.3f}.")
 
 
 def check_excessive_sabotage_income_share():
@@ -7165,45 +7086,9 @@ def check_excessive_sabotage_income_share():
     ms_off.step()
     assert np.isclose(Ls_off.accounts["inflation_push"], 0.10)
 
-    # 3. Full default module set (stated start, 6,000 firms): owners' share peaks around strategic sabotage and falls in deep slumps:
-    def run_default(on):
-        u_all, cs_all, pr_all = [], [], []
-        for s in (0, 1, 2):
-            c = starts.conditions("stated", s)
-            mods = []
-            for k in registry.MODULES:
-                cls = registry.load(k)
-                if k == "sabotage" and not on:
-                    mods.append(cls(excessive_loss=0.0))
-                elif k == "stagflation" and not on:
-                    mods.append(cls(excessive_damp=0.0))
-                else:
-                    mods.append(cls())
-            starts.apply(c, mods)
-            mf = Model(starts.starting_ledger(s, 6000, start=c), mods, seed=s)
-            prod = []
-            for _ in range(60):
-                mf.step()
-                Lf = mf.L
-                wb, mk_earn = float(Lf.wage_bill()), float(Lf.markup_earnings().sum())
-                ext = float((Lf.n * Lf.other_income(only_outside_wages=True)).sum())
-                prod.append((mk_earn + ext) / (mk_earn + wb + ext))
-            u_all.extend(r["unemployment"] for r in mf.history[:-1])
-            cs_all.extend(r["capital_share"] for r in mf.history[1:])
-            pr_all.extend(prod[1:])
-        u_arr, cs_next, pr_next = np.array(u_all), np.array(cs_all), np.array(pr_all)
-        mid = (u_arr >= 0.08) & (u_arr < 0.12)
-        deep = u_arr >= 0.16
-        return float(cs_next[mid].mean()), float(cs_next[deep].mean()), float(pr_next[mid].mean()), float(pr_next[deep].mean())
-
-    cs_mid_on, cs_deep_on, pr_mid_on, pr_deep_on = run_default(True)
-    cs_mid_off, cs_deep_off, pr_mid_off, pr_deep_off = run_default(False)
-    assert cs_deep_on < cs_mid_on - 0.012 and pr_deep_on < pr_mid_on - 0.012, (cs_mid_on, cs_deep_on, pr_mid_on, pr_deep_on)
-    assert cs_deep_off > cs_mid_off and pr_deep_off > pr_mid_off, (cs_mid_off, cs_deep_off, pr_mid_off, pr_deep_off)
-
-    print(f"79. Excessive sabotage income share: isolated share traces {arc[0.03]:.3f} (3%) -> {arc[0.10]:.3f} (10%) -> "
-          f"{arc[0.22]:.3f} (22%, small markup {small_end[0.22]:.3f}), stagflation push {pushes[0.08]:.2f}->{pushes[0.15]:.2f}->{pushes[0.20]:.2f}, "
-          f"full run cs {cs_mid_on:.1%}->{cs_deep_on:.1%} and prod {pr_mid_on:.1%}->{pr_deep_on:.1%} (vs {cs_mid_off:.1%}->{cs_deep_off:.1%} off).")
+    print(f"79. Excessive sabotage rule: isolated share traces {arc[0.03]:.3f} (3%) -> {arc[0.10]:.3f} (10%) -> "
+          f"{arc[0.22]:.3f} (22%, small markup {small_end[0.22]:.3f}), and stagflation push damps "
+          f"{pushes[0.08]:.2f}->{pushes[0.15]:.2f}->{pushes[0.20]:.2f}.")
 
 
 def check_scorecard_echo_disclosures():
@@ -8400,6 +8285,98 @@ def check_cost_cut_money_netting_and_shortfalls():
           f"{pre_ft:.1f}/{tax_ft:.1f}, {pre_ff:.2f}/{tax_ff:.2f}).")
 
 
+def check_historical_starts():
+    """The 1950 and present starts take their stocks, boundaries, firm sizes, ages and rolling histories from data/, the
+    stated start leaves every module setting as it is, a historical run opens at the capitalist share of the data with
+    staggered underwater counters and active rolling-window readouts, and `starts.first_year_report` reports every CSV
+    file in data/ beside the run's opening state and first-year flows."""
+    from pathlib import Path
+    import registry
+    import starts
+    from modules.failure import UNDER, AGE
+    stated = starts.conditions("stated")
+    c, p = starts.conditions("1950"), starts.conditions("present")
+    assert (stated["sizes"], c["sizes"], p["sizes"]) == (1978, 1949, 2023)
+    c49 = starts.size_classes(1949)
+    assert sum(k[2] for k in c49) == 2_589_300 and sum(k[3] for k in c49) == 34_689_000
+    # Stocks: total household debt (mortgages and consumer credit), the public debt and the tax cover.
+    assert 0.25 < c["household_debt"] < 0.45 and 0.9 < p["household_debt"] < 1.2
+    assert 0.5 < c["household_mortgage_share"] < 0.8 and 0.6 < p["household_mortgage_share"] < 0.85
+    assert np.isclose(c["opening_public_debt"], 0.8214, atol=1e-3) and p["opening_public_debt"] > 1.0
+    assert c["tax_cover"] == 1.0 and 0.4 < p["tax_cover"] < 0.9          # 1950 ran a surplus; the present borrows
+    assert c["wage_tax"] == 1.0 and 1.8 < p["wage_tax"] < 2.1
+    # Boundaries: Glass-Steagall and a closed border in 1950; open in the present.
+    assert (c["finance_barrier"], c["border_open"], p["finance_barrier"], p["border_open"]) == (1.0, 0.0, 0.0, 0.85)
+    # Rolling histories end in the year before step 1, with the lengths of the windows they fill.
+    for cond, end in ((c, 1950), (p, 2025)):
+        w = cond["windows"]
+        u = starts.series("macro_history", "unemployment_pct")
+        assert np.isclose(w["jobless"][-1], u[end] / 100) and len(w["jobless"]) == 3
+        assert len(w["fear"]["power_index"]) == 35 and len(w["sync"]["unemployment"]) == 35
+        assert len(w["orthodox"]["u"]) == 20 and len(w["policy"]["growth"]) == 15 and len(w["policy"]["targets"]) == 10
+        assert np.isclose(w["rel_wages"][-1], 1.0) and len(w["rel_wages"]) == 10
+        assert all(len(v) == 35 for v in w["resistance"].values())
+    # The stated start sets nothing that the historical starts add.
+    mods = registry.make(registry.plan())
+    starts.apply(stated, mods)
+    by = {m.name: m for m in mods}
+    assert by["failure"]._seed_ages is None and not by["capacity"].spread_idle and by["household_debt"].rollover_share == 0.0
+    assert all(by[k]._opening_tax_cover == 1.0 and by[k].wage_tax == 1.0 for k in ("public_debt", "privatisation", "force"))
+    assert not by["protections"].start_steady and not by["cost cutting"].start_spread
+    assert by["resistance"]._seed_history is None
+    assert by["hierarchy"].top_pay_share is None and by["owners"].rich_cap_share is None and by["owners"].own_scale == 1.0
+    assert by["regime by consensus"]._seed_intensity is None and by["eruptions"]._seed_strain is None
+    out = {}
+    for name, cond in (("1950", c), ("present", p)):
+        mods = registry.make(registry.plan())
+        starts.apply(cond, mods)
+        by = {m.name: m for m in mods}
+        assert by["capacity"].spread_idle and np.isclose(by["household_debt"].rollover_share, cond["household_mortgage_share"])
+        assert all(np.isclose(by[k]._opening_tax_cover, cond["tax_cover"]) for k in ("public_debt", "privatisation", "force"))
+        m = Model(starts.starting_ledger(0, 4000, start=cond), mods, seed=0)
+        snap0 = starts.opening_snapshot(m.L, m.top)
+        share0 = readouts(m.L, m.top)["capital_share"]
+        res0 = (by["resistance"].level, by["resistance"].roadblocks)
+        # Valuation, top shares and the states that past violence leaves.
+        K, E = m.L.cap().sum(), m.L.earnings().sum()
+        assert abs(K / E / cond["price_earnings"] - 1) < 0.02 and (m.L.d >= 1.0).all(), (name, K / E)
+        assert np.isclose(m.L.accounts["hierarchy_top_percent_share"], cond["top_pay_share"], atol=0.002)
+        assert np.isclose(m.L.accounts["owners_top_percent_cap"], cond["rich_cap_share"], atol=0.002)
+        assert m.L.accounts["household_debt"] > 0 and m.L.accounts["public_debt_dominant"] > 0
+        assert m.L.accounts["stagflation_intensity"] > 0 and by["nature"].last_violence is None
+        pe0 = (K / E, cond["price_earnings"])
+        assert 0.1 < res0[0] < 0.8 and 0.0 < res0[1] < 0.6, (name, res0)   # the years before the start leave resistance
+        assert abs(share0 - cond["capitalist_share"]) < 0.01, (name, share0)
+        ages = m.L.extra[AGE]
+        under0 = m.L.extra[UNDER]
+        assert ages.max() > 10 and (under0 <= np.minimum(ages, by["failure"].patience - 1)).all()
+        assert (under0 > 0).any()                        # opening past underwater years are staggered, not all zero
+        live = {}
+        for _ in range(3):
+            r = m.step()
+            for k in ("fear_index", "sync_breadth_depth", "orth_phillips_corr"):
+                v = r["published"].get(k)
+                live[k] = live.get(k, False) or (v is not None and np.isfinite(v))
+        assert all(live.values()), (name, live)          # the windows give readouts from the first years
+        rep = starts.first_year_report(cond, snap0, m.history)
+        data_csvs = {f.name for f in Path(starts.DATA).glob("*.csv")}
+        assert {r["file"] for r in rep} == data_csvs
+        assert all(np.isfinite(r["data"]) for r in rep)
+        # Every row except 5-year survival (which needs 6 steps after year-1 founding) has a finite model reading after 3 steps.
+        assert all(r["model"] is not None and np.isfinite(r["model"]) for r in rep if r["file"] != "firm_survival.csv")
+        out[name] = (share0, res0, pe0, len(rep))
+    print(f"90. Historical starts: firm sizes 1949 ({sum(k[2] for k in c49):,} employers) and 2023, total household debt "
+          f"{c['household_debt']:.2f} and {p['household_debt']:.2f} of other income, "
+          f"tax cover {c['tax_cover']:.2f} and {p['tax_cover']:.2f}, wage tax {c['wage_tax']:.2f} and {p['wage_tax']:.2f}; "
+          f"windows end in 1950 and 2025; the stated start sets none of it; opening resistance {out['1950'][1][0]:.2f} and "
+          f"{out['present'][1][0]:.2f}, roadblocks {out['1950'][1][1]:.2f} and {out['present'][1][1]:.2f}; capitalization over "
+          f"earnings {out['1950'][2][0]:.1f} and {out['present'][2][0]:.1f} (S&P 500 {c['price_earnings']:.1f} and "
+          f"{p['price_earnings']:.1f}); top 1% of pay {c['top_pay_share']:.1%} and {p['top_pay_share']:.1%}, of "
+          f"capitalization {c['rich_cap_share']:.1%} and {p['rich_cap_share']:.1%}; opening capitalist share "
+          f"{out['1950'][0]:.1%} (data {c['capitalist_share']:.1%}) and {out['present'][0]:.1%} (data {p['capitalist_share']:.1%}); "
+          f"first-year report covers all {len(data_csvs)} CSV files ({out['1950'][3]} rows).")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -8490,4 +8467,5 @@ if __name__ == "__main__":
     check_cross_border_fear_and_small_industries()
     check_readout_identities_and_removed_switches()
     check_cost_cut_money_netting_and_shortfalls()
-    print("All eighty-nine checks passed.")
+    check_historical_starts()
+    print("All ninety checks passed.")

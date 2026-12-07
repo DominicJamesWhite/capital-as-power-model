@@ -238,7 +238,8 @@ class HouseholdDebt:
     def __init__(self, start_reach=0.10, extend=0.20, memory=10, cover=0.5, repay=0.10,
                  rate_multiple=2.0, ceiling=0.15, lender_weight=5.0, placate=2.0,
                  layoff_risk=1.0, start_principal=0.0, top=100, finance_holds=True, include_transfers=True,
-                 underwrite_limit=True):
+                 underwrite_limit=True, rollover_share=0.0):
+        self.rollover_share = float(rollover_share)  # share of maturing household debt rolled over in normal employment (such as home mortgages, Federal Reserve Z.1)
         self.finance_holds = finance_holds    # firms in finance industries lend to households and hold the debt; interest goes to each by what it holds (Federal Reserve, Financial Accounts, tables L.218 and L.222)
         self.include_transfers = include_transfers   # True: kept wages in part 2 remove net taxes and transfers (`wage_earners_net`) alongside household interest (Di Muzio and Robbins 2016; Nitzan and Bichler 2002); False: household interest only
         self.underwrite_limit = underwrite_limit     # True: lenders cap new borrowing ex ante at the wage-service limit and measure placation on net performing credit; False: legacy post-borrowing default and gross placation
@@ -259,6 +260,7 @@ class HouseholdDebt:
         self._opening_deposits = 0.0          # opening deposits from household loans held by banks at the start
         self.pledged = 0.0                    # part of the wage bill paid as interest in the previous year
         self.kept = []                        # the wage that households keep, measured against prices, in recent years
+        self._seed_kept = None
 
     def start(self, L):
         k = L.sector_of.size
@@ -266,10 +268,26 @@ class HouseholdDebt:
         self.principal = (self.start_principal * L.shared["wage"] * L.n.sum() if not L.pays_own()
                           else self.start_principal * L.wage_bill())
         self._opening_deposits = float(self.principal) if self.finance_holds else 0.0
+        self.pledged = float(L.shared["nrr"] * self.rate_multiple * self.start_principal) if self.start_principal > 0 else 0.0
+        if self._seed_kept:
+            emp0 = float(L.n.sum())
+            p0 = float((L.p * L.n).sum() / emp0) if emp0 > 0 else 1.0
+            base_k = float(L.shared["wage"]) * max(1.0 - self.pledged, 0.0) / max(p0, 1e-300)
+            self.kept = [float(r) * base_k for r in self._seed_kept[-(self.memory - 1):]]
+        else:
+            self.kept = []
         out = {key: 0.0 for key in self.supplies}
         out["household_debt_reach"] = self.reach
         out["household_debt_principal"] = self.principal
+        out["household_debt_pledged"] = self.pledged
         out["opening_household_deposits"] = self._opening_deposits
+        nrr0 = float(L.shared.get("nrr", 0.0))
+        wf0 = float(L.shared.get("workforce", 0.0))
+        u0 = float(L.accounts.get("unemployment", (1.0 - float(L.n.sum()) / wf0) if wf0 > 0 else 0.0))
+        risk0 = 1.0 + self.layoff_risk * max(u0, 0.0)
+        interest0 = self.principal * nrr0 * self.rate_multiple
+        if self.principal > 0 and nrr0 > 0:
+            out["household_debt"] = interest0 / (risk0 * nrr0)
         if self.finance_holds:
             # The firms in finance industries lend to households. A bought firm's loans pass to its buyer.
             self.finance = finance_industries(L)
@@ -280,6 +298,19 @@ class HouseholdDebt:
             L.add_attribute(LOST, np.zeros(len(L)), 0.0, adds=True, owner=self.name)
             L.add_debt("household debt", HOLDS, self.name, owed="household_debt_principal", lent="household_debt_lent",
                        repaid="household_debt_repaid", written_off="household_debt_defaulted")
+            if held.sum() > 0 and len(L) > 0:
+                dominant = top_positions(L.cap(), np.arange(len(L)), self.top)
+                out["household_debt_dominant"] = float(held[dominant].sum() / held.sum())
+        elif interest0 > 0 and len(L) > 0:
+            dominant = top_positions(L.cap(), np.arange(len(L)), self.top)
+            base_firm = np.maximum(L.earnings(), 0.0)
+            base = np.bincount(L.ind, base_firm, k)
+            n_ind = np.bincount(L.ind, L.n, k)
+            held_ind = np.where(n_ind > 0, np.bincount(L.ind[dominant], L.n[dominant], k) / np.maximum(n_ind, 1e-30), 0.0)
+            w_ind = 1.0 + (self.lender_weight - 1.0) * held_ind
+            denom = float((base * w_ind).sum())
+            if denom > 0:
+                out["household_debt_dominant"] = float((base_firm[dominant] * w_ind[L.ind[dominant]]).sum() / denom)
         return out
 
     def lenders(self, L):
@@ -334,8 +365,10 @@ class HouseholdDebt:
         # cap new loans ex ante at the remaining room under the debt-service limit (Bichler and Nitzan 2006), so
         # write-offs occur only when existing debt becomes unserviceable.
         limit = self.ceiling * wages / rate if rate > 0 else np.inf
-        desired = self.cover * self.reach * shortfall * wages
         repaid = self.principal * self.repay
+        roll_factor = float(np.clip(1.0 - max(float(A.get("unemployment", 0.0)) - 0.05, 0.0) / 0.10, 0.0, 1.0))
+        rolled = self.rollover_share * roll_factor * repaid if self.rollover_share > 0.0 else 0.0
+        desired = rolled + self.cover * self.reach * shortfall * wages
         money_on = bool(A.get("money_stocks_on", 0.0))
         if self.underwrite_limit:
             repaid_pre = min(repaid, max(0.5 * wages + float(A.get("wage_earners_money", 0.0)), 0.0)) if money_on else repaid

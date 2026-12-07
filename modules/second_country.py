@@ -134,7 +134,8 @@ class SecondCountry:
     def __init__(self, sectors=2, top=5, base_rate=0.15, risk_cut=0.99, counterforce=1.0,
                  from_mergers=3.0, fade=0.08, threshold=0.5, speed=0.2, close_margin=0.3,
                  start_permeability=0.0, takeover=0.05, labour_shift=0.0, home=None, premium=ACQUISITION_PREMIUM,
-                 max_targets=200):
+                 max_targets=200, start_conglomerate=0.0):
+        self.start_conglomerate = start_conglomerate  # opening permeability between industries inside the second country
         self.sectors = sectors              # how many sectors (the last ones) form the second country
         self.top = top                      # the second country's dominant capital: "the five largest corporate groups" (Israel book)
         self.from_mergers = from_mergers    # rise in the second country's roadblocks per unit of its own merger volume
@@ -150,7 +151,7 @@ class SecondCountry:
         # the second country's own merger settings: employees a buyer seeks each year, fall in risk after a merger, effect of roadblocks
         self.local = Mergers(base_rate=base_rate, risk_cut=risk_cut, counterforce=counterforce, premium=premium,
                              max_targets=max_targets)
-        self.conglomerate = 0.0             # openness of the boundary between industries inside the second country
+        self.conglomerate = float(self.start_conglomerate)  # openness of the boundary between industries inside the second country
         self.roadblocks = 0.0               # the second country's own roadblocks to mergers
         self.bought_in = self.bought_out = 0.0   # employees acquired across the border so far, inward and outward
         self.planned = None                 # the purchases of last year that count in the module's own numbers, kept until the core's record is read
@@ -170,7 +171,7 @@ class SecondCountry:
         in_sec = second[L.ind]
         total = float(L.n.sum())
         out.update(second_country_held=np.zeros(second.size), second_country_labour=self.labour_shift * second,
-                   border_open=self.permeability, second_conglomerate=0.0, second_roadblocks=0.0,
+                   border_open=self.permeability, second_conglomerate=self.conglomerate, second_roadblocks=0.0,
                    second_pool_open=1.0, second_merger_volume=0.0, bought_inward=0.0, bought_outward=0.0,
                    second_money_inward=0.0, second_money_outward=0.0,
                    dk_home=0.0, dk_second=0.0, dk_both=0.0,

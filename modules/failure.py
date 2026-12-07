@@ -577,12 +577,23 @@ class Failure:
         self.last_roll = None
         self.last_adv = None
         self._opening_deposits = 0.0
+        self._seed_ages = None
 
     def register(self, L):
         L.add_attribute(DEBT, 0.0, 0.0, adds=True, owner=self.name)
         L.add_attribute(INTEREST, 0.0, 0.0, adds=True, owner=self.name)
-        L.add_attribute(UNDER, 0.0, 0.0, owner=self.name)
-        L.add_attribute(AGE, 0.0, 0.0, owner=self.name)
+        ages0 = self._seed_ages(L) if callable(self._seed_ages) else 0.0
+        under0 = 0.0
+        if callable(self._seed_ages) and len(L) > 0:
+            # A historical start has a past: a firm that owes more than it is worth has done so for some years before
+            # the first. Each count starts at a random number of past years, no more than the firm's age, so that such
+            # firms do not all reach `patience` in the same year. A count only counts while the firm owes more than it
+            # is worth, so a sound firm loses it. The years in which owners' returns fell short are not given a past:
+            # the first years of a run move returns too much to say which firms were already falling short.
+            draw = np.random.default_rng([len(L), 4421])
+            under0 = np.minimum(draw.integers(0, max(self.patience, 1), len(L)), np.asarray(ages0, float)).astype(float)
+        L.add_attribute(UNDER, under0, 0.0, owner=self.name)
+        L.add_attribute(AGE, ages0, 0.0, owner=self.name)
         L.add_attribute(BELOW, 0.0, 0.0, owner=self.name)
         L.add_attribute(WORTH_BEFORE, 0.0, 0.0, adds=True, owner=self.name)
         L.add_attribute(SHORT_YEARS, 0.0, 0.0, owner=self.name)
@@ -1130,6 +1141,10 @@ class Failure:
         borrowed, lent_short, rate = self.last_new
         worth = self.worth(L, K)
         under = np.where(debt > worth, L.extra[UNDER] + 1.0, 0.0)   # the firm owes more than it is worth, this year too
+        if first:
+            # The first year starts from an opening state in which no firm has had a year of losses yet, so it does not
+            # clear the past years a historical start gives each firm (zero in the stated start, where this changes nothing).
+            under = np.where(debt > worth, under, L.extra[UNDER])
         refused = (under >= self.patience) & (n > 0)
         # The return to owners on what each firm was worth a year before, and the firms owners give up.
         R, whole, seen = self.owners_return(L, K)

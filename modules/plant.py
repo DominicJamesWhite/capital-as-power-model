@@ -167,8 +167,14 @@ class Plant:
         self.current = self.cost = None   # the total at current cost and the total at cost
         self.before = None                # last year's employees by industry, price level, capitalization and total
         self.ratios, self.growth_cap, self.growth_record, self.buy_build = [], [], [], []
+        self._seed_history = None
 
     def start(self, L):
+        if self._seed_history:
+            self.ratios = [float(x) for x in self._seed_history.get("ratios", ())]
+            self.growth_cap = [float(x) for x in self._seed_history.get("growth_cap", ())]
+            self.growth_record = [float(x) for x in self._seed_history.get("growth_record", ())]
+            self.buy_build = [float(x) for x in self._seed_history.get("buy_build", ())]
         return {k: NOTHING for k in KEYS}
 
     def propose(self, L, rng):

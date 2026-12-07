@@ -202,6 +202,7 @@ class Labour:
         self.top = top
         self.org = None                       # organised part of employees, one number per industry
         self.wages = []                       # the real wage of recent years
+        self._seed_wages = None
 
     # ------------------------------------------------------------------ pieces of the rule
 
@@ -237,12 +238,22 @@ class Labour:
     # ------------------------------------------------------------------ start and yearly step
 
     def start(self, L):
-        L.add_attribute(PREMIUM, 1.0, 1.0)
         self.org = np.full(L.sector_of.size, float(self.start_level))              # part 1
         gross = self.real_wage(L)
-        self.wages = [gross * L.kept_wage_share() if self.include_transfers else gross]
+        w0 = gross * L.kept_wage_share() if self.include_transfers else gross
+        self.wages = [float(r) * w0 for r in self._seed_wages[-self.memory:]] if self._seed_wages else [w0]
         n, held = self.held(L)
-        return self.readouts(n, held, 0.0, 0.0, gross)
+        grievance = militancy = 0.0
+        premium = 1.0
+        if self._seed_wages:
+            # A historical start has strikes going on already, and the risk it takes from the data already holds
+            # them. The strike premium starts at the level the years before give, so the first year adds no jump.
+            grievance = float(np.clip((1 - w0 / max(self.wages)) / self.full_grievance, 0.0, 1.0))
+            jobless = 1.0 - float(L.n.sum()) / float(L.shared["workforce"])
+            militancy = grievance * (1 - float(np.clip(jobless / self.discipline_at, 0.0, 1.0)))
+            premium = (1 + self.strike_risk * self.org * militancy)[L.ind]
+        L.add_attribute(PREMIUM, premium, 1.0)
+        return self.readouts(n, held, grievance, militancy, gross)
 
     def propose(self, L, rng):
         A = L.accounts

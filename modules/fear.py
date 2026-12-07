@@ -167,6 +167,7 @@ class Fear:
         self.at_ceiling = 0
         self._disc0 = 0.10
         self._m0 = 0.20
+        self._seed_history = None
 
     def _capture_anchor(self, L):
         if len(L):
@@ -194,8 +195,29 @@ class Fear:
         self.index, self.price, self.earnings = [], [], []
         self.at_ceiling = 0
         self._capture_anchor(L)
+        if self._seed_history:
+            ref = self.mean_level(L)
+            # Scale historical Power Index (mean 100 in Bichler and Nitzan 2016) to the model's structural reference mean
+            self.index = [max(float(x) / 100.0 * ref, 1e-6) for x in self._seed_history.get("power_index", ())]
+            w = concert_of(L)
+            emp0 = max(float((L.n * w).sum()), 1e-300)
+            p0 = max(float((L.cap() * w).sum()) / emp0, 1e-6)
+            e0 = max(float((L.earnings() * w).sum()) / emp0, 1e-6)
+            sp = [max(float(x), 1e-6) for x in self._seed_history.get("sp500_price", ())]
+            ep = [max(float(x), 1e-6) for x in self._seed_history.get("sp500_eps", ())]
+            if sp and ep:
+                self.price = [x * (p0 / sp[-1]) for x in sp[-(self.window + 1):]]
+                self.earnings = [x * (e0 / ep[-1]) for x in ep[-(self.window + 1):]]
         out = {k: NOTHING for k in KEYS}
         out.update(power_distance=0.0, power_fear=0.0, power_years_at_ceiling=0.0)
+        if self.index:
+            cur_idx = self.index[-1]
+            mean_val = self.mean_level(L)
+            sigma = max(float(self.normal_variation), 1e-12)
+            dist = float(np.log(max(cur_idx, 1e-300) / mean_val) / sigma)
+            fear0 = float(np.clip(1.0 - mean_val / max(cur_idx, 1e-300), 0.0, 1.0) * self.link) if not self.by_ceiling else float(np.clip((dist - self.calm) / max(self.ceiling - self.calm, 1e-12), 0.0, 1.0) * self.link)
+            out.update(power_index=cur_idx, power_index_100=100.0 * cur_idx / mean_val,
+                       power_distance=dist, power_gap=self.ceiling - dist, power_fear=fear0)
         return out
 
     def propose(self, L, rng):
