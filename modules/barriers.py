@@ -169,8 +169,8 @@ ID = "barrier_firm_number"     # a number for each firm that lets the module see
 
 class Barriers:
     name = "barriers"
-    reads = ("pressure", "roadblocks", "resistance", "stagflation_intensity")
-    optional_reads = ("stagflation_intensity",)
+    reads = ("pressure", "roadblocks", "resistance", "stagflation_intensity", "antitrust_decree_firm")
+    optional_reads = ("stagflation_intensity", "antitrust_decree_firm")
     supplies = ("line_barrier", "barrier_bargain", "barrier_level", "barrier_highest", "barrier_lowest", "barrier_sectors_selling",
                 "barrier_outside_part", "barrier_sales")
     figures = {                   # what the workbench calls each published number: label, unit, note
@@ -304,12 +304,15 @@ class Barriers:
         out_part = np.array([self.outside[k].sum() if k in self.outside else 0.0 for k in numbers[top]])
 
         # Part 4: forced sales, under the barrier in force at the start of the year.
+        decree_id = int(A.get("antitrust_decree_firm", -1))
+        at_nums = L.extra.get("antitrust_firm_number")
+        under_decree = (np.asarray(at_nums, dtype=np.int64) == decree_id) if (decree_id >= 0 and at_nums is not None) else None
         in_force = self.barrier
         factor = np.ones(count)
         new_n, new_ind, new_from = [], [], []
         smallest = L.n.mean() if count else 0.0                                  # a sold holding below the size of an average firm stays where it is
         for pos, number, s in zip(top, numbers[top], sec_top):
-            if in_force[s] <= self.sell_above or number not in self.outside:
+            if (under_decree is not None and under_decree[pos]) or in_force[s] <= self.sell_above or number not in self.outside:
                 continue
             parts = self.outside[number]
             sold_total = 0.0

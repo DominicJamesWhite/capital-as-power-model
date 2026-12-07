@@ -11,7 +11,7 @@ The file has four parts:
 1. the words used throughout, which modules run, the starting position and what happens in one year
 2. modules 1 to 10, which together make up the basic set described below
 3. the rules that all modules share: how a markup is recorded, how a price is worked out, and how payments such as taxes are recorded
-4. modules 11 to 42
+4. modules 11 to 47
 
 Every section on a module has the same seven headings: what it is about, what the theory says, what the module does each year, its settings, what it reads from other modules and what it gives them, what it changes in the default run, and what is known to be wrong or untested.
 
@@ -221,7 +221,8 @@ The share of income is set without favouring any firm by its rank (rule 4 of `no
 | Part of household debt that is home mortgages, `rollover_share` | 0.60 | 0.66 | `starting_balances.csv` (Federal Reserve Z.1 tables L.218 and L.222) |
 | Part of the first year's government spending covered by its taxes | 1 | 0.61 | `kept_and_borrowed.csv` (BEA) |
 | Rate on wages against the rate on earnings, `wage_tax` | 1 | 1.97 | `federal_tax_rates.csv` (BEA) |
-| The law of redistribution, module 44's `strength` | 0.94 | 0 | `federal_tax_rates.csv` (BEA) |
+| The law of redistribution, module 44's `strength` | 0.924 (`0.2772 ÷ 0.30`) | 0 | `federal_tax_rates.csv` (BEA non-payroll excess) and `redistribution.csv` (Piketty, Saez and Zucman) |
+| Antitrust statute and executive stance, module 47's `strength` and `captured` | 0.90, active (`stance` 1) | 0.85, captured (`stance` 0.12) | `antitrust.csv` (US DOJ Antitrust Division Workload Statistics) |
 | Normal rate of return | 2.4 per cent | 3.4 per cent | `macro_history.csv` (10-year Treasury yield; Shiller; FRED) |
 
 Household debt is all the debt of households: home mortgages, consumer credit and other loans (Federal Reserve Z.1, series `LA154104005`). This is the debt that *Capital as Power* capitalizes as a claim on wage earners (chapter 9, "Human beings"; Bichler and Nitzan 2006), and the measure used by Hager (2016, chapter 5) and Di Muzio and Robbins (2016). Mortgages are rolled over while unemployment is normal; consumer credit is repaid.
@@ -540,7 +541,7 @@ With the Census sizes, firms that employ 72 to 74 per cent of employees belong t
 - **What a body does to hiring.** Members give up hiring for their price rises (step 6, `volume_cost`). A rise from 0.10 to 0.30 costs them about 9 per cent of their employees. Cole and Ohanian's model puts employment in cartelised industries at 0.91 to 0.96 of the competitive level. Members otherwise hire as fast as small firms and the working population, as the book says: "letting employment expand in tandem with the business sector as a whole" (chapter 15, "Running with the pack"). In US data the firms of 10,000 or more employees grew from 25.0 to 29.5 per cent of employment from 1978 to 2022, partly by buying firms (Business Dynamics Statistics).
 - **Bodies do not stop new firms.** The book: capitalism is subject to "the inability of business enterprise to control the overall number of independent capitalists on the scene" (chapter 15, "Running with the pack"). Of 79 caught international cartels with a known end, 7 ended because firms outside them grew (Levenstein and Suslow 2011, Table 2). So the founding of new firms is not cut where a body holds an industry (module 3, `entry_by_bodies`). Bodies still bar small firms' extra hiring in the part of an industry they hold (step 5).
 
-So the evidence supports the joining rule and the rule for members' hiring, and they are kept. The share of employees in bodies is that of the National Recovery Administration, and the US had laws against cartels throughout 1978 to 2023. The model has no such law (#82). With the law, fewer firms would belong.
+So the evidence supports the joining rule and the rule for members' hiring, and they are kept. Without antitrust enforcement (`--without antitrust`), the share of employees in bodies is that of the 1934 National Industrial Recovery Act codes (`0.61` to `0.76`). When the antitrust module (module 47) polices multi-firm price-fixing bodies under Sherman Act §1, expected treble-damage fines make large multi-firm associations unprofitable and pare price-fixing bodies back to tight oligopolies, while any body caught in a year pays treble damages to the government and loses its hold on markups for that year (`antitrust_cartel_broken`).
 
 What bodies do in the default run, seeds 0 and 1, unemployment over the last 20 years:
 
@@ -596,7 +597,7 @@ It keeps two marks on each firm in the list of firms: `member of its industry's 
 
 It owns the part of each firm's markup that the code calls the base. "How modules share a quantity" explains what that means.
 
-It also reads, from other modules, `second_country_held` and `foreign_held` (both add to the part held), `policy_rate_markup` (moves the normal markup), `protection_open` and `nature_open` (bar small firms' extra hiring), `labour_strength_by_industry` (takes the place of popular resistance in step 1), `second_country_labour` (raises the 5 per cent level), `currency_markup` (adds to every markup) and `eruption_frees_markups` (weakens step 3). With step 7 on, it also reads two marks on each firm in the list of firms: `owned_abroad`, from the cross-border ownership module, and `second_country_group`, from the second country module. With the sales module on, a firm may have received less than it priced for. The sabotage module works on the markup that firms price for, so it puts the part not received back before it measures an industry's markup.
+It also reads, from other modules, `second_country_held` and `foreign_held` (both add to the part held), `policy_rate_markup` (moves the normal markup), `protection_open` and `nature_open` (bar small firms' extra hiring), `labour_strength_by_industry` (takes the place of popular resistance in step 1), `second_country_labour` (raises the 5 per cent level), `currency_markup` (adds to every markup), `eruption_frees_markups` (weakens step 3), and `antitrust_cartel_enforcement` and `antitrust_cartel_broken` from the antitrust module (module 47, which trims expected cartel gains in `join` and `bodies_formed` and suspends the hold of prosecuted bodies for the year). With step 7 on, it also reads two marks on each firm in the list of firms: `owned_abroad`, from the cross-border ownership module, and `second_country_group`, from the second country module. With the sales module on, a firm may have received less than it priced for. The sabotage module works on the markup that firms price for, so it puts the part not received back before it measures an industry's markup.
 
 ### What it changes in the default run
 
@@ -883,18 +884,21 @@ The run report prints the ratio of employees bought to employees hired. It takes
 | `fresh_envelopes` | on | Whether opening a sector or national boundary brings in outside industries whose firms have not yet been absorbed across that boundary and draws targets directly from unconcerted weight (on), or counts domestic bodies in outside industries as already holding cross-boundary combinations (off) | Chapter 15, "Three transformations" and "Breaking the envelope" |
 | `worth_multiple` | 2.5 | Unconcerted employees counted as exhausted across a newly opened boundary for each employee bought across it | Chapter 15 ("Three transformations": targets "worth owning") and Census firm-size skew (`data/firm_sizes.csv`), where medium and large unconcerted firms hold roughly two fifths of unconcerted employment |
 | `max_targets` | 200 | The most firms one buyer can take in a year | No source |
+| `strict_share` | 0.08 | Combined horizontal industry share above which antitrust enforcement begins challenging mergers at full enforcement | 1968 US Department of Justice Merger Guidelines (~8 per cent combined share in concentrated markets; Clayton Act §7) |
+| `lax_share` | 0.35 | Combined horizontal industry share threshold when antitrust enforcement is minimal | Post-1982 US merger enforcement threshold against mergers to duopoly or monopoly |
 
 ### What it reads from other modules and what it gives them
 
-It reads `roadblocks` from the resistance module and the openness of the two boundaries, which module 9 sets.
+It reads `roadblocks` from the resistance module and the openness of the two boundaries, which module 9 or module 14 sets.
 
 It publishes:
 
 - `merger_volume`, read by module 7 and the resistance module
-- `pool_open`, the free part of dominant capital's reach, read by module 9
+- `pool_open`, the free part of dominant capital's reach, read by module 9 and module 14
 - `firms_bought`, which firms were bought in the year and by whom, read by the barriers module (module 25). It has two rows: the buyers, then the firms they bought, as positions in the list of firms at the start of the year. The core removes from it any purchase whose buyer or target closes in the year, because it does not make that purchase.
+- `mergers_blocked` and `mergers_blocked_volume`, the number of attempted acquisitions blocked or abandoned under antitrust merger enforcement in the year and their target employees as a part of all employees (`0` when the antitrust module is off)
 
-It also reads, from other modules, `merger_hype`, `merger_appetite`, `line_barrier` and `eruption_stops_buying`, and each buyer's record of the employees it seeks by buying in place of jobs it held back for unsold goods (sales module, step 7; `bought_not_built` when that module's `held_by_firm` is off). That part is added to the 15 per cent of its own employees that a buyer seeks each year. It is zero when the sales module is off or the buyer sold all its goods.
+It also reads, from other modules, `merger_hype`, `merger_appetite`, `line_barrier`, `eruption_stops_buying`, `antitrust_enforcement` and `antitrust_decree_firm` (module 47: challenges concentrating horizontal and cross-industry acquisitions and holds any firm under a pending breakup decree out of mergers in the year of its split), and each buyer's record of the employees it seeks by buying in place of jobs it held back for unsold goods (sales module, step 7; `bought_not_built` when that module's `held_by_firm` is off). That part is added to the 15 per cent of its own employees that a buyer seeks each year. It is zero when the sales module is off or the buyer sold all its goods.
 
 ### What it changes in the default run
 
@@ -4256,6 +4260,7 @@ It reads:
 - `pressure` from module 9 (`envelope`), or from module 14 (`boundary_contest`) when that runs instead
 - `boundary_push` from module 14, in place of `pressure`
 - `firms_bought` from the merger module, the record of who bought whom. With no merger module nothing is bought, and no firm has outside holdings.
+- `antitrust_decree_firm` from the antitrust module (module 47, optional), so a firm splitting into peer companies under an antitrust breakup decree in that year is not also subjected to a forced cross-line sale in the same year
 
 It publishes eight numbers.
 
@@ -5798,13 +5803,15 @@ It reads:
 - the openness of the first country's national boundary, which module 9 sets. Module 9 sets the boundaries between industries, sectors and countries.
 - `merger_hype` from the hype module, taken as 1 when that module is off, and `eruption_stops_buying` from the eruptions module, taken as 0 when that module is off
 - `cross_border_on`, `cross_border_inward` and `cross_border_outward` from the cross-border ownership module. When that module is on, it takes over the purchases of step 8.
+- `antitrust_enforcement` and `antitrust_decree_firm` from the antitrust module (module 47), applied to the first country's domestic mergers (`self.home`) and holding any firm under a pending breakup decree out of cross-border acquisitions in the year of its split
 - each firm's employees, industry and capitalization
 
-It publishes 22 numbers.
+It publishes 24 numbers.
 
 | Name in the code | What it is | Who reads it |
 |---|---|---|
 | `merger_volume` | The employees bought in the year in both countries and across the border, as a part of all employees | The modules that read it from the merger module |
+| `mergers_blocked`, `mergers_blocked_volume` | Acquisition attempts blocked or abandoned under antitrust merger enforcement in the first country, and their target employees as a part of all employees | Nobody |
 | `second_money_inward`, `second_money_outward` | What the hundred paid for firms of the second country in the year, and what the five paid for firms of the first, as the core books it | The currencies module, when the cross-border ownership module is off |
 | `pool_open` | The part of their reach that the hundred do not yet hold | The same |
 | `firms_bought` | Which firms were bought in the year, in either country or across the border, and by whom | The barriers module (module 25) |
@@ -6825,9 +6832,9 @@ Name in the model: `redistribution`
 
 Popular resistance wins a law that taxes firms' earnings and pays what it collects to wage earners. Owners press to weaken the law. The law stays in force after resistance fades, until owners have weakened it.
 
-For example, with the law at half strength, firms pay 13 per cent of their earnings under it, and the government pays all of it to wage earners in the same year.
+For example, with the law at half strength, firms pay 15 per cent of their earnings under it, and the government pays all of it to wage earners in the same year.
 
-The rule for the law is kept in its own file, `modules/laws.py`, so that other modules can use it for other laws. Each law publishes its strength as a number other modules can read.
+The rule for the law and its political forces is kept in `modules/laws.py` (`Law` and `law_forces`), so that other modules can use it for other contested statutes such as antitrust law (module 47). Each law publishes its strength as a number other modules can read.
 
 ### What the theory says
 
@@ -6835,17 +6842,20 @@ The rule for the law is kept in its own file, `modules/laws.py`, so that other m
 - Chapter 12, "The direction of industry". California mandated cleaner cars, and the owners of the automobile and oil companies "invested in an orchestrated attempt to defeat the California bill. When the regulation was finally overturned, every specimen of the EV1 was recalled and literally shredded." A law stays until owners have it overturned.
 - Chapter 4, "The culturalists: from criticism to postism": "Since the 1970s, the public autonomy of the welfare state, limited as it was to begin with, has been significantly diminished." Chapter 17, "Postscript, January 2009": dominant capital "had imposed its own private 'regulation' while undermining public institutions of welfare and government".
 - Chapter 13, "Government capitalized": "it is hard to think of a single aspect of modern government that does not bear on the distribution of income in general and of capitalist income in particular".
-- Sandy Brian Hager, *Public Debt, Inequality, and Power* (2016), chapter 4, "Fiscal Conflict". Social spending cuts "will be difficult to enact", and "Cuts to social programs ... are likely to encounter resistance". Austerity is "an ideal fiscal strategy for powerful interests", because spending cuts "relieve some of the pressures for tax hikes, which would fall more heavily on the incomes of the dominant owners of the public debt".
+- Sandy Brian Hager, *Public Debt, Inequality, and Power* (2016), chapter 4, "Fiscal Conflict", and chapter 3: business and top-1 per cent owners pressed for the post-1979 rollback of progressive taxation ("the increasingly regressive nature of transfer payments since 1979"), while cuts to broad-based social programmes encounter constituency resistance (`shield` in `Law`).
+- Jacob S. Hacker and Paul Pierson, *Winner-Take-All Politics* (2010), David Vogel, *Fluctuating Fortunes: The Political Power of Business in America* (1989), and Matilde Bombardini and Francesco Trebbi (2009, 2012): sustained legislative rollback came from organised corporate lobbying through industry associations and trade bodies (`in_concert` and `members_part`), heightened business mobilisation during the 1970s stagflation crisis (`stagflation_intensity`), cross-border capital mobility and exit pressure (`border_open` and `cb_foreign_share`; Dani Rodrik 1997; Duane Swank 2002), and the erosion of union organisation (`labour_organisation`), which served as the primary institutional vehicle translating popular discontent into legislative enactment and defence (Walter Korpi 1983; Evelyne Huber and John D. Stephens 2001; Bruce Western and Jake Rosenfeld 2011).
 
-The book gives no rule and no figure. The figures come from US data.
+The book gives no rule and no figure. The figures come from two independent US primary sources:
 
-- **How fast a law moves.** The top rate of the federal income tax is one law whose strength US data give year by year: the part of the highest incomes that the law takes (Internal Revenue Service, Statistics of Income, Historical Table 23; `data/federal_tax_rates.csv`, 1929 to 2017). Across the 77 peacetime intervals from 1930 to 2017 (leaving out the Second World War, the Korean War and the 1968–1969 Vietnam surcharge), the average yearly gain in the top individual rate as a share of what was not yet law was 0.017 (0.022 across all 93 peacetime years from 1914 to 2018; in the five Great Depression years 1931 to 1936 alone it reached 0.225). Dividing 0.017 by typical peacetime resistance of about 0.35 gives `win = 0.05` at full resistance. From 1963 to 1988 the top rate fell from 91 to 28 per cent, by 0.046 of itself a year, and in `data/federal_tax_rates.csv` the excess of the corporate rate over the wage rate fell from 24.4 points in 1950 to 9.9 points in 1970 (0.045 a year) and below 0 by 1978. Dividing 0.046 by typical peacetime `in_concert × (1 − resistance)` (`0.7 × 0.6 ≈ 0.42`) gives `erode = 0.11` at full concert and zero resistance.
-- **How large the tax is.** In the 1950s federal taxes on corporate income took 40.9 per cent of corporate profits before tax. Federal personal taxes and contributions for social insurance took 17.4 per cent of the compensation of employees (Bureau of Economic Analysis, national accounts). So owners' earnings paid 0.236 more than wages. The top rate of the income tax then averaged 0.905. Reading 0.236 as the law at a strength of 0.905 gives 0.26 at full strength. By decade the excess was 0.24 in the 1940s, 0.15 in the 1960s and 0.02 in the 1970s. From the 1980s it was below 0: wages paid the higher rate.
+- **How fast a law moves.** Across the 77 peacetime intervals from 1930 to 2017 in `data/federal_tax_rates.csv` (Internal Revenue Service, Statistics of Income, Historical Table 23, leaving out the Second World War, the Korean War and the 1968–1969 Vietnam surcharge), the average yearly gain in the top individual rate as a share of what was not yet law was 0.017 (0.225 a year in 1931 to 1936). Dividing 0.017 by typical peacetime legislative push of about 0.35 gives `win = 0.05`. From 1963 to 1988 the top rate fell from 91 to 28 per cent (0.046 of itself a year), while in `data/redistribution.csv` top-1 per cent net cash redistribution fell from 0.295 in the 1950s to 0.120 in 1988 (0.030 a year over 30 years) and in `data/federal_tax_rates.csv` the non-payroll excess of corporate over wage taxes fell from 27.72 points in 1950 to 10.24 points in 1974 (0.041 a year) and below 0 by 1982. Dividing 0.046 by typical peacetime `owners_power × (1 − popular_defend)` (`~0.42`) gives `erode = 0.11`.
+- **How large redistribution is (`full_rate = 0.30`).** Two non-statutory benchmarks agree on 0.30 at full peacetime strength:
+  1. In Piketty, Saez and Zucman's Distributional National Accounts (`data/redistribution.csv`, 1913 to 2019, *Quarterly Journal of Economics*, 2018, 2022 update, tables TB1, TC1, TC1b, TG2 and TG2b), taxes paid less cash transfers received by the richest 1 per cent took 0.295 of top-1 per cent pre-tax income across the 1950s (0.317 in 1950; 0.336 at the 1943 wartime peak), falling to 0.120 in 1988 and 0.148 in 2015 to 2019. Over the 1950s, the top 1 per cent paid 27.2 points more of pre-tax income in non-payroll taxes than the bottom 90 per cent (28.4 points in 1950).
+  2. In the Bureau of Economic Analysis national accounts (`data/federal_tax_rates.csv`, series A678RC, A053RC, A074RC, FRSI and A033RC), leaving out federal social-insurance payroll taxes (`FRSI`), which fund retirement and social-insurance benefits paid back to wage earners (modelled separately in module 45), federal corporate income taxes took 40.9 per cent of corporate profits in the 1950s against 13.3 per cent of employee compensation in federal personal taxes — a non-payroll excess of 0.276 (0.2772 in 1950). Divided by the 1950s top statutory rate of 0.905, that excess gives `0.276 ÷ 0.905 = 0.305` at full strength. By 2013 to 2017 the non-payroll excess fell to −0.0132.
 
 ### What the module does each year
 
-1. **Resistance wins.** Last year's popular resistance wins `win` times its own level of what is not yet law.
-2. **Owners take away.** Owners take away `erode` times last year's concerted share (`in_concert`, from how far firms act together through industry bodies and concentrated industry shares; Bombardini and Trebbi 2009) times the part of resistance that is gone (one minus resistance) of what is law. When resistance falls to nothing, the law loses only what owners take away.
+1. **Popular legislative push wins (`law_forces`).** With `by_concert` on, popular pressure to enact the law (`redistribution_popular_push`) weights raw `resistance` by organised labour's institutional backing relative to the postwar union peak of 0.30 (`0.25 + 0.75 × min(labour_organisation ÷ 0.30, 1)` when the labour module is active), winning `win` times that push of what is not yet law.
+2. **Owners press to roll the law back.** Owners' rollback pressure (`redistribution_owners_press`) combines domestic corporate lobbying and industry-body concert (`0.6 × in_concert + 0.4 × members_part`), cross-border capital exit (`0.35 × (0.6 × border_open + 0.4 × min(cb_foreign_share ÷ 0.25, 1))`), and business political mobilisation during stagflation (`0.25 × stagflation_intensity`). Popular defence against repeal relies even more heavily on union organisation (`0.10 + 0.90 × min(labour_organisation ÷ 0.30, 1)` times `resistance`). Owners take away `erode × owners_press × (1 − popular_defend)` of what is law (`shield = 0` for a direct tax on capital).
 3. **The tax.** Firms pay `full_rate` times the strength of the law of their earnings. Wages pay nothing to this tax. A firm with no earnings pays nothing.
 4. **Wage earners are paid.** The government pays wage earners all that the tax asks, in the same year. So the law leaves the government's one account as it was. What a firm that closes in the year does not pay, the core has owners lend, as for every tax.
 
@@ -6853,31 +6863,33 @@ Wage earners spend all they receive (module 11), and owners spend only a part of
 
 Neither step 1 nor step 2 can take the strength above 1 or below 0 while `win` and `erode` are at most 1, so nothing holds it there.
 
-**An example.** Last year resistance was 0.3 and concerted share 0.7, and the law stood at 0.5. Resistance wins 0.05 × 0.3 × 0.5 = 0.0075. Owners take away 0.11 × 0.7 × 0.7 × 0.5, about 0.027. The law now stands at about 0.481, and firms pay 0.26 × 0.481, about 12.5 per cent, of their earnings under it.
+**An example.** Last year popular legislative push was 0.30, popular defence was 0.24, owners' pressure was 0.60, and the law stood at 0.50. Popular push wins `0.05 × 0.30 × 0.50 = 0.0075`. Owners take away `0.11 × 0.60 × (1 − 0.24) × 0.50 = 0.0251`. The law falls to `0.482`, and firms pay `0.30 × 0.482 = 14.5` per cent of their earnings under it.
 
 ### Settings
 
 | Name in the code | Default | What it means | Where the figure comes from |
 |---|---|---|---|
-| `full_rate` | 0.26 | The part of firms' earnings taken at full strength. 0 switches the module off. | United States federal accounts of the 1950s: taxes on corporate profits less taxes on compensation, 0.236, over the top rate of the income tax, 0.905 |
-| `win` | 0.05 | The part of what is not yet law that resistance wins in a year, at full resistance | Peacetime yearly gains in the top rate of the US federal income tax, 1930 to 2017 (`data/federal_tax_rates.csv`, leaving out wars), 0.017 a year, divided by typical peacetime resistance of about 0.35 (0.225 a year in 1931 to 1936 alone) |
-| `erode` | 0.11 | The part of what is law that owners take away in a year, at full concert and no resistance left | Fall of the top US individual rate from 91 to 28 per cent over 1963 to 1988, 0.046 a year as a part (matching the 0.045 yearly fall of the corporate-over-wage excess over 1950 to 1970), divided by typical peacetime `in_concert × (1 − resistance)` (`~0.42`) |
-| `by_concert` | on | Owners weaken the law by `in_concert` (industry bodies and share); off, use `cohesion` (stagflationary price collusion) | Bombardini and Trebbi (2009) and *Capital as Power* chapter 12 (orchestrated repeal of California's EV1 mandate); `cohesion` already multiplies by `1 − resistance` and shrinks in low-unemployment booms when the 1964 and 1986 tax cuts passed |
-| `strength` | 0 | The strength of the law in the first year. The 1950 start sets it to 0.94 and the present start to 0 | The stated start has no resistance, so no law. A historical start divides how much more of corporate profits than of the compensation of employees the federal government took in tax by `full_rate`: 0.244 ÷ 0.26 in 1950. In 2013 to 2017 wages paid 13.6 points more than profits, so there is no such law (`data/federal_tax_rates.csv`) |
+| `full_rate` | 0.30 | The part of firms' earnings taken at full strength. 0 switches the module off. | 1950s Piketty, Saez and Zucman Distributional National Accounts top-1% taxes less cash transfers (`0.295` in `data/redistribution.csv`) and 1950s BEA non-payroll corporate-over-wage tax gap over the 0.905 top statutory share (`0.276 ÷ 0.905 = 0.305` in `data/federal_tax_rates.csv`) |
+| `win` | 0.05 | The part of what is not yet law that popular legislative pressure wins in a year, at full push | Peacetime yearly gains in the top rate of the US federal income tax, 1930 to 2017 (`data/federal_tax_rates.csv`, leaving out wars), 0.017 a year, divided by typical peacetime push of about 0.35 (0.225 a year in 1931 to 1936 alone) |
+| `erode` | 0.11 | The part of what is law that owners take away in a year, at full owners' pressure and no popular defence left | Fall of the top US individual rate from 91 to 28 per cent over 1963 to 1988 (0.046 a year), matching the 0.041 yearly fall of the non-payroll corporate-over-wage excess over 1950 to 1974 and the 1950s-to-1988 fall in PSZ top-1% net cash redistribution, divided by typical peacetime `owners_press × (1 − popular_defend)` (`~0.42`) |
+| `by_concert` | on | Use `law_forces` (corporate lobbying and bodies, cross-border exit, stagflation mobilisation and union-backed resistance); off, use legacy `cohesion` and raw `resistance` | Bombardini and Trebbi (2009, 2012), Vogel (1989), Rodrik (1997), Korpi (1983), Western and Rosenfeld (2011), and *Capital as Power* chapter 12 |
+| `strength` | 0 | The strength of the law in the first year. The 1950 start sets it to 0.924 (`0.2772 ÷ 0.30`) and the present start to 0 | The stated start opens with no statute. A historical start divides the non-payroll excess of federal corporate profits tax over federal personal tax on employee compensation by `full_rate`: `0.2772 ÷ 0.30 = 0.924` in 1950, and `0` in 2013 to 2017 (`−0.0132` in `data/federal_tax_rates.csv`) |
 
 ### What it reads from other modules and what it gives them
 
-It reads `resistance` from the resistance module (module 8) and `in_concert` from the sabotage module (module 1; or `cohesion` from modules 7 and 15 when `by_concert` is off).
+It reads `resistance` from module 8, `in_concert` and `members_part` from module 1, `labour_organisation` from module 27, `border_open` from module 35, `cb_foreign_share` from module 36, and `stagflation_intensity` from module 15 (or `cohesion` when `by_concert` is off). Every input beyond `resistance` is optional and defaults cleanly when its module is off.
 
 It records two transfers: from firms to the government, and from the government to wage earners, of the same amount.
 
-It publishes three numbers. No module reads them.
+It publishes five numbers. No module reads them.
 
 | Name in the code | What it is |
 |---|---|
 | `redistribution_law` | The strength of the law, from 0 to 1 |
 | `redistribution_rate` | The part of firms' earnings that the law takes |
 | `redistribution_paid` | What the law pays wage earners, as a part of all income |
+| `redistribution_owners_press` | Combined corporate lobbying, cross-border exit and stagflation mobilisation pressing to erode the law, from 0 to 1 |
+| `redistribution_popular_push` | Popular resistance backed by union organisation pressing to enact the law, from 0 to 1 |
 
 ### What it changes in the default run
 
@@ -6909,7 +6921,7 @@ Its own figures, averaged over the last 20 years and the six seeds: strength of 
 - **The size of the tax is rough.** Personal taxes fall on owners' dividends and interest as well as on wages, so the excess of the 1950s is too small. The corporate tax is not the only tax owners pay.
 - **The law cannot fall below 0.** From the 1980s wages paid the higher rate in US data. In the model the debt module has owners cut the rates on earnings in other taxes faster than on wages, which covers part of that.
 - **Two readings of the law give different starts.** A start sets the law from the rate it takes, the excess of the tax on profits over the tax on wages. Read as the top rate of the income tax, the law would start at 0.84 in 1950 and at 0.37 for the present. The two readings agree for the 1950s and part from the 1970s on, when the top rate stayed high and the excess fell below 0.
-- **Start from 1950.** The 1950 start keeps the stated markup, so the law begins at 0.94 on a lower initial capitalist share, then erodes to 0.20–0.35 by year 60 (`u20` 6.4 to 8.5 per cent across seeds 0 to 3).
+- **Start from 1950.** In 30,000-firm runs from the 1950 start (seeds 0 to 2), the law opens at `0.924` (`rate = 0.277`), rolls back to `0.64–0.65` (`rate = 0.19`) by year 10, `0.49–0.53` (`rate = 0.15–0.16`) by year 20, and `0.36–0.43` (`rate = 0.11–0.13`, `rlaw20` averaging `0.39` to `0.45`) by year 60 as union organisation declines and industry concert and stagflation press against it — matching the historical fall in top-1 per cent net cash redistribution from `0.317` in 1950 to `0.214` in 1970 and `0.120–0.148` in 1988 to 2019 in `data/redistribution.csv`.
 - **What is missing.** The tax is on firms' earnings, not on owners' other income. The law pays all wage earners alike. Pay to people out of work, pensions and health care are separate programmes, and only the first is in the model (module 11).
 
 - **It ends the slump that remains in the run with every module on.** With every module on, from 30,000 firms, unemployment over the last 20 of 60 years is 3.3 to 4.0 per cent over six seeds, against 3.4 to 4.1 without the module. With public hiring in the privatisation module switched off (`build` 0), it is 4.0 and 4.3 per cent (seeds 0 and 1), against 9.2 and 10.6. The worst year is 5.2 per cent, against 16.3 and 17.0. The cause of the slump is still there: firms pay for equipment only for new jobs. But wage earners now spend what owners would have kept, so goods do not go unsold. In seed 0, unsold goods over years 50 to 60 are 0.3 per cent of what firms priced, against 18.4 per cent without the module. From 300,000 firms, unemployment over the last 20 years is 4.2 and 4.0 per cent, against 5.8 and 5.3.
@@ -7054,3 +7066,90 @@ Leaving it out gives the same run in every year and every seed. It is a readout.
 - **Deflation uses a single firm price index.** All expenditure components, including public payroll, are deflated by the employee-weighted price level of firms rather than separate consumption, investment and government deflators.
 - **No net exports ($NX = 0$).** The second-country and cross-border modules track cross-border ownership and profit rather than shipments of goods across borders.
 - **Trailing filters replace full-sample filters.** Official statistical offices often smooth potential output and NAIRU with two-sided filters such as Hodrick-Prescott that look into future years; here every figure uses only past and current years of the run.
+
+---
+
+## 47. Antitrust law and the breakup of large firms
+
+Name in the model: `antitrust`
+
+### What it is about
+
+Without this module, mergers face only temporary `roadblocks` that decay by 8 per cent a year, no antitrust statute stays on the books after popular resistance subsides, firms form open price-fixing associations across two thirds of the economy as if the 1934 National Industrial Recovery Act codes were permanently legal, and no monopolist is ever broken up.
+
+This module adds a contested antitrust statute (`Law`), discrete executive shifts in agency enforcement, Sherman Act §1 policing and treble-damage fines on multi-firm price-fixing cartels, Clayton Act §7 blocking of concentrating mergers, and rare Sherman Act §2 court-ordered breakups of dominant non-bank monopolists into peer firms.
+
+### What the theory says
+
+- *Capital as Power* (2009), chapter 12 ("predatory pricing, formal and informal collusion"), chapter 13 (corporations and government agencies as parts of one mode of power), chapter 15 ("Three transformations", regulatory roadblocks and thresholds generated by amalgamation) and chapter 16 ("to rein in the leading corporations").
+- Bichler and Nitzan, "Regimes of Differential Accumulation" (2001), conclusion: "In many sectors global amalgamation is approaching 'antitrust thresholds' as they are now called, and in some of them ... it has already triggered regulatory intervention."
+- US Department of Justice, Antitrust Division, *Workload Statistics*, FY 1970 to FY 2024 (`data/antitrust.csv`): when control of the executive agencies shifted in 1981 while the Sherman and Clayton Acts stayed on the books, Sherman §2 monopoly investigations dropped in one step from 65 in fiscal 1980 to 8 in fiscal 1981 (`8 ÷ 65 = 0.123`), district-court merger challenges per Hart-Scott-Rodino notification fell seven-fold from 1.21 per cent in 1980 to 0.17 per cent by 1989 (`0.43` to `0.71` per cent in 2020 to 2024), and Sherman §1 restraint-of-trade investigations fell from 267 a year in the 1970s to 93 by 1989 while criminal per-se cartel prosecution continued.
+- Richard A. Posner, "A Statistical Study of Antitrust Enforcement" (*Journal of Law and Economics*, 1970), and Robert W. Crandall, "The Failure of Structural Remedies in Sherman Act Monopolization Cases" (*Oregon Law Review*, 2001): blocking and deterring mergers and cartels are the routine effects of enforcement, whereas court-ordered breakups of monopolists (such as Standard Oil and American Tobacco in 1911, Alcoa and Paramount after 1945, and AT&T in 1982–1984) are rare landmark events numbering roughly five or six across a century.
+- George J. Stigler, "A Theory of Oligopoly" (*Journal of Political Economy*, 1964), Peter G. Bryant and E. Woodrow Eckard, "Price Fixing: The Probability of Getting Caught" (*Review of Economics and Statistics*, 1991: 0.13 to 0.17 annual detection chance), Margaret C. Levenstein and Valerie Y. Suslow (*Journal of Economic Literature*, 2006), Harold L. Cole and Lee E. Ohanian (*Journal of Political Economy*, 2004), Ari Hyytinen, Frode Steen and Otto Toivanen (*AEJ: Microeconomics*, 2018), and John M. Connor and Robert H. Lande (*Cardozo Law Review*, 2012) on cartel coordination links, detection probabilities, overcharges and Clayton Act §4 treble damages.
+
+### What the module does each year
+
+1. **The statute (`antitrust_law`).** Popular legislative pressure (`law_forces` in `modules/laws.py`, without cross-border exit because domestic antitrust binds every seller in the domestic market), reinforced by public reaction against merger waves (`roadblock_push × roadblocks`), wins an antitrust statute (`win = 0.08`) that stays on the books and erodes only slowly (`erode = 0.02`) under concerted business pressure.
+2. **Executive control and one-step enforcement shifts (`antitrust_stance`, `antitrust_enforcement`, `antitrust_cartel_enforcement`).** Once a statute exists (`antitrust_law ≥ 0.05`), executive enforcement shifts sharply in one step when one side's political lead crosses `shift_margin` (0.20): when `owners_power − popular_defend > 0.20`, merger and monopoly enforcement drops from `1.0` to `captured_stance` (0.12) and cartel enforcement drops to `captured_cartel_stance` (0.35); enforcement jumps back to `1.0` in one step when `antitrust_push − owners_power > 0.20`.
+3. **Policing cartels and price-fixing bodies (Sherman Act §1).** Coordination among $m$ co-conspirators in an industry body (`m ≥ 2` in module 1; unilateral pricing by a single firm has 0 links) exposes $m(m - 1) / 2$ bilateral links, giving an annual detection probability of $1 - (1 - \text{leak\_rate} \times e_{\text{cartel}})^{m(m-1)/2}$ (`0.167` for a 4-firm cartel at full enforcement). In module 1 (`join` and `bodies_formed`), expected Clayton §4 treble-damage fines (`fine_multiple = 3.0`) shrink open NIRA-style multi-firm industry bodies down to tight oligopolies. Each year here, active multi-firm bodies face stochastic prosecution at that detection probability: caught members pay treble their price-fixing overcharge in fines to the government (`Transfer`), and the busted cartel's hold on markups is suspended for the year (`antitrust_cartel_broken`).
+4. **Blocking anticompetitive mergers (Clayton Act §7).** Modules 4 and 35 read `antitrust_enforcement` and challenge horizontal acquisitions whose combined industry share crosses the enforcement threshold (moving from `strict_share = 0.08` at full enforcement to `lax_share = 0.35` when enforcement is minimal) as well as large cross-industry acquisitions under high Celler-Kefauver enforcement, publishing `mergers_blocked` and `mergers_blocked_volume`.
+5. **Rare court-ordered breakups of monopolists (Sherman Act §2).** When `antitrust_enforcement ≥ breakup_above` (0.45) and a non-bank firm (`~industries.finance_industries`) in the first country holds at least `breakup_share` (0.60, Judge Learned Hand's *Alcoa* benchmark) of its industry with at least `breakup_parts` (4) viable firm-sizes of employees, a structural breakup decree is entered with scale-invariant annual national probability up to `breakup_rate` (0.05 a year). The decree (`antitrust_decree_firm`) holds the monopolist out of mergers and cross-line sales in the next year and splits it into `breakup_parts` equal peer firms in its industry via a pro-rata share spin-off (`Found` with `parent` and `Exchange` at zero acquisition premium), dividing employees, equipment, working money and corporate debt evenly.
+
+**An example.** With the statute at `0.90` and active executive stance (`1.0`), `antitrust_enforcement` is `0.90`. A 12-firm industry trade body shrinks to a 4-firm tight oligopoly (`detection chance ≈ 0.15`), horizontal mergers above an ~11 per cent combined share face challenge, and a non-bank firm holding 75 per cent of its industry faces roughly a `0.05 × 0.90 × 0.69 = 3.1` per cent yearly chance of a breakup decree splitting it into four equal peers the following year. If owners' political pressure later beats popular defence by more than `0.20`, executive stance drops in one step to `0.12` (`antitrust_enforcement = 0.11`) while the `0.90` statute remains on the books.
+
+### Settings
+
+| Name in the code | Default | What it means | Where the figure comes from |
+|---|---|---|---|
+| `win` | 0.08 | Yearly share of remaining antitrust statute won at full popular antitrust push | Enactment of the Sherman Act (1890), Clayton and FTC Acts (1914) and Celler-Kefauver Act (1950) across reform waves; functional pace is this model's own choice |
+| `erode` | 0.02 | Yearly erosion of written antitrust statute at full owners' pressure and zero defence | Persistence of written US antitrust statutes on the books alongside slow judicial narrowing; this model's own choice |
+| `strength` | 0.0 | Opening strength of the antitrust statute (`0.90` in 1950, `0.85` in the present start) | `starts.py` (`0` in the stated start) |
+| `roadblock_push` | 0.5 | Weight on merger `roadblocks` alongside `law_forces` in winning the statute | Chapter 15 ("Three transformations"); weight is this model's own choice |
+| `captured` | off | Opening executive agency capture state (`off` in 1950, `on` in the present start) | `data/antitrust.csv` (post-1981 enforcement regime in `starts.py`) |
+| `captured_stance` | 0.12 | Executive enforcement multiplier on mergers and monopolies when captured | US DOJ Sherman §2 monopoly investigations: 8 in FY 1981 against 65 in FY 1980 (`8 ÷ 65 = 0.123`; `data/antitrust.csv`) |
+| `captured_cartel_stance` | 0.35 | Executive enforcement multiplier on multi-firm price-fixing bodies when captured | US DOJ Sherman §1 investigations: 93 in FY 1989 against 267/yr in FY 1970–1979 (`0.35`; `data/antitrust.csv`) |
+| `shift_margin` | 0.20 | Lead in political pressure required to flip executive control in one step | Discrete regime shifts of 1938 and 1981; threshold is this model's own choice |
+| `leak_rate` | 0.03 | Annual leak and detection hazard per bilateral co-conspirator link at full cartel enforcement | Stigler (1964) and Bryant and Eckard (1991): `1 − 0.97^6 = 0.167` annual detection chance for a 4-firm cartel (`0.13` to `0.17` in data) |
+| `fine_multiple` | 3.0 | Statutory treble-damage fine multiple on price-fixing overcharges | Clayton Act §4 (`15 U.S.C. § 15`) |
+| `breakup_share` | 0.60 | Minimum single-firm share of home-industry employees for a Sherman §2 breakup | Judge Learned Hand's benchmark in *United States v. Alcoa*, 148 F.2d 416 (2d Cir. 1945) |
+| `breakup_above` | 0.45 | Minimum effective enforcement required to bring a structural breakup decree | Keeps structural breakups out of captured enforcement regimes; this model's own choice |
+| `breakup_rate` | 0.05 | Maximum yearly national hazard of a court-ordered monopoly breakup at full enforcement | Crandall (2001): five or six landmark Sherman §2 breakups over ~110 years (`~0.05` a year when monopoly thresholds and active enforcement coincide) |
+| `breakup_parts` | 4 | Equal peer firms into which a broken-up monopolist is divided | Regional and horizontal peer divisions in Standard Oil, American Tobacco and AT&T; fixed count of 4 is this model's own choice |
+
+### What it reads from other modules and what it gives them
+
+It reads `resistance` and `roadblocks` from module 8, `in_concert`, `members_part`, `sabotage_normal` and `sabotage_target` from module 1, `labour_organisation` from module 27, `border_open` from module 35, `cb_foreign_share` from module 36, and `stagflation_intensity` from module 15 (all optional beyond `resistance`).
+
+It owns the transfer-recording income component `"fined under antitrust law"` and the firm number `"antitrust_firm_number"`, pays collected cartel fines to `GOVERNMENT`, and executes pro-rata breakup spin-offs (`Found` with `parent` and `Exchange` with `OWNERS`).
+
+It publishes eleven numbers:
+
+| Name in the code | What it is | Who reads it |
+|---|---|---|
+| `antitrust_law` | Strength of the antitrust statute on the books, from 0 to 1 | Nobody |
+| `antitrust_stance` | Executive enforcement multiplier (`1.0` or `captured_stance`) | Nobody |
+| `antitrust_enforcement` | Effective merger and monopoly enforcement (`antitrust_law × antitrust_stance`) | Modules 4 (`mergers`) and 35 (`second_country`) |
+| `antitrust_cartel_enforcement` | Effective Sherman §1 cartel enforcement | Module 1 (`sabotage`) |
+| `antitrust_cartel_broken` | Per-industry flag (`1` or `0`) suspending a prosecuted body's hold for the year | Module 1 (`sabotage`) |
+| `antitrust_decree_firm` | Firm number under a breakup decree for next year, or `-1` | Modules 4, 25 and 35 |
+| `antitrust_cartels_fined` | Multi-firm price-fixing bodies uncovered and fined in the year | Nobody |
+| `antitrust_fines_paid` | Cartel fines asked of prosecuted members, as a part of all corporate earnings | Nobody |
+| `antitrust_breakups`, `antitrust_breakups_total` | Monopolists broken up in the year, and cumulative breakups over the run | Nobody |
+| `antitrust_breakup_employees` | Employees spun off into new peer firms under a breakup decree, as a part of all employees | Nobody |
+
+### What it changes in the default run
+
+Left out of the default run from 30,000 firms over 60 years, seeds 0 to 5 (`--without antitrust`), it changes these figures (average without the module, then with it):
+
+- mergers blocked or abandoned a year (last 20 years) 0 against 2.0
+- price-fixing cartels prosecuted a year (last 20 years) 0 against 0.93, paying 2.7 per cent of corporate earnings in treble-damage fines
+- cumulative dominant monopolists broken up over 60 years 0 against 1.2 (1 breakup in each of seeds 0 to 2 from the 1950 start and in seed 0 from the present start)
+
+In the 1950 historical start (30,000 firms, seeds 0 to 2), where the statute opens at 0.90, Sherman §1 deterrence holds the share of employees in price-fixing industry bodies (`members_part`) to 0.33–0.34 over the last 20 years (down from the 0.61–0.76 NIRA level without antitrust law), executive stance drops in one step from `1.00` to `0.12` during concerted business waves while the statute remains at `0.84–0.87` on the books, 54 to 80 concentrating mergers are blocked or abandoned, and 1 dominant monopolist is broken up over the 60 years.
+
+### What is known to be wrong or untested
+
+- **Equal peer split (`breakup_parts = 4`).** Real decrees divided Standard Oil into 34 companies, American Tobacco into 4 main cigarette makers, and AT&T into 7 regional Bell companies plus long distance; the rule always divides an eligible monopolist into 4 equal peers in its home industry.
+- **No prison sentences or leniency race.** DOJ criminal antitrust enforcement from the 1993 Corporate Leniency Policy onward relies on immunity for the first whistleblowing member and prison sentences for executives alongside corporate fines; here deterrence operates through bilateral leak probability and statutory treble damages.
+- **Private treble-damage suits are folded into public fines.** In US practice private Clayton §4 suits often follow DOJ investigations and pay damages to buyers (mostly other corporations), whereas here the treble-damage sanction is collected as a fine by the government.
+- **Domestic scope in `second_country`.** Antitrust enforcement polices domestic cartels, mergers and monopolies in the first country and does not add a separate competition authority inside the second country.

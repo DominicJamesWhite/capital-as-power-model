@@ -67,16 +67,20 @@ class Mergers:
     name = "mergers"
     replaces = ("second_country",)   # that module applies this rule to each country, so only one of them runs
     reads = ("roadblocks", "stagflation_intensity", "bought_not_built", "merger_hype",
-             "eruption_stops_buying", "line_barrier", "merger_appetite")
+             "eruption_stops_buying", "line_barrier", "merger_appetite",
+             "antitrust_enforcement", "antitrust_decree_firm")
     optional_reads = reads
-    supplies = ("merger_volume", "pool_open", "firms_bought")
+    supplies = ("merger_volume", "pool_open", "firms_bought", "mergers_blocked", "mergers_blocked_volume")
     figures = {                   # what the workbench calls each published number: label, unit, note
         "merger_volume": ("Merger volume", "rate", "Employees bought in the year, as a part of all employees."),
         'pool_open': ('Reach not yet held', 'share', "Part of the reach of firms acting in concert that firms acting in concert do not yet hold, weighted by concert."),
+        "mergers_blocked": ("Mergers blocked or abandoned", "number", "Acquisition attempts blocked or abandoned under antitrust merger enforcement in the year."),
+        "mergers_blocked_volume": ("Blocked merger volume", "rate", "Target employees in acquisitions blocked or abandoned under antitrust law, as a part of all employees."),
     }
 
     def __init__(self, base_rate=0.15, risk_cut=0.99, premium=ACQUISITION_PREMIUM, counterforce=1.0, by_size=True,
-                 valuation=1.0, depth_crowd=0.85, fresh_envelopes=True, worth_multiple=2.5, max_targets=200):
+                 valuation=1.0, depth_crowd=0.85, fresh_envelopes=True, worth_multiple=2.5, max_targets=200,
+                 strict_share=0.08, lax_share=0.35):
         self.by_size = by_size        # True: a firm is drawn as a target with a chance in proportion to its employees; False: each firm with the same chance
         self.base_rate = base_rate    # employees a firm acting with its whole industry seeks each year, as a fraction of its own, when targets are plentiful
         self.risk_cut = risk_cut      # the buyer's risk is multiplied by this after a merger
@@ -87,6 +91,8 @@ class Mergers:
         self.fresh_envelopes = fresh_envelopes   # True: outside envelopes start unabsorbed across boundaries and targets draw from unconcerted weight
         self.worth_multiple = worth_multiple     # unconcerted employment exhausted per cross-boundary employee acquired (medium/large targets worth owning)
         self.max_targets = max_targets     # the most firms one buyer can absorb in a year (no source)
+        self.strict_share = strict_share   # combined industry share challenged under full antitrust enforcement (1968 US DOJ Merger Guidelines ~8%)
+        self.lax_share = lax_share         # combined industry share threshold when antitrust enforcement is minimal
         self.customary_discount = None
         self.cross_sec_held = None
         self.cross_nat_held = 0.0
@@ -112,7 +118,7 @@ class Mergers:
         n_sec = int(L.sector_of.max()) + 1
         self.cross_sec_held = np.zeros(n_sec)
         self.cross_nat_held = 0.0
-        return {"merger_volume": 0.0, "pool_open": 1.0}
+        return {"merger_volume": 0.0, "pool_open": 1.0, "mergers_blocked": 0.0, "mergers_blocked_volume": 0.0}
 
     def propose(self, L, rng, bought=None):
         K, n, ind, sec = L.cap(), L.n, L.ind, L.sector
@@ -198,6 +204,36 @@ class Mergers:
         taken = np.zeros(count, dtype=bool)        # bought this year
         # bought a firm this year (here, or across the border in second_country), so it is not bought itself
         bought = np.zeros(count, dtype=bool) if bought is None else np.asarray(bought, dtype=bool).copy()
+        decree_id = int(L.accounts.get("antitrust_decree_firm", -1))
+        at_nums = L.extra.get("antitrust_firm_number")
+        if decree_id >= 0 and at_nums is not None:
+            decree_mask = np.asarray(at_nums, dtype=np.int64) == decree_id
+            if decree_mask.any():
+                want = np.where(decree_mask, 0.0, want)
+                taken[decree_mask] = True
+        enf = float(np.clip(L.accounts.get("antitrust_enforcement", 0.0), 0.0, 1.0))
+        if enf > 0.0:
+            n_ind_tot = np.maximum(np.bincount(ind, n, n_ind), 1e-300)
+            firm_share = n / n_ind_tot[ind]
+            h_thresh = self.lax_share - enf * (self.lax_share - self.strict_share)
+            h_span = max(0.25 - 0.15 * enf, 0.05)
+            c_thresh = 0.35 - 0.20 * enf
+        else:
+            firm_share = None
+
+        def _blocked(a, i, t):
+            if enf <= 0.0:
+                return False
+            if ind[t] == i:
+                comb = float(firm_share[a] + firm_share[t])
+                p_block = float(np.clip(enf * (comb - h_thresh) / h_span, 0.0, 1.0)) if comb > h_thresh else 0.0
+            else:
+                lead = max(float(firm_share[a]), float(firm_share[t]))
+                p_block = float(np.clip(0.5 * enf * (lead - c_thresh) / 0.20, 0.0, 0.8 * enf)) if lead > c_thresh else 0.0
+            if p_block > 0.0 and rng.random() < p_block:
+                lists[ind[t]].append(t); sizes[ind[t]] += 1; offer[ind[t]] += weight_of(t)
+                return True
+            return False
 
         def draw(a, i, s):
             """One firm drawn for buyer a, or -1: from its industry, its sector or the economy as far as each is open,
@@ -244,6 +280,7 @@ class Mergers:
             return t
 
         buyers, targets, acquired = [], [], 0.0
+        blocked_count, blocked_emp = 0, 0.0
         for a in rng.permutation(np.flatnonzero(want > 0)):
             if taken[a]:
                 continue
@@ -255,8 +292,12 @@ class Mergers:
                 if rng.random() < want[a] / mean_n[i]:
                     t = draw(a, i, s)
                     if t >= 0:
-                        taken[t] = True; bought[a] = True
-                        buyers.append(a); targets.append(t); got = n[t]
+                        if _blocked(a, i, t):
+                            blocked_count += 1
+                            blocked_emp += float(n[t])
+                        else:
+                            taken[t] = True; bought[a] = True
+                            buyers.append(a); targets.append(t); got = n[t]
             else:
                 misses = 0
                 for _ in range(self.max_targets):
@@ -269,6 +310,11 @@ class Mergers:
                     if got + n[t] > want[a] and rng.random() > (want[a] - got) / n[t]:
                         lists[ind[t]].append(t); sizes[ind[t]] += 1; offer[ind[t]] += weight_of(t)       # put back the firm it did not take
                         break
+                    if _blocked(a, i, t):
+                        blocked_count += 1
+                        blocked_emp += float(n[t])
+                        misses += 1
+                        continue
                     taken[t] = True; bought[a] = True
                     buyers.append(a); targets.append(t)
                     got += n[t]
@@ -286,7 +332,9 @@ class Mergers:
         volume = acquired / n_sum if n_sum > 0 else 0.0
         changes = [Publish("merger_volume", volume, self.name),
                    # the part of the reach of the firms that act in concert that is still free, weighted by their concert
-                   Publish("pool_open", pool_open, self.name)]
+                   Publish("pool_open", pool_open, self.name),
+                   Publish("mergers_blocked", float(blocked_count), self.name),
+                   Publish("mergers_blocked_volume", blocked_emp / n_sum if n_sum > 0 else 0.0, self.name)]
         changes.append(bought_record([(buyers, targets)], self.name))
         if targets:
             changes.append(Merge(np.array(buyers), np.array(targets), self.name, self.risk_cut, self.premium))

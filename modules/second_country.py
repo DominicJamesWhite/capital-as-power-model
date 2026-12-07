@@ -113,9 +113,11 @@ class SecondCountry:
     replaces = ("mergers",)      # this module applies the merger rule to each country, so only one of them runs
     reads = ("roadblocks", "stagflation_intensity", "firms_bought", "bought_not_built",
              "cross_border_on", "cross_border_inward", "cross_border_outward", "merger_hype",
-             "eruption_stops_buying", "line_barrier", "merger_appetite")
+             "eruption_stops_buying", "line_barrier", "merger_appetite",
+             "antitrust_enforcement", "antitrust_decree_firm")
     optional_reads = reads
-    supplies = ("merger_volume", "pool_open", "firms_bought", "second_money_inward", "second_money_outward",
+    supplies = ("merger_volume", "pool_open", "firms_bought", "mergers_blocked", "mergers_blocked_volume",
+                "second_money_inward", "second_money_outward",
                 "second_country_held", "second_country_labour", "border_open", "second_conglomerate",
                 "second_roadblocks", "second_pool_open", "second_merger_volume", "bought_inward", "bought_outward",
                 "dk_home", "dk_second", "dk_both", "second_top_share", "home_top_share",
@@ -123,6 +125,8 @@ class SecondCountry:
     figures = {                   # what the workbench calls each published number: label, unit, note
         "merger_volume": ("Merger volume", "rate", "Employees bought in the year in both countries, as a part of all employees."),
         'pool_open': ('Reach not yet held', 'share', "Part of the first country's top 100's reach that it does not yet hold."),
+        "mergers_blocked": ("Mergers blocked or abandoned", "number", "Acquisition attempts blocked or abandoned under antitrust merger enforcement in the first country."),
+        "mergers_blocked_volume": ("Blocked merger volume", "rate", "Target employees in acquisitions blocked or abandoned under antitrust law, as a part of all employees."),
         "border_open": ("Opening of the border", "index", ""),
         'second_conglomerate': ("Second country's internal boundary", 'index', ''),
         "second_roadblocks": ("Roadblocks in the second country", "index", ""),
@@ -237,7 +241,10 @@ class SecondCountry:
         # each firm buys across the border as far as it acts in concert. No firm is in a group by its rank.
         conc = concert_of(L)
         member = (L.extra[MEMBER] > 0.5) if MEMBER in L.extra else np.zeros(len(L), dtype=bool)
-        top1 = home_pos[member[home_pos]]
+        decree_id = int(A.get("antitrust_decree_firm", -1))
+        at_nums = L.extra.get("antitrust_firm_number")
+        decree_mask = (np.asarray(at_nums, dtype=np.int64) == decree_id) if (decree_id >= 0 and at_nums is not None) else None
+        top1 = home_pos[member[home_pos] & ~decree_mask[home_pos]] if decree_mask is not None else home_pos[member[home_pos]]
         top2 = sec_pos[member[sec_pos]]
 
         # part 5, first half: "a takeover of the latter by the former"
@@ -289,6 +296,8 @@ class SecondCountry:
                                  bought=np.isin(home_pos, cross_b) if cross_b else None)
         own = dict(A)
         own["roadblocks"] = self.roadblocks
+        own["antitrust_enforcement"] = 0.0
+        own["antitrust_decree_firm"] = -1
         stay = sec_pos[~gone[sec_pos]]
         pub2, b2, t2 = {}, np.zeros(0, int), np.zeros(0, int)
         if stay.size:                                    # nothing to do once every firm of the country has been bought
@@ -308,6 +317,8 @@ class SecondCountry:
             # is not bought; the merger rule ranks each country's firms afresh, so its buyers and targets can
             # differ from top1 and top2 when firms tie in capitalization
             bought = gone.copy()
+            if decree_mask is not None:
+                bought[decree_mask] = True
             bought[t1] = True; bought[t2] = True
             taken = bought.copy()
             taken[b1] = True; taken[b2] = True; taken[top1] = True; taken[top2] = True
@@ -391,6 +402,8 @@ class SecondCountry:
         both = readouts(L, 100) if len(L) else empty
         for key, value in (
                 ("merger_volume", volume),
+                ("mergers_blocked", float(pub1.get("mergers_blocked", 0.0))),
+                ("mergers_blocked_volume", float(pub1.get("mergers_blocked_volume", 0.0)) * n_home / total if total > 0 else 0.0),
                 ("second_money_inward", money_in),                    # paid by the first country's buyers for firms of the second
                 ("second_money_outward", money_out),                  # paid by the second country's buyers for firms of the first
                 ("pool_open", eff_home_po),                           # the part of its reach that the first country's top 100 do not yet hold; module 9 moves its boundaries

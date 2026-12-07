@@ -121,7 +121,9 @@ DUES_YEARS = 4.7
 
 class Sabotage:
     name = "sabotage"
-    reads = ("unemployment", "industry_growth", "industry_sought")
+    reads = ("unemployment", "industry_growth", "industry_sought",
+             "antitrust_cartel_enforcement", "antitrust_cartel_broken")
+    optional_reads = ("antitrust_cartel_enforcement", "antitrust_cartel_broken")
     supplies = ("hire_small", "hire_dominant", "entry_open", "body_share", "members_part", "members", "in_concert",
                 "sabotage_normal", "sabotage_target", "sabotage_response")
     figures = {                   # what the workbench calls each published number: label, unit, note
@@ -210,22 +212,42 @@ class Sabotage:
         from modules.greenfield import us_employee
         return us_employee(L)
 
+    def _cartel_keep(self, L, counts):
+        """Fraction of a body's price-fixing gain left after expected Sherman §1 treble-damage fines
+        (`antitrust` module; 1 when no antitrust cartel enforcement is in force or in a second country)."""
+        e = float(np.clip(L.accounts.get("antitrust_cartel_enforcement", 0.0), 0.0, 1.0))
+        if e <= 0.0:
+            return np.ones_like(counts, dtype=float)
+        from modules.antitrust import cartel_detection_chance, CARTEL_LEAK_RATE, CARTEL_FINE_MULTIPLE
+        keep = 1.0 - CARTEL_FINE_MULTIPLE * cartel_detection_chance(counts, e, CARTEL_LEAK_RATE)
+        return keep
+
     def join(self, L, member, grip):
         """Part 7: who belongs to the body of each industry this year.
 
-        A firm belongs when what it gains by setting its price with the members is at least what belonging costs
-        it. What it gains is a year of the premium that the body holds over the normal markup (`target_markup`
-        less `normal_markup`, times the grip that resistance leaves), on its own employees, for the part of its
-        industry that the members hold beyond its own share, with itself among them. What it costs is `dues` years
-        of a US employee's pay, counted in model employees (staff). A firm whose earnings at the start of the year
-        do not cover that cost cannot pay it, and does not belong. `member` is the body the firm weighs belonging to
-        (bodies_formed). Returns who belongs."""
+        A firm belongs when what it gains by setting its price with the members, net of any expected
+        antitrust cartel fine (`antitrust_cartel_enforcement`), is at least what belonging costs it.
+        What it gains is a year of the premium that the body holds over the normal markup (`target_markup`
+        less `normal_markup`, times the grip that resistance and antitrust prosecutions leave), on its own
+        employees, for the part of its industry that the members hold beyond its own share, with itself
+        among them. What it costs is `dues` years of a US employee's pay, counted in model employees
+        (staff). A firm whose earnings at the start of the year do not cover that cost cannot pay it, and
+        does not belong. `member` is the body the firm weighs belonging to (bodies_formed). Returns who
+        belongs."""
         k = L.sector_of.size
         n_j = np.maximum(np.bincount(L.ind, L.n, k), 1e-300)
         share = L.n / n_j[L.ind]
         held = np.bincount(L.ind[member], share[member], k)
         with_it = held[L.ind] + np.where(member, 0.0, share)
-        gain = L.shared["wage"] * L.n * (self.target_markup - self.normal_markup) * grip * (with_it - share)
+        g = grip[L.ind] if np.ndim(grip) else grip
+        gain = L.shared["wage"] * L.n * (self.target_markup - self.normal_markup) * g * (with_it - share)
+        e = float(np.clip(L.accounts.get("antitrust_cartel_enforcement", 0.0), 0.0, 1.0))
+        if e > 0.0:
+            counts = np.bincount(L.ind[member], minlength=k)[L.ind] + np.where(member, 0, 1)
+            keep = self._cartel_keep(L, counts)
+            if "country" in L.extra:
+                keep = np.where(L.extra["country"] > 1.5, 1.0, keep)
+            gain = gain * keep
         dues = self.dues * self.staff(L) * L.shared["wage"]
         return (gain >= dues) & (L.earnings() >= dues)
 
@@ -234,18 +256,51 @@ class Sabotage:
 
         Every firm is first counted as a member, and firms leave until each that stays gains at least what
         belonging costs it (join). This is the largest body in which every member gains. So a body that broke up,
-        for example when an eruption suspended the hold, forms again once its members would gain from it: exclusion
-        "requires relentless formation and reformation of 'distributional coalitions'" (chapter 14, "Differential
-        accumulation and dominant capital"). Where cartels were legal, in Finnish manufacturing from 1951 to 1990,
-        "once born, cartels are persistent; by the end of the period, almost all industries were cartelized"
-        (Hyytinen, Steen and Toivanen 2018, "Cartels uncovered"). Deciding only against last year's members, a body
-        that had no members could never form again, because a firm alone gains nothing from it."""
-        member = np.ones(len(L), dtype=bool)
-        for _ in range(len(L) + 1):
-            stays = self.join(L, member, grip)
-            if np.array_equal(stays, member):
-                break
-            member = stays
+        for example when an eruption or an antitrust prosecution suspended the hold, forms again once its members
+        would gain from it: exclusion "requires relentless formation and reformation of 'distributional coalitions'"
+        (chapter 14, "Differential accumulation and dominant capital"). Where cartels were legal, in Finnish
+        manufacturing from 1951 to 1990 (Hyytinen, Steen and Toivanen 2018) and under the 1934 US NIRA codes
+        (Cole and Ohanian 2004), nearly all major industries cartelized; under Sherman §1 enforcement, multi-firm
+        exposure risk shrinks large NIRA-style associations down to tight oligopolies where every member's net
+        gain still covers `dues`."""
+        e = float(np.clip(L.accounts.get("antitrust_cartel_enforcement", 0.0), 0.0, 1.0))
+        if e <= 0.0 and not np.ndim(grip):
+            member = np.ones(len(L), dtype=bool)
+            for _ in range(len(L) + 1):
+                stays = self.join(L, member, grip)
+                if np.array_equal(stays, member):
+                    break
+                member = stays
+            return member
+        count, k = len(L), L.sector_of.size
+        if count == 0:
+            return np.zeros(0, dtype=bool)
+        dues = self.dues * self.staff(L) * L.shared["wage"]
+        able = np.flatnonzero(L.earnings() >= dues)
+        if not able.size:
+            return np.zeros(count, dtype=bool)
+        n_j = np.maximum(np.bincount(L.ind, L.n, k), 1e-300)
+        order = able[np.lexsort((-L.n[able], L.ind[able]))]
+        ind_o = L.ind[order]
+        share_o = L.n[order] / n_j[ind_o]
+        # Grouped rank (1, 2, ..., M_j) and cumulative share H_r within each industry.
+        starts = np.r_[0, np.flatnonzero(ind_o[1:] != ind_o[:-1]) + 1]
+        first_idx = np.repeat(starts, np.diff(np.r_[starts, order.size]))
+        rank = np.arange(order.size) - first_idx + 1
+        csum = np.cumsum(share_o)
+        base_csum = np.where(starts > 0, csum[np.maximum(starts - 1, 0)], 0.0)
+        H_r = csum - np.repeat(base_csum, np.diff(np.r_[starts, order.size]))
+        g_o = grip[ind_o] if np.ndim(grip) else grip
+        gain_o = L.shared["wage"] * L.n[order] * (self.target_markup - self.normal_markup) * g_o * (H_r - share_o)
+        keep_o = self._cartel_keep(L, rank)
+        if "country" in L.extra:
+            keep_o = np.where(L.extra["country"][order] > 1.5, 1.0, keep_o)
+        ok = (gain_o * keep_o >= dues) & (keep_o >= 0.0)
+        best_r = np.zeros(k, dtype=int)
+        if np.any(ok):
+            np.maximum.at(best_r, ind_o[ok], rank[ok])
+        member = np.zeros(count, dtype=bool)
+        member[order[rank <= best_r[ind_o]]] = True
         return member
 
     def acting_with(self, L, n, held, member):
@@ -318,6 +373,9 @@ class Sabotage:
         if self.excessive_loss > 0:
             exc_u = max(0.0, float(L.accounts["unemployment"]) - max(self.labour_holds_at, self.excessive_at))
             grip = grip * max(0.0, 1.0 - (self.excessive_loss / max(self.target_markup - self.normal_markup, 1e-6)) * exc_u)
+        broken = L.accounts.get("antitrust_cartel_broken", 0.0)
+        if np.any(np.asarray(broken) > 0.0):
+            grip = grip * np.clip(1.0 - np.broadcast_to(np.asarray(broken, dtype=float), L.sector_of.size), 0.0, 1.0)
         # Part 7: each firm decides whether to belong to its industry's body this year, and each member pays its dues
         # to the body, which pays them to its staff.
         member = self.bodies_formed(L, grip)
@@ -468,14 +526,14 @@ class Sabotage:
                 price_lead = price_lead + np.minimum(L.extra["ahead of wages"], np.log1p(np.maximum(m, 0.0)))
             if "war gain" in L.extra:
                 price_lead = price_lead + np.minimum(L.extra["war gain"], np.log1p(np.maximum(m, 0.0)))
-            with_advantages = lambda level: ((1.0 + level) * np.exp(price_lead) - 1.0) * mult
+            with_advantages = lambda level: ((1.0 + at(level)) * np.exp(price_lead) - 1.0) * mult
         else:
             with_advantages = lambda level: at(level)
         if self.undercut_to_normal:
             # Unwillingness to sell below a normal return restores an unorganised seller's markup only as far as the
             # normal markup (chapter 12, "Is free competition free of power?"); holding or raising markups above normal
             # comes from acting in concert (part 4, and the stagflation module) or from unemployment weakening wages.
-            normal = with_advantages(self.normal_markup * at(L.accounts.get("policy_rate_markup", 1.0)))
+            normal = with_advantages(self.normal_markup * L.accounts.get("policy_rate_markup", 1.0))
             undercut = np.where(undercut > 0, np.minimum(undercut, np.maximum(normal - m, 0.0)), undercut)
         target = with_advantages(self.target_markup * grip + self.normal_markup * (1 - grip))
         held_rise = acts_with * self.hold * (target - m)                              # part 4

@@ -3560,7 +3560,7 @@ class Model:
         count = len(n)
         country = L.extra.get("country")
         out, left_out, in_lost, out_lost = [], 0.0, 0.0, 0.0
-        spinoff_lost, spinoff_sources = 0.0, set()
+        barrier_lost, antitrust_lost, spinoff_sources = 0.0, 0.0, set()
         for c in changes:
             if isinstance(c, Merge):
                 b, t = np.asarray(c.buyers, dtype=int), np.asarray(c.targets, dtype=int)
@@ -3578,7 +3578,11 @@ class Model:
                 keep = ~closing[src]
                 if not keep.all():
                     emp = np.asarray(c.employees, dtype=float)
-                    spinoff_lost += float(emp[~keep].sum())
+                    lost_emp = float(emp[~keep].sum())
+                    if c.source == "antitrust":
+                        antitrust_lost += lost_emp
+                    else:
+                        barrier_lost += lost_emp
                     spinoff_sources.add(c.source)
                     if not keep.any():
                         continue
@@ -3640,7 +3644,8 @@ class Model:
         for key, delta in (("merger_volume", left_out / total_n if left_out > 0 and total_n > 0 else 0.0),
                            ("second_money_inward", in_lost),
                            ("second_money_outward", out_lost),
-                           ("barrier_sales", spinoff_lost / total_n if spinoff_lost > 0 and total_n > 0 else 0.0)):
+                           ("barrier_sales", barrier_lost / total_n if barrier_lost > 0 and total_n > 0 else 0.0),
+                           ("antitrust_breakup_employees", antitrust_lost / total_n if antitrust_lost > 0 and total_n > 0 else 0.0)):
             if delta > 0:
                 pubs = [c for c in out if isinstance(c, Publish) and c.key == key]
                 if pubs:

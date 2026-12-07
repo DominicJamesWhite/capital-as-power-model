@@ -80,7 +80,7 @@ const SHORT = { sabotage: "Sabotage", debt: "Debt", greenfield: "Green-field gro
   risk_shaping: "Risk shaping", "risk shaping": "Risk shaping", policy_rate: "Policy rate", sovereign_funds: "Sovereign funds", cross_border: "Cross-border",
   concentration_measures: "Concentration", proletarianization: "Proletarianization", labour: "Organised labour", force: "Armed forces",
   sales: "Sales", capacity: "Capacity", leaders: "Price leaders", coalitions: "Coalitions", owners: "Owners", hype: "Hype", protections: "Protections",
-  privatisation: "Privatisation", slump_spending: "Stimulus spending", redistribution: "Redistribution", barriers: "Barriers", ages: "Demographics",
+  privatisation: "Privatisation", slump_spending: "Stimulus spending", redistribution: "Redistribution", antitrust: "Antitrust", barriers: "Barriers", ages: "Demographics",
   hierarchy: "Hierarchy", wants: "Wants", eruptions: "Eruptions", energy: "Energy",
   externalisation: "Externalisation", nature: "Nature", currencies: "Currencies", synchronisation: "Synchronisation", fear: "Fear", plant: "Equipment",
   orthodox: "Orthodox measures" };
@@ -117,6 +117,7 @@ const LINE = {
   privatisation: "Moves jobs from public employment to firms.",
   slump_spending: "Adds deficit-financed government purchases during downturns when popular resistance rises.",
   redistribution: "Taxes corporate earnings and transfers the revenue to wage earners when resistance wins.",
+  antitrust: "Polices price-fixing bodies, blocks concentrating mergers and breaks up rare monopolies under a contested law.",
   barriers: "Lets resistance win barriers against buying in some sectors.",
   ages: "Tracks the population by age from 20 to 100, retirement at 65 and pay-as-you-go Social Security.",
   proletarianization: "Moves people from outside wage work into the working population.",

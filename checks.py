@@ -2154,11 +2154,11 @@ def check_starts():
     assert mods[0].start_level == c["organised"]             # the stated start leaves the setting as it is
     from modules.redistribution import Redistribution
     law = [Redistribution()]
-    assert old["taxed_excess"] is None and np.isclose(c["taxed_excess"], 0.244) and p["taxed_excess"] < 0
+    assert old["taxed_excess"] is None and np.isclose(c["taxed_excess"], 0.2772) and p["taxed_excess"] < 0
     starts.apply(old, law)
     assert law[0].strength == 0.0                             # the stated start begins with no law
     starts.apply(c, law)
-    assert np.isclose(law[0].strength * law[0].full_rate, 0.244)   # the 1950 law taxes earnings 0.244 more than wages
+    assert np.isclose(law[0].strength * law[0].full_rate, 0.2772)  # the 1950 law taxes earnings 0.2772 more than non-payroll wage tax
     law_1950 = law[0].strength
     starts.apply(p, law)
     assert law[0].strength == 0.0                             # wages paid the higher rate: no such law
@@ -7137,6 +7137,7 @@ def check_unsourced_limits_and_replacements():
     from modules.regime import Regime
     from modules.regimes import ConsensusRegime, TargetsRegime, AheadRegime
     from modules.sabotage import Sabotage
+    from modules.greenfield import Greenfield
     from modules.mergers import Mergers, bought_record
     from modules.second_country import SecondCountry
     from modules.barriers import Barriers, ID as BARRIER_ID
@@ -7578,7 +7579,7 @@ def check_warnings_and_metadata():
     cat = worker.catalogue()
     assert not cat["problems"], cat["problems"]
     entries = cat["core"] + cat["optional"]
-    assert len(entries) == len(all_keys) == 48
+    assert len(entries) == len(all_keys) == 49
     for e in entries:
         for sub_key in ("about", "book", "rule", "io", "changes", "additions"):
             assert len(e[sub_key]) >= 1, f"{e['name']} missing {sub_key}"
@@ -8377,6 +8378,201 @@ def check_historical_starts():
           f"first-year report covers all {len(data_csvs)} CSV files ({out['1950'][3]} rows).")
 
 
+def check_law_rollback_and_antitrust():
+    """91. Grounded legislative rollback (#86) and antitrust enforcement, cartel fines, blocked mergers and breakups (#82)."""
+    import csv
+    from pathlib import Path
+    import registry
+    import starts
+    import industries as ind_table
+    from modules.laws import Law, law_forces
+    from modules.redistribution import Redistribution
+    from modules.antitrust import Antitrust, FINED, cartel_detection_chance
+    from modules.sabotage import Sabotage
+    from modules.greenfield import Greenfield
+    from modules.mergers import Mergers
+    from modules.second_country import SecondCountry
+    from modules.barriers import Barriers
+    from modules.resistance import Resistance
+    from modules.boundary_contest import BoundaryContest
+    from modules.capacity import Capacity, PLANT
+    from modules.sales import Sales, MONEY
+    from modules.failure import Failure, DEBT
+    from modules.debt import Debt
+
+    # 1. Primary empirical tables: non-payroll federal tax gap, PSZ DINA redistribution, and DOJ antitrust workload.
+    data_dir = Path(starts.DATA)
+    with open(data_dir / "federal_tax_rates.csv", newline="", encoding="utf-8") as f:
+        ft_rows = {int(r["year"]): r for r in csv.DictReader(f)}
+    assert len(ft_rows) == 88
+    for r in ft_rows.values():
+        tot = float(r["federal_personal_and_social_insurance_pct_of_compensation"])
+        split = float(r["federal_personal_tax_pct_of_compensation"]) + float(r["federal_social_insurance_pct_of_compensation"])
+        assert abs(tot - split) < 0.03
+    assert np.isclose(float(ft_rows[1950]["excess_ex_payroll_points"]), 27.72, atol=0.02)
+    assert np.mean([float(ft_rows[y]["excess_ex_payroll_points"]) for y in range(2013, 2018)]) < 0.0
+
+    with open(data_dir / "redistribution.csv", newline="", encoding="utf-8") as f:
+        rd_rows = {int(r["year"]): r for r in csv.DictReader(f)}
+    assert len(rd_rows) == 107 and min(rd_rows) == 1913 and max(rd_rows) == 2019
+    psz_1950s = float(np.mean([float(rd_rows[y]["top1_net_cash_redistribution_pct"]) for y in range(1950, 1960)])) / 100.0
+    psz_late = float(np.mean([float(rd_rows[y]["top1_net_cash_redistribution_pct"]) for y in range(2015, 2020)])) / 100.0
+    assert 0.28 < psz_1950s < 0.31 and 0.13 < psz_late < 0.17
+    assert np.isclose(Redistribution().full_rate, 0.30)
+
+    with open(data_dir / "antitrust.csv", newline="", encoding="utf-8") as f:
+        at_rows = {int(r["year"]): r for r in csv.DictReader(f)}
+    assert len(at_rows) == 55 and min(at_rows) == 1970 and max(at_rows) == 2024
+    assert int(at_rows[1980]["sherman2_monopoly_investigations"]) == 65
+    assert int(at_rows[1981]["sherman2_monopoly_investigations"]) == 8
+    assert float(at_rows[1980]["merger_challenge_pct_of_hsr"]) > 5.0 * float(at_rows[1989]["merger_challenge_pct_of_hsr"])
+
+    # 2. Legislative force balance: union backing, business bodies, capital exit, stagflation mobilisation, and shield.
+    def probe_forces(**acc):
+        Lp = Ledger(employees=[100.0], epe=0.2, industry=[0], sector_of_industry=[0], shared={"workforce": 110.0})
+        Lp.accounts.update(acc)
+        return law_forces(Lp)
+
+    base_acc = dict(resistance=0.45, in_concert=0.45, members_part=0.40, labour_organisation=0.30,
+                    border_open=0.0, cb_foreign_share=0.0, stagflation_intensity=0.0)
+    w_hi, o_base, d_hi = probe_forces(**base_acc)
+    w_lo, _, d_lo = probe_forces(**dict(base_acc, labour_organisation=0.10))
+    _, o_exit, _ = probe_forces(**dict(base_acc, border_open=0.85, cb_foreign_share=0.20))
+    _, o_stag, _ = probe_forces(**dict(base_acc, stagflation_intensity=0.80))
+    _, o_body, _ = probe_forces(**dict(base_acc, in_concert=0.70, members_part=0.65))
+    assert w_lo < w_hi and d_lo < d_hi
+    assert o_exit > o_base and o_stag > o_base and o_body > o_base
+    l_unshielded = Law(strength=0.80, shield=0.0)
+    l_shielded = Law(strength=0.80, shield=0.60)
+    assert l_shielded.step(0.10, 0.70, defence=0.10) > l_unshielded.step(0.10, 0.70, defence=0.10)
+
+    # Live 1950 historical start rolls back redistribution substantially without calendar dates.
+    c50 = starts.conditions("1950")
+    mods50 = registry.make(registry.plan())
+    starts.apply(c50, mods50)
+    m50 = Model(starts.starting_ledger(0, 1500, start=c50), mods50, seed=0)
+    rlaw0 = float(m50.L.accounts["redistribution_law"])
+    assert np.isclose(rlaw0, 0.2772 / 0.30, atol=1e-4)
+    for _ in range(30):
+        m50.step()
+    rlaw30 = float(m50.L.accounts["redistribution_law"])
+    assert rlaw30 < 0.65, f"expected 1950 redistribution law to roll back below 0.65 by year 30, got {rlaw30}"
+
+    # 3. Antitrust one-step executive stance switch while statute stays on the books.
+    class ForceFeed:
+        name = "force_feed"
+        supplies = ("resistance", "in_concert", "members_part", "labour_organisation", "roadblocks")
+        def __init__(self):
+            self.state = dict(resistance=0.15, in_concert=0.70, members_part=0.60, labour_organisation=0.08, roadblocks=0.0)
+        def start(self, L):
+            return dict(self.state)
+        def propose(self, L, rng):
+            return [Publish(k, v, self.name) for k, v in self.state.items()]
+
+    ff = ForceFeed()
+    at_sw = Antitrust(strength=0.90, captured=False)
+    m_sw = Model(Ledger(employees=[100.0, 100.0], epe=0.2, industry=[0, 0], sector_of_industry=[0],
+                        shared={"workforce": 220.0}), [ff, at_sw], seed=0)
+    assert np.isclose(m_sw.L.accounts["antitrust_stance"], 1.0)
+    r_cap = m_sw.step()
+    assert np.isclose(r_cap["published"]["antitrust_stance"], 0.12)
+    assert r_cap["published"]["antitrust_law"] > 0.85
+    assert np.isclose(r_cap["published"]["antitrust_cartel_enforcement"],
+                      r_cap["published"]["antitrust_law"] * at_sw.captured_cartel_stance)
+    ff.state.update(resistance=0.85, in_concert=0.15, members_part=0.10, labour_organisation=0.35, roadblocks=0.50)
+    m_sw.step()                                        # ForceFeed publishes the new balance at the end of this year
+    r_rev = m_sw.step()                                # Antitrust reads it the following year and flips stance to 1.0
+    assert np.isclose(r_rev["published"]["antitrust_stance"], 1.0)
+
+    # 4. Sherman §1 cartel deterrence shrinks multi-firm bodies (sparing single firms) and fines caught cartels.
+    assert cartel_detection_chance(np.array([1, 4]), 1.0)[0] == 0.0
+    assert np.isclose(cartel_detection_chance(np.array([4]), 1.0)[0], 1.0 - 0.97 ** 6)
+    sab = Sabotage()
+    emp_c = np.array([250.0] * 12 + [10.0] * 40)
+    L_c = Ledger(employees=emp_c, epe=0.25, industry=np.zeros(emp_c.size, dtype=int),
+                 sector_of_industry=[0], shared={"workforce": float(emp_c.sum() * 1.06), "us_employee": 1.0})
+    mem_free = sab.bodies_formed(L_c, 1.0)
+    L_c.accounts["antitrust_cartel_enforcement"] = 0.90
+    mem_policed = sab.bodies_formed(L_c, 1.0)
+    assert int(mem_free.sum()) == 12 and 2 <= int(mem_policed.sum()) <= 5
+
+    L_fine = Ledger(employees=np.array([300.0, 280.0, 260.0, 240.0, 20.0, 20.0]), epe=0.30,
+                    industry=np.zeros(6, dtype=int), sector_of_industry=[0],
+                    shared={"workforce": 1200.0, "us_employee": 1.0, "workforce_growth": 0.0, "hiring_growth": 0.0})
+    m_fine = Model(L_fine, [Sabotage(), Greenfield(), Antitrust(strength=1.0, leak_rate=1.0)], seed=0)
+    rf = m_fine.step()
+    assert rf["published"]["antitrust_cartels_fined"] == 1.0
+    assert rf["published"]["antitrust_cartel_broken"][0] == 1.0
+    paid_fine = sum(t["paid"] for t in rf["transfers"] if t["label"] == FINED)
+    assert paid_fine > 0.0 and rf["published"]["antitrust_fines_paid"] > 0.0
+
+    # 5. Clayton §7 merger blocking reduces horizontal acquisitions under high enforcement.
+    L_mb0 = starts.starting_ledger(2, 1200)
+    L_mb1 = starts.starting_ledger(2, 1200)
+    m_mb0 = Model(L_mb0, [Sabotage(), Greenfield(), Mergers(), Antitrust(strength=0.0)], seed=2)
+    m_mb1 = Model(L_mb1, [Sabotage(), Greenfield(), Mergers(), Antitrust(strength=1.0)], seed=2)
+    rm0, rm1 = m_mb0.step(), m_mb1.step()
+    assert rm0["published"]["mergers_blocked"] == 0.0
+    assert rm1["published"]["mergers_blocked"] > 0.0
+    assert rm1["published"]["merger_volume"] < rm0["published"]["merger_volume"]
+
+    # 6. Sherman §2 4-way monopoly breakup: 1-year decree delay, finance exclusion, conservation, and order invariance.
+    tab = ind_table.table(40)
+    fin_idx = int(np.flatnonzero(ind_table.finance_industries(tab))[0])
+    mfg_idx = int(np.flatnonzero(~ind_table.finance_industries(tab) & (tab.sector_of < int(tab.sector_of.max()) - 1))[0])
+
+    def build_breakup_run(reverse_order=False):
+        # Industry mfg_idx has one dominant non-bank monopolist (800 of 1,000 employees, 80% share);
+        # industry fin_idx has an equally dominant bank (800 of 1,000 employees) that Sherman §2 must leave untouched.
+        emp = np.array([800.0, 100.0, 100.0, 800.0, 100.0, 100.0] + [40.0] * 34)
+        inds = np.array([mfg_idx, mfg_idx, mfg_idx, fin_idx, fin_idx, fin_idx] + [i % 30 for i in range(34)], dtype=int)
+        Lb = Ledger(employees=emp, epe=0.25, industry=inds, sector_of_industry=tab.sector_of.copy(),
+                    industries=tab, shared={"workforce": float(emp.sum() * 1.06), "us_employee": 1.0,
+                                            "workforce_growth": 0.0, "hiring_growth": 0.0, "nrr": 0.05})
+        mods_b = [Sabotage(response=0.0, hold=0.0, share_gain=0.0, labour_gain=0.0),
+                  Greenfield(new_firm_share=0.0), Resistance(), BoundaryContest(),
+                  Debt(), Capacity(), Sales(money_stocks=True), Failure(),
+                  SecondCountry(), Barriers(), Antitrust(strength=1.0, breakup_rate=1.0, leak_rate=0.0, shift_margin=1.1)]
+        if reverse_order:
+            mods_b = list(reversed(mods_b))
+        mb = Model(Lb, mods_b, top=5, seed=7)
+        r_y1 = mb.step()
+        # Year 1 enters the decree without yet splitting the firm.
+        assert r_y1["published"]["antitrust_breakups"] == 0.0
+        assert int(r_y1["published"]["antitrust_decree_firm"]) == 1
+        n_before = float(mb.L.n.sum())
+        mfg_count_before = int((mb.L.ind == mfg_idx).sum())
+        fin_count_before = int((mb.L.ind == fin_idx).sum())
+        plant_before = float(mb.L.extra[PLANT].sum())
+        debt_before = float(mb.L.extra[DEBT].sum())
+        money_before = float(mb.L.extra[MONEY].sum())
+        r_y2 = mb.step()
+        # Year 2 splits the non-bank monopolist into 4 equal peers of 200 employees; the bank monopolist stays whole at 800.
+        assert r_y2["published"]["antitrust_breakups"] == 1.0
+        assert r_y2["published"]["antitrust_breakups_total"] == 1.0
+        mfg_firms = np.sort(mb.L.n[mb.L.ind == mfg_idx])
+        fin_firms = np.sort(mb.L.n[mb.L.ind == fin_idx])
+        assert mfg_firms.size == mfg_count_before + 3 and np.allclose(mfg_firms[-4:], 200.0, rtol=1e-9)
+        assert fin_firms.size == fin_count_before and np.isclose(fin_firms[-1], 800.0, rtol=1e-9)
+        assert np.isclose(float(mb.L.n.sum()), n_before, rtol=1e-10)
+        assert np.isclose(float(mb.L.extra[PLANT].sum()), plant_before, rtol=1e-10)
+        assert len(mb.L.accounts["split_from"]) == 1
+        return mb, debt_before, money_before
+
+    mb_fwd, _, _ = build_breakup_run(False)
+    mb_rev, _, _ = build_breakup_run(True)
+    assert np.allclose(mb_fwd.L.n, mb_rev.L.n, rtol=1e-12)
+    assert np.allclose(mb_fwd.L.extra[DEBT], mb_rev.L.extra[DEBT], rtol=1e-12)
+    assert np.allclose(mb_fwd.L.extra[MONEY], mb_rev.L.extra[MONEY], rtol=1e-12)
+
+    print(f"91. Law rollback and antitrust: 1950 redistribution law rolls back from {rlaw0:.3f} to {rlaw30:.3f} by year 30 "
+          f"(PSZ 1950s {psz_1950s:.3f} -> 2015-19 {psz_late:.3f}, BEA ex-payroll 1950 +27.72 pts); antitrust stance "
+          f"drops in one step 1.00 -> 0.12 on capture and revives to 1.00, Sherman §1 shrinks a 12-firm cartel to "
+          f"{int(mem_policed.sum())} firms and collects {paid_fine:.1f} in treble fines, Clayton §7 blocks "
+          f"{int(rm1['published']['mergers_blocked'])} mergers, and Sherman §2 splits an 80%-share monopolist into "
+          f"4 x 200-employee peers (sparing finance) identically in reversed module order.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -8468,4 +8664,5 @@ if __name__ == "__main__":
     check_readout_identities_and_removed_switches()
     check_cost_cut_money_netting_and_shortfalls()
     check_historical_starts()
-    print("All ninety checks passed.")
+    check_law_rollback_and_antitrust()
+    print("All ninety-one checks passed.")

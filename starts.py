@@ -168,13 +168,15 @@ def industries_for(count, least=LEAST_INDUSTRIES):
 
 
 def taxed_excess(years):
-    """How much more of corporate profits the federal government took in tax than of the compensation of
-    employees, as a part of 1: the mean of the given years."""
+    """How much more of corporate profits the federal government took in tax than it took of employee
+    compensation in non-payroll personal taxes, as a part of 1: the mean of the given years. Federal
+    social-insurance payroll taxes (`FRSI`), which fund retirement and social-insurance benefits paid back
+    to wage earners, are left out."""
     with open(DATA / "federal_tax_rates.csv", newline="", encoding="utf-8") as f:
         rows = [r for r in csv.DictReader(f) if int(r["year"]) in years]
     if len(rows) != len(years):
         raise ValueError(f"data/federal_tax_rates.csv has no figure for some of the years {years[0]} to {years[-1]}.")
-    return float(np.mean([float(r["excess_points"]) for r in rows])) / 100
+    return float(np.mean([float(r["excess_ex_payroll_points"]) for r in rows])) / 100
 
 
 def _mean_series(table, col, years, scale=1.0):
@@ -393,6 +395,8 @@ def _historical_extras(years, end_year, is_1950):
         "border_open": 0.0 if is_1950 else 0.85,
         "second_conglomerate": 0.0 if is_1950 else 1.0,
         "finance_barrier": 1.0 if is_1950 else 0.0,
+        "antitrust_strength": 0.90 if is_1950 else 0.85,
+        "antitrust_captured": False if is_1950 else True,
         "corporate_interest_share": _mean_series("starting_balances", "nfc_interest_share_pct", years, 0.01),
         "opening_public_debt": debt_ni,
         "public_debt_coupon": coupon,
@@ -482,6 +486,11 @@ def starting_ledger(seed=0, count=None, industries=None, sectors=None, start=Non
         # the historical capitalist share of income, with no privilege by firm rank.
         probe = Ledger(employees=employees, epe=sab.normal_markup, risk=2.0,
                        industry=ind, sector_of_industry=sector_of, industries=tab, arms=arms, shared=shared)
+        if start.get("antitrust_strength") is not None:
+            from modules.antitrust import Antitrust
+            at_ref = Antitrust()
+            c_st = at_ref.captured_cartel_stance if start.get("antitrust_captured") else 1.0
+            probe.accounts["antitrust_cartel_enforcement"] = float(start["antitrust_strength"]) * c_st
         member = sab.bodies_formed(probe, 1.0)
         n_ind, held, _ = sab.industry_state(probe, member)
         acts_with = sab.acting_with(probe, n_ind, held, member)
@@ -551,6 +560,13 @@ def apply(start, modules):
             m.strength = law_strength(start["taxed_excess"], m.full_rate)
             if hasattr(m, "law"):
                 m.law.strength = m.strength
+        if name == "antitrust":
+            if start.get("antitrust_strength") is not None:
+                m.strength = float(start["antitrust_strength"])
+                if hasattr(m, "law"):
+                    m.law.strength = m.strength
+            if start.get("antitrust_captured") is not None:
+                m.captured = bool(start["antitrust_captured"])
         if name == "debt":
             if start.get("corporate_interest_share") is not None:
                 m.share = float(start["corporate_interest_share"])
@@ -731,6 +747,7 @@ def opening_snapshot(L, top=100):
         "diff_profit": float(E0[top_pos].mean() / E0.mean()) if E0.mean() > 0 else 0.0,
         "profit_share_top100": float(E0[top_pos].sum() / E0.sum()) if E0.sum() > 0 else 0.0,
         "tax_excess": float(A0["redistribution_rate"]) if A0.get("redistribution_rate", 0.0) > 0 else None,
+        "redistribution_rate": float(A0.get("redistribution_rate", 0.0)),
         "public_debt_gdp": float(A0["government_debt"]) / gdp0 if "government_debt" in A0 and gdp0 > 0 else None,
         "corporate_debt_gdp": float(A0["corporate_debt"]) / gdp0 if "corporate_debt" in A0 and gdp0 > 0 else None,
         "interest_share": float(A0["interest_share"]) if "interest_share" in A0 else None,
@@ -896,6 +913,21 @@ def first_year_report(start, opening, history=()):
     plant_model = float(p1["plant_ratio"]) if r1 is not None and p1.get("plant_ratio") is not None else float(start["plant_ratio"])
     infl_model = float(r1["price_level"] / opening["price_level"] - 1.0) if r1 is not None and opening["price_level"] > 0 else None
 
+    red_s = series("redistribution", "top1_net_cash_redistribution_pct")
+    red_years = [1950] if is_1950 else sorted(red_s)[-5:]
+    red_data = float(np.mean([red_s[y] for y in red_years])) / 100.0
+    red_model = float(opening.get("redistribution_rate", 0.0))
+
+    hsr_s = series("antitrust", "merger_challenge_pct_of_hsr")
+    hsr_years = [min(hsr_s)] if is_1950 else [y for y in years if y in hsr_s]
+    hsr_data = float(np.mean([hsr_s[y] for y in hsr_years])) / 100.0
+    if len(history) >= 1:
+        b_tot = sum(float(h["published"].get("mergers_blocked", 0.0)) for h in history)
+        m_tot = sum(int(np.asarray(h["published"].get("firms_bought", np.zeros((2, 0)))).reshape(2, -1).shape[1]) for h in history)
+        hsr_model = float(b_tot / max(m_tot + b_tot, 1.0))
+    else:
+        hsr_model = None
+
     row = lambda kind, file, label, unit, set_by, model, data, when="": {
         "kind": kind, "file": file, "label": label, "unit": unit,
         "set_by_start": bool(set_by), "model": model, "data": float(data), "when": when,
@@ -938,6 +970,8 @@ def first_year_report(start, opening, history=()):
             f"{min(pshare_5y)}, first year" if is_1950 else f"{max(pshare_5y)} 5-year mean"),
         row("opening", "federal_tax_rates.csv", "federal tax on corporate profits less tax on employee pay", "share", True,
             tax_model, start["taxed_excess"], "" if is_1950 else "2013 to 2017"),
+        row("opening", "redistribution.csv", "taxes less cash transfers paid by the richest 1 per cent", "share", False,
+            red_model, red_data, "" if is_1950 else f"{red_years[0]} to {red_years[-1]}"),
         row("opening", "public_debt.csv", "public debt against GDP", "share", True,
             opening["public_debt_gdp"], pub_gdp),
         row("opening", "corporate_debt.csv", "firms' debt against GDP", "share", False,
@@ -976,6 +1010,8 @@ def first_year_report(start, opening, history=()):
             infl_model, _mean_series("macro_history", "inflation_pct", years, 0.01)),
         row("flow", "mergers.csv", "mergers against spending on equipment (buy-to-build)", "share", False,
             btb_model, btb_data, "" if is_1950 else "2013 to 2017"),
+        row("flow", "antitrust.csv", "mergers blocked or abandoned against merger filings", "share", False,
+            hsr_model, hsr_data, f"{hsr_years[0]}, first HSR year" if is_1950 else f"{hsr_years[0]} to {hsr_years[-1]}"),
         row("flow", "kept_and_borrowed.csv", "what firms keep of owners' income", "share", False,
             float(sa["kept"] / inc_sa) if inc_sa else None,
             _mean_series("kept_and_borrowed", "kept_part", years)),
