@@ -397,6 +397,8 @@ def _historical_extras(years, end_year, is_1950):
         "finance_barrier": 1.0 if is_1950 else 0.0,
         "antitrust_strength": 0.90 if is_1950 else 0.85,
         "antitrust_captured": False if is_1950 else True,
+        "labour_law_strength": 0.80 if is_1950 else 0.35,
+        "labour_law_captured": False if is_1950 else True,
         "corporate_interest_share": _mean_series("starting_balances", "nfc_interest_share_pct", years, 0.01),
         "opening_public_debt": debt_ni,
         "public_debt_coupon": coupon,
@@ -549,6 +551,11 @@ def apply(start, modules):
                 m.start_level = start["organised"]
             if win.get("rel_wages"):
                 m._seed_wages = win["rel_wages"]
+            if start.get("labour_law_strength") is not None and any(getattr(x, "name", None) == "labour_law" for x in modules):
+                from modules.labour_law import LabourLaw
+                ll_ref = LabourLaw(strength=float(start["labour_law_strength"]),
+                                   captured=bool(start.get("labour_law_captured", False)))
+                m._seed_strike_law = ll_ref._effects(ll_ref.strength)[3]
         if name == "capacity" and start.get("idle") is not None:
             m.start_idle = start["idle"]
             if start.get("spread_idle") is not None:
@@ -567,6 +574,13 @@ def apply(start, modules):
                     m.law.strength = m.strength
             if start.get("antitrust_captured") is not None:
                 m.captured = bool(start["antitrust_captured"])
+        if name == "labour_law":
+            if start.get("labour_law_strength") is not None:
+                m.strength = float(start["labour_law_strength"])
+                if hasattr(m, "law"):
+                    m.law.strength = m.strength
+            if start.get("labour_law_captured") is not None:
+                m.captured = bool(start["labour_law_captured"])
         if name == "debt":
             if start.get("corporate_interest_share") is not None:
                 m.share = float(start["corporate_interest_share"])
@@ -928,6 +942,11 @@ def first_year_report(start, opening, history=()):
     else:
         hsr_model = None
 
+    strk_s = series("strikes", "workers_involved_pct_employed")
+    strk_years = [1950] if is_1950 else [y for y in years if y in strk_s]
+    strk_data = float(np.mean([strk_s[y] for y in strk_years])) / 100.0
+    strk_model = float(p1["strike_activity"]) if r1 is not None and "strike_activity" in p1 else None
+
     row = lambda kind, file, label, unit, set_by, model, data, when="": {
         "kind": kind, "file": file, "label": label, "unit": unit,
         "set_by_start": bool(set_by), "model": model, "data": float(data), "when": when,
@@ -1012,6 +1031,8 @@ def first_year_report(start, opening, history=()):
             btb_model, btb_data, "" if is_1950 else "2013 to 2017"),
         row("flow", "antitrust.csv", "mergers blocked or abandoned against merger filings", "share", False,
             hsr_model, hsr_data, f"{hsr_years[0]}, first HSR year" if is_1950 else f"{hsr_years[0]} to {hsr_years[-1]}"),
+        row("flow", "strikes.csv", "employees involved in major work stoppages", "share", False,
+            strk_model, strk_data, "" if is_1950 else f"{strk_years[0]} to {strk_years[-1]}"),
         row("flow", "kept_and_borrowed.csv", "what firms keep of owners' income", "share", False,
             float(sa["kept"] / inc_sa) if inc_sa else None,
             _mean_series("kept_and_borrowed", "kept_part", years)),

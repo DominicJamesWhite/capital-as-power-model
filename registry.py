@@ -50,6 +50,7 @@ MODULES["privatisation"] = ("modules.privatisation", "Privatisation")
 MODULES["slump_spending"] = ("modules.slump_spending", "SlumpSpending")   # counter-cyclical government spending during downturns
 MODULES["redistribution"] = ("modules.redistribution", "Redistribution")
 MODULES["antitrust"] = ("modules.antitrust", "Antitrust")
+MODULES["labour_law"] = ("modules.labour_law", "LabourLaw")
 MODULES["barriers"] = ("modules.barriers", "Barriers")
 MODULES["ages"] = ("modules.ages", "Ages")   # age structure, retirement at 65 and pay-as-you-go Social Security
 MODULES["proletarianization"] = ("modules.proletarianization", "Proletarianization")

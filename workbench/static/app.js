@@ -80,7 +80,7 @@ const SHORT = { sabotage: "Sabotage", debt: "Debt", greenfield: "Green-field gro
   risk_shaping: "Risk shaping", "risk shaping": "Risk shaping", policy_rate: "Policy rate", sovereign_funds: "Sovereign funds", cross_border: "Cross-border",
   concentration_measures: "Concentration", proletarianization: "Proletarianization", labour: "Organised labour", force: "Armed forces",
   sales: "Sales", capacity: "Capacity", leaders: "Price leaders", coalitions: "Coalitions", owners: "Owners", hype: "Hype", protections: "Protections",
-  privatisation: "Privatisation", slump_spending: "Stimulus spending", redistribution: "Redistribution", antitrust: "Antitrust", barriers: "Barriers", ages: "Demographics",
+  privatisation: "Privatisation", slump_spending: "Stimulus spending", redistribution: "Redistribution", antitrust: "Antitrust", labour_law: "Labour law", barriers: "Barriers", ages: "Demographics",
   hierarchy: "Hierarchy", wants: "Wants", eruptions: "Eruptions", energy: "Energy",
   externalisation: "Externalisation", nature: "Nature", currencies: "Currencies", synchronisation: "Synchronisation", fear: "Fear", plant: "Equipment",
   orthodox: "Orthodox measures" };
@@ -118,6 +118,7 @@ const LINE = {
   slump_spending: "Adds deficit-financed government purchases during downturns when popular resistance rises.",
   redistribution: "Taxes corporate earnings and transfers the revenue to wage earners when resistance wins.",
   antitrust: "Polices price-fixing bodies, blocks concentrating mergers and breaks up rare monopolies under a contested law.",
+  labour_law: "Sets contested union-organising rights, strike immunities and a minimum-wage floor won by resistance and eroded by owners.",
   barriers: "Lets resistance win barriers against buying in some sectors.",
   ages: "Tracks the population by age from 20 to 100, retirement at 65 and pay-as-you-go Social Security.",
   proletarianization: "Moves people from outside wage work into the working population.",
@@ -1499,7 +1500,8 @@ function renderBrowserList() {
 }
 // Settings that the 1950 and present starts set from US data (starts.apply).
 const START_SETS = {
-  labour: ["start"], redistribution: ["strength"], capacity: ["start_idle", "spread_idle"],
+  labour: ["start"], redistribution: ["strength"], antitrust: ["strength", "captured"],
+  labour_law: ["strength", "captured"], capacity: ["start_idle", "spread_idle"],
   debt: ["start", "opening_public_debt"], public_debt: ["firms_part", "household_part", "start_coupon", "wage_tax"],
   privatisation: ["start_part", "wage_tax"], force: ["start_level", "wage_tax"],
   household_debt: ["start_principal", "start_reach", "rate_multiple", "repay", "rollover_share"],

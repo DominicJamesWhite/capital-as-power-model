@@ -223,6 +223,7 @@ The share of income is set without favouring any firm by its rank (rule 4 of `no
 | Rate on wages against the rate on earnings, `wage_tax` | 1 | 1.97 | `federal_tax_rates.csv` (BEA) |
 | The law of redistribution, module 44's `strength` | 0.924 (`0.2772 ÷ 0.30`) | 0 | `federal_tax_rates.csv` (BEA non-payroll excess) and `redistribution.csv` (Piketty, Saez and Zucman) |
 | Antitrust statute and executive stance, module 47's `strength` and `captured` | 0.90, active (`stance` 1) | 0.85, captured (`stance` 0.12) | `antitrust.csv` (US DOJ Antitrust Division Workload Statistics) |
+| Labour and union law and board stance, module 48's `strength` and `captured` | 0.80, active (`stance` 1) | 0.35, captured (`stance` 0.50 on organising, 0.25 on strikes) | `union_membership.csv`, `strikes.csv` and Fair Labor Standards Act statutory minimum-wage history |
 | Normal rate of return | 2.4 per cent | 3.4 per cent | `macro_history.csv` (10-year Treasury yield; Shiller; FRED) |
 
 Household debt is all the debt of households: home mortgages, consumer credit and other loans (Federal Reserve Z.1, series `LA154104005`). This is the debt that *Capital as Power* capitalizes as a claim on wage earners (chapter 9, "Human beings"; Bichler and Nitzan 2006), and the measure used by Hager (2016, chapter 5) and Di Muzio and Robbins (2016). Mortgages are rolled over while unemployment is normal; consumer credit is repaid.
@@ -4523,14 +4524,15 @@ These sources give no rule for how organisation grows, how often organised emplo
 
 1. **It keeps the organised part of each industry.** This is the part of the industry's employees who are organised. At the start it is 3 per cent in every industry.
 2. **It measures the grievance.** The grievance is how far the kept real wage has fallen below its recent best. The real wage is the wage divided by the average price, and with `include_transfers` on it multiplies by `L.kept_wage_share()` (`(1 + wage_earners_net + retired_net) ÷ (1 + public_pay_part)`), the share of wages kept after net taxes, transfers and household interest (Nitzan and Bichler, *The Global Political Economy of Israel*, 2002; Daveri and Tabellini, *Economic Policy*, 2000). The module compares this year's kept real wage with the best of the last 10 years. The grievance is the shortfall divided by 5 per cent, and never more than 1. It is the same in every industry, because the model has one wage and one average price.
-3. **Employees organise.** The unorganised part of an industry shrinks by 5 per cent, times the grievance, times a number for the size of the firms in the industry. That number runs from 0.3 to 1 with the part of the industry held by firms that act in concert: each firm's employees times its concert, the part of its industry with which it acts (sabotage module, step 7). It is high where a body, or a few large firms, hold the industry, and low where many small firms act alone. No firm's rank enters it.
-4. **Organisation wears down.** The organised part of an industry shrinks by its own size times the sum of three things:
+3. **Employees organise.** The unorganised part of an industry shrinks by 5 per cent (multiplied by `labour_organising_law` from module 48; `1` when module 48 is off), times the grievance, times a number for the size of the firms in the industry. That number runs from 0.3 to 1 with the part of the industry held by firms that act in concert: each firm's employees times its concert, the part of its industry with which it acts (sabotage module, step 7). It is high where a body, or a few large firms, hold the industry, and low where many small firms act alone. No firm's rank enters it.
+4. **Organisation wears down.** The organised part of an industry shrinks by its own size times the sum of four things:
    - a yearly loss of 3 per cent
+   - any legal derecognition and right-to-work erosion (`labour_derecognition` from module 48; 0 when module 48 is off)
    - the repression that module 17 (war and the armed forces) publishes
    - 5 times the part of the working population that the proletarianization module reports as newly drawn in from outside wage work
 
-   The second and third are 0 when those modules are off.
-5. **Unemployment holds back strikes.** Discipline is unemployment divided by 25 per cent, and never more than 1. Militancy, the will to strike, is the grievance times one minus discipline. The strike activity of an industry is its organised part times militancy. It is the part of the industry's employees who are on strike in the year.
+   The last three are 0 when those modules are off.
+5. **Unemployment and strike law govern strikes.** Discipline is unemployment divided by 25 per cent, and never more than 1. Militancy, the will and legal room to strike, is the grievance times one minus discipline, multiplied by legal strike immunities (`labour_strike_law` from module 48; `1` when module 48 is off). The strike activity of an industry is its organised part times militancy times `strike_turnout` (0.18, the 1949 and 1952 peak share of US union members walking out in major work stoppages in `data/strikes.csv` and `data/union_membership.csv`). It is the part of the industry's employees who are on strike in the year.
 6. **A union that does not strike counts for less.** An organisation that is not striking counts for half its size. In an industry wholly held by firms that act in concert it counts for a quarter. In between, the part falls in proportion. This rule models a large union that the largest firms have turned into a restraint on its own members.
 7. **It works out the strength of labour.** The strength in an industry is its organised part, times the sum of two things: the part of step 6, and the rest multiplied by militancy. When militancy is 1, the strength equals the organised part. The strength in the whole economy is the average over industries, weighted by employees.
 8. **Two of the basic modules (1 to 10) use the strength in place of popular resistance.**
@@ -4563,27 +4565,29 @@ These sources give no rule for how organisation grows, how often organised emplo
 | `discipline_at` | 0.25 | The unemployment at which the fear of losing a job silences strikes altogether | This model's own choice |
 | `quiet_part` | 0.5 | The part of an organisation that counts toward strength when it is not striking | This model's own choice |
 | `cooption` | 0.5 | The part of the strength of a union that is not striking lost in an industry wholly held by firms that act in concert. 0 switches this off. | This model's own choice |
-| `strike_risk` | 1.0 | The rise in a firm's risk for each unit of the part of its industry's employees on strike. 0 switches it off. | This model's own choice |
+| `strike_turnout` | 0.18 | Part of union members walking out in a year of full militancy (`strikes = org × militancy × strike_turnout`) | Peak share of US union members directly involved in major work stoppages (`0.178` in 1949, `0.173` in 1952; `data/strikes.csv` and `data/union_membership.csv`) |
+| `strike_risk` | 5.5 | The rise in a firm's risk for each unit of the part of its industry's employees on strike (`0.18 × 5.5 ≈ 1.0` at full strike wave). 0 switches it off. | This model's own choice |
 | `include_transfers` | on | Include net taxes, transfers and household interest (`wage_earners_net`, via `L.kept_wage_share()`) in the kept real wage of step 2. Off: gross wage divided by price only. | Accounting identity for disposable real wages; Nitzan and Bichler (2002), Daveri and Tabellini (2000) |
 
 ### What it reads from other modules and what it gives them
 
 It reads:
 
-- `unemployment`, which the core publishes. The core is the part of the code in `core.py` that keeps the list of firms and does the bookkeeping.
+- `unemployment` and `wage_earners_net`, which the core publishes. The core is the part of the code in `core.py` that keeps the list of firms and does the bookkeeping.
+- `labour_organising_law`, `labour_derecognition` and `labour_strike_law` from module 48 (`labour_law`), taken as `1`, `0` and `1` when that module is off
 - `repression` from module 17 (war and the armed forces), taken as 0 when that module is off
 - `proletarianization_rate` from the proletarianization module, taken as 0 when that module is off
 
-It publishes eight numbers.
+It publishes nine numbers.
 
 | Name in the code | What it is | Who reads it |
 |---|---|---|
 | `labour_strength_by_industry` | The strength of labour in each industry | The sabotage module, in place of popular resistance, as in step 8 |
 | `labour_strength` | The strength of labour in the whole economy | The stagflation module, in place of popular resistance, as in step 8 |
-| `labour_organisation` | The organised part of all employees | Nobody |
+| `labour_organisation` | The organised part of all employees | Modules 44 (`redistribution`), 47 (`antitrust`) and 48 (`labour_law`), through `law_forces` |
 | `labour_organisation_by_industry` | The organised part of each industry's employees | The hierarchy module, which pays organised employees more |
 | `labour_organisation_held` | The organised part in the industries more than half held by firms that act in concert | Nobody |
-| `strike_activity` | The part of all employees on strike | Nobody |
+| `strike_activity` | The part of all employees on strike | Module 48 (`labour_law`), where major strike waves press for labour legislation |
 | `labour_grievance` | The grievance of step 2 | Nobody |
 | `labour_militancy` | The militancy of step 5 | Nobody |
 | `real_wage` | The wage divided by the average price | Nobody |
@@ -4626,8 +4630,7 @@ Its own figures, averaged over the last 20 years and the six seeds: organised em
 - **Brennan's study is not by Nitzan and Bichler.** It borrows the term "countervailing power" from Galbraith, which they do not use.
 - **Organised employees earn more only through the hierarchy module.** That module reads the organised part of each industry, `labour_organisation_by_industry`, and pays it 1.16 times other employees of the same rank. The extra pay moves pay between employees. It takes nothing from owners.
 - **A strike costs owners no earnings.** It raises their risk only.
-- **Strikes do not feed popular resistance.** The retaliation of chapter 13 comes only when module 17 (war and the armed forces) is on.
-- **The rule has no laws.** Brennan reports that organisation rose and fell with particular laws.
+- **Strikes do not feed popular resistance directly.** Strike waves reinforce legislative pressure for labour law in module 48, while the armed retaliation of chapter 13 comes when module 17 (war and the armed forces) is on.
 - **The lower weight of a union that does not strike is fixed.** The largest firms do nothing to bring it about.
 - **The strength of labour never came near the level at which wages keep pace with prices.** The runs do not show the case of Germany and France.
 - **Its reading of repression and of newly drawn-in people has not been tested.**
@@ -4906,6 +4909,7 @@ Firms of the same size also differ in pay according to what each firm earns per 
 4. **It sets each firm's own pay.** Each firm's bottom rank varies by the organisation of its industry (step 5), its value added per employee (step 5a) and any industry agreement on pay (`industry_pay_factor`), and the overall level is set each year so that all employees of all firms average the wage. In the default run from 30,000 firms, a firm of 1 employee pays about 0.65 of the wage, a firm of 100 pays about 0.94, a firm of 1,000 pays about 1.01 and a firm of 100,000 pays about 1.07. The difference from the wage is a cost marked as pay (`own pay`). It is in the firm's price, the markup is added to it, and wage earners receive it with the wage. The module sets it at the start of each year from the firm's employees and earnings then. A new firm pays the wage until the next year. With `own_pay` off, the module reads the one wage as the average pay of every firm, and sets the pay of the bottom rank of each firm so that the pay of all its ranks adds up to the firm's employees times the wage.
 5. **It pays organised employees more.** The organised labour module (module 27) publishes the part of each industry's employees who are organised. In every rank of a firm, that part is paid 1.16 times the rest of the rank, which is a premium of 0.15 in logarithms. So a firm whose industry has half its employees organised pays 1.08 times a firm of the same size whose industry has none. The premium is part of the firm's own pay in step 4, and the pay of the bottom rank is set with it, so all employees of firms still average the wage. Organised employees gain against other employees, not against owners. The organised labour module acts against owners through the markup. Without that module, or with `union_premium` at 0, this step does nothing.
 5a. **It raises a firm's bottom-rank pay with its value added per employee.** Each firm's bottom-rank pay multiplies by `(1 + max(e, 0) / wage) ** earnings_link` (`earnings_link` = 0.075), where `wage + max(e, 0)` is the firm's value added per employee above the zero-surplus floor. For example, if the wage is 1.00 and one firm earns 0.32 per employee (value added 1.32) while another of the same size earns 0.20 (value added 1.20, 10 per cent higher in the first), the first firm pays `1.10 ** 0.075 = 1.0072` times the second (0.72 per cent more across every rank). A firm making an operating loss sits at the zero-surplus floor of 1 rather than cutting wages toward nothing. All employees of firms still average the wage. With `earnings_link` at 0, this step does nothing.
+5b. **It enforces any statutory minimum-wage floor.** When module 48 (`labour_law`) publishes `labour_wage_floor` above 0 (as a share of the average wage across all employees), no firm pays its bottom rank less than `labour_wage_floor` of the wage, while unconstrained firms' pay scales so that all employees of all firms still average the wage. When `labour_wage_floor` is 0 or module 48 is off, this step does nothing.
 6. **It measures the top rank.** The pay of the top rank divided by the wage is the ratio that Fix calls the CEO pay ratio. The hierarchical power of the top rank is the employees of the firm divided by the number of people in the top rank.
 7. **It measures income from ownership by rank, as Fix proposes.** The hierarchical power of a rank is one plus the number of people in the ranks below it, for each person in the rank. Fix finds that the part of a chief executive's income that comes from ownership is 0.05 times the logarithm of their hierarchical power. The module applies this to every rank. It counts a rank's pay as the part of income that does not come from ownership. This is a readout only: nobody is paid by it, and owners stay one party.
 8. **It reports** seventeen numbers, listed below. They are measured at the start of the year.
@@ -4933,7 +4937,7 @@ Firms of the same size also differ in pay according to what each firm earns per 
 
 ### What it reads from other modules and what it gives them
 
-It reads `labour_organisation_by_industry` from the organised labour module, when that module runs. It also reads each firm's employees, industry and capitalization.
+It reads `labour_organisation_by_industry` from the organised labour module and `labour_wage_floor` from module 48 (`labour_law`), when those modules run. It also reads each firm's employees, industry and capitalization.
 
 It owns the cost component `own pay`. Other modules read it through each firm's price and the wage bill.
 
@@ -7153,3 +7157,90 @@ In the 1950 historical start (30,000 firms, seeds 0 to 2), where the statute ope
 - **No prison sentences or leniency race.** DOJ criminal antitrust enforcement from the 1993 Corporate Leniency Policy onward relies on immunity for the first whistleblowing member and prison sentences for executives alongside corporate fines; here deterrence operates through bilateral leak probability and statutory treble damages.
 - **Private treble-damage suits are folded into public fines.** In US practice private Clayton §4 suits often follow DOJ investigations and pay damages to buyers (mostly other corporations), whereas here the treble-damage sanction is collected as a fine by the government.
 - **Domestic scope in `second_country`.** Antitrust enforcement polices domestic cartels, mergers and monopolies in the first country and does not add a separate competition authority inside the second country.
+
+---
+
+## 48. Labour and union law
+
+Name in the model: `labour_law`
+
+### What it is about
+
+Without this module, employees in module 27 (`labour`) organise and strike under one fixed set of rules in every era: a run from 3 per cent union density in 1900 organises at full post-Wagner speed before any labour statute exists, a run from the 1950 start holds higher union density than US private industry kept, a run from the present start surges from 10.1 per cent to 25.1 per cent within ten years as if the 1935 Wagner Act had never been weakened, and no statutory minimum-wage floor constrains low-paying firms in module 29 (`hierarchy`).
+
+This module adds contested labour and union law (`Law` in `modules/laws.py`, `shield = 0`), discrete administrative shifts in labour-board and strike-replacement stance, statutory effects on workplace organising, derecognition and strike immunities, and a Fair Labor Standards Act minimum-wage floor on bottom-rank pay.
+
+### What the theory says
+
+- *Capital as Power* (2009), chapter 12 ("The differential underpinnings of universal sabotage", listing "labour legislation" among the state-backed levers of differential power), chapter 13 (class conflict embedded in state law) and chapter 16 ("The politics of inflation", distributive outcomes of inflation conditioned on the changing institutional strength of organised labour).
+- Jordan Brennan, "Rising Corporate Concentration, Declining Trade Union Power, and the Growing Income Gap" (Levy Economics Institute, 2016): US union density stood below 3 per cent in 1900, surged from 7 per cent in 1933 to 29 per cent of employed (`34.8` per cent of wage and salary workers in `data/union_membership.csv`) by 1954 under the 1935 Wagner Act, declined moderately after the 1947 Taft-Hartley Act to `23–24` per cent by 1979, and fell steeply after the 1981 Reagan/PATCO turn to `10` per cent (`data/union_membership.csv`, `data/strikes.csv`).
+- Henry S. Farber, Daniel Herbst, Ilyana Kuziemko and Suresh Naidu, "Unions and Inequality Over the Twentieth Century: New Evidence from Survey Data" (*Quarterly Journal of Economics*, 2021; NBER Working Paper 24587, 2018): pre-1935 recognition strikes largely failed without federal protection, whereas the 1935 Wagner Act (upheld in 1937) and WWII National War Labor Board permanently raised union density (from `8.5` per cent of employed in 1935 to `18.2` per cent in 1938 in `data/union_membership.csv`), while cross-state right-to-work variation alone has a weaker and disputed effect.
+- Disputed range on state right-to-work laws: David T. Ellwood and Glenn A. Fine, "The Impact of Right-to-Work Laws on Union Organizing" (*Journal of Political Economy*, 1987; NBER Working Paper 1116, 1983), find that right-to-work laws reduce newly organised workers in NLRB certification elections by roughly 50 per cent for five years and 25 per cent in years six to ten (cutting steady-state union membership by 5 to 10 per cent); Nicole Fortin, Thomas Lemieux and Neil Lloyd, "Right-to-Work Laws, Unionization, and Wage Setting" (NBER Working Paper 30098, 2022), estimate a `1.5` to `1.85` percentage-point fall in unionization overall (`4.0` points in high-union industries) across post-2011 state adoptions; Farber et al. (2021) find no robust cross-state IV effect.
+- Richard Freeman and Jeffrey Pelletier, "The Impact of Industrial Relations Legislation on British Union Density" (*British Journal of Industrial Relations*, 1990; NBER Working Paper 3167, 1989), and John Pencavel, "The Surprising Retreat of Union Britain" (2004): in a stock-flow model where labour law moves density primarily through the flow of newly organised workplaces rather than derecognition (page 8; Millward and Stevens 1986), a 4–20 statutory index split into organising rights (`2–10`) and bargaining/strike immunities (`2–10`) rose in the UK from `9` in 1941–1945 to `20` in 1976–1979 and fell to `7` by 1988 under the 1980–1988 Acts, reducing UK union density by `9.4` percentage points over 1980–1986 (`1.0` to `1.7` points a year; UK union membership fell from `13.21` million in 1979 to `7.80` million in 1997, UK Certification Officer series).
+- Anna Stansbury and Lawrence H. Summers (*Brookings Papers on Economic Activity*, 2020), John DiNardo, Nicole M. Fortin and Thomas Lemieux (*Econometrica*, 1996), David S. Lee (*Quarterly Journal of Economics*, 1999), David H. Autor, Alan Manning and Christopher L. Smith (*AEJ: Applied Economics*, 2016), Stephen J. Trejo (*American Economic Review*, 1991) and Dora L. Costa (*Industrial and Labor Relations Review*, 2000) on the post-1968 erosion of the real federal minimum wage, lower-tail pay compression, and straight-time wage offsets under Fair Labor Standards Act overtime-hours rules.
+
+### What the module does each year
+
+1. **The statute (`labour_law`).** Popular legislative pressure (`law_forces` in `modules/laws.py`, including cross-border capital exit because offshoring threats press directly against domestic labour standards), reinforced by major strike waves (`strike_push × strike_activity ÷ strike_wave`), wins labour and union legislation at the standard peacetime pace (`win = 0.05`) and erodes under concerted business lobbying, capital mobility and stagflationary business mobilisation at the standard unshielded rollback pace (`erode = 0.11`, `shield = 0`).
+2. **Labour-board control and strike-replacement stance (`labour_board_stance`).** Once a statute exists (`labour_law ≥ 0.05`), administrative enforcement shifts in one step when one side's political lead crosses `shift_margin` (0.20): when `owners_power − popular_defend > 0.20`, organising enforcement drops from `1.0` to `captured_organising_stance` (0.50) and strike protection drops to `captured_strike_stance` (0.25, reflecting hostile labour-board administration and permanent replacement of economic strikers after 1981); board stance returns to `1.0` in one step when `labour_push − owners_power > 0.20`.
+3. **Workplace organising and derecognition (`labour_organising_law`, `labour_derecognition`).** Effective organising protection is `eff_org = labour_law × org_stance`. Module 27 (`labour`) multiplies its annual organising rate by `unprotected_organise + (protected_organise − unprotected_organise) × eff_org` (running from `0.30` with no protection up to `1.80` under full Wagner/EPA protection) and adds `hostile_fade × (1 − eff_org)` (`0.005` at zero protection, `0` at full protection) to annual union attrition.
+4. **Legal immunities for strikes (`labour_strike_law`).** Effective strike immunity is `eff_strike = labour_law × strike_stance`. Module 27 multiplies strike militancy by `unprotected_strikes + (1 − unprotected_strikes) × eff_strike` (from `0.25` when secondary action is barred and strikers face permanent replacement up to `1.0` under full statutory immunity).
+5. **Statutory minimum-wage floor (`labour_wage_floor`).** The module publishes `labour_wage_floor = full_wage_floor × labour_law` (`full_wage_floor = 0.56` of average pay across all ranks). Module 29 (`hierarchy`) lifts bottom-rank pay in low-paying firms up to `labour_wage_floor` of the average wage while scaling unconstrained firms so that all employees still average the wage. With `active = False`, the module publishes neutral multipliers (`1.0`, `0.0`, `1.0`, `0.0`) for exact parity with `--without labour_law`.
+
+**An example.** At the 1950 historical start (`labour_law = 0.80`, active board stance `1.0`), `labour_organising_law` is `0.30 + 1.50 × 0.80 = 1.50`, `labour_strike_law` is `0.25 + 0.75 × 0.80 = 0.85`, and `labour_wage_floor` is `0.45` of mean total pay (~55 per cent of bottom-rank production pay). First-year strike participation is `3.4` per cent of employees (beside `2.88` per cent in 1950 BLS major stoppages, `3.57` per cent across 1949–1952). Once business pressure erodes the statute to `0.35` and captures the board (`stance = 0.50` on organising, `0.25` on strikes), `eff_org` falls to `0.175` (`labour_organising_law = 0.56`), `labour_strike_law` falls to `0.32`, and `labour_wage_floor` erodes to `0.20` (~24 per cent of production pay).
+
+### Settings
+
+| Name in the code | Default | What it means | Where the figure comes from |
+|---|---|---|---|
+| `win` | 0.05 | Yearly share of remaining labour statute won at full popular and strike push | Standard legislative gain pace in `modules/laws.py` |
+| `erode` | 0.11 | Yearly erosion of unshielded labour statute at full owners' pressure and zero defence | Standard unshielded rollback pace in `modules/laws.py` (`shield = 0`) |
+| `strength` | 0.0 | Opening strength of labour law (`0.80` in 1950, `0.35` in the present start) | `starts.py` (`0` in the stated start) |
+| `strike_push` | 0.25 | Weight on national strike waves alongside `law_forces` in winning labour law | 1934–1937 and 1974 strike waves; weight is this model's own choice |
+| `strike_wave` | 0.03 | Share of all employees on strike in a peak national strike wave | 1949–1952 US peak major work stoppages (`2.4` to `4.6` per cent of employed in `data/strikes.csv`) |
+| `captured` | off | Opening labour-board and strike-replacement capture state (`off` in 1950, `on` in the present start) | Post-1981 NLRB and PATCO permanent-replacement regime (`starts.py`) |
+| `captured_organising_stance` | 0.50 | Organising protection multiplier when business captures administrative enforcement | Ellwood and Fine (1983: 50 per cent 5-year drop in NLRB organising) and Freeman and Pelletier (1989: UK organising subindex `10 → 5` in 1979–1982) |
+| `captured_strike_stance` | 0.25 | Strike-immunity multiplier when business captures strike-replacement and injunction policy | Post-1981 drop in US strikers per union member (`data/strikes.csv` and `data/union_membership.csv`) and Freeman and Pelletier (1989: UK immunities score `5 → 1–2`) |
+| `shift_margin` | 0.20 | Political-pressure lead required to flip board stance in one step | Matches `antitrust` in module 47; this model's own choice |
+| `unprotected_organise` | 0.30 | Organising-rate multiplier at zero statutory protection | Pre-1935 US union density (`3` to `8.5` per cent before the Wagner Act; Farber et al. 2021); form is this model's own choice |
+| `protected_organise` | 1.80 | Organising-rate multiplier at full uncaptured statutory protection | 1935–1954 US surge to `30.4–34.8` per cent (`data/union_membership.csv`) and Freeman and Pelletier (1989); form is this model's own choice |
+| `hostile_fade` | 0.005 | Extra annual union attrition at zero statutory protection | Minor derecognition and free-riding relative to organising flows (Freeman and Pelletier 1989, page 8; Millward and Stevens 1986); this model's own choice |
+| `unprotected_strikes` | 0.25 | Minimum strike-propensity multiplier under restricted immunities and permanent replacements | Post-1981 US strike contraction; form is this model's own choice |
+| `full_wage_floor` | 0.56 | Statutory bottom-rank pay floor as a share of mean employee pay at full law strength | Fair Labor Standards Act federal minimum wage at its 1950–1968 peak (`53` to `56` per cent of average private production hourly earnings, ~45 per cent of mean total pay at `strength = 0.80`, eroding to ~24 per cent of production pay at `strength = 0.35`) |
+| `active` | on | `off` publishes neutral multipliers (`1`, `0`, `1`, `0`) for exact switched-off parity | Testing switch |
+
+### What it reads from other modules and what it gives them
+
+It reads `resistance` from module 8, `in_concert` and `members_part` from module 1, `labour_organisation` and `strike_activity` from module 27, `border_open` from module 35, `cb_foreign_share` from module 36, `stagflation_intensity` from module 15, and `eruption` from module 31 (all optional).
+
+It publishes eight numbers:
+
+| Name in the code | What it is | Who reads it |
+|---|---|---|
+| `labour_law` | Strength of labour and union statute on the books, from 0 to 1 | Nobody |
+| `labour_board_stance` | Administrative organising-enforcement stance (`1.0` or `captured_organising_stance`, `0` below `0.05` statute) | Nobody |
+| `labour_organising_law` | Legal multiplier on the yearly union-organising rate | Module 27 (`labour`) |
+| `labour_derecognition` | Extra yearly union attrition from derecognition and right-to-work erosion | Module 27 (`labour`) |
+| `labour_strike_law` | Legal immunity multiplier on strike militancy | Module 27 (`labour`) |
+| `labour_wage_floor` | Statutory bottom-rank pay floor as a share of the average wage | Module 29 (`hierarchy`) |
+| `labour_law_owners_press` | Concerted business pressure pressing to roll back labour law, from 0 to 1 | Nobody |
+| `labour_law_popular_push` | Popular legislative and strike-wave pressure pressing to win and defend labour law, from 0 to 1 | Nobody |
+
+### What it changes in the default run
+
+Left out of the default stated run from 30,000 firms over 60 years, seeds 0 to 5 (`--without labour_law`), it changes these figures (average without the module, then with it):
+
+- organised share of employees at year 10 (before a labour statute is won) `20.7` per cent against `8.2` per cent
+- peak organised share of employees over the 60 years `26.6` per cent against `18.2` per cent (`15.8` against `13.5` per cent over the last 20 years, as the statute rises from `0` to `0.45`)
+- statutory minimum-wage floor over the last 20 years `0` against `0.24` of the average wage, compressing year-5 bottom-rank pay Gini between firms from `0.0221` to `0.0218`
+
+Across the two historical starts (30,000 firms, seeds 0 to 2, compared against `data/union_membership.csv` and `data/strikes.csv` without feeding either in after year 0):
+
+- **From 1950 (`organised = 30.4%`, `labour_law = 0.80`, active board):** the statute rolls back endogenously from `0.80` to `0.35` by year 60 (matching the `0.35` opening of the present start), union density holds at `23.9` per cent at year 10 and erodes to `8.9` per cent (`7.6` to `10.5` per cent) over the last 20 years (beside `10.0` to `11.9` per cent total wage-and-salary density in `data/union_membership.csv` and `6` to `9` per cent US private-sector density), and strike participation falls from `3.41` per cent of employees in year 1 (`2.88` per cent in 1950 BLS major stoppages) to `0.13` per cent over the last 20 years (`0.02` to `0.28` per cent in 1990–2025 BLS data).
+- **From the present (`organised = 10.1%`, `labour_law = 0.35`, captured board):** without `labour_law`, union density jumps to `25.1` per cent by year 10; with `labour_law`, union density stays at `7.3` per cent (`6.1` to `9.4` per cent) over the last 20 years (`10.0` per cent at year 60) and first-year strike participation is `0.27` per cent (`0.15` per cent 2021–2025 BLS mean).
+
+### What is known to be wrong or untested
+
+- **Disputed right-to-work and single-provision magnitudes.** Empirical estimates of state right-to-work laws alone span a wide range — from large organising cuts in Ellwood and Fine (1983, 1987) and moderate density and wage drops in Fortin, Lemieux and Lloyd (2022) to insignificant cross-state IV estimates in Farber et al. (2021) — whereas national statutory regimes (Wagner Act 1935, UK 1980–1988 Acts in Freeman and Pelletier 1989) show large effects. The module combines union-recognition law, strike immunities and minimum-wage law into one contested statutory index (`labour_law`) plus administrative board stance rather than modelling federal vs. state jurisdictions separately.
+- **No separate working-hours variable, and narrow bottom-rank pay spread.** The model tracks headcount employees (`L.n`) rather than hours per employee, and empirical studies of the Fair Labor Standards Act's 40-hour overtime rule find substantial straight-time hourly wage offsets where wages sit above the statutory minimum (Trejo 1991; Costa 2000), so FLSA regulation enters only through the bottom-rank wage floor (`labour_wage_floor`). Because module 29 (`hierarchy`) gives every bottom-rank worker in a firm the average pay of that rank without within-rank skill dispersion (`base_pay` around `0.55–0.65` of mean pay at `pay_scaling = 1.10`, and `~0.48` at the present start's `1.126`), a US-sized statutory floor (`full_wage_floor = 0.56`) binds mainly on unorganised low-surplus firms when the statute is near its peak or when `pay_scaling` is steep.
+- **Public-sector union law is not separated.** US public-sector collective bargaining expanded after 1962 while private-sector union density fell to 6 per cent (Farber et al. 2021; Stansbury and Summers 2020); `labour` organises private-sector firms in the ledger, while public employees remain in `privatisation` (#85).

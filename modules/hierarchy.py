@@ -58,6 +58,10 @@ changes nothing, and every other figure of a run is the same with the module on 
  4c. Industry pay agreements. When a module publishes `industry_pay_factor` by industry for employer
      agreements on pay or hiring, each firm's bottom-rank pay multiplies by its industry's factor
      before setting the overall wage level. When nothing publishes it, the factor is 1.
+ 4d. Statutory minimum-wage floor. When module 48 (`labour_law`) publishes `labour_wage_floor` above 0
+     (as a fraction of the average wage across all employees), no firm pays its bottom rank less than
+     that floor, while the unconstrained firms' pay is scaled so that all employees of all firms still
+     average the wage. When `labour_wage_floor` is 0 or absent, this part does nothing.
   5. The pay of the top rank. The pay of the top rank divided by the average pay of the firm
      is the ratio Fix calls the CEO pay ratio (his equation 25). The module reports it as a
      multiple of the wage.
@@ -230,7 +234,7 @@ PAY = "own pay"
 
 class Hierarchy:
     name = "hierarchy"
-    reads = ("labour_organisation_by_industry",)
+    reads = ("labour_organisation_by_industry", "labour_wage_floor")
     optional_reads = reads
     supplies = ("hierarchy_ownership_share", "hierarchy_ownership_top_percent", "hierarchy_top_percent_ownership",
                 "hierarchy_base_pay_gini",
@@ -369,13 +373,37 @@ class Hierarchy:
 
     def extra_pay(self, L):
         """Part 4: what each firm pays above the wage, counted in wages. Each firm's bottom rank varies by
-        organised labour (part 4a), value added per employee (part 4b) and any industry agreement (part 4c),
-        at the level at which all employees of firms average the wage."""
+        organised labour (part 4a), value added per employee (part 4b), any industry agreement (part 4c)
+        and any statutory minimum-wage floor (`labour_wage_floor`, part 4d), at the level at which all
+        employees of firms average the wage."""
         n = L.n
         if n.size == 0 or n.sum() <= 0:
             return np.zeros(n.size)
-        M = self.multiples(n) * self.organised(L) * self.from_earnings(L) * self.agreed_pay(L)
-        return M * (n.sum() / (n * M).sum()) - 1.0
+        mult = self.multiples(n)
+        raw_base = self.organised(L) * self.from_earnings(L) * self.agreed_pay(L)
+        M = mult * raw_base
+        scale = float(n.sum() / (n * M).sum())
+        floor = float(L.accounts.get("labour_wage_floor", 0.0))
+        if floor > 0.0:
+            tot_emp = float(n.sum())
+            base = np.maximum(raw_base * scale, floor)
+            for _ in range(6):
+                tot = float((n * mult * base).sum())
+                if tot <= 0.0 or abs(tot - tot_emp) <= 1e-13 * tot_emp:
+                    break
+                free = raw_base * scale > floor
+                if not free.any():
+                    base = base * (tot_emp / tot)
+                    break
+                locked = float((n[~free] * mult[~free] * floor).sum())
+                rem = tot_emp - locked
+                if rem <= 0.0:
+                    base = base * (tot_emp / tot)
+                    break
+                scale = rem / float((n[free] * mult[free] * raw_base[free]).sum())
+                base = np.maximum(raw_base * scale, floor)
+            return mult * base - 1.0
+        return M * scale - 1.0
 
     def gradient(self, firm, people, pay, count, n):
         """Part 8: the part of each rank's income that Fix's capitalist gradient counts as income from

@@ -7579,7 +7579,7 @@ def check_warnings_and_metadata():
     cat = worker.catalogue()
     assert not cat["problems"], cat["problems"]
     entries = cat["core"] + cat["optional"]
-    assert len(entries) == len(all_keys) == 49
+    assert len(entries) == len(all_keys) == 50
     for e in entries:
         for sub_key in ("about", "book", "rule", "io", "changes", "additions"):
             assert len(e[sub_key]) >= 1, f"{e['name']} missing {sub_key}"
@@ -8573,6 +8573,149 @@ def check_law_rollback_and_antitrust():
           f"4 x 200-employee peers (sparing finance) identically in reversed module order.")
 
 
+def check_labour_law_and_strikes():
+    """92. Contested labour and union law, verified BLS strikes series, statutory wage floor and union density (#83)."""
+    import csv
+    from pathlib import Path
+    import registry
+    import starts
+    from modules.labour_law import LabourLaw
+    from modules.labour import Labour
+    from modules.hierarchy import Hierarchy
+    from modules.sabotage import Sabotage
+    from modules.greenfield import Greenfield
+    from modules.resistance import Resistance
+
+    # 1. Verified BLS Major Work Stoppages (1947-2025) and US union membership series.
+    data_dir = Path(starts.DATA)
+    with open(data_dir / "strikes.csv", newline="", encoding="utf-8") as f:
+        st_rows = {int(r["year"]): r for r in csv.DictReader(f)}
+    assert len(st_rows) == 79 and min(st_rows) == 1947 and max(st_rows) == 2025
+    assert int(st_rows[1947]["stoppages_beginning"]) == 270 and np.isclose(float(st_rows[1947]["days_idle_thousands"]), 25720.0)
+    assert int(st_rows[1950]["stoppages_beginning"]) == 424 and np.isclose(float(st_rows[1950]["workers_involved_pct_employed"]), 2.8833, atol=1e-3)
+    assert int(st_rows[1981]["stoppages_beginning"]) == 145 and int(st_rows[1988]["stoppages_beginning"]) == 40
+    assert int(st_rows[2024]["stoppages_beginning"]) == 31 and np.isclose(float(st_rows[2024]["days_idle_thousands"]), 3364.1)
+    assert int(st_rows[2025]["stoppages_beginning"]) == 30 and np.isclose(float(st_rows[2025]["days_idle_thousands"]), 1991.2)
+
+    with open(data_dir / "union_membership.csv", newline="", encoding="utf-8") as f:
+        um_rows = {int(r["year"]): r for r in csv.DictReader(f)}
+    assert np.isclose(float(um_rows[1935]["pct_employed_mayer"]), 8.5)
+    assert np.isclose(float(um_rows[1938]["pct_employed_mayer"]), 18.2)
+    assert np.isclose(float(um_rows[1950]["pct_wage_salary_mayer"]), 30.4)
+    assert np.isclose(float(um_rows[2025]["pct_wage_salary_bls"]), 10.0)
+
+    # 2. Exact 0.0 switched-off parity: LabourLaw(active=False) vs leaving `labour_law` out.
+    mods_off = []
+    for k in registry.plan():
+        cls = registry.load(k)
+        mods_off.append(cls(active=False) if k == "labour_law" else cls())
+    m_off = Model(starts.starting_ledger(0, 600), mods_off, seed=0)
+    m_without = Model(starts.starting_ledger(0, 600), registry.make(registry.plan(without=("labour_law",))), seed=0)
+    for _ in range(8):
+        r_off = m_off.step()
+        r_wo = m_without.step()
+    assert np.allclose(m_off.L.n, m_without.L.n, rtol=0, atol=1e-12)
+    assert np.allclose(m_off.L.e, m_without.L.e, rtol=0, atol=1e-12)
+    assert np.allclose(m_off.L.own_pay(), m_without.L.own_pay(), rtol=0, atol=1e-12)
+    assert np.isclose(r_off["published"]["labour_organisation"], r_wo["published"]["labour_organisation"], rtol=0, atol=1e-12)
+    assert np.isclose(r_off["published"]["strike_activity"], r_wo["published"]["strike_activity"], rtol=0, atol=1e-12)
+
+    # 3. Module-order invariance across Resistance, LabourLaw, Labour, and Hierarchy (with Sabotage and Greenfield).
+    order_out = []
+    for rev in (False, True):
+        Lo = starts.starting_ledger(1, 500)
+        tail = [Resistance(), LabourLaw(strength=0.60), Labour(start=0.15), Hierarchy()]
+        if rev:
+            tail.reverse()
+        mods_o = [Sabotage(), Greenfield()] + tail
+        mo = Model(Lo, mods_o, seed=1)
+        for _ in range(6):
+            ro = mo.step()
+        order_out.append((ro["published"]["labour_law"], ro["published"]["labour_board_stance"],
+                          ro["published"]["labour_organisation"], ro["published"]["strike_activity"],
+                          ro["published"]["labour_wage_floor"], mo.L.own_pay().copy()))
+    for a, b in zip(order_out[0][:-1], order_out[1][:-1]):
+        assert np.isclose(a, b, rtol=1e-12)
+    assert np.allclose(order_out[0][-1], order_out[1][-1], rtol=1e-12)
+
+    # 4. Contested board stance, organising and strike protection, and statutory minimum-wage floor in Hierarchy.
+    class ForceAndWageDrop:
+        name = "force_wage_drop"
+        supplies = ("resistance", "in_concert", "members_part")
+        def __init__(self):
+            self.state = dict(resistance=0.80, in_concert=0.15, members_part=0.10)
+        def start(self, L):
+            return dict(self.state)
+        def propose(self, L, rng):
+            return ([Publish(k, v, self.name) for k, v in self.state.items()] +
+                    [Transfer("w_tax", payer=WAGE_EARNERS, receiver=GOVERNMENT, source=self.name, amount=0.06 * L.wage_bill())])
+
+    def run_regime(strength, captured):
+        Lg = Ledger(employees=[1.0, 4.0, 20.0, 500.0, 100000.0], epe=[0.01, 0.02, 0.08, 0.25, 0.80],
+                    industry=[0, 0, 0, 1, 1], sector_of_industry=[0, 0],
+                    shared={"workforce": 106000.0, "wage": 1.0, "nrr": 0.05})
+        Lg.add_attribute(CONCERT, [0.0, 0.0, 0.0, 0.95, 0.95], 0.0)
+        fw = ForceAndWageDrop()
+        if captured:
+            fw.state.update(resistance=0.10, in_concert=0.75, members_part=0.70)
+        ll = LabourLaw(strength=strength, captured=captured, full_wage_floor=0.60)
+        lb = Labour(start=0.05)
+        lb.org = np.array([0.02, 0.55])
+        hi = Hierarchy()
+        mg = Model(Lg, [fw, ll, lb, hi], top=1, seed=2)
+        lb.org = np.array([0.02, 0.55])
+        for _ in range(4):
+            rg = mg.step()
+        mult = hi.multiples(Lg.n)
+        base_pay = Lg.own_pay() / mult
+        return Lg, rg["published"], base_pay
+
+    Lg_prot, p_prot, bp_prot = run_regime(1.0, False)
+    Lg_cap, p_cap, bp_cap = run_regime(1.0, True)
+    Lg_none, p_none, bp_none = run_regime(0.0, False)
+    assert p_prot["labour_organisation"] > p_cap["labour_organisation"] > p_none["labour_organisation"]
+    assert p_prot["strike_activity"] > 2.0 * p_cap["strike_activity"]
+    assert np.isclose(p_cap["labour_board_stance"], 0.50) and np.isclose(p_prot["labour_board_stance"], 1.0)
+    # Statutory minimum-wage floor lifts low-paying unorganised small firms' bottom-rank pay to >= floor,
+    # conserves average wage = 1 across all employees, and compresses bottom-rank Gini, total Gini, and large-small gap.
+    floor_prot = p_prot["labour_wage_floor"]
+    assert floor_prot > 0.55 and (bp_none < floor_prot).any() and (bp_prot >= floor_prot - 1e-12).all()
+    assert np.isclose(float((Lg_prot.n * Lg_prot.own_pay()).sum()), float(Lg_prot.n.sum()), rtol=1e-12)
+    assert p_prot["hierarchy_base_pay_gini"] < p_none["hierarchy_base_pay_gini"]
+    assert p_prot["hierarchy_gini"] < p_none["hierarchy_gini"]
+    assert p_prot["hierarchy_pay_large_small"] < p_none["hierarchy_pay_large_small"]
+
+    # 5. Live historical 1950 and present starts compared against union_membership.csv direction without feeding it in.
+    c50 = starts.conditions("1950")
+    mods50 = registry.make(registry.plan())
+    starts.apply(c50, mods50)
+    m50 = Model(starts.starting_ledger(0, 1500, start=c50), mods50, seed=0)
+    org50_0 = float(m50.L.accounts["labour_organisation"])
+    law50_0 = float(m50.L.accounts["labour_law"])
+    assert np.isclose(org50_0, 0.304, atol=1e-4) and np.isclose(law50_0, 0.80, atol=1e-4)
+    for _ in range(35):
+        m50.step()
+    org50_35 = float(m50.L.accounts["labour_organisation"])
+    law50_35 = float(m50.L.accounts["labour_law"])
+    assert law50_35 < 0.60 and org50_35 < 0.22, (law50_35, org50_35)
+
+    cp = starts.conditions("present")
+    modsp = registry.make(registry.plan())
+    starts.apply(cp, modsp)
+    mp = Model(starts.starting_ledger(0, 1500, start=cp), modsp, seed=0)
+    orgp_0 = float(mp.L.accounts["labour_organisation"])
+    assert np.isclose(orgp_0, 0.1006, atol=1e-3) and np.isclose(float(mp.L.accounts["labour_board_stance"]), 0.50)
+    orgp_max = max(float(mp.step()["published"]["labour_organisation"]) for _ in range(15))
+    assert orgp_max < 0.19, f"expected present union density to stay restrained under eroded/captured labour law, got {orgp_max}"
+
+    print(f"92. Labour law and strikes: BLS strikes 1947-2025 verified (1950 2.88% of employed, 2025 30 stoppages / 1,991.2k days); "
+          f"exact 0.0 switched-off parity and module-order invariance; protected vs captured/unprotected organising "
+          f"{p_prot['labour_organisation']:.3f} > {p_cap['labour_organisation']:.3f} > {p_none['labour_organisation']:.3f} and "
+          f"wage floor {floor_prot:.2f} compresses bottom-rank Gini {p_none['hierarchy_base_pay_gini']:.3f} -> "
+          f"{p_prot['hierarchy_base_pay_gini']:.3f}; 1950 union density rolls back {org50_0:.3f} -> {org50_35:.3f} (law "
+          f"{law50_0:.2f} -> {law50_35:.2f}) and present stays <= {orgp_max:.3f}.")
+
+
 if __name__ == "__main__":
     check_stillness()
     check_identity()
@@ -8665,4 +8808,5 @@ if __name__ == "__main__":
     check_cost_cut_money_netting_and_shortfalls()
     check_historical_starts()
     check_law_rollback_and_antitrust()
-    print("All ninety-one checks passed.")
+    check_labour_law_and_strikes()
+    print("All ninety-two checks passed.")

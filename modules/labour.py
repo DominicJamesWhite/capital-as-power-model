@@ -23,22 +23,29 @@ of labour. Popular resistance keeps its other jobs. It lowers the cohesion of do
      The grievance is the shortfall divided by a setting, and never more than 1. It is 0 when the
      kept real wage is at its best. The grievance is the same in every industry, because the model
      has one wage and one average price.
-  3. Organising. Each year the unorganised part of an industry shrinks by a rate, times the
-     grievance, times a number for how large the employers in the industry are. That number is
-     low where dominant capital holds nothing and 1 where it holds everything. So employees
-     organise when wages have fallen behind prices, and fastest in the industries that
-     dominant capital holds.
+  3. Organising. Each year the unorganised part of an industry shrinks by a rate (multiplied by
+     `labour_organising_law` from module 48, `1` without that module), times the grievance, times a
+     number for how large the employers in the industry are. That number is low where dominant capital
+     holds nothing and 1 where it holds everything. So employees organise when wages have fallen behind
+     prices, fastest in the industries that dominant capital holds and where labour law protects
+     organising.
   4. Wearing down. Each year the organised part of an industry shrinks by its own size times
-     the sum of three things:
+     the sum of four things:
        - a slow fading
+       - any legal derecognition and right-to-work erosion (`labour_derecognition` from module 48;
+         0 without that module)
        - the repression that module 17 (war and the armed forces) publishes (0 without that
          module)
        - a multiple of the part of the working population newly drawn in from outside wage
          work, which the proletarianization module publishes (0 without it)
   5. Discipline and strikes. The threat of the sack holds strikes down. Discipline is
      unemployment divided by a setting, and never more than 1. Militancy is the grievance times
-     one minus discipline. The strike activity of an industry is its organised part times
-     militancy: the part of its employees who are on strike in the year.
+     one minus discipline, multiplied by legal strike immunities (`labour_strike_law` from module 48;
+     `1` without that module). The strike activity of an industry is its organised part times
+     militancy times `strike_turnout` (the part of organised employees whose expiring contracts walk
+     out in a year of full militancy, 0.18 from the 1949 and 1952 peak major-stoppage share of US union
+     members in `data/strikes.csv` and `data/union_membership.csv`): the part of its employees who are
+     on strike in the year.
   6. Co-option. A union that is not striking counts for only a part of its size. That part is
      smaller in the industries that dominant capital holds, because owners can turn a large
      quiet union into a restraint on its own members.
@@ -158,8 +165,6 @@ WHAT IS MISSING
   - A strike raises risk only. It costs owners no earnings.
   - Strikes do not feed popular resistance. The retaliation of chapter 13 arrives only if
     module 17 (war and the armed forces) is on.
-  - Brennan reports that organisation in the United States surged under laws passed in the
-    1930s and fell under later laws. The rule has no laws.
   - Co-option is a fixed discount. It does not change over time.
 """
 import numpy as np
@@ -170,7 +175,10 @@ PREMIUM = "labour_strike_premium"     # a number for each firm: the rise in risk
 
 class Labour:
     name = "labour"
-    reads = ("unemployment", "wage_earners_net")
+    reads = ("unemployment", "wage_earners_net", "repression", "proletarianization_rate",
+             "labour_organising_law", "labour_derecognition", "labour_strike_law")
+    optional_reads = ("repression", "proletarianization_rate",
+                      "labour_organising_law", "labour_derecognition", "labour_strike_law")
     supplies = ("labour_strength", "labour_strength_by_industry", "labour_organisation", "labour_organisation_by_industry",
                 "labour_organisation_held",
                 "strike_activity", "labour_grievance", "labour_militancy", "real_wage")
@@ -180,29 +188,31 @@ class Labour:
         "labour_organisation_held": ("Organised employees in top 100 industries", "share", "Organised part of the employees of industries the top 100 mostly hold."),
         "strike_activity": ("Strike activity", "share", "Part of employees on strike in the year."),
         "labour_grievance": ("Grievance", "index", "Shortfall of the kept real wage from its best in 10 years, scaled, and never more than 1."),
-        "labour_militancy": ("Militancy", "index", "Grievance times one minus discipline."),
+        "labour_militancy": ("Militancy", "index", "Grievance times one minus discipline, times legal strike protection."),
         "real_wage": ("Real wage", "number", "The wage divided by the average price."),
     }
 
     def __init__(self, start=0.03, memory=10, full_grievance=0.05, organise=0.05, small_units=0.3, fade=0.03,
-                 dilution=5.0, discipline_at=0.25, quiet_part=0.5, cooption=0.5, strike_risk=1.0, top=100,
-                 include_transfers=True):
+                 dilution=5.0, discipline_at=0.25, quiet_part=0.5, cooption=0.5, strike_turnout=0.18,
+                 strike_risk=5.5, top=100, include_transfers=True):
         self.start_level = start              # organised part of employees at the start; "In 1900, unionization was below 3 percent" (Brennan 2016)
         self.include_transfers = include_transfers   # True: real-wage grievance in part 2 includes net taxes, transfers and household interest (`wage_earners_net`; Nitzan and Bichler 2002; Daveri and Tabellini 2000); False: gross wage over price only
         self.memory = memory                  # years over which the best real wage is remembered (no source)
         self.full_grievance = full_grievance  # shortfall of the real wage below its remembered best at which the grievance is complete (no source)
-        self.organise = organise              # part of the unorganised employees of a fully held industry who organise in a year of complete grievance (no source)
+        self.organise = organise              # part of the unorganised employees of a fully held industry who organise in a year of complete grievance under neutral law (no source)
         self.small_units = small_units        # the same rate in an industry that dominant capital does not hold, as a part of the rate above (no source)
         self.fade = fade                      # part of organisation that lapses in a year with nothing acting on it (no source)
         self.dilution = dilution              # part of organisation lost per unit of the working population newly drawn in from outside wage work (no source); used only with the proletarianization module
         self.discipline_at = discipline_at    # unemployment at which the threat of the sack stops strikes altogether (no source)
         self.quiet_part = quiet_part          # part of an organisation that counts toward strength when it is not striking (no source)
         self.cooption = cooption              # part of that quiet strength lost in an industry wholly held by dominant capital (no source); 0 switches co-option off
-        self.strike_risk = strike_risk        # rise in the risk of a firm per unit of the part of its industry's employees on strike (no source); 0 switches it off
+        self.strike_turnout = strike_turnout  # part of union members walking out in a year of full militancy (0.18, peak 1949/1952 major-stoppage share of US union members in data/strikes.csv and data/union_membership.csv)
+        self.strike_risk = strike_risk        # rise in the risk of a firm per unit of the part of its industry's employees on strike (`0.18 * 5.5 ≈ 1.0` at full strike wave; no source); 0 switches it off
         self.top = top
         self.org = None                       # organised part of employees, one number per industry
         self.wages = []                       # the real wage of recent years
         self._seed_wages = None
+        self._seed_strike_law = 1.0
 
     # ------------------------------------------------------------------ pieces of the rule
 
@@ -222,12 +232,13 @@ class Labour:
         by_industry = self.strength(held, militancy)
         total = max(n.sum(), 1e-12)
         mostly = held > 0.5
+        strikes = self.org * militancy * self.strike_turnout
         return {"labour_strength": float((by_industry * n).sum() / total),
                 "labour_strength_by_industry": by_industry,
                 "labour_organisation": float((self.org * n).sum() / total),
                 "labour_organisation_by_industry": self.org.copy(),
                 "labour_organisation_held": float((self.org * n)[mostly].sum() / n[mostly].sum()) if n[mostly].sum() > 0 else 0.0,
-                "strike_activity": float((self.org * militancy * n).sum() / total),
+                "strike_activity": float((strikes * n).sum() / total),
                 "labour_grievance": float(grievance), "labour_militancy": float(militancy),
                 "real_wage": float(real_wage)}
 
@@ -250,8 +261,8 @@ class Labour:
             # them. The strike premium starts at the level the years before give, so the first year adds no jump.
             grievance = float(np.clip((1 - w0 / max(self.wages)) / self.full_grievance, 0.0, 1.0))
             jobless = 1.0 - float(L.n.sum()) / float(L.shared["workforce"])
-            militancy = grievance * (1 - float(np.clip(jobless / self.discipline_at, 0.0, 1.0)))
-            premium = (1 + self.strike_risk * self.org * militancy)[L.ind]
+            militancy = grievance * (1 - float(np.clip(jobless / self.discipline_at, 0.0, 1.0))) * float(self._seed_strike_law)
+            premium = (1 + self.strike_risk * self.org * militancy * self.strike_turnout)[L.ind]
         L.add_attribute(PREMIUM, premium, 1.0)
         return self.readouts(n, held, grievance, militancy, gross)
 
@@ -265,15 +276,18 @@ class Labour:
         self.wages = (self.wages + [now])[-self.memory:]
         grievance = float(np.clip((1 - now / max(self.wages)) / self.full_grievance, 0.0, 1.0))
 
-        # Parts 3 and 4: organising and wearing down.
+        # Parts 3 and 4: organising and wearing down, conditioned on labour law when module 48 runs.
+        org_law = float(A.get("labour_organising_law", 1.0))
+        derec = float(A.get("labour_derecognition", 0.0))
+        strike_law = float(A.get("labour_strike_law", 1.0))
         units = self.small_units + (1 - self.small_units) * held
-        wear = self.fade + A.get("repression", 0.0) + self.dilution * A.get("proletarianization_rate", 0.0)
-        self.org = np.clip(self.org + self.organise * grievance * units * (1 - self.org) - wear * self.org, 0.0, 1.0)
+        wear = self.fade + derec + A.get("repression", 0.0) + self.dilution * A.get("proletarianization_rate", 0.0)
+        self.org = np.clip(self.org + self.organise * org_law * grievance * units * (1 - self.org) - wear * self.org, 0.0, 1.0)
 
         # Part 5: discipline, militancy and strikes.
         discipline = float(np.clip(A["unemployment"] / self.discipline_at, 0.0, 1.0))
-        militancy = grievance * (1 - discipline)
-        strikes = self.org * militancy
+        militancy = grievance * (1 - discipline) * strike_law
+        strikes = self.org * militancy * self.strike_turnout
 
         changes = [Publish(key, value, self.name)
                    for key, value in self.readouts(n, held, grievance, militancy, gross).items()]
